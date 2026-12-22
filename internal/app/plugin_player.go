@@ -458,16 +458,14 @@ func (pl *pluginPlayer) currentEpisodeTitle() string {
 	if pl == nil {
 		return ""
 	}
+	work := pluginFirstNonEmpty(pl.detail.Card.Title, pl.card.Title)
 	if ep, ok := pl.currentEpisode(); ok {
-		return pluginEpisodeLabel(ep, pl.epIdx)
+		return plugin.EpisodeTitle(work, pluginEpisodeLabel(ep, pl.epIdx))
 	}
 	if s := strings.TrimSpace(pl.stream.DisplayName); s != "" {
-		return s
+		return plugin.EpisodeTitle(work, s)
 	}
-	if pl.wantEpNum > 0 {
-		return fmt.Sprintf("第%d集", pl.wantEpNum)
-	}
-	return ""
+	return plugin.EpisodeRef{Number: pl.wantEpNum}.Short()
 }
 
 func (pl *pluginPlayer) activeLineLabel() string {
@@ -790,10 +788,13 @@ func pluginEpisodeLabel(ep plugin.EpisodeItem, idx int) string {
 	if no <= 0 {
 		no = idx + 1
 	}
-	return fmt.Sprintf("第%d集", no)
+	return plugin.EpisodeRef{Number: no}.Short()
 }
 
 func pluginEpisodeShort(ep plugin.EpisodeItem, idx int) string {
+	if e, ok := plugin.ParseEpisodeRef(ep.Title); ok {
+		return e.Short()
+	}
 	if t := strings.TrimSpace(ep.Title); t != "" && len([]rune(t)) <= 8 {
 		return t
 	}
@@ -983,16 +984,17 @@ func (a *app) pluginCheckpointFor(p *pluginApp, force bool) {
 
 	if isLive || pos > 0 {
 		a.recordItem(hub.Item{
-			Source:      p.hubSource(),
-			ID:          pl.card.ID,
-			Episode:     epNum,
-			Title:       title,
-			Author:      remarks,
-			Cover:       poster,
-			ContentKind: kind,
-			Live:        isLive,
-			Duration:    dur,
-			Progress:    pos,
+			Source:       p.hubSource(),
+			ID:           pl.card.ID,
+			Episode:      epNum,
+			EpisodeTitle: pl.currentEpisodeTitle(),
+			Title:        title,
+			Author:       remarks,
+			Cover:        poster,
+			ContentKind:  kind,
+			Live:         isLive,
+			Duration:     dur,
+			Progress:     pos,
 		})
 	}
 }
@@ -3065,6 +3067,11 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 						active := pl.epIdx == epIdx
 						shortLbl := pluginEpisodeShort(ep, epIdx)
 						fullLbl := pluginEpisodeLabel(ep, epIdx)
+						if ep.Watched {
+							fullLbl += " · " + tl("已看")
+						} else if ep.ProgressPercent > 0 {
+							fullLbl += fmt.Sprintf(" · %.0f%%", ep.ProgressPercent)
+						}
 						eb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-ep:%d:%s", prefix, epIdx, ep.ID))).Width(cellW).Height(34).PaddingX(6).
 							Radius(8).Center().FocusRing(false).Label(rawStr(fullLbl)).Tooltip(rawStr(fullLbl))
 						if active {

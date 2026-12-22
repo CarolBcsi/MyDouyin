@@ -328,6 +328,7 @@ func pluginPlayerBookmarkItem(p *pluginApp, pl *pluginPlayer) hub.Item {
 	}
 	if !isLive {
 		it.Episode = pl.currentEpisodeNum()
+		it.EpisodeTitle = pl.currentEpisodeTitle()
 		it.Duration = pl.duration()
 		it.Progress = pl.currentPos()
 	}

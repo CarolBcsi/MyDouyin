@@ -18,6 +18,7 @@ import (
 	"douyin/internal/hub"
 	livepkg "douyin/internal/live"
 	"douyin/internal/media"
+	"douyin/internal/plugin"
 	"douyin/internal/rr"
 	"douyin/internal/yt"
 
@@ -1551,10 +1552,13 @@ func hubItemTitle(it hub.Item) string {
 // series.
 func hubItemSub(it hub.Item) string {
 	var parts []string
-	if s := strings.TrimSpace(it.Author); s != "" && s != strings.TrimSpace(it.Title) {
-		parts = append(parts, s)
+	author, episode := hubItemEpisode(it)
+	if author != "" && author != strings.TrimSpace(it.Title) {
+		parts = append(parts, author)
 	}
-	if it.Episode > 0 {
+	if episode != "" {
+		parts = append(parts, episode)
+	} else if it.Episode > 0 && it.ContentKind != "movie" {
 		if it.Source == hub.Fanqie || it.Source == hub.Weread {
 			parts = append(parts, fmt.Sprintf("第 %d 章", it.Episode))
 		} else {
@@ -1562,6 +1566,20 @@ func hubItemSub(it hub.Item) string {
 		}
 	}
 	return strings.Join(parts, " · ")
+}
+
+// hubItemEpisode is an entry's author and, when its season is known, its
+// episode: Episode alone counts from 1 in every season. Earlier versions kept
+// that episode in Author.
+func hubItemEpisode(it hub.Item) (author, episode string) {
+	author = strings.TrimSpace(it.Author)
+	if e, ok := plugin.ParseEpisodeRef(author); ok && e.Season != plugin.NoSeason {
+		author, episode = "", e.String()
+	}
+	if e, ok := plugin.ParseEpisodeRef(it.EpisodeTitle); ok && e.Season != plugin.NoSeason {
+		episode = e.String()
+	}
+	return author, episode
 }
 
 // hubProgressText says how far an entry was watched, as B站's history does.

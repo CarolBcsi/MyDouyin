@@ -543,7 +543,7 @@ func TestEmbyManifestBundleIconAndSeedMarket(t *testing.T) {
 	if err := json.Unmarshal(b.ManifestJSON, &m); err != nil {
 		t.Fatalf("unmarshal emby manifest: %v", err)
 	}
-	if m.ID != "emby" || m.Version != "0.1.1" || m.Name != "MyEmby" || m.Label != "Emby" {
+	if m.ID != "emby" || m.Version != "0.1.2" || m.Name != "MyEmby" || m.Label != "Emby" {
 		t.Fatalf("unexpected emby manifest identity: %+v", m)
 	}
 	if m.Group != GroupVODDrama || m.AccentColor != "#52B54B" {
@@ -761,7 +761,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	embyLog.mu.Lock()
 	hasDeviceAuth := false
 	for _, h := range embyLog.authHeaders {
-		if strings.Contains(h, `Client="MyDouyin"`) && strings.Contains(h, `Device="MyDouyin"`) && strings.Contains(h, `DeviceId="`) && strings.Contains(h, `Version="0.1.1"`) {
+		if strings.Contains(h, `Client="MyDouyin"`) && strings.Contains(h, `Device="MyDouyin"`) && strings.Contains(h, `DeviceId="`) && strings.Contains(h, `Version="0.1.2"`) {
 			hasDeviceAuth = true
 			break
 		}
@@ -876,7 +876,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 		t.Fatalf("unexpected resume section: %+v", hf.Sections[0])
 	}
 	resumeCard := hf.Sections[0].Cards[0]
-	if !strings.Contains(resumeCard.Remarks, "S01E03") || resumeCard.ProgressPercent < 40 || resumeCard.PositionSec != 600 || resumeCard.DurationSec != 1440 {
+	if resumeCard.Remarks != "第1季 第3集 杀人魔法 · 42%" || resumeCard.ProgressPercent < 40 || resumeCard.PositionSec != 600 || resumeCard.DurationSec != 1440 {
 		t.Fatalf("unexpected resume card fields: %+v", resumeCard)
 	}
 	if hf.Sections[1].Title != "接下来播放" || hf.Sections[1].CardAspect != "16:9" {
@@ -968,11 +968,14 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if len(eps) != 4 {
 		t.Fatalf("expected 4 episodes across seasons, got %d", len(eps))
 	}
-	if eps[0].Track != "第 1 季" || !eps[0].Watched || !strings.Contains(eps[0].Title, "已看") {
+	if eps[0].Track != "第 1 季" || !eps[0].Watched || eps[0].Title != "第1季 第1集 冒险的终点" || eps[0].Key != "S01E01" {
 		t.Fatalf("unexpected S1E1 episode: %+v", eps[0])
 	}
 	if eps[1].Track != "第 1 季" || eps[1].PositionSec != 600 || eps[1].ProgressPercent < 40 {
 		t.Fatalf("unexpected S1E3 episode: %+v", eps[1])
+	}
+	if eps[2].Title != "第2季 第1集 新的旅程" || eps[3].Title != "特别篇 第1集 特别篇前瞻" {
+		t.Fatalf("season 2 and special titles = %q, %q", eps[2].Title, eps[3].Title)
 	}
 	if eps[2].Track != "第 2 季" || eps[3].Track != "特别篇" {
 		t.Fatalf("expected 第 2 季 and 特别篇 tracks, got %q and %q", eps[2].Track, eps[3].Track)
@@ -982,7 +985,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 		t.Fatalf("Episodes paging unexpected: %+v err=%v", epPage, err)
 	}
 	epResolve, err := inst.ResolveEpisode(ctx, "ep_s1e3")
-	if err != nil || epResolve.PrevEpisodeToken != "ep_s1e1" || epResolve.NextEpisodeToken != "ep_s2e1" {
+	if err != nil || epResolve.PrevEpisodeToken != "ep_s1e1" || epResolve.NextEpisodeToken != "ep_s2e1" || epResolve.DisplayName != "葬送的芙莉莲 第1季 第3集 杀人魔法" {
 		t.Fatalf("ResolveEpisode prev/next unexpected: %+v err=%v", epResolve, err)
 	}
 
@@ -1080,6 +1083,9 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	}
 	if !stream.AudioTracks[1].Default || stream.AudioTracks[1].Index != 2 {
 		t.Fatalf("expected Chinese audio track index 2 to be default: %+v", stream.AudioTracks)
+	}
+	if film, err := inst.AllEpisodes(ctx, "mov_dune"); err != nil || len(film) != 1 || film[0].Title != "正片" {
+		t.Fatalf("a film's only episode = %+v err=%v, want 正片", film, err)
 	}
 	// Audio track override via preferredProviderID "audio:1"
 	audioOverrideStream, err := inst.ResolvePlayable(ctx, "mov_dune", "audio:1")

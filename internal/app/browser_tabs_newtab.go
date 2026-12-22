@@ -443,9 +443,9 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								}
 								srcLabel := tl(a.hubSourceLabel(it.Source))
 								srcColor := a.hubSourceColor(it.Source)
-								meta := strings.TrimSpace(it.Author)
-								if it.Episode > 0 {
-									ep := fmt.Sprintf("EP %d", it.Episode)
+								meta, ep := hubItemEpisode(it)
+								if it.Episode > 0 && it.ContentKind != "movie" {
+									ep = pluginFirstNonEmpty(ep, fmt.Sprintf("EP %d", it.Episode))
 									if meta != "" {
 										meta = meta + " · " + ep
 									} else {

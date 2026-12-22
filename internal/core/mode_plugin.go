@@ -1108,11 +1108,15 @@ func pluginEpisodes(items []plugin.EpisodeItem) []Episode {
 	for i, ep := range items {
 		title := strings.TrimSpace(ep.Title)
 		if title == "" {
-			title = fmt.Sprintf("第%d集", max(ep.Number, i+1))
+			title = plugin.EpisodeRef{Number: max(ep.Number, i+1)}.Short()
 		}
 		extra := map[string]any{
 			"token":     ep.Token,
 			"episodeId": ep.ID,
+		}
+		// For a button and a tile, where the whole title does not fit.
+		if e, ok := plugin.ParseEpisodeRef(title); ok {
+			extra["episodeLabel"], extra["shortTitle"] = e.Unnamed(), e.Short()
 		}
 		if ep.PositionSec > 0 {
 			extra["positionSec"] = ep.PositionSec
@@ -2701,14 +2705,16 @@ func (p *pluginMode) Recent(context.Context) ([]hub.Item, error) {
 			continue
 		}
 		out = append(out, hub.Item{
-			Source:    hub.Source(p.mode),
-			ID:        e.VariantID,
-			Episode:   max(e.EpisodeNum, 1),
-			Title:     e.Title,
-			Cover:     e.PosterURL,
-			Duration:  time.Duration(e.DurationSec * float64(time.Second)),
-			Progress:  time.Duration(e.PositionSec * float64(time.Second)),
-			WatchedAt: e.UpdatedAt,
+			Source:       hub.Source(p.mode),
+			ID:           e.VariantID,
+			Episode:      max(e.EpisodeNum, 1),
+			EpisodeTitle: e.EpisodeText(),
+			Title:        e.Title,
+			Cover:        e.PosterURL,
+			ContentKind:  e.ContentKind,
+			Duration:     time.Duration(e.DurationSec * float64(time.Second)),
+			Progress:     time.Duration(e.PositionSec * float64(time.Second)),
+			WatchedAt:    e.UpdatedAt,
 		})
 	}
 	return out, nil

@@ -6406,8 +6406,8 @@ private final class LongPlayerPickerSheetController: UIViewController {
                         cfg.cornerStyle = .fixed
                         cfg.background.cornerRadius = 10
                         cfg.attributedTitle = AttributedString(
-                            "\(ep.index + 1)",
-                            attributes: AttributeContainer([.font: Theme.Font.tabularMeta(size: 14, weight: .semibold)])
+                            ep.hasSeason ? ep.label.replacingOccurrences(of: " ", with: "\n") : "\(ep.index + 1)",
+                            attributes: AttributeContainer([.font: Theme.Font.tabularMeta(size: ep.hasSeason ? 12 : 14, weight: .semibold)])
                         )
                         btn.configuration = cfg
                         btn.tag = ep.index

@@ -1795,7 +1795,8 @@ final class MediaDetailViewController: UIViewController {
                 let isResumeSeason = detail.seasons.isEmpty || selectedSeasonIndex == detail.activeSeasonIndex || loadedSeasonDetails[currentCard.id] != nil
                 let ep = currentDetail.resumeEpisodeIndex + 1
                 if isResumeSeason && ((currentDetail.resumePositionSec > 0 && currentCard.totalEpisodes > 1) || ep > 1) {
-                    titleText = "续播 第 \(ep) 集"
+                    let label = activeSeasonEpisodes.first { $0.index == ep - 1 }?.label ?? ""
+                    titleText = "续播 " + (label.isEmpty ? "第 \(ep) 集" : label)
                 } else if isResumeSeason && currentDetail.resumePositionSec > 0 {
                     titleText = "续播 \(MediaFormat.clock(currentDetail.resumePositionSec))"
                 } else {
@@ -2211,7 +2212,7 @@ final class MediaDetailViewController: UIViewController {
         config.background.strokeWidth = ep.isCurrent ? 1.0 : 0.5
         config.contentInsets = .zero
         config.attributedTitle = AttributedString(
-            "\(ep.index + 1)",
+            ep.hasSeason ? ep.shortTitle : "\(ep.index + 1)",
             attributes: AttributeContainer([
                 .font: Theme.Font.tabularMeta(size: 14, weight: ep.isCurrent ? .semibold : .medium)
             ])

@@ -1004,11 +1004,14 @@ func sidePickerHead(c *ui.Context, st splitPickStyle, title, note string) {
 func splitTileSub(it hub.Item, portrait bool) string {
 	title := hubItemTitle(it)
 	var sub []string
-	if s := strings.TrimSpace(it.Author); s != "" && s != strings.TrimSpace(title) {
-		sub = append(sub, s)
+	author, episode := hubItemEpisode(it)
+	if author != "" && author != strings.TrimSpace(title) {
+		sub = append(sub, author)
 	}
 	if !portrait { // a poster has these on it
-		if it.Episode > 0 {
+		if episode != "" {
+			sub = append(sub, episode)
+		} else if it.Episode > 0 && it.ContentKind != "movie" {
 			sub = append(sub, fmt.Sprintf("第 %d 集", it.Episode))
 		}
 		sub = append(sub, hubProgressText(it))
@@ -1101,8 +1104,9 @@ func (a *app) sidePickerTile(c *ui.Context, section string, it hub.Item, st spli
 			}
 			badge := ""
 			switch {
-			case portrait && it.Episode > 0:
-				badge = fmt.Sprintf("第 %d 集", it.Episode)
+			case portrait && it.Episode > 0 && it.ContentKind != "movie":
+				_, episode := hubItemEpisode(it)
+				badge = pluginFirstNonEmpty(episode, fmt.Sprintf("第 %d 集", it.Episode))
 			case !portrait && it.Progress <= 0 && it.Duration > 0:
 				badge = clock(it.Duration)
 			}

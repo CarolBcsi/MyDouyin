@@ -205,6 +205,8 @@ class PhoneDetailParityTest {
         val eps = List(5) { Episode(it, "e$it") }
         val video = Detail(resumeEpisodeIndex = 2, resumePositionSec = 30)
         assertEquals("续播 第3集", detailPrimaryLabel(Mode.RENREN, video, eps, upcoming = false))
+        val seasoned = eps.map { it.copy(extra = buildJsonObject { put("episodeLabel", "第2季 第${it.index + 1}集") }) }
+        assertEquals("续播 第2季 第3集", detailPrimaryLabel(Mode.RENREN, video, seasoned, upcoming = false))
         assertEquals("续播 02:05", detailPrimaryLabel(Mode.BILI, Detail(resumePositionSec = 125), eps.take(1), upcoming = false))
         assertEquals("开始观看", detailPrimaryLabel(Mode.BILI, Detail(), eps, upcoming = false))
         assertEquals("暂未上线", detailPrimaryLabel(Mode.HONGGUO, video, eps, upcoming = true))

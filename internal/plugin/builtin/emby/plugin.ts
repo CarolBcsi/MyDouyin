@@ -31,7 +31,6 @@ import {
   getPrefs,
   landscapeThumbUrl,
   normalizeBaseUrl,
-  pad2,
   parseJSON,
   PlayStrategy,
   primaryPosterUrl,
@@ -58,6 +57,7 @@ declare const host: {
   cacheGet(key: string): string;
   cacheSet(key: string, val: string): void;
   randomHex(n?: number): string;
+  episodeLabel?(season: number, number: number, name: string): string;
 };
 
 interface FilterOption {
@@ -305,11 +305,19 @@ function itemContentKind(item: EmbyItem): string {
   }
 }
 
+// The host words an episode the same on every client. A host from before it did
+// shows the code instead.
+function episodeLabel(ep: EmbyItem): string {
+  const name = (ep.Name || "").trim();
+  if (host.episodeLabel) return host.episodeLabel(ep.ParentIndexNumber ?? -1, ep.IndexNumber ?? 0, name);
+  return `${formatEpisodeCode(ep.ParentIndexNumber, ep.IndexNumber)} ${name}`.trim();
+}
+
 function mapEmbyItemToCard(conn: ActiveConnection, item: EmbyItem, opts?: { landscape?: boolean }): CatalogCard {
   cacheItemSummary(item);
 
   const isEpisode = item.Type === "Episode";
-  const epCode = isEpisode ? formatEpisodeCode(item.ParentIndexNumber, item.IndexNumber) : "";
+  const epLabel = isEpisode ? episodeLabel(item) : "";
   const title = isEpisode && item.SeriesName ? item.SeriesName : item.Name;
   const specs = extractVideoSpecs(item);
   const posSec = ticksToSec(item.UserData?.PlaybackPositionTicks);
@@ -318,8 +326,8 @@ function mapEmbyItemToCard(conn: ActiveConnection, item: EmbyItem, opts?: { land
   const watched = Boolean(item.UserData?.Played);
 
   const remarkParts: string[] = [];
-  if (epCode) {
-    remarkParts.push(item.Name ? `${epCode} · ${item.Name}` : epCode);
+  if (epLabel) {
+    remarkParts.push(epLabel);
   } else if (item.Type === "BoxSet" && (item.ChildCount || item.RecursiveItemCount)) {
     remarkParts.push(`共 ${item.ChildCount || item.RecursiveItemCount} 部`);
   } else if (specs.length > 0) {
@@ -1346,7 +1354,7 @@ export async function detail(itemId: string) {
     }
   }
   let episodeProgressText = "";
-  if (item.Type === "Series" && totalCount > 0) {
+  if ((item.Type === "Series" || item.Type === "Episode") && totalCount > 0) {
     episodeProgressText = `共 ${totalCount} 集`;
   } else if (item.Type === "BoxSet" && totalCount > 0) {
     episodeProgressText = `合集共 ${totalCount} 部`;
@@ -1365,31 +1373,6 @@ export async function detail(itemId: string) {
       liked: Boolean(item.UserData?.Played),
     },
   };
-}
-
-function formatEpisodeTitle(ep: EmbyItem, num: number): string {
-  const numLabel = `E${pad2(num)}`;
-  const base = ep.Name ? `${numLabel} ${ep.Name}` : numLabel;
-  const pct = calcProgressPercent(ep.UserData, ep.RunTimeTicks || ep.MediaSources?.[0]?.RunTimeTicks);
-  if (ep.UserData?.Played) {
-    return `${base} · 已看`;
-  }
-  if (pct > 0) {
-    return `${base} · ${Math.round(pct)}%`;
-  }
-  return base;
-}
-
-function formatSingleMovieTitle(item: EmbyItem): string {
-  const base = item.Name || "正片";
-  const pct = calcProgressPercent(item.UserData, item.RunTimeTicks || item.MediaSources?.[0]?.RunTimeTicks);
-  if (item.UserData?.Played) {
-    return `${base} · 已看`;
-  }
-  if (pct > 0) {
-    return `${base} · ${Math.round(pct)}%`;
-  }
-  return base;
 }
 
 export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
@@ -1460,7 +1443,7 @@ export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
         number: eNum,
         track,
         key: formatEpisodeCode(sNum, eNum),
-        title: formatEpisodeTitle(ep, eNum),
+        title: episodeLabel(ep),
         token: ep.Id,
         playback_count: Array.isArray(ep.MediaSources) && ep.MediaSources.length > 0 ? ep.MediaSources.length : 1,
         duration_sec: durSec,
@@ -1488,7 +1471,7 @@ export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
         id: child.Id,
         number: idx + 1,
         track: item!.Name || "合集",
-        title: formatSingleMovieTitle(child),
+        title: child.Name || "正片",
         token: child.Id,
         playback_count: Array.isArray(child.MediaSources) && child.MediaSources.length > 0 ? child.MediaSources.length : 1,
         duration_sec: ticksToSec(durTicks),
@@ -1507,7 +1490,7 @@ export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
       number: eNum,
       track: item.Type === "Episode" ? (item.SeasonName || `第 ${item.ParentIndexNumber || 1} 季`) : "正片",
       key: item.Type === "Episode" ? formatEpisodeCode(item.ParentIndexNumber, item.IndexNumber) : "movie",
-      title: item.Type === "Episode" ? formatEpisodeTitle(item, eNum) : formatSingleMovieTitle(item),
+      title: item.Type === "Episode" ? episodeLabel(item) : "正片",
       token: item.Id,
       playback_count: Array.isArray(item.MediaSources) && item.MediaSources.length > 0 ? item.MediaSources.length : 1,
       duration_sec: ticksToSec(durTicks),
@@ -2070,7 +2053,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
 
   const displayName = item
     ? item.Type === "Episode" && item.SeriesName
-      ? `${item.SeriesName} ${formatEpisodeCode(item.ParentIndexNumber, item.IndexNumber)} ${item.Name}`.trim()
+      ? `${item.SeriesName} ${episodeLabel(item)}`.trim()
       : item.Name
     : itemId;
 

@@ -36,12 +36,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.margbug.mydouyin.tv.core.Chapter
 import dev.margbug.mydouyin.tv.core.Episode
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.RouteOption
+import dev.margbug.mydouyin.tv.core.episodeLabel
+import dev.margbug.mydouyin.tv.core.hasSeason
 import dev.margbug.mydouyin.tv.player.activeChapterIndex
 import dev.margbug.mydouyin.tv.ui.AppViewModel
 import dev.margbug.mydouyin.tv.ui.formatTime
@@ -271,14 +274,14 @@ private fun EpisodeGrid(episodes: List<Episode>, current: Int, onPick: (Episode)
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(shown, key = { (pos, ep) -> "${ep.index}:$pos" }) { (pos, ep) ->
-                EpisodeNumberCell(pos + 1, ep.index == current) { onPick(ep) }
+                EpisodeNumberCell(if (ep.hasSeason) ep.episodeLabel.replace(' ', '\n') else "${pos + 1}", ep.index == current) { onPick(ep) }
             }
         }
     }
 }
 
 @Composable
-internal fun EpisodeNumberCell(number: Int, current: Boolean, onClick: () -> Unit) {
+internal fun EpisodeNumberCell(text: String, current: Boolean, onClick: () -> Unit) {
     val tokens = MyDouyinColors.current
     val accent = LocalAccent.current
     val shape = RoundedCornerShape(MyDouyinRadius.control)
@@ -291,9 +294,10 @@ internal fun EpisodeNumberCell(number: Int, current: Boolean, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         PhoneText(
-            number.toString(),
+            text,
             style = PhoneTypography.label.copy(fontWeight = if (current) FontWeight.Bold else FontWeight.Medium),
             color = if (current) accent else tokens.textPrimary,
+            textAlign = TextAlign.Center,
         )
     }
 }

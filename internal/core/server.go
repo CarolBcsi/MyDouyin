@@ -1113,7 +1113,10 @@ func (c *Core) itemCard(it hub.Item) MediaCard {
 			} else {
 				card.Aspect = Aspect2x3
 			}
-			if it.Episode > 0 {
+			if e, ok := plugin.ParseEpisodeRef(it.EpisodeTitle); ok && e.Season != plugin.NoSeason {
+				card.Subtitle = "看到" + e.String()
+				card.Extra["episodeLabel"] = e.Unnamed()
+			} else if it.Episode > 0 && it.ContentKind != "movie" {
 				card.Subtitle = "看到第 " + strconv.Itoa(it.Episode) + " 集"
 			}
 		}

@@ -609,6 +609,23 @@ func (s *scriptInstance) hostGlobals(w *runtimeWorker) map[string]any {
 			}
 			return moejs.String(hex.EncodeToString(buf)), nil
 		}),
+		// episodeLabel(season, number, name) words an episode as every client
+		// does (EpisodeRef); a season below 0 is unknown.
+		"episodeLabel": moejs.NativeFunc(func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			season, err := r.ToInt32(moejs.Arg(args, 0))
+			if err != nil {
+				return moejs.Undefined(), err
+			}
+			number, err := r.ToInt32(moejs.Arg(args, 1))
+			if err != nil {
+				return moejs.Undefined(), err
+			}
+			name, err := jsArgToString(r, args, 2)
+			if err != nil {
+				return moejs.Undefined(), err
+			}
+			return moejs.String(EpisodeRef{Season: int(season), Number: int(number), Name: name}.String()), nil
+		}),
 		"nowMillis": moejs.NativeFunc(func(*moejs.Realm, moejs.Value, []moejs.Value) (moejs.Value, error) {
 			return moejs.Int(time.Now().UnixMilli()), nil
 		}),

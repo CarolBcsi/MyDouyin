@@ -907,3 +907,37 @@ func TestEmbyEpisodeCardStartsAtItsEpisode(t *testing.T) {
 		t.Fatalf("played episode index = %d, want 3", sess.CurrentEpisodeIndex)
 	}
 }
+
+// Phones take an episode's wording from the core: in full, for a button and
+// for a tile under its season, and on the history card (#1351).
+func TestEmbyEpisodeWordingForPhones(t *testing.T) {
+	c := startCore(t, Config{})
+	registerFakeEmby(t, c, embyTestManifest(), &fakeEmbyInstance{
+		detailCard: plugin.CatalogCard{ID: "s", Title: "漫长的季节", ContentKind: "series"},
+		episodes: []plugin.EpisodeItem{
+			{ID: "a", Token: "a", Number: 1, Track: "第 1 季", Title: "第1季 第1集 事故"},
+			{ID: "b", Token: "b", Number: 1, Track: "第 2 季", Title: "第2季 第1集"},
+		},
+	})
+	var det Detail
+	if st := call(t, c, http.MethodGet, "/api/v1/modes/emby_test/detail?id=s", nil, &det); st != http.StatusOK {
+		t.Fatalf("detail status = %d", st)
+	}
+	ep := det.Routes[0].Episodes[0]
+	if ep.Title != "第1季 第1集 事故" || ep.Extra["episodeLabel"] != "第1季 第1集" || ep.Extra["shortTitle"] != "第1集" {
+		t.Fatalf("episode = %+v", ep)
+	}
+	for _, tc := range []struct {
+		it   hub.Item
+		want string
+	}{
+		{hub.Item{Episode: 2, EpisodeTitle: "第2季 第1集"}, "看到第2季 第1集"},
+		{hub.Item{Episode: 1, EpisodeTitle: "E01 第 1 集 · 35%"}, "看到第 1 集"},
+		{hub.Item{Episode: 1, EpisodeTitle: "正片", ContentKind: "movie"}, "Emby 测试"},
+	} {
+		tc.it.Source, tc.it.ID, tc.it.Title = "emby_test", "s", "漫长的季节"
+		if got := c.itemCard(tc.it).Subtitle; got != tc.want {
+			t.Errorf("history card %+v = %q, want %q", tc.it, got, tc.want)
+		}
+	}
+}

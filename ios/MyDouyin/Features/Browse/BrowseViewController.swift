@@ -4310,7 +4310,9 @@ private final class ContinueResumeStripCell: UICollectionViewCell {
         } else if card.source.isAudioMode {
             metaParts = ["继续收听", "第 \(max(1, card.episode)) 期"]
         } else {
-            if card.totalEpisodes > 1 || card.episode > 1 {
+            if let label = card.extra["episodeLabel"]?.stringValue {
+                metaParts.append(label)
+            } else if card.totalEpisodes > 1 || card.episode > 1 {
                 metaParts.append("第 \(max(1, card.episode)) 集")
             }
             if card.progressSec > 0 {

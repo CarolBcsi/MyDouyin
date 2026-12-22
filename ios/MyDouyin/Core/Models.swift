@@ -287,6 +287,12 @@ struct EpisodeItem: Hashable, Sendable {
     let durationSec: Int
     let isCurrent: Bool
     let badge: String
+    /// A plugin's episode as the core words it, 第2季 第1集, and without its season; "" where it has none.
+    var label: String = ""
+    var shortTitle: String = ""
+
+    /// The number alone does not say which episode this is: its season counts from 1 again.
+    var hasSeason: Bool { label != shortTitle }
 }
 
 struct MediaRoute: Hashable, Sendable {

@@ -624,7 +624,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
             MediaRoute(id: route.id, name: route.name, qualityHint: "", episodes: route.episodes.map { episode in
                 EpisodeItem(
                     index: episode.index, id: episode.id, title: episode.title, durationSec: episode.durationSec,
-                    isCurrent: route.id == wire.resumeRouteId && episode.index == wire.resumeEpisodeIndex, badge: ""
+                    isCurrent: route.id == wire.resumeRouteId && episode.index == wire.resumeEpisodeIndex, badge: "",
+                    label: episode.extra["episodeLabel"]?.stringValue ?? "", shortTitle: episode.extra["shortTitle"]?.stringValue ?? ""
                 )
             })
         }
@@ -1002,7 +1003,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
             episodes: wire.episodes.map { episode in
                 EpisodeItem(
                     index: episode.index, id: episode.id, title: episode.title, durationSec: episode.durationSec,
-                    isCurrent: episode.index == wire.currentEpisodeIndex, badge: ""
+                    isCurrent: episode.index == wire.currentEpisodeIndex, badge: "",
+                    label: episode.extra["episodeLabel"]?.stringValue ?? "", shortTitle: episode.extra["shortTitle"]?.stringValue ?? ""
                 )
             },
             currentEpisodeIndex: wire.currentEpisodeIndex,

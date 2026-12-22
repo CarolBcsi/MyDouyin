@@ -678,15 +678,17 @@ func (p pluginHubProvider) Recent(context.Context) ([]hub.Item, error) {
 			continue
 		}
 		out = append(out, hub.Item{
-			Source:    src,
-			ID:        e.VariantID,
-			Episode:   e.EpisodeNum,
-			Title:     pluginFirstNonEmpty(e.Title, e.VariantID),
-			Author:    e.Remarks,
-			Cover:     e.PosterURL,
-			Duration:  pluginSecDuration(e.DurationSec),
-			Progress:  pluginSecDuration(e.PositionSec),
-			WatchedAt: e.UpdatedAt,
+			Source:       src,
+			ID:           e.VariantID,
+			Episode:      e.EpisodeNum,
+			EpisodeTitle: e.EpisodeText(),
+			Title:        pluginFirstNonEmpty(e.Title, e.VariantID),
+			Author:       e.Remarks,
+			Cover:        e.PosterURL,
+			ContentKind:  e.ContentKind,
+			Duration:     pluginSecDuration(e.DurationSec),
+			Progress:     pluginSecDuration(e.PositionSec),
+			WatchedAt:    e.UpdatedAt,
 		})
 	}
 	return out, nil

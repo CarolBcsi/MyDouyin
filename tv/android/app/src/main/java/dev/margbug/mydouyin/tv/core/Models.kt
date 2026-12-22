@@ -829,6 +829,16 @@ data class DanmakuItem(
 /** The 1-based episode number a card carries (0 = none) as the 0-based index [PlayRequest] wants. */
 val MediaCard.episodeIndex: Int get() = (episode - 1).coerceAtLeast(0)
 
+/** A plugin's episode as the core words it, 第2季 第1集, on an episode or on a history card; "" where it has none. */
+val Episode.episodeLabel: String get() = extra["episodeLabel"]?.jsonPrimitive?.contentOrNull.orEmpty()
+val MediaCard.episodeLabel: String get() = extra["episodeLabel"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+/** [episodeLabel] without the season, for a list that already names it. */
+val Episode.shortTitle: String get() = extra["shortTitle"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+/** True when the episode's number alone does not say which it is, as its season counts from 1 again. */
+val Episode.hasSeason: Boolean get() = episodeLabel != shortTitle
+
 /** True when this card represents a creator/user profile (e.g. Douyin user search). */
 val MediaCard.isUserCard: Boolean
     get() = extra["kind"]?.jsonPrimitive?.contentOrNull == "user" || id.startsWith("user:")

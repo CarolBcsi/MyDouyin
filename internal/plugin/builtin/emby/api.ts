@@ -18,7 +18,7 @@ declare const host: {
   nowMillis(): number;
 };
 
-export const PLUGIN_VERSION = "0.1.1";
+export const PLUGIN_VERSION = "0.1.2";
 export const TICKS_PER_SECOND = 10_000_000;
 export const DEFAULT_DANMU_API = "https://api.dandanplay.net";
 export const DEFAULT_TMDB_API = "https://api.themoviedb.org";

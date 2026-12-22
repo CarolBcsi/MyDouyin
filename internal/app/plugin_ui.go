@@ -1231,12 +1231,12 @@ func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []
 				wrap := ui.Box(c.Key(key + ":wrap")).Width(cardW)
 				hovered := wrap.Hovered()
 				wrap.Children(func() {
-					badge := e.EpisodeTitle
-					if badge == "" && e.EpisodeNum > 0 {
-						badge = fmt.Sprintf("第%d集", e.EpisodeNum)
+					badge := e.EpisodeText()
+					if e.EpisodeTitle == "" && e.ContentKind != "movie" {
+						badge = plugin.EpisodeRef{Number: e.EpisodeNum}.Short()
 					}
 					if e.PositionSec > 0 {
-						badge = strings.TrimSpace(badge + " · " + clock(pluginSecDuration(e.PositionSec)))
+						badge = strings.Join(rrNonEmpty(badge, clock(pluginSecDuration(e.PositionSec))), " · ")
 					}
 					card := plugin.CatalogCard{
 						ID:          e.VariantID,

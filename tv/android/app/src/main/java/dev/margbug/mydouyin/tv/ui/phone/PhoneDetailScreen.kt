@@ -86,6 +86,9 @@ import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.Route
 import dev.margbug.mydouyin.tv.core.ToastLevel
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
+import dev.margbug.mydouyin.tv.core.episodeLabel
+import dev.margbug.mydouyin.tv.core.hasSeason
+import dev.margbug.mydouyin.tv.core.shortTitle
 import dev.margbug.mydouyin.tv.image.downloadCover
 import dev.margbug.mydouyin.tv.player.shareIntent
 import dev.margbug.mydouyin.tv.player.shareUrl
@@ -292,7 +295,8 @@ internal fun detailPrimaryLabel(
         Mode.FANQIE -> if (det != null && det.resumeRouteId.isNotEmpty()) "续读 第${n}章" else "立即阅读"
         Mode.XIMALAYA -> if (position > 0 || n > 1) "续听 第${n}期" else "立即收听"
         else -> when {
-            episodes.size > 1 && (position > 0 || n > 1) -> "续播 第${n}集"
+            episodes.size > 1 && (position > 0 || n > 1) ->
+                "续播 ${episodes.firstOrNull { it.index == n - 1 }?.episodeLabel.orEmpty().ifEmpty { "第${n}集" }}"
             position > 0 -> "续播 ${formatTime(position.toLong())}"
             else -> "开始观看"
         }
@@ -1196,6 +1200,7 @@ private fun PhoneEpisodeTile(
 }
 
 private fun compactEpisodeTileLabel(ep: Episode): String {
+    if (ep.hasSeason) return ep.shortTitle
     val raw = ep.title.trim()
     if (raw.isEmpty()) return "${ep.index + 1}"
     val stripped = raw.removePrefix("第").removeSuffix("集").removeSuffix("期").trim()
