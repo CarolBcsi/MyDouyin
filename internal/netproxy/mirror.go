@@ -569,7 +569,8 @@ type slowMirror struct {
 func (b *resumingBody) Read(p []byte) (int, error) {
 	for {
 		b.look()
-		stall := time.AfterFunc(assetStallTimeout, func() { b.body.(*cancelOnCloseBody).cancel() })
+		cancel := b.body.(*cancelOnCloseBody).cancel
+		stall := time.AfterFunc(assetStallTimeout, cancel)
 		n, err := b.body.Read(p)
 		stall.Stop()
 		b.off += int64(n)
