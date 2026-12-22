@@ -569,7 +569,7 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
     }
     val pb = vm.playback
     val session = pb.session
-    val audio = audioStageInfo(session, vm.playOrigin, vm.sessionCoverUrl(session), pb.isPlaying, pb.buffering)
+    val audio = audioStageInfo(session, vm.playOrigin, vm.sessionCoverUrl(session), pb.isPlaying, pb.buffering, pb.biliAudioOnly)
     val root = remember { FocusRequester() }
     val phase = state.phase
     val overlayBlocking = vm.remote is RemoteState.Modal || vm.sleepTimer.state.isExpired
@@ -608,10 +608,10 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 } else {
                     AudioPlayerStage(audio, vm.settings.oledPureBlack, Modifier.fillMaxSize())
                 }
-                if (showFloatingDanmaku) {
+                if (showFloatingDanmaku && !pb.biliAudioOnly) {
                     DanmakuLayer(pb, vm.settings, state.live, Modifier.align(Alignment.TopCenter).padding(top = TvDims.overscanV))
                 }
-                SubtitleLayer(pb, vm.settings, Modifier.align(Alignment.BottomCenter).padding(bottom = if (phase == LongPhase.BottomDrawer) 230.dp else 64.dp, start = 96.dp, end = 96.dp))
+                if (!pb.biliAudioOnly) SubtitleLayer(pb, vm.settings, Modifier.align(Alignment.BottomCenter).padding(bottom = if (phase == LongPhase.BottomDrawer) 230.dp else 64.dp, start = 96.dp, end = 96.dp))
                 if (session == null) {
                     if (audio == null) StatusMessage("正在解析播放地址…", Modifier.align(Alignment.Center))
                 } else {
@@ -755,12 +755,13 @@ internal fun audioStageInfo(
     coverUrl: String,
     isPlaying: Boolean,
     buffering: Boolean,
+    biliAudioOnly: Boolean = false,
 ): AudioStageInfo? {
     val source = session?.source ?: origin?.source
-    if (source != Mode.XIMALAYA && source?.id != "radio") return null
+    if (!biliAudioOnly && source != Mode.XIMALAYA && source?.id != "radio") return null
     val album = session?.title?.takeIf { it.isNotBlank() }
         ?: origin?.title?.takeIf { it.isNotBlank() }
-        ?: if (source == Mode.XIMALAYA) "喜马拉雅" else "网络电台"
+        ?: if (source?.id == "radio") "网络电台" else source?.fallbackLabel.orEmpty()
     val epFromList = session?.episodes?.firstOrNull { it.index == session.currentEpisodeIndex }?.title.orEmpty()
     val rawEp = session?.subtitle?.takeIf { it.isNotBlank() }
         ?: epFromList.takeIf { it.isNotBlank() }
@@ -768,7 +769,7 @@ internal fun audioStageInfo(
             .orEmpty()
     val episode = if (rawEp == album) "" else rawEp
     val author = (session?.author?.takeIf { it.isNotBlank() } ?: origin?.author.orEmpty())
-        .let { if (it.isNotBlank()) "主播 · $it" else "" }
+        .let { if (biliAudioOnly || it.isBlank()) it else "主播 · $it" }
     val status = when {
         session == null -> "正在解析音频…"
         buffering -> "缓冲中…"
@@ -785,7 +786,7 @@ internal fun audioStageInfo(
         albumTitle = album,
         episodeTitle = episode,
         authorLine = author,
-        statusText = status,
+        statusText = if (biliAudioOnly) "只听声音 · $status" else status,
         episodeProgress = epProgress,
         coverUrl = coverUrl,
         active = session != null && isPlaying && !buffering,
@@ -1363,6 +1364,11 @@ private fun BottomDrawer(
                     selected = t == activeTab,
                     onFocus = { if (it) tab = t },
                 )
+            }
+            if (s.source == Mode.BILI) {
+                item(key = "bili-audio-only") {
+                    PillButton(if (pb.biliAudioOnly) "恢复画面" else "只听声音", { pb.toggleBiliAudioOnly(); picked() }, selected = pb.biliAudioOnly)
+                }
             }
             if (s.isLive && supportsTvLiveDanmakuSidebar(s) && onToggleLiveSidebar != null) {
                 item(key = "live-danmaku-sidebar") {

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.media3.common.C
 import androidx.media3.common.VideoSize
 import dev.margbug.mydouyin.tv.core.AuthModeStatus
 import dev.margbug.mydouyin.tv.core.AuthStatus
@@ -385,6 +386,77 @@ class PhoneLongPlayerTest {
         }
     }
 
+    @Test fun biliLiveListeningCanRestoreVideoFromTheCover() {
+        open(session(Mode.BILI, "room").copy(isLive = true), live = true)
+        vm.playback.onFirstFrameRendered()
+        render()
+        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithText("只听声音").assertExists()
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))[0].performClick()
+        compose.runMain { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("只听声音 · 恢复画面").performClick()
+        assertFalse(vm.playback.biliAudioOnly)
+    }
+
+    @Test fun biliListeningKeepsTheVideoTrackOffAcrossPlaybackChanges() {
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.WAKE_LOCK)
+        val pb = vm.playback
+        val vod = session(Mode.BILI, "BV1").copy(
+            streamUrl = server.url("/loading.mp4").toString(), streamType = "mp4",
+            episodes = (0..2).map { Episode(it, "p$it", "第${it + 1}集") },
+        )
+        val base = server.dispatcher
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl?.encodedPath != "/api/v1/play") return base.dispatch(request)
+                val r = CoreJson.decodeFromString<PlayRequest>(request.body.readUtf8())
+                val next = vod.copy(sessionId = "s-${r.quality}-${r.episodeIndex}", currentEpisodeIndex = r.episodeIndex)
+                return MockResponse().setBody(CoreJson.encodeToString(next))
+            }
+        }
+        vm.intent(UiIntent.PlayLong(live = false))
+        pb.open(vod, PlayRequest(vod.source, vod.id))
+        render()
+        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithText("只听声音").assertExists()
+        val toggle = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))[0]
+        fun videoDisabled() = C.TRACK_TYPE_VIDEO in requireNotNull(pb.player).trackSelectionParameters.disabledTrackTypes
+        toggle.performClick()
+        compose.runMain {
+            assertTrue(videoDisabled())
+            assertFalse(pb.shouldKeepAliveOnSuspend())
+            pb.suspend()
+            pb.resume()
+            assertTrue(videoDisabled())
+            pb.backgroundVideoAudio = true
+            pb.suspend()
+            pb.resume()
+            assertTrue(videoDisabled())
+            vm.switchQuality("80")
+        }
+        waitFor { pb.request?.quality == "80" }
+        compose.runMain {
+            assertTrue(videoDisabled())
+            vm.playEpisode(1)
+        }
+        waitFor { pb.session?.currentEpisodeIndex == 1 }
+        compose.runMain {
+            assertTrue(videoDisabled())
+            vm.onPlaybackEnded()
+        }
+        waitFor { pb.session?.currentEpisodeIndex == 2 }
+        compose.runMain { assertTrue(videoDisabled()) }
+        toggle.performClick()
+        compose.runMain {
+            assertFalse(videoDisabled())
+            assertTrue(pb.backgroundVideoAudio)
+            pb.suspend()
+            assertTrue(videoDisabled())
+            pb.resume()
+            assertFalse(videoDisabled())
+        }
+    }
+
     @Test fun backgroundVideoAudioKeepsAVideoAliveOnlyWhenAsked() {
         val vod = PlaySession("s-bg", Mode.BILI, "BVbg", streamUrl = server.url("/video.mp4").toString(), streamType = "mp4")
         vm.intent(UiIntent.PlayLong(live = false))
@@ -413,7 +485,7 @@ class PhoneLongPlayerTest {
         render()
         compose.onNodeWithContentDescription("更多").performClick()
         val switches = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-        // 自动连播 comes first; 后台听视频 is the sheet's last switch.
+        // 后台听视频 is the sheet's last switch.
         val switch = switches.onLast()
         compose.onNodeWithText("后台听视频").assertExists()
 

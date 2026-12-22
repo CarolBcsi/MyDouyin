@@ -371,7 +371,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
     }
 
     // Several live rooms at once (iOS LiveGridLayout).
-    val gridSupported = state.live && remember(context) { MultiLivePlayerPool.isSupported(context, isTv = false) }
+    val gridSupported = state.live && !pb.biliAudioOnly && remember(context) { MultiLivePlayerPool.isSupported(context, isTv = false) }
     val pool = remember {
         MultiLivePlayerPool(
             scope = vm.viewModelScope,
@@ -385,8 +385,8 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
     LaunchedEffect(state.live) { if (!state.live) pool.release() }
     LaunchedEffect(pb.player, pool.activeIndex) { pool.applyVolumes() }
     val grid = pool.mode != LiveGridMode.SINGLE
-    DisposableEffect(pip, grid) {
-        pip?.blocked = grid
+    DisposableEffect(pip, grid, pb.biliAudioOnly) {
+        pip?.blocked = grid || pb.biliAudioOnly
         onDispose { pip?.blocked = false }
     }
     fun gridCandidates(): List<MediaCard> {
@@ -589,17 +589,19 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                             LocalAccent.current, vm.settings.oledPureBlack, Modifier.matchParentSize(),
                         )
                     } else StageCover(vm, session, card)
-                    DanmakuLayer(
-                        pb, vm.settings, state.live,
-                        Modifier.align(Alignment.TopCenter).padding(top = if (fullscreen || sideBySide) 12.dp else 4.dp),
-                        baseSp = 14.5f, paused = !pb.isPlaying,
-                    )
-                    SubtitleLayer(
-                        pb, vm.settings,
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = if (hud) (if (fullscreen) 104.dp else 52.dp) else 12.dp, start = 16.dp, end = 16.dp),
-                        primarySp = 13f, secondarySp = 11f, pillBackdrop = true,
-                    )
+                    if (!pb.biliAudioOnly) {
+                        DanmakuLayer(
+                            pb, vm.settings, state.live,
+                            Modifier.align(Alignment.TopCenter).padding(top = if (fullscreen || sideBySide) 12.dp else 4.dp),
+                            baseSp = 14.5f, paused = !pb.isPlaying,
+                        )
+                        SubtitleLayer(
+                            pb, vm.settings,
+                            Modifier.align(Alignment.BottomCenter)
+                                .padding(bottom = if (hud) (if (fullscreen) 104.dp else 52.dp) else 12.dp, start = 16.dp, end = 16.dp),
+                            primarySp = 13f, secondarySp = 11f, pillBackdrop = true,
+                        )
+                    }
                     if (session != null && !lock.locked) {
                         StageGestureLayer(
                             pb = pb,
@@ -657,7 +659,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                             },
                             showGridToggle = gridSupported,
                             grid = pool.mode,
-                            showPip = pip?.supported == true && !grid && session != null,
+                            showPip = pip?.supported == true && !grid && !pb.biliAudioOnly && session != null,
                             onBack = { if (fullscreen) exitFullscreen() else close() },
                             onGrid = { setGrid(LiveGridMode.entries[(pool.mode.ordinal + 1) % LiveGridMode.entries.size]) },
                             onPip = { if (pip?.enter() != true) vm.showToast("当前设备暂不支持画中画") },
@@ -798,7 +800,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
             if (session == null && sheet != null && sheet !is LongSheet.Channels) LaunchedEffect(Unit) { sheet = null }
             when (val open = sheet) {
                 null -> Unit
-                LongSheet.More -> session?.let { MoreSheet(vm, it, card, onOpen = { next -> sheet = next }) { sheet = null } }
+                LongSheet.More -> session?.let { MoreSheet(vm, it, card, grid, onOpen = { next -> sheet = next }) { sheet = null } }
                 is LongSheet.Picker -> session?.let { PhoneLongPickerSheet(vm, it, open.tab) { sheet = null } }
                 is LongSheet.Settings -> session?.let { SettingsSheet(vm, it, open.section) { sheet = null } }
                 is LongSheet.Channels -> ChannelsSheet(vm, open.addToGrid, onAddRoom = { pool.addRoom(it) }) { sheet = null }
@@ -832,14 +834,16 @@ private fun rememberPositionState(pb: PlaybackController, sessionId: String?): S
 @Composable
 private fun BoxScope.StageCover(vm: AppViewModel, session: PlaySession?, card: MediaCard?) {
     val pb = vm.playback
-    if (session != null && pb.renderedFirstFrame && !pb.switching) return
-    if (pb.preserveSeriesFrame) return
+    if (!pb.biliAudioOnly) {
+        if (session != null && pb.renderedFirstFrame && !pb.switching) return
+        if (pb.preserveSeriesFrame) return
+    }
     val url = vm.sessionCoverUrl(session).ifBlank { card?.cover.orEmpty() }
     MediaArtworkView(
         url = url, seed = session?.id ?: card?.id.orEmpty(), title = session?.title ?: card?.title.orEmpty(),
         modifier = Modifier.matchParentSize(), shape = RoundedCornerShape(0.dp),
     )
-    Box(Modifier.matchParentSize().background(Color(0x66000000)))
+    Box(Modifier.matchParentSize().background(if (pb.biliAudioOnly) Color(0x33000000) else Color(0x66000000)))
 }
 
 @Composable
@@ -859,6 +863,7 @@ private fun StageStatus(vm: AppViewModel, pb: PlaybackController, live: Boolean,
             )
         }
         pb.buffering -> StagePill("缓冲中…", modifier)
+        pb.biliAudioOnly -> StagePill("只听声音 · 恢复画面", modifier.clip(CircleShape).clickable(onClick = pb::toggleBiliAudioOnly))
     }
 }
 
@@ -1600,7 +1605,7 @@ private fun LiveChat(vm: AppViewModel) {
 /** The ⋯ sheet: every playback setting, plus download, share and the cover. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoreSheet(vm: AppViewModel, s: PlaySession, card: MediaCard?, onOpen: (LongSheet) -> Unit, onDismiss: () -> Unit) {
+private fun MoreSheet(vm: AppViewModel, s: PlaySession, card: MediaCard?, grid: Boolean, onOpen: (LongSheet) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     PhoneBottomSheet(onDismiss = onDismiss) {
         val close: () -> Unit = { dismiss() }
@@ -1613,6 +1618,9 @@ private fun MoreSheet(vm: AppViewModel, s: PlaySession, card: MediaCard?, onOpen
                     { onOpen(LongSheet.Picker(LongPickerTab.QUALITY)) }, leadingIcon = PhoneIcons.Sliders,
                 )
                 if (LongPickerTab.EPISODES in pickers) PhoneSecondaryButton("选集 (${s.episodes.size})", { onOpen(LongSheet.Picker(LongPickerTab.EPISODES)) }, leadingIcon = PhoneIcons.ListIcon)
+            }
+            if (s.source == Mode.BILI && !grid) {
+                SwitchRow("只听声音", "关闭视频画面，继续播放音频", vm.playback.biliAudioOnly) { vm.playback.toggleBiliAudioOnly() }
             }
             if (!s.isLive) SpeedSection(vm)
             if (s.subtitles.isNotEmpty()) SubtitleSection(vm, s)

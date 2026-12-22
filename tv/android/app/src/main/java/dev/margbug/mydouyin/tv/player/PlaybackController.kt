@@ -224,6 +224,19 @@ class PlaybackController(
         set(on) = overrideBackgroundVideo(on)
     private var backgroundVideoOverride by mutableStateOf<Boolean?>(null)
 
+    var biliAudioOnly by mutableStateOf(false)
+        private set
+
+    fun toggleBiliAudioOnly() {
+        val s = session?.takeIf { it.source == Mode.BILI } ?: return
+        biliAudioOnly = !biliAudioOnly
+        if (!biliAudioOnly) {
+            renderedFirstFrame = false
+            preserveSeriesFrame = false
+        }
+        player?.let { applyPlaybackMode(it, s) }
+    }
+
     /** 后台播放 was switched in 设置: the player's own switch goes back to following it. */
     fun followBackgroundSetting() = overrideBackgroundVideo(null)
 
@@ -470,6 +483,7 @@ class PlaybackController(
         if (!sameEpisode && !sameHongguoDrama && !landscapeLocked) manualLandscape = null
         measuredAspect = null
         embeddedAudioTracks = emptyList()
+        if (session.source != Mode.BILI || session.isLive != previous?.isLive) biliAudioOnly = false
         this.session = session.keepingWatchedFrom(previous)
         this.request = request
         if (origin != null && origin.source == session.source && origin.id == session.id) this.origin = origin
@@ -526,6 +540,7 @@ class PlaybackController(
         switching = false
         pausedForSleep = false
         suspendedInBackground = false
+        biliAudioOnly = false
         renderedFirstFrame = false
         preserveSeriesFrame = false
         firstFrameAnchorMs = 0L
@@ -797,9 +812,8 @@ class PlaybackController(
         return s.source == Mode.XIMALAYA || backgroundVideoOverride == true || (backgroundVideoAudio && p.playWhenReady)
     }
 
-    /** A video playing on with the app off screen decodes no frames and keeps the network awake (#752). */
-    private fun applyBackgroundState(p: ExoPlayer, s: PlaySession) {
-        val soundOnly = suspendedInBackground && s.source != Mode.XIMALAYA
+    private fun applyPlaybackMode(p: ExoPlayer, s: PlaySession) {
+        val soundOnly = biliAudioOnly || (suspendedInBackground && s.source != Mode.XIMALAYA)
         val params = p.trackSelectionParameters
         if ((C.TRACK_TYPE_VIDEO in params.disabledTrackTypes) != soundOnly) {
             p.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, soundOnly).build()
@@ -823,7 +837,7 @@ class PlaybackController(
                 resumeAtMs = p.currentPosition
                 resumePlaying = p.playWhenReady
                 if (!switching) reportProgress(flush = true)
-                session?.let { applyBackgroundState(p, it) }
+                session?.let { applyPlaybackMode(p, it) }
             }
             syncAudioService()
             return
@@ -914,7 +928,7 @@ class PlaybackController(
         val held = backgroundHold?.also { it.cancel() } != null
         backgroundHold = null
         player?.let { p ->
-            applyBackgroundState(p, s)
+            applyPlaybackMode(p, s)
             if (held) {
                 diagnostics.record("background_hold_resumed")
                 p.playWhenReady = resumePlaying
@@ -1265,7 +1279,7 @@ class PlaybackController(
 
     private fun prepare(p: ExoPlayer, s: PlaySession) {
         syncAudioGain(s, settings())
-        applyBackgroundState(p, s)
+        applyPlaybackMode(p, s)
         val queued = queuedSessionId == s.sessionId && p.mediaItemCount > p.currentMediaItemIndex + 1
         queuedSessionId = null
         p.pauseAtEndOfMediaItems = false
