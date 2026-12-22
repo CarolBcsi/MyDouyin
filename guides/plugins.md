@@ -43,7 +43,7 @@
 - **登录**：原生**扫码登录**（小红书 App 扫一扫 → `qrcode/create`+`status` 轮询 → `web_session` 落盘）与 Cookie 导入双通道；`a1`/`webId` 本地生成、`webSsk`（X25519+AES-256-GCM）激活、`_dsl`/`b1`/`gid` 会话材料在插件内自举。
 - **签名栈**：`x-s`（`XYS_`+自定义Base64 信封、MNS 0101/0201/0301 三档）、`x-s-common`、`x-rap-param`（指纹模板+自研 AES S-box+gzip+XOR 信封）、`xy-direction`、XYW_ 回退签名，全部在纯 TypeScript 里实现。
 
-签名算法与常量基线见 `docs/xhs-web-signing-spec.md`（signVersion 4.4.3 / webBuild 6.57.6）。⚠小红书发版后 signVersion/envConst/指纹模板等「易变常量」需要对齐 `reference_profile.json` 重新抓取。
+签名算法与常量基线见 `guides/dev/xhs-web-signing-spec.md`（signVersion 4.4.3 / webBuild 6.57.6）。⚠小红书发版后 signVersion/envConst/指纹模板等「易变常量」需要对齐 `reference_profile.json` 重新抓取。
 
 > 人机验证/风控（HTTP 461/471、`{"code":-1}`）时插件提示去浏览器/App 完成验证或改用 Cookie 导入；扫码被风控时请走「手机扫码助手/桌面伴侣」导入登录态。
 

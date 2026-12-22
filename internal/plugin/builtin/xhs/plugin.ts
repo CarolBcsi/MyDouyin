@@ -1,7 +1,7 @@
 // plugin.ts — 小红书（XHS）插件入口。
 // 实现 MyDouyin 插件契约：homeFeed/browseCatalog/suggest/detail/episodes/
 // resolveEpisode/resolvePlayable/authStatus/importCookie/logout/qrStart/qrPoll。
-// 签名与协议细节见 crypto.ts / sign.ts / api.ts 与 docs/xhs-web-signing-spec.md。
+// 签名与协议细节见 crypto.ts / sign.ts / api.ts 与 guides/dev/xhs-web-signing-spec.md。
 
 import {
   EDITH, SO, WWW, UA, IMAGE_REFERER,

@@ -1,5 +1,5 @@
 // api.ts — 小红书 Web API 客户端：会话引导、签名请求、错误与风控映射。
-// 端点依据 docs/xhs-web-signing-spec.md §7。
+// 端点依据 guides/dev/xhs-web-signing-spec.md §7。
 
 import {
   Bytes, utf8, b64StdDecode, bytesToHex,

@@ -1,5 +1,5 @@
 // crypto.ts — 小红书 Web 签名所需的纯算法原语（无浏览器依赖）。
-// 实现依据：cv-cat/Spider_XHS mns.js / rap_crypto.js、Cloxl/xhshow、docs/xhs-web-signing-spec.md
+// 实现依据：cv-cat/Spider_XHS mns.js / rap_crypto.js、Cloxl/xhshow、guides/dev/xhs-web-signing-spec.md
 
 declare const host: {
   md5Hex(message: string): string;

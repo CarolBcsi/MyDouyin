@@ -73,7 +73,7 @@ func TestXHSManifestAndCompile(t *testing.T) {
 	}
 }
 
-// The golden vector from docs/xhs-web-signing-spec.md §F: fixed version, ts,
+// The golden vector from guides/dev/xhs-web-signing-spec.md §F: fixed version, ts,
 // loadts, seq, envConst, a1 — must reproduce the captured x-s and x3 exactly.
 func TestXHSSignGoldenVector(t *testing.T) {
 	inst := openXHSInstance(t)
