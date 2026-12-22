@@ -22,6 +22,7 @@ import (
 	"douyin/internal/hub"
 	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
+	"douyin/internal/yt"
 )
 
 const version = "tvcore-1"
@@ -302,14 +303,36 @@ func (c *Core) channels(r *http.Request) (any, error) {
 }
 
 func (c *Core) feed(r *http.Request) (any, error) {
-	_, a, err := c.pathMode(r)
+	m, a, err := c.pathMode(r)
 	if err != nil {
 		return nil, err
 	}
 	q := r.URL.Query()
 	filter, _ := url.ParseQuery(q.Get("filter"))
-	return a.Feed(r.Context(), FeedQuery{Channel: q.Get("channel"), Cursor: q.Get("cursor"), Filter: filter})
+	fq := FeedQuery{Channel: q.Get("channel"), Cursor: q.Get("cursor"), Filter: filter}
+	incognito := c.env.hub.Paused()
+	if incognito && historyChannels[string(m)+"/"+fq.Channel] {
+		return FeedPage{Items: []MediaCard{}}, nil
+	}
+	p, err := a.Feed(r.Context(), fq)
+	if incognito {
+		var shown []Shelf // a new slice: the mode may keep the page
+		for _, sh := range p.Shelves {
+			if !historyShelves[sh.ID] {
+				shown = append(shown, sh)
+			}
+		}
+		p.Shelves = shown
+	}
+	return p, err
 }
+
+// historyChannels and historyShelves list what was watched, by the sites' and
+// the modes' own records. 无痕模式 hides them with the hub's (#1151).
+var (
+	historyChannels = map[string]bool{"douyin/history": true, "fanqie/" + fqChRecent: true}
+	historyShelves  = map[string]bool{"history": true, yt.BrowseHistory: true, "resume": true} // resume is Emby's 继续观看
+)
 
 func (c *Core) detail(r *http.Request) (any, error) {
 	m, a, err := c.pathMode(r)

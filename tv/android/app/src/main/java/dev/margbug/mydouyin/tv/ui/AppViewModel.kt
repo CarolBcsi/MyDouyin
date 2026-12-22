@@ -402,6 +402,11 @@ internal const val YOUTUBE_WATCH_LATER = "VLWL"
 /** The id of 媒体库's 观看记录 shelf (yt.BrowseHistory). */
 internal const val YOUTUBE_HISTORY = "FEhistory"
 
+/** The feeds ([AppViewModel.feedKey]) with a list of what was watched, which the core hides in 无痕模式 (#1151). */
+private val HISTORY_FEEDS = setOf(
+    "tvbox/discover", "bili/mine", "renren/mine", "ximalaya/mine", "youtube/library", "douyin/history", "fanqie/recent", "emby/home",
+)
+
 /** The modes [TvSettings.refreshOnEnter] loads anew each time one is switched to (#1154). */
 internal val REFRESH_ON_ENTER = setOf(Mode.DOUYIN, Mode.HONGGUO, Mode.TIKTOK)
 
@@ -4844,6 +4849,13 @@ class AppViewModel internal constructor(
         }
     }
 
+    /** 无痕模式 was switched: the core now leaves the watch history out of [HISTORY_FEEDS], or lists it again (#1151). */
+    private fun reloadHistoryFeeds() {
+        HISTORY_FEEDS.forEach(feeds::remove)
+        hero = null // may be a record focused before
+        channelId?.takeIf { feedKey(mode, it) in HISTORY_FEEDS }?.let { ensureFeed(mode, it) }
+    }
+
     /**
      * Pulls Hongguo cloud history into the local core store when signed in,
      * then refreshes unified history and the active 追剧 tab (#505 D-3 / D-4).
@@ -5247,7 +5259,10 @@ class AppViewModel internal constructor(
 
     private fun applySavedSettings(prev: TvSettings, saved: TvSettings) {
         settings = saved
-        if (prev.incognito != saved.incognito) refreshHongguoHistory()
+        if (prev.incognito != saved.incognito) {
+            refreshHongguoHistory()
+            reloadHistoryFeeds()
+        }
         // The next video was resolved at the quality the core preferred then (#835).
         if (prev.preferredQuality != saved.preferredQuality || prev.douyinLiveQuality != saved.douyinLiveQuality) {
             clearPrefetched()
