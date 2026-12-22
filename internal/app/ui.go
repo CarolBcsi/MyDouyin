@@ -1461,13 +1461,13 @@ func (a *app) usersRow(c *ui.Context, us []dy.User, rooms []dy.Video) {
 				continue
 			}
 			seen[u.ID] = true
-			b := ui.ButtonBase(c.Key("u:"+u.ID)).Column().Width(68).Padding(6, 2).Gap(6).Radius(10).AlignItems(ui.Center).FocusRing(false).Label(tl(u.Name))
+			b := ui.ButtonBase(c.Key("u:"+u.ID)).Column().Width(68).Padding(6, 2).Gap(6).Radius(10).AlignItems(ui.Center).FocusRing(false).Label(rawStr(tl(u.Name) + a.remark(u.ID)))
 			if b.Hovered() {
 				b.Background(pal.hover)
 			}
 			b.Children(func() {
 				a.avatar(c, pal, u.Avatar, u.Name, 44)
-				ui.Text(c, tl(u.Name)).FontSize(11.5).TextColor(pal.muted).SingleLine().MaxWidth(64)
+				ui.Text(c, rawStr(tl(u.Name)+a.remark(u.ID))).FontSize(11.5).TextColor(pal.muted).SingleLine().MaxWidth(64)
 			})
 			if b.Clicked() {
 				a.openAuthorHandle(a.cur(), u.Name, u.ID, u.Handle)
@@ -1499,11 +1499,13 @@ func (a *app) followLiveAvatar(c *ui.Context, v dy.Video) {
 			return
 		}
 		name := ui.ButtonBase(c.Key("profile")).Width(64).Height(22).Radius(6).Center().FocusRing(false).
-			Cursor(ui.CursorPointer).Label(tl(v.Author))
+			Cursor(ui.CursorPointer).Label(rawStr(tl(v.Author) + a.remark(v.AuthorID)))
 		if name.Hovered() {
 			name.Background(pal.hover)
 		}
-		name.Children(func() { ui.Text(c, tl(v.Author)).FontSize(11.5).TextColor(pal.muted).SingleLine().MaxWidth(64) })
+		name.Children(func() {
+			ui.Text(c, rawStr(tl(v.Author)+a.remark(v.AuthorID))).FontSize(11.5).TextColor(pal.muted).SingleLine().MaxWidth(64)
+		})
 		if name.Clicked() {
 			a.openAuthor(a.cur(), v.Author, v.AuthorID)
 		}
@@ -1583,7 +1585,7 @@ func (a *app) profileHeader(c *ui.Context, u dy.User, isSelf bool) {
 		a.avatar(c, pal, u.Avatar, u.Name, 72)
 		ui.Column(c).Gap(8).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl(u.Name)).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+				ui.Text(c, rawStr(tl(u.Name)+a.remark(u.ID))).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 				if !a.isTikTok() && u.Live != nil {
 					watch := ui.ButtonBase(c.Key("profile-live")).Height(28).PaddingX(9).Gap(5).Radius(8).
 						AlignItems(ui.Center).FocusRing(false).Cursor(ui.CursorPointer).Label(tl("观看直播"))
@@ -1995,14 +1997,14 @@ func (a *app) cardByline(c *ui.Context, p *page, v dy.Video, size float32, weigh
 	ui.Row(c).AlignItems(ui.Center).Children(func() {
 		author := strings.TrimSpace(v.Author)
 		text := func(c *ui.Context, label string, ink ui.Color) ui.Element {
-			return ui.Text(c, tl(label)).FontSize(size).FontWeight(weight).TextColor(ink).SingleLine()
+			return ui.Text(c, rawStr(label)).FontSize(size).FontWeight(weight).TextColor(ink).SingleLine()
 		}
 		if author != "" {
-			name := "@" + author
+			name := tl("@"+author) + a.remark(v.AuthorID)
 			if v.AuthorID == "" {
 				text(c, name, base).Shrink(1).MinWidth(0)
 			} else {
-				b := ui.ButtonBase(c.Key("author")).FocusRing(false).Label(tl(name)).Cursor(ui.CursorPointer).Shrink(1).MinWidth(0)
+				b := ui.ButtonBase(c.Key("author")).FocusRing(false).Label(rawStr(name)).Cursor(ui.CursorPointer).Shrink(1).MinWidth(0)
 				var openAuthorTab func(bool)
 				if a.browser.on {
 					openAuthorTab = func(bg bool) {
@@ -2021,7 +2023,7 @@ func (a *app) cardByline(c *ui.Context, p *page, v dy.Video, size float32, weigh
 			if author != "" {
 				day = " · " + day
 			}
-			text(c, day, base)
+			text(c, tl(day), base).Shrink(0)
 		}
 	})
 }
@@ -2943,7 +2945,7 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 			desc = s.descTrans
 		}
 		line, _, _ := strings.Cut(strings.TrimSpace(desc), "\n")
-		text := strings.TrimSpace("@" + s.v.Author + "  " + line)
+		text := strings.TrimSpace("@" + s.v.Author + a.remark(s.v.AuthorID) + "  " + line)
 		rawText(c.Key("brief-caption"), text).Absolute().Left(18).Right(48).Bottom(7).PassThrough().
 			SingleLine().FontSize(13).TextColor(ui.RGBA(255, 255, 255, 0.85)).TextShadow(0, 1, 2, ui.RGBA(0, 0, 0, 0.65))
 		return false
@@ -2980,13 +2982,13 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 			hovered = a.coCreatorList(c, p, s.v) || hovered
 		}
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			name := "@" + s.v.Author
-			b := ui.ButtonBase(c.Key("author")).Shrink(1).MinWidth(0).FocusRing(false).Label(tl(name))
+			name := tl("@"+s.v.Author) + a.remark(s.v.AuthorID)
+			b := ui.ButtonBase(c.Key("author")).Shrink(1).MinWidth(0).FocusRing(false).Label(rawStr(name))
 			if b.Hovered() {
 				hovered = true
 			}
 			b.Children(func() {
-				t := ui.Text(c, tl(name)).SingleLine().Shrink(1).MinWidth(0).FontSize(16).FontWeight(700).TextColor(white).TextShadow(0, 1, 2, shadow)
+				t := ui.Text(c, rawStr(name)).SingleLine().Shrink(1).MinWidth(0).FontSize(16).FontWeight(700).TextColor(white).TextShadow(0, 1, 2, shadow)
 				if b.Hovered() {
 					t.Underline()
 				}
@@ -3011,7 +3013,7 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 			if s.v.Live != nil {
 				when = "直播中"
 			}
-			ui.Text(c, tl("· "+when)).FontSize(12.5).TextColor(ui.RGBA(255, 255, 255, 0.6)).TextShadow(0, 1, 2, shadow)
+			ui.Text(c, tl("· "+when)).SingleLine().Shrink(0).FontSize(12.5).TextColor(ui.RGBA(255, 255, 255, 0.6)).TextShadow(0, 1, 2, shadow)
 			if compact && s.v.Mix.ID != "" {
 				b := ui.ButtonBase(c.Key("mix")).Label(tl("合集：" + s.v.Mix.Name)).PaddingX(6).FocusRing(false)
 				b.Children(func() { ui.Icon(c, iconLayers).Size(16, 16).TextColor(white) })
@@ -3599,7 +3601,7 @@ func (a *app) pipView(c *ui.Context) {
 		// Over the background, which takes the wheel: it comes up to box
 		// whatever shows, as the next video loads too.
 		ui.Box(c.Key("pip-wheel")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
-		paused, title := a.paused, ""
+		paused, title, remark := a.paused, "", ""
 		// What the bar has for what plays: the progress, the step to the
 		// previous (-1) or next (+1) one, and the comments flying at w×h.
 		var (
@@ -3712,7 +3714,7 @@ func (a *app) pipView(c *ui.Context) {
 			}
 			a.syncClip()
 			a.albumPicture(c, s, &a.pipVideo, 0)
-			title = "@" + s.v.Author
+			title, remark = "@"+s.v.Author, a.remark(s.v.AuthorID)
 		default:
 			if s.vp != nil {
 				a.pipVideo.video(c, s.vp, false, ui.Element{}, 0).Fill().Fit(ui.Contain)
@@ -3723,7 +3725,7 @@ func (a *app) pipView(c *ui.Context) {
 				a.playbackCover(c, a.img.get(s.v.Poster), ui.Contain)
 				waiting = onOff(s.err == nil, "正在加载…", "视频暂时无法播放")
 			}
-			title = "@" + s.v.Author
+			title, remark = "@"+s.v.Author, a.remark(s.v.AuthorID)
 			if shortVOD {
 				at, of := s.at(), slotDuration(s)
 				progress = func() { a.progress(c, s, at, of, false) }
@@ -3803,7 +3805,7 @@ func (a *app) pipView(c *ui.Context) {
 				if step != nil {
 					stepButton("pip-next", iconNext, nextLabel, canNext, 1)
 				}
-				ui.Text(c, tl(title)).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.85)).SingleLine().Basis(0).Grow(1).MinWidth(0)
+				ui.Text(c, rawStr(tl(title)+remark)).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.85)).SingleLine().Basis(0).Grow(1).MinWidth(0)
 				if canSpeed {
 					a.pipSpeedButton(c, bp, speedOpen)
 				}
@@ -6324,7 +6326,7 @@ func (a *app) sheetVideoList(c *ui.Context, sh *sheet, t sheetTab, panelW float3
 			b = a.mixSideRow(c, fmt.Sprint(i), vMix, lead, a.img.getSized(v.Cover, thumbEdge), lengthLabel(v), panelW, v.ID == sh.v.ID, watched)
 		} else {
 			b = sideRow(c, fmt.Sprint(i), v.Desc, true, a.img.getSized(v.Cover, thumbEdge), lengthLabel(v), panelW, v.ID == sh.v.ID, func() {
-				subLine(c, lead, v.Likes)
+				subLine(c, tl(lead)+a.remark(v.AuthorID), v.Likes)
 			})
 		}
 		if b.Hovered() {
@@ -6375,7 +6377,7 @@ func (a *app) feedFoot(c *ui.Context, sh *sheet, t sheetTab, n, loaded int, busy
 // likes always show whole.
 func subLine(c *ui.Context, lead string, likes int) {
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl(lead)).FontSize(12).TextColor(pal.faint).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+		ui.Text(c, rawStr(lead)).FontSize(12).TextColor(pal.faint).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		ui.Text(c, tl("♥ "+count(likes))).FontSize(12).TextColor(pal.faint).SingleLine().Shrink(0)
 	})
 }
@@ -6708,7 +6710,7 @@ func (a *app) worksHead(c *ui.Context, sh *sheet, u *dy.User) {
 		who.Children(func() {
 			a.avatar(c, pal, v.Avatar, v.Author, 40)
 			ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl("@"+v.Author)).FontSize(14.5).FontWeight(600).TextColor(onOff(who.Hovered(), pal.accent, pal.strong)).SingleLine()
+				ui.Text(c, rawStr(tl("@"+v.Author)+a.remark(v.AuthorID))).FontSize(14.5).FontWeight(600).TextColor(onOff(who.Hovered(), pal.accent, pal.strong)).SingleLine()
 				if u != nil && u.Followers > 0 {
 					stats := count(u.Followers) + " 粉丝"
 					if u.Liked > 0 {
@@ -6906,19 +6908,19 @@ func chip(c *ui.Context, label string, on bool) ui.Element {
 // It reports whether the pointer is over one, which keeps the caption up.
 func (a *app) coCreatorList(c *ui.Context, p *page, v dy.Video) (hovered bool) {
 	maker := func(key, id, handle, name, avatar, mark, role string) {
-		b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Height(28).Padding(0, 10, 0, 4).Radius(14).
-			FocusRing(false).Cursor(ui.CursorPointer).Label(tl("@" + name))
+		b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Height(28).Padding(0, 10, 0, 4).Radius(14).Shrink(1).MinWidth(0).
+			FocusRing(false).Cursor(ui.CursorPointer).Label(rawStr(tl("@"+name) + a.remark(id)))
 		b.Background(ui.RGBA(0, 0, 0, onOff[float32](b.Hovered(), 0.55, 0.38)))
 		b.Children(func() {
 			a.avatar(c, vid, avatar, name, 20)
-			ui.Text(c, tl(name)).FontSize(12.5).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, rawStr(tl(name)+a.remark(id))).FontSize(12.5).FontWeight(600).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
 			if mark != "" {
-				ui.Box(c).Height(16).PaddingX(5).Radius(4).Center().Background(vid.accent).Children(func() {
+				ui.Box(c).Shrink(0).Height(16).PaddingX(5).Radius(4).Center().Background(vid.accent).Children(func() {
 					ui.Text(c, tl(mark)).FontSize(10.5).FontWeight(700).TextColor(white).SingleLine()
 				})
 			}
 			if role != "" {
-				ui.Text(c, tl(role)).FontSize(11.5).TextColor(ui.RGBA(255, 255, 255, 0.6)).SingleLine()
+				ui.Text(c, tl(role)).Shrink(0).FontSize(11.5).TextColor(ui.RGBA(255, 255, 255, 0.6)).SingleLine()
 			}
 		})
 		hovered = hovered || b.Hovered()

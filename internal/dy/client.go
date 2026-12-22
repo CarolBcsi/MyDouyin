@@ -2304,6 +2304,7 @@ type profile struct {
 	ShortID      string          `json:"short_id"`
 	Place        string          `json:"ip_location"`
 	FollowStatus int             `json:"follow_status"`
+	Remark       string          `json:"remark_name"`
 	LiveStatus   int             `json:"live_status"`
 	RoomID       string          `json:"room_id_str"`
 	RoomData     json.RawMessage `json:"room_data"`
@@ -2316,7 +2317,7 @@ func (p profile) user() User {
 	}
 	u := User{ID: p.SecUID, Name: p.Nickname, Signature: p.Signature, Avatar: p.Avatar.first(), Works: p.Works, Saves: p.Saves,
 		Following: p.Following, Followers: p.Followers, Liked: p.Liked, UID: p.UID,
-		Handle: handle, Place: strings.TrimPrefix(p.Place, "IP属地："), FollowStatus: p.FollowStatus}
+		Handle: handle, Place: strings.TrimPrefix(p.Place, "IP属地："), FollowStatus: p.FollowStatus, Remark: strings.TrimSpace(p.Remark)}
 	if p.LiveStatus != 1 || len(p.RoomData) == 0 {
 		return u
 	}
@@ -2617,6 +2618,7 @@ type User struct {
 	// Nickname is, in a chat, the account's own name, where Name is the
 	// user's remark for it if they gave one (#830).
 	Nickname string
+	Remark   string // the user's remark for an account they follow, which Following fills in (#1350)
 }
 
 // Self returns the logged-in user.
