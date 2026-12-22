@@ -1,5 +1,14 @@
 # PROGRESS
 
+## 更新源（#1200 #1317）的做法与已知局限（2026-12-22）
+
+- **怎么取**：`internal/netproxy/mirror.go`。小文件（清单、插件）几条线路并行问，第一份对得上的算数；安装包按速度换线路，断了或太慢就从断点接着下。`docs/mydouyin/release-index.json` 是用更新密钥签名的索引，写着镜像列表和每份清单的 SHA-256，放在官网、GitHub Pages、jsDelivr 和各镜像上。
+- **镜像挂了怎么办**：`scripts/publish-release-index.sh --mirrors <新列表>`，不用发版。「更新线路」里能选的几个是程序内置的，不随索引变。
+- **发版后必须跑** `scripts/publish-release-index.sh`（三个发布脚本最后会自动跑），推送 mydouyin-plugins 之后也要跑：否则只能连上镜像的用户拿不到新的插件列表和 TVBox 引擎。
+- **不要拿自己的域名放安装包**：`imclawd.tech` 就是这样被 Spamhaus 列为恶意域名后停用的。
+- **旧版本**：桌面端 0.3.32、移动端 0.4.11 及更早只会退到 GitHub，连不上 GitHub 的用户要手动装一次。
+- **没实测**：国内各家运营商的真实网络。只在一台能直连 GitHub 的 Mac 上，把 GitHub 的下载主机改成连不上试过。
+
 ## MyEmby 集数、类型与线路文字（#1351 #1352 #1353）的已知局限（2026-12-22）
 
 - 没在真实 Emby 服务器上试过；杜比视界只按 `VideoRange`、`VideoRangeType`、`DisplayTitle` 识别。
@@ -642,12 +651,6 @@
 - **装好后不马上重启时**：mygo 的 `Install` 不影响正在运行的 App。macOS 是退出后由辅助进程换包；Windows 是运行中就把文件换掉，旧进程继续跑。Windows 上换完文件后长时间继续播放有没有问题，没实测。
 - **双击切剧场会先闪一下暂停（#130）**：第一下单击照常暂停，第二下恢复播放再切剧场，和 YouTube 网页一样。测试里的 Tester 只发单击，双击没在真窗口里点过。
 - **固定 2K、4K 要有 AV1 硬解**：没有 AV1 硬解的电脑选不到 2K、4K，固定成 4K 时按 1080P 播，画质菜单里会写「本片没有 4K，已回退到 1080P」。
-
-## R2 连不上时回退 GitHub 的已知局限（2026-12-04，#87）
-
-- **只在连接出错时回退**：更新检查、更新下载、引擎清单和引擎安装包连 `dl.imclawd.tech` 出错（如运营商 reset）时，改从 GitHub Release 的 `latest/download/<同名文件>` 再取一次（`internal/netproxy/mirror.go`）。R2 返回 4xx/5xx 不回退；连接被吞、一直没响应时，mygo 30 秒的响应头超时可能先到，也不回退。本机用造出来的 reset 验证过：清单和 12 MB 安装包都从 GitHub 取到，大小与清单一致。报告者那边的运营商没实测，GitHub 在他那边能不能直连不知道。
-- **取的是 GitHub 最新 Release**：R2 先发、GitHub 后发的那几分钟里，两边版本可能对不上，这时回退会 404，下次检查再取。
-- **引擎回退要求 xiugou-tv 有 Release**：`publish-tvbox-engine.sh` 从 1.3.3 起同时在 `margbug01/xiugou-tv` 建 Release；1.3.2 及更早只在 R2 上。红果播放配置 `hg-playback.json` 不回退，取不到用内置默认值。
 
 ## 红果搜索与抖音互动（2026-12-03，#73 #72）
 

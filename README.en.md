@@ -93,6 +93,7 @@ Desktop organizes the ten built-in modes into six content groups (`Cmd+1`–`Cmd
 > **Separate release tracks**: Desktop and mobile builds ship independently, published on GitHub Releases (`https://mydouyin.pages.dev/mydouyin/` redirects there), the [download website](https://mydouyin.pages.dev/#install), and GitHub Releases (`SHA256SUMS` included):
 > - **Desktop (macOS / Windows / Linux) & Linux Companion**: **[GitHub Desktop Latest (`releases/latest`)](https://github.com/margbug01/MyDouyin/releases/latest)**
 > - **Mobile (Android Phone / Tablet / TV `.apk` & iOS `.ipa`)**: **[GitHub Mobile Latest (`mobile-latest`)](https://github.com/margbug01/MyDouyin/releases/tag/mobile-latest)**
+> - **The app keeps failing to update** (desktop 0.3.32, mobile 0.4.11 or earlier, where GitHub cannot be reached): pick a mirror on the [download website](https://mydouyin.pages.dev/#install) and install over the old version once; settings and logins stay. Later versions switch mirrors by themselves, and Settings has an update source to choose.
 
 ### 1. Desktop (macOS / Windows / Linux)
 

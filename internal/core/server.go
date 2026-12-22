@@ -1323,10 +1323,15 @@ func (c *Core) changeAccount(r *http.Request, change func(accountSwitcher, conte
 type settingsResponse struct {
 	Settings
 	DouyinPickTabs []FilterOption `json:"douyinPickTabs"`
+	ReleaseSources []string       `json:"releaseSources"`
+}
+
+func newSettingsResponse(s Settings) settingsResponse {
+	return settingsResponse{s, dyPicksFilter(dy.Tabs).Options, netproxy.ReleaseSources()}
 }
 
 func (c *Core) getSettings(*http.Request) (any, error) {
-	return settingsResponse{c.env.settings.Get(), dyPicksFilter(dy.Tabs).Options}, nil
+	return newSettingsResponse(c.env.settings.Get()), nil
 }
 
 func (c *Core) putSettings(r *http.Request) (any, error) {
@@ -1335,7 +1340,7 @@ func (c *Core) putSettings(r *http.Request) (any, error) {
 		return nil, err
 	}
 	s, err := c.applySettings(raw)
-	return settingsResponse{s, dyPicksFilter(dy.Tabs).Options}, err
+	return newSettingsResponse(s), err
 }
 
 // applySettings patches the settings and hands a changed proxy to the
@@ -1355,6 +1360,7 @@ func (c *Core) applySettings(patch []byte) (Settings, error) {
 		return cur, err
 	}
 	c.env.hub.SetPaused(cur.Incognito)
+	netproxy.SetReleaseSource(cur.ReleaseSource)
 	if old.ProxyURL != cur.ProxyURL {
 		c.syncWebProxy(cur.ProxyURL, true, true)
 		if c.plugins != nil {

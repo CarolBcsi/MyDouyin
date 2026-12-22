@@ -105,6 +105,7 @@ import dev.margbug.mydouyin.tv.ui.platformSettingsVisibility
 import dev.margbug.mydouyin.tv.ui.shortVideoSettingsHeader
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.tvboxProxySummary
+import dev.margbug.mydouyin.tv.ui.releaseSourceLabel
 import dev.margbug.mydouyin.tv.ui.youtubeQualityLabel
 import dev.margbug.mydouyin.tv.ui.DOUYIN_LIVE_QUALITIES
 import dev.margbug.mydouyin.tv.ui.PREFERRED_QUALITIES
@@ -302,6 +303,14 @@ internal fun youtubeQualityPicker(vm: AppViewModel): SettingsPicker = SettingsPi
     options = YOUTUBE_QUALITIES.map { q -> PickerOption(q.toString(), youtubeQualityLabel(q)) },
     selected = vm.settings.youtubeQuality.toString(),
     onSelect = { key -> key.toIntOrNull()?.let { q -> vm.updateSettings { it.copy(youtubeQuality = q) } } },
+)
+
+internal fun releaseSourcePicker(vm: AppViewModel): SettingsPicker = SettingsPicker(
+    title = "更新线路",
+    message = "更新和插件先从哪里下载，选中的不通会自动换",
+    options = (listOf("") + vm.settings.releaseSources).map { PickerOption(it, releaseSourceLabel(it)) },
+    selected = vm.settings.releaseSource,
+    onSelect = { host -> vm.updateSettings { it.copy(releaseSource = host) } },
 )
 
 internal fun douyinGridAspectPicker(vm: AppViewModel): SettingsPicker = SettingsPicker(

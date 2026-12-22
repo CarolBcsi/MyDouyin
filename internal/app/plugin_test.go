@@ -1456,6 +1456,7 @@ export async function browseCatalog(_q: { query?: string }) { return { cards: []
 		posted: make(chan func(), 64),
 	})
 	a.loadSettings(settingsPath)
+	a.proxyURL = "http://127.0.0.1:1" // not the real market: the packages the app carries are installed
 	t.Cleanup(func() {
 		a.pluginsClose()
 		if a.pluginReg != nil {

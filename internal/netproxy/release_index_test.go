@@ -103,6 +103,27 @@ func TestReleaseMirrorWhenOnlyTheDownloadHostIsBlocked(t *testing.T) {
 	}
 }
 
+// The index is for the mirrors that are not ours: a check that GitHub answers
+// does not wait for it.
+func TestReleaseMirrorDoesNotWaitForTheIndex(t *testing.T) {
+	w := &web{pages: map[string]func(*http.Request) *http.Response{
+		"https://github.com/": text("direct"),
+		"https://mydouyin.pages.dev/": func(req *http.Request) *http.Response {
+			<-req.Context().Done()
+			return &http.Response{StatusCode: 504, Body: http.NoBody}
+		},
+	}}
+	m := newReleaseMirror(w)
+	m.index = &indexCache{key: ReleasePublicKey}
+	start := time.Now()
+	if got, err := fetch(t, m, testRelease+"SHA256SUMS"); got != "direct" || err != nil {
+		t.Fatalf("SHA256SUMS = %q, %v", got, err)
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("took %v with the index out of reach", took)
+	}
+}
+
 // A mirror in front of GitHub is someone else's server: what it says the TVBox
 // engine or a plugin is gets run, so it has to match the signed index.
 func TestReleaseMirrorChecksWhatRunsCodeAgainstTheIndex(t *testing.T) {
@@ -234,6 +255,55 @@ func TestReleaseMirrorDownloadGoesOnFromTheNextMirror(t *testing.T) {
 		if got, err := fetch(t, newReleaseMirror(w), testRelease+"mydouyin-tv-0.4.11-universal.apk"); got != file || err != nil {
 			t.Errorf("hang=%v: download = %q, %v; want %q", hang, got, err, file)
 		}
+	}
+}
+
+// tricklingBody brings a byte each time every has passed.
+type tricklingBody struct {
+	io.Reader
+	every time.Duration
+}
+
+func (b tricklingBody) Read(p []byte) (int, error) {
+	time.Sleep(b.every)
+	return b.Reader.Read(p[:1])
+}
+
+func (tricklingBody) Close() error { return nil }
+
+// A mirror that answers but crawls does not get to serve the whole download,
+// and when all do, the fastest finishes it.
+func TestReleaseMirrorLeavesASlowMirror(t *testing.T) {
+	defer func(d time.Duration, r float64) { assetSpeedWindow, assetSlowRate = d, r }(assetSpeedWindow, assetSlowRate)
+	assetSpeedWindow, assetSlowRate = 30*time.Millisecond, 1000
+	file := strings.Repeat("0123456789", 6)
+	crawl := func(every time.Duration, served *int) func(*http.Request) *http.Response {
+		whole := text(file)
+		return func(req *http.Request) *http.Response {
+			resp := whole(req)
+			*served++
+			resp.Body = tricklingBody{resp.Body, every}
+			return resp
+		}
+	}
+	var github, wget, org, com int
+	w := &web{pages: map[string]func(*http.Request) *http.Response{
+		"https://github.com/":   crawl(12*time.Millisecond, &github),
+		"https://wget.la/":      crawl(4*time.Millisecond, &wget),
+		"https://gh-proxy.org/": crawl(12*time.Millisecond, &org),
+	}}
+	const apk = testRelease + "mydouyin-tv-0.4.11-universal.apk"
+	if got, err := fetch(t, newReleaseMirror(w), apk); got != file || err != nil {
+		t.Fatalf("download = %q, %v", got, err)
+	}
+	if github != 1 || org != 1 || wget != 2 {
+		t.Errorf("requests: github %d, gh-proxy.org %d, wget.la %d; want each tried and wget.la, the fastest, again", github, org, wget)
+	}
+
+	github, wget, org = 0, 0, 0
+	w.pages["https://gh-proxy.com/"] = func(req *http.Request) *http.Response { com++; return text(file)(req) }
+	if got, err := fetch(t, newReleaseMirror(w), apk); got != file || err != nil || com != 1 || wget > 1 {
+		t.Errorf("download = %q, %v with gh-proxy.com asked %d times; want the fast one to finish", got, err, com)
 	}
 }
 

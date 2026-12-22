@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +60,9 @@ import dev.margbug.mydouyin.tv.ui.CoreUi
 import dev.margbug.mydouyin.tv.ui.ModeGroup
 import dev.margbug.mydouyin.tv.ui.Page
 import dev.margbug.mydouyin.tv.ui.SettingsCategory
+import dev.margbug.mydouyin.tv.ui.RELEASE_PAGE
 import dev.margbug.mydouyin.tv.ui.UpdateUi
+import dev.margbug.mydouyin.tv.ui.releaseSourceLabel
 import dev.margbug.mydouyin.tv.ui.appVersionLine
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinColors
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinRadius
@@ -485,6 +488,15 @@ private fun SettingsMainList(
                     },
                     onClick = vm::checkUpdate,
                 )
+                if (vm.update is UpdateUi.Failed) {
+                    PhoneHairlineDivider()
+                    val browser = LocalUriHandler.current
+                    SettingsValueRow(PhoneIcons.Download, "手动下载", "打开下载页", subtitle = "覆盖安装，设置和登录都会保留") {
+                        runCatching { browser.openUri(RELEASE_PAGE) }.onFailure { vm.showToast("没有能打开网页的应用，可在浏览器输入 mydouyin.pages.dev") }
+                    }
+                }
+                PhoneHairlineDivider()
+                SettingsValueRow(PhoneIcons.Download, "更新线路", releaseSourceLabel(vm.settings.releaseSource)) { openPicker(releaseSourcePicker(vm)) }
                 PhoneHairlineDivider()
                 SettingsValueRow(
                     PhoneIcons.ShieldCheck,

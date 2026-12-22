@@ -62,6 +62,7 @@ func contractFixtures() map[string]any {
 	settings.DoubleTapSeek = false
 	settings.BackgroundPlayback = true
 	settings.Incognito = true
+	settings.ReleaseSource = "wget.la"
 	settings.RefreshOnEnter = true
 	settings.BiliSponsor = true
 	settings.BiliSponsorServer = "https://bsb.example.com"
@@ -395,7 +396,7 @@ func contractFixtures() map[string]any {
 			Account:  "",
 			Message:  "等待扫码",
 		},
-		"settings": settingsResponse{settings, []FilterOption{{Value: "", Label: "全部"}, {Value: "100000", Label: "公开课"}}},
+		"settings": settingsResponse{settings, []FilterOption{{Value: "", Label: "全部"}, {Value: "100000", Label: "公开课"}}, []string{"github.com", "wget.la"}},
 		"eventRemoteSearch": Event{
 			Type:    EvRemoteSearch,
 			Payload: map[string]any{"query": "三体", "mode": "all"},

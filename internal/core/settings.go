@@ -118,6 +118,9 @@ type Settings struct {
 	// Incognito is 无痕模式 (#1151): plays leave no record, here or with the
 	// sites, and 继续观看 / 观看记录 list nothing until it is off again.
 	Incognito bool `json:"incognito"`
+	// ReleaseSource is 更新线路, the host updates and plugins are asked of first:
+	// one of netproxy.ReleaseSources, or "" for 自动 (#1200).
+	ReleaseSource string `json:"releaseSource"`
 	// RefreshOnEnter has 抖音, 红果短剧 and TikTok load anew each time one is
 	// switched to, instead of going on where it was left (#1154).
 	RefreshOnEnter bool `json:"refreshOnEnter"`

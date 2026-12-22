@@ -1317,6 +1317,8 @@ private fun LazyListScope.generalSettingsItems(
     item { SettingsHeader("版本与更新") }
     item { SettingRow("当前版本", appVersionLine(LocalContext.current)) { vm.checkUpdate() } }
     item { SettingRow("检查更新", updateLabel(vm.update)) { vm.checkUpdate() } }
+    if (vm.update is UpdateUi.Failed) item(key = "update-by-hand") { UpdateByHand() }
+    item { SettingRow("更新线路", releaseSourceLabel(s.releaseSource)) { set { it.copy(releaseSource = cycle(listOf("") + it.releaseSources, it.releaseSource)) } } }
     item { SettingRow("诊断信息", "查看与复制") { vm.openDiagnostics() } }
     vm.update.release?.let { release -> item(key = "update-card") { UpdateCard(vm, vm.update, release) } }
 }
@@ -1539,6 +1541,37 @@ private fun LazyListScope.platformAccountSettingsItems(
                     !modeSupportsQrLogin(m, info) -> vm.openPhoneRemote(m)
                     else -> vm.startLogin(m, preferWeb = !isTv)
                 }
+            }
+        }
+    }
+}
+
+/** Where a phone or a computer gets the APK when the app cannot (netproxy.ReleasePage). */
+internal const val RELEASE_PAGE = "https://mydouyin.pages.dev/#install"
+
+internal fun releaseSourceLabel(host: String): String = when (host) {
+    "" -> "自动"
+    "github.com" -> "GitHub 直连"
+    else -> "国内镜像 $host"
+}
+
+/** A TV has no browser to send to the download page, so its address is there to scan (#1200). */
+@Composable
+private fun UpdateByHand() {
+    Row(
+        Modifier.fillMaxWidth().background(TvColors.surface, RoundedCornerShape(12.dp)).padding(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QrCode(RELEASE_PAGE, 120.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("手动下载", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
+            for (line in listOf(
+                "手机扫码，或在电脑打开 mydouyin.pages.dev 下载安装包",
+                "拷到电视上覆盖安装，设置和登录都会保留",
+                "也可以先换一条更新线路，再检查一次",
+            )) {
+                Text(line, style = MaterialTheme.typography.bodySmall, color = TvColors.textDim)
             }
         }
     }

@@ -121,6 +121,7 @@ class UpdatePaneRobolectricTest {
                         MockResponse().setResponseCode(200)
                             .setBody(CoreJson.encodeToString(TvDownload.serializer(), downloadPayload.get()))
                     }
+                    "/api/v1/settings" -> MockResponse().setResponseCode(200).setBody(request.body.readUtf8().ifEmpty { "{}" })
                     "/api/v1/auth/status" -> MockResponse().setResponseCode(200).setBody("""{"modes":{}}""")
                     else -> MockResponse().setResponseCode(200).setBody("{}")
                 }
@@ -359,6 +360,54 @@ class UpdatePaneRobolectricTest {
             (vm.update as? UpdateUi.Downloading)?.done == 512L
         }
         assertEquals(listOf("mydouyin-tv-0.3.1-armeabi-v7a.apk"), requestedDownloadAssets.toList())
+    }
+
+    /** #1200: a TV that reaches no update source is told how to go on, and can put another source first. */
+    @Test
+    @Config(sdk = [26])
+    fun tvFailedCheckShowsTheDownloadPageAndAnotherSource() {
+        failUpdateCheck.set(true)
+        val vm = createReadyVm()
+        composeRule.runOnIdle { vm.updateSettings { it.copy(releaseSources = listOf("github.com", "wget.la")) } }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalIsTv provides true) { AppRoot(vm) }
+        }
+        composeRule.runOnIdle { vm.showPage(Page.SETTINGS) }
+        composeRule.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            vm.update is UpdateUi.Failed
+        }
+        val list = composeRule.onAllNodes(hasScrollToIndexAction())[1]
+        list.performScrollToNode(hasText("手动下载"))
+        composeRule.onNodeWithText("手动下载").assertIsDisplayed()
+        list.performScrollToNode(hasText("更新线路"))
+        repeat(2) { composeRule.onNodeWithText("更新线路").performClick() }
+        composeRule.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            vm.settings.releaseSource == "wget.la"
+        }
+        list.performScrollToNode(hasText("国内镜像 wget.la"))
+    }
+
+    @Test
+    @Config(sdk = [26], qualifiers = "w390dp-h844dp-port-xhdpi")
+    fun phoneFailedCheckOpensTheDownloadPage() {
+        failUpdateCheck.set(true)
+        val vm = createReadyVm()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalIsTv provides false) {
+                Box(Modifier.size(390.dp, 844.dp)) { AppRoot(vm) }
+            }
+        }
+        composeRule.runOnIdle { vm.showPage(Page.SETTINGS); vm.checkUpdate() }
+        composeRule.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            vm.update is UpdateUi.Failed
+        }
+        composeRule.onNode(hasScrollToNodeAction() and hasScrollToIndexAction()).performScrollToNode(hasText("手动下载"))
+        composeRule.onNodeWithText("手动下载").performClick()
+        val opened = org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(RELEASE_PAGE, opened?.dataString)
     }
 
     /**

@@ -184,6 +184,18 @@ type indexCache struct {
 // makes it good for all.
 var sharedIndex = indexCache{key: ReleasePublicKey}
 
+// fresh reports whether releaseIndex answers without asking for one.
+func (c *indexCache) fresh(now time.Time) bool {
+	if c == nil {
+		return true
+	}
+	if !c.mu.TryLock() { // being read
+		return false
+	}
+	defer c.mu.Unlock()
+	return now.Before(c.until)
+}
+
 // releaseIndex is nil while no index could be read.
 func (m *releaseMirror) releaseIndex(ctx context.Context) *ReleaseIndex {
 	c := m.index

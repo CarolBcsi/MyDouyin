@@ -2,6 +2,7 @@ package netproxy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -51,6 +52,13 @@ const (
 // from the next mirror. Tests shorten it.
 var assetStallTimeout = 15 * time.Second
 
+// A download that brings less than assetSlowRate bytes a second over
+// assetSpeedWindow tries another mirror.
+var (
+	assetSpeedWindow = 6 * time.Second
+	assetSlowRate    = float64(200 << 10)
+)
+
 func isReleaseHost(host string) bool {
 	return host == releaseHost || host == legacyReleaseHost
 }
@@ -82,7 +90,7 @@ var releaseMirrors = []struct {
 	{"companion-latest.json", "margbug01/MyDouyin", "", true},
 	{"update-", "margbug01/MyDouyin", "", false},
 	{"mydouyin-", "margbug01/MyDouyin", "", false},
-	{"mydouyin_", "margbug01/MyDouyin", "", false}, // .deb
+	{"mydouyin_", "margbug01/MyDouyin", "", false},  // .deb
 	{"SHA256SUMS", "margbug01/MyDouyin", "", false}, // the TV's legacy update check (#304)
 	{"tvbox-engine", "margbug01/xiugou-tv", "", false},
 }
@@ -305,17 +313,26 @@ func (m *releaseMirror) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !ok {
 		return m.rt.RoundTrip(req)
 	}
-	x := m.releaseIndex(req.Context())
-	if sum, ok := req.Context().Value(sumKey{}).(string); ok {
-		f.sum = sum
-	} else if x != nil {
-		f.sum = x.Files[f.name]
+	sum, _ := req.Context().Value(sumKey{}).(string)
+	candidates := func(x *ReleaseIndex) []mirrorCandidate {
+		if f.sum = sum; sum == "" && x != nil {
+			f.sum = x.Files[f.name]
+		}
+		return m.orderCandidates(releaseCandidates(f, x, req.URL.RawQuery), m.now())
 	}
-	cands := m.orderCandidates(releaseCandidates(f, x, req.URL.RawQuery), m.now())
-	if f.small {
-		return m.fetchSmall(req, f, cands)
+	if !f.small {
+		return m.fetchAsset(req, f, candidates(m.releaseIndex(req.Context())))
 	}
-	return m.fetchAsset(req, f, cands)
+	if m.index.fresh(m.now()) || ReleaseSource() != "" {
+		return m.fetchSmall(req, &f, candidates(m.releaseIndex(req.Context())), nil, nil)
+	}
+	// Ours need no index: they are asked while it is read for the others.
+	ours := slices.DeleteFunc(candidates(nil), func(c mirrorCandidate) bool { return c.foreign })
+	index := make(chan *ReleaseIndex, 1)
+	go func() { index <- m.releaseIndex(context.WithoutCancel(req.Context())) }()
+	return m.fetchSmall(req, &f, ours, index, func(x *ReleaseIndex) []mirrorCandidate {
+		return slices.DeleteFunc(candidates(x), func(c mirrorCandidate) bool { return !c.foreign })
+	})
 }
 
 // get requests cand's copy, through its redirects, and gives up when the file
@@ -356,8 +373,9 @@ func (m *releaseMirror) get(ctx context.Context, cand mirrorCandidate, header ht
 // the last fails or is slow, and answers with the first copy to come. One from
 // someone else's server has to match f.sum. Of a file without one, or whose
 // copies all differ, as while a release is being published, theirs is taken
-// only when it does not runsCode.
-func (m *releaseMirror) fetchSmall(req *http.Request, f releaseFile, cands []mirrorCandidate) (*http.Response, error) {
+// only when it does not runsCode. When index brings one, more tells the
+// mirrors to ask besides cands.
+func (m *releaseMirror) fetchSmall(req *http.Request, f *releaseFile, cands []mirrorCandidate, index <-chan *ReleaseIndex, more func(*ReleaseIndex) []mirrorCandidate) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(req.Context(), smallTimeout)
 	defer cancel()
 	header := req.Header.Clone()
@@ -369,7 +387,7 @@ func (m *releaseMirror) fetchSmall(req *http.Request, f releaseFile, cands []mir
 		body   []byte
 		err    error
 	}
-	answers := make(chan answer, len(cands))
+	answers := make(chan answer) // whoever comes after the reply is told by ctx
 	next, running := 0, map[string]mirrorCandidate{}
 	skipProxies := false
 	start := func() {
@@ -381,14 +399,18 @@ func (m *releaseMirror) fetchSmall(req *http.Request, f releaseFile, cands []mir
 			}
 			running[cand.id] = cand
 			go func() {
+				a := answer{cand: cand}
 				resp, err := m.get(ctx, cand, header, 0)
-				if err != nil {
-					answers <- answer{cand: cand, err: err}
-					return
+				if err == nil {
+					a.status = resp.StatusCode
+					a.body, err = io.ReadAll(io.LimitReader(resp.Body, smallMaxBytes))
+					resp.Body.Close()
 				}
-				defer resp.Body.Close()
-				body, err := io.ReadAll(io.LimitReader(resp.Body, smallMaxBytes))
-				answers <- answer{cand, resp.StatusCode, body, err}
+				a.err = err
+				select {
+				case answers <- a:
+				case <-ctx.Done():
+				}
 			}()
 			return
 		}
@@ -409,7 +431,7 @@ func (m *releaseMirror) fetchSmall(req *http.Request, f releaseFile, cands []mir
 		fallback *answer // not of f.sum, but it carries its own signature
 	)
 	start()
-	for len(running) > 0 {
+	for len(running) > 0 || index != nil {
 		timer := time.NewTimer(attemptTimeout(ctx, smallStagger, countRemaining(cands[next:], skipProxies)+1))
 		select {
 		case a := <-answers:
@@ -439,10 +461,18 @@ func (m *releaseMirror) fetchSmall(req *http.Request, f releaseFile, cands []mir
 				}
 			}
 			start()
+		case x := <-index:
+			timer.Stop()
+			index = nil
+			cands = append(cands, more(x)...)
+			if len(running) == 0 {
+				start()
+			}
 		case <-timer.C:
 			start()
 		case <-ctx.Done():
 			timer.Stop()
+			index = nil
 			for _, cand := range running {
 				attempts = append(attempts, MirrorAttempt{Mirror: cand.label, Err: ctx.Err()})
 			}
@@ -467,7 +497,7 @@ func (f releaseFile) has(body []byte) bool {
 }
 
 // fetchAsset opens a download at the first mirror it comes from; should it
-// stop on the way, resumingBody goes on at the others.
+// stop or crawl, resumingBody goes on at the others.
 func (m *releaseMirror) fetchAsset(req *http.Request, f releaseFile, cands []mirrorCandidate) (*http.Response, error) {
 	ctx := req.Context()
 	var attempts []MirrorAttempt
@@ -511,21 +541,34 @@ func (m *releaseMirror) fetchAsset(req *http.Request, f releaseFile, cands []mir
 	return nil, &MirrorError{Name: f.name, Attempts: attempts}
 }
 
-// resumingBody is a download of a known size that goes on from the next mirror
-// when the one it comes from breaks off or sends nothing for assetStall. The
-// caller checks the whole file, so a mirror with another one does no harm.
+// resumingBody is a download of a known size that goes on from another mirror
+// when the one it comes from breaks off, sends nothing for assetStallTimeout or
+// is slow: how fast they are differs a hundredfold, by the hour and the
+// network. Once all are tried, the fastest one finishes. The caller checks the
+// whole file, so a mirror with another one does no harm.
 type resumingBody struct {
 	m          *releaseMirror
 	ctx        context.Context
 	header     http.Header
 	body       io.ReadCloser
 	cand       mirrorCandidate
-	rest       []mirrorCandidate
+	rest       []mirrorCandidate // not tried yet
+	slow       []slowMirror      // tried, the fastest first
 	off, total int64
+
+	since time.Time // when the speed was last looked at, and off then
+	from  int64
+	final bool // on the fastest: no more looking
+}
+
+type slowMirror struct {
+	cand mirrorCandidate
+	rate float64 // bytes a second
 }
 
 func (b *resumingBody) Read(p []byte) (int, error) {
 	for {
+		b.look()
 		stall := time.AfterFunc(assetStallTimeout, func() { b.body.(*cancelOnCloseBody).cancel() })
 		n, err := b.body.Read(p)
 		stall.Stop()
@@ -536,14 +579,49 @@ func (b *resumingBody) Read(p []byte) (int, error) {
 		if b.off >= b.total || b.ctx.Err() != nil {
 			return 0, err
 		}
-		if !b.resume() {
+		b.m.markFailed(b.cand.id, b.m.now())
+		for _, s := range b.slow { // better than none
+			b.rest = append(b.rest, s.cand)
+		}
+		b.slow = nil
+		if !b.goOn() {
 			return 0, io.ErrUnexpectedEOF
 		}
 	}
 }
 
-func (b *resumingBody) resume() bool {
-	b.m.markFailed(b.cand.id, b.m.now())
+// look moves the download on when it was slow since the last look.
+func (b *resumingBody) look() {
+	now := time.Now()
+	if b.since.IsZero() {
+		b.since, b.from = now, b.off
+	}
+	took := now.Sub(b.since)
+	if b.final || took < assetSpeedWindow {
+		return
+	}
+	rate := float64(b.off-b.from) / took.Seconds()
+	b.since, b.from = now, b.off
+	if rate >= assetSlowRate {
+		return
+	}
+	was := slowMirror{b.cand, rate}
+	if b.goOn() {
+		b.slow = append(b.slow, was)
+		slices.SortStableFunc(b.slow, func(x, y slowMirror) int { return cmp.Compare(y.rate, x.rate) })
+		return
+	}
+	b.final = true // rest is used up
+	if len(b.slow) > 0 && b.slow[0].rate > rate {
+		b.rest = []mirrorCandidate{b.slow[0].cand}
+		b.slow[0] = was
+		b.goOn()
+	}
+}
+
+// goOn continues the download at the next mirror of rest that can. Until one
+// does, the present one stays.
+func (b *resumingBody) goOn() bool {
 	header := b.header.Clone()
 	header.Set("Range", fmt.Sprintf("bytes=%d-", b.off))
 	want := fmt.Sprintf("bytes %d-%d/%d", b.off, b.total-1, b.total)
@@ -560,6 +638,7 @@ func (b *resumingBody) resume() bool {
 		}
 		b.body.Close()
 		b.body, b.cand = resp.Body, cand
+		b.since, b.from = time.Now(), b.off
 		b.m.markSuccess(cand.id, b.m.now())
 		return true
 	}

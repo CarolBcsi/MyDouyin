@@ -95,6 +95,7 @@ MyDouyin 基于 Go 与 [MyGo](https://github.com/egoist/mygo) 构建，在一个
 > **双端独立发布**：桌面端与移动端各自独立发版，安装与校验文件（`SHA256SUMS`）同步分发在 GitHub Releases（`https://mydouyin.pages.dev/mydouyin/` 会跳转过去）、[官网下载页](https://mydouyin.pages.dev/#install) 与 GitHub Releases：
 > - **桌面端（macOS / Windows / Linux）与 Linux 伴侣**：前往 **[GitHub 桌面端最新版（`releases/latest`）](https://github.com/margbug01/MyDouyin/releases/latest)**
 > - **移动端（Android 手机 / 平板 / TV `.apk` 与 iOS `.ipa`）**：前往 **[GitHub 移动端最新版（`mobile-latest`）](https://github.com/margbug01/MyDouyin/releases/tag/mobile-latest)**
+> - **应用里更新一直失败**（桌面端 0.3.32、移动端 0.4.11 及更早，网络连不上 GitHub 时）：在 [官网下载页](https://mydouyin.pages.dev/#install) 选一条国内加速线路，下载后覆盖安装一次，设置和登录都会保留。之后的版本会自动换线路，也可以在设置的「更新线路」里自己选。
 
 ### 1. 桌面端（macOS / Windows / Linux）
 

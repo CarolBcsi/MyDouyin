@@ -2318,6 +2318,7 @@
             <button type="button" class="mirror-btn" data-mirror="wgetla" aria-pressed="false">国内加速（wget.la）</button>
             <button type="button" class="mirror-btn" data-mirror="ghproxy" aria-pressed="false">国内加速（gh-proxy）</button>
           </div>
+          <p class="mirror-bar-label" data-i18n="instOld">应用里一直提示更新失败？换一条线路下载安装包，直接覆盖安装一次即可，设置和登录都会保留；0.3.33（移动端 0.4.12）起应用会自动换线路。</p>
 
           <div class="os-panels">
           <div class="os-pane" data-os-pane="mac" role="tabpanel" aria-labelledby="ostab-mac" tabindex="0">
@@ -2743,7 +2744,7 @@
           r3k: "免登录与隐私", r3a: "红果与 MyTV 无需账号；抖音/B站/YouTube/人人视频公开免登录，各模式会话独立存本机零遥测", r3b: "频繁弹出登录拦截，扩展与追踪脚本常驻", r3c: "通常需先在虚拟机内登录手机账号环境",
           r4k: "解码、内存与依赖", r4a: "macOS ~65 MB 原生硬解零写盘，Windows 原生硬解；免 FFmpeg / yt-dlp / Node", r4b: "多开视频标签后内存持续暴涨、硬盘持续写缓存", r4c: "常驻 500 MB–2 GB+ 内存，风扇噪音与发烫明显",
           r5k: "字幕、弹幕与伴随", r5a: "TikTok / YouTube 双语字幕、B站分段弹幕、人人精选弹幕、全局历史与置顶 ⌘⇧T", r5b: "各平台交互割裂，需要安装多个油猴脚本拼凑", r5c: "体积庞大，每次升级需重新下载完整安装包",
-          instTitle: "下载与安装：macOS / Windows / Android / iOS", instSub: "桌面端与移动端各自独立发版，安装包均由 GitHub Releases 分发，并提供国内加速线路，附带 SHA256SUMS 校验和，支持应用内一键自更新。",
+          instTitle: "下载与安装：macOS / Windows / Android / iOS", instSub: "桌面端与移动端各自独立发版，安装包均由 GitHub Releases 分发，并提供国内加速线路，附带 SHA256SUMS 校验和，支持应用内一键自更新。", instOld: "应用里一直提示更新失败？换一条线路下载安装包，直接覆盖安装一次即可，设置和登录都会保留；0.3.33（移动端 0.4.12）起应用会自动换线路。",
           osTabAndroid: "Android 手机 / 平板 / TV（APK）", osTabIos: "iOS 侧载（IPA）",
           macDmgName: "macOS 安装镜像（Apple Silicon，推荐）", macIntelName: "macOS 安装镜像（Intel）", macTarName: "macOS 便携压缩包", winExeName: "Windows 安装程序（x64，推荐）", winArmExeName: "Windows 安装程序（ARM64 / 骁龙）", winTarName: "Windows 免安装绿色版（x64）", winArmTarName: "Windows 免安装绿色版（ARM64）",
           andUniName: "Android 通用标准版（推荐 · 手机 / 平板 / TV）", andArm64Name: "Android 64 位精简版（arm64-v8a）", andArmv7Name: "Android 32 位精简版（armeabi-v7a）", andApi22Name: "Android 5.1 老电视专用版（API 22）", iosIpaName: "iOS 未签名安装包（侧载 · iOS 17+）", mobileGhName: "GitHub 移动端镜像（mobile-latest）",
@@ -2887,7 +2888,7 @@
           r3k: "No-login & privacy", r3a: "Hongguo and MyTV need no account; public browsing on Douyin/bilibili/YouTube/Renren; isolated local sessions, zero telemetry", r3b: "Frequent login popups and tracking scripts", r3c: "Typically requires mobile sign-in inside a VM",
           r4k: "Decode & dependencies", r4a: "~65 MB macOS zero-disk-cache decode, native Windows decode; no FFmpeg / yt-dlp / Node", r4b: "Memory climbs and disk caches grow across video tabs", r4c: "500 MB–2 GB+ resident memory and loud fans",
           r5k: "Subtitles, danmaku & PiP", r5a: "Bilingual subs, bilibili segmented danmaku, Renren curated danmaku, unified history & Always on Top", r5b: "Fragmented UX patched together with userscripts", r5c: "Huge installers and full manual re-downloads",
-          instTitle: "Download & Install MyDouyin on Desktop, Android & iOS", instSub: "Desktop and mobile ship on independent release tracks. All installers are served from GitHub Releases, with mirrors for mainland China and SHA256SUMS verification and in-app updates.",
+          instTitle: "Download & Install MyDouyin on Desktop, Android & iOS", instSub: "Desktop and mobile ship on independent release tracks. All installers are served from GitHub Releases, with mirrors for mainland China and SHA256SUMS verification and in-app updates.", instOld: "Does the app keep failing to update? Pick another mirror, download the installer and install it over the old version; settings and logins stay. From 0.3.33 (mobile 0.4.12) the app switches mirrors by itself.",
           osTabAndroid: "Android Phone / Tablet / TV (APK)", osTabIos: "iOS Sideload (IPA)",
           macDmgName: "macOS Disk Image (Apple Silicon, Recommended)", macIntelName: "macOS Disk Image (Intel)", macTarName: "macOS Portable Archive", winExeName: "Windows Installer (x64, Recommended)", winArmExeName: "Windows Installer (ARM64 / Snapdragon)", winTarName: "Windows Portable Archive (x64)", winArmTarName: "Windows Portable Archive (ARM64)",
           andUniName: "Android Universal APK (Recommended · Phone / Tablet / TV)", andArm64Name: "Android 64-bit APK (arm64-v8a)", andArmv7Name: "Android 32-bit APK (armeabi-v7a)", andApi22Name: "Android 5.1 Legacy TV APK (API 22)", iosIpaName: "iOS Unsigned IPA (Sideload · iOS 17+)", mobileGhName: "GitHub Mobile Mirror (mobile-latest)",
@@ -3186,7 +3187,7 @@
         const enc = encodeURIComponent(fileName);
         const gh = (isMobile ? ghMobileBase : ghDesktopBase) + enc;
         if (currentMirror === "wgetla") return "https://wget.la/" + gh;
-        if (currentMirror === "ghproxy") return "https://gh-proxy.com/" + gh;
+        if (currentMirror === "ghproxy") return "https://gh-proxy.org/" + gh;
         return gh;
       }
       function extractFileName(elId, fallback) {
