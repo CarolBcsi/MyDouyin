@@ -383,7 +383,13 @@ var enTextDouyin = map[string]string{
 	"图片上传失败（传图 %d：%s）":   "Image upload failed (upload %d: %s)",
 	"图片上传失败（传图 %d）":      "Image upload failed (upload %d)",
 	// ../dy/im.go
-	"[评论] %s": "[Comment] %s",
+	"[语音]":       "[Voice message]",
+	"[语音] %d秒":   "[Voice message] %ds",
+	"[链接] %s":    "[Link] %s",
+	"[链接] 链接卡片":  "[Link]",
+	"[位置] %s":    "[Location] %s",
+	"[红包/转账] %s": "[Red packet/Transfer] %s",
+	"[评论] %s":    "[Comment] %s",
 	"[分享或卡片，请在抖音里查看]": "[Shared item or card, view it in Douyin]",
 	// ../dy/live_comment.go
 	"请输入 1 到 %d 个字":         "Enter 1 to %d characters",

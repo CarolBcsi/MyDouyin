@@ -841,6 +841,12 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 		}
 		ch.LastIndex = max(ch.LastIndex, m.Index)
 		ch.LastIndexV2 = max(ch.LastIndexV2, m.IndexV2)
+		if kind == 40001 {
+			var obj map[string]json.RawMessage
+			if len(bytes.TrimSpace(content)) == 0 || json.Unmarshal(content, &obj) == nil && len(obj) == 0 {
+				continue
+			}
+		}
 		var body struct {
 			imTip
 			Text        string
@@ -848,7 +854,6 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 			ItemIDSnake flexID     `json:"item_id"`
 			AwemeID     flexID     `json:"aweme_id"`
 			Title       string     `json:"content_title"`
-			Cover       addr       `json:"cover_url"`
 			Comment     string     // a shared comment's, on the work
 			Commenter   string     `json:"comment_user_name"`
 			FileName    string     `json:"name"`
@@ -869,8 +874,28 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 			Animate struct {
 				Static addr `json:"static_url"`
 			} `json:"animate_url"`
+			CoverRaw     json.RawMessage `json:"cover_url"`
+			CardTitle    string          `json:"title"`
+			Desc         string          `json:"desc"`
+			Description  string          `json:"description"`
+			LinkURL      string          `json:"link_url"`
+			Duration     float64         `json:"duration"`
+			POIName      string          `json:"poi_name"`
+			POIAddress   string          `json:"poi_address"`
+			ReceiverHint string          `json:"receiver_hint"`
+			SenderHint   string          `json:"sender_hint"`
+			HelloText    string          `json:"hello_text"`
+			HintText     string          `json:"hint_text"`
+			RoomID       flexID          `json:"room_id"`
+			RoomOwner    string          `json:"room_owner_name"`
+			RoomDesc     string          `json:"room_description"`
 		}
 		json.Unmarshal(content, &body)
+		// Decode the string or URL list separately so an unknown cover format can't hide a later item_id.
+		var cover stickerURL
+		if len(body.CoverRaw) != 0 {
+			json.Unmarshal(body.CoverRaw, &cover)
+		}
 		body.Tips = body.imTip.text()
 		itemID := cmp.Or(strings.TrimSpace(string(body.ItemID)), strings.TrimSpace(string(body.ItemIDSnake)), strings.TrimSpace(string(body.AwemeID)))
 		switch {
@@ -878,10 +903,10 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 			m.Tip, m.Text = true, body.Tips
 		case kind == 27 || body.AweType == 2702 || body.AweType == 2703:
 			m.Text = "[图片]"
-			m.Picture = body.Resource.picture(content, body.Inline, false, body.Image.URLs, body.Cover.URLs, body.URL.URLs)
+			m.Picture = body.Resource.picture(content, body.Inline, false, body.Image.URLs, cover.URLs, body.URL.URLs)
 		case kind == 30:
 			m.Text = "[视频]"
-			m.Picture = body.Poster.picture(content, body.Inline, true, body.Cover.URLs)
+			m.Picture = body.Poster.picture(content, body.Inline, true, cover.URLs)
 			m.Video = body.Video.video(content, body.Width, body.Height, body.VideoURL.URLs)
 		case kind == 150:
 			m.Text = strings.TrimSpace("[文件] " + body.FileName)
@@ -906,8 +931,12 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 		case body.Text != "":
 			m.Text = body.Text
 		case itemID != "":
-			m.Share = Share{ID: itemID, Album: kind == 77, Title: strings.TrimSpace(body.Title), Cover: body.Cover.first(),
+			title := cmp.Or(strings.TrimSpace(body.Title), strings.TrimSpace(body.Description))
+			m.Share = Share{ID: itemID, Album: kind == 77, Title: title,
 				Comment: body.Comment, Commenter: body.Commenter}
+			if len(cover.URLs) > 0 {
+				m.Share.Cover = cover.URLs[0]
+			}
 			switch {
 			case body.Comment != "":
 				m.Text = "[评论] " + body.Comment
@@ -916,6 +945,24 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 			default:
 				m.Text = strings.TrimSpace("[视频] " + m.Share.Title)
 			}
+		case kind == 17:
+			m.Text = "[语音]"
+			if body.Duration >= 1000 {
+				m.Text = fmt.Sprintf("[语音] %d秒", int((body.Duration+500)/1000))
+			}
+		case kind == 26 && (strings.TrimSpace(body.LinkURL) != "" || strings.TrimSpace(body.CardTitle) != ""):
+			m.Text = "[链接] " + cmp.Or(strings.TrimSpace(body.CardTitle), strings.TrimSpace(body.Desc), "链接卡片")
+		case kind == 21 && (body.RoomID != "" || strings.TrimSpace(body.RoomOwner) != ""):
+			title := cmp.Or(strings.TrimSpace(body.RoomOwner), "直播间")
+			m.Text = strings.TrimSpace("[直播] " + title + " " + strings.TrimSpace(body.RoomDesc))
+		case kind == 502 && (strings.TrimSpace(body.POIName) != "" || strings.TrimSpace(body.POIAddress) != ""):
+			m.Text = "[位置] " + cmp.Or(strings.TrimSpace(body.POIName), strings.TrimSpace(body.POIAddress))
+		case kind == 135 && (strings.TrimSpace(body.CardTitle) != "" || strings.TrimSpace(body.ReceiverHint) != "" || strings.TrimSpace(body.SenderHint) != ""):
+			m.Text = "[红包/转账] " + cmp.Or(strings.TrimSpace(body.CardTitle), strings.TrimSpace(body.ReceiverHint), strings.TrimSpace(body.SenderHint))
+		case kind == 110 && strings.TrimSpace(body.Description) != "":
+			m.Text = strings.TrimSpace(body.Description)
+		case kind == 15 && (strings.TrimSpace(body.HelloText) != "" || strings.TrimSpace(body.HintText) != ""):
+			m.Text = cmp.Or(strings.TrimSpace(body.HelloText), strings.TrimSpace(body.HintText))
 		default:
 			m.Text = "[分享或卡片，请在抖音里查看]"
 		}
