@@ -262,6 +262,8 @@ type page struct {
 	dramaMeta    *dy.Drama    // header metadata for a 短剧 episode list (#1236)
 	worksFeed    *sheetFeed   // TA的作品 feed backing this page, for bidirectional newer-works paging (#567)
 	worksDetour  bool         // stepped into from the page under it while TA的作品 showed: off that tab, a step goes back to it (#1003)
+	cameFrom     string       // an author's page: the video it was opened from, marked among the works (#1390)
+	worksGrid    worksGrid    // and where its grid keeps them, while worksFeed is set
 	covers       coverShape   // the shape of the covers Douyin serves this list, which its cards take
 	related      *relatedSpot // 相关推荐 played from its list there: what it fetches goes through that spot's filter (#1041)
 
@@ -3618,6 +3620,12 @@ func (a *app) prependWorks(f *sheetFeed, batch []dy.Video) int {
 			}
 			slots[i] = &slot{v: v}
 		}
+		if p.grid {
+			if f.recenterID != "" {
+				p.worksGrid.show = f.recenterID
+			}
+			p.worksGrid.added += len(fresh)
+		}
 		hadItems := len(p.list) > 0
 		p.list = append(slots, p.list...)
 		if hadItems {
@@ -6432,6 +6440,12 @@ func (a *app) openAuthor(p *page, name, id string) {
 // openAuthorHandle is openAuthor with an optional handle (TikTok uniqueId)
 // for falling back to /@handle when /api/user/detail/ returns empty.
 func (a *app) openAuthorHandle(p *page, name, id, handle string) {
+	a.openAuthorAt(p, name, id, handle, dy.Video{})
+}
+
+// openAuthorAt is openAuthorHandle from v, a video playing that id made: on
+// Douyin their works show around it (#1390).
+func (a *app) openAuthorAt(p *page, name, id, handle string, v dy.Video) {
 	if id == "" || p.authorID == id {
 		return
 	}
@@ -6451,6 +6465,9 @@ func (a *app) openAuthorHandle(p *page, name, id, handle string) {
 	}
 	if a.c != nil {
 		q := &page{title: "@" + name, authorID: id, next: a.c.Posts(id), grid: true, covers: portraitCovers}
+		if v.ID != "" && v.Live == nil && !v.IsReplay() && !v.Created.IsZero() {
+			a.locateWork(q, v)
+		}
 		a.open(q)
 		go func() {
 			if u, err := a.c.Profile(id); err == nil {

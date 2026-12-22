@@ -141,7 +141,7 @@ func (a *app) openDescMention(p *page, s *slot, name, secUID string) {
 		return
 	}
 	if s != nil && s.v.Author == name && s.v.AuthorID != "" {
-		a.openAuthorHandle(p, name, s.v.AuthorID, s.v.AuthorHandle)
+		a.openAuthorAt(p, name, s.v.AuthorID, s.v.AuthorHandle, s.v)
 		return
 	}
 	if a.c != nil {
