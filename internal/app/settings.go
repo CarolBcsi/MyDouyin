@@ -222,6 +222,7 @@ type settings struct {
 
 	BiliWatchLayout       string         `json:"biliWatchLayout,omitempty"` // MyBili watch page layout: "" (classic wide) or "immersive"
 	BiliWindowMode        string         `json:"biliWindowMode,omitempty"`  // MyBili window mode: "" (single window) or "multi" (independent video windows, #541)
+	BiliPauseOnSwitch     bool           `json:"biliPauseOnSwitch,omitempty"`
 	BiliFocusMainOnReturn bool           `json:"biliFocusMainOnReturn,omitempty"`
 	BiliNoHoverPreview    bool           `json:"biliNoHoverPreview,omitempty"`
 	BiliReplyAutoLoad     bool           `json:"biliReplyAutoLoad,omitempty"` // 楼中楼回复自动加载 (#1164); off, a thread pages by 加载更多回复
@@ -501,6 +502,7 @@ func (s settings) equal(other settings) bool {
 		s.BiliDynamicGridDensity == other.BiliDynamicGridDensity &&
 		s.BiliWatchLayout == other.BiliWatchLayout &&
 		normalizeBiliWindowMode(s.BiliWindowMode) == normalizeBiliWindowMode(other.BiliWindowMode) &&
+		s.BiliPauseOnSwitch == other.BiliPauseOnSwitch &&
 		s.BiliFocusMainOnReturn == other.BiliFocusMainOnReturn &&
 		s.BiliNoHoverPreview == other.BiliNoHoverPreview &&
 		s.BiliReplyAutoLoad == other.BiliReplyAutoLoad &&
@@ -1060,6 +1062,7 @@ func (a *app) loadSettings(file string) {
 	a.biliWatchLayout = normalizeBiliWatchLayout(s.BiliWatchLayout)
 	a.settingsSave.biliWindowMode = normalizeBiliWindowMode(s.BiliWindowMode)
 	a.settingsSave.biliFocusMainOnReturn = s.BiliFocusMainOnReturn
+	a.settingsSave.biliPauseOnSwitch = s.BiliPauseOnSwitch
 	a.settingsSave.biliNoHoverPreview = s.BiliNoHoverPreview
 	a.settingsSave.biliReplyAutoLoad = s.BiliReplyAutoLoad
 	a.settingsSave.liveWindowSize = s.LiveWindowSize
@@ -1365,6 +1368,7 @@ func (a *app) current() settings {
 		BiliWatchLayout:       normalizeBiliWatchLayout(a.biliWatchLayout),
 		BiliWindowMode:        a.biliWindowModeValue(),
 		BiliFocusMainOnReturn: a.settingsSave.biliFocusMainOnReturn,
+		BiliPauseOnSwitch:     a.settingsSave.biliPauseOnSwitch,
 		BiliNoHoverPreview:    a.settingsSave.biliNoHoverPreview,
 		BiliReplyAutoLoad:     a.settingsSave.biliReplyAutoLoad,
 		LiveWindowSize:        a.settingsSave.liveWindowSize,
@@ -1443,6 +1447,7 @@ type settingsWriter struct {
 	// Bilibili video window mode persisted across restarts (#541).
 	biliWindowMode        string
 	biliFocusMainOnReturn bool
+	biliPauseOnSwitch     bool
 	biliNoHoverPreview    bool
 	biliReplyAutoLoad     bool
 	liveWindowSize        [2]int
@@ -2760,6 +2765,9 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					s.seg("biliFocusPlayerOnReturn", "自动聚焦播放窗口", cur, []string{"关", "开"}, func(v string) {
 						a.settingsSave.biliFocusMainOnReturn = v == "关"
 					})
+				})
+				s.row("切换窗口时暂停", "切到 MyDouyin 的其他窗口时暂停播放，切回来后手动继续", func() {
+					ui.Switch(c.Key("biliPauseOnSwitch"), &a.settingsSave.biliPauseOnSwitch).Label(tl("切换窗口时暂停开关"))
 				})
 			}
 			a.defaultSpeedRow(s, modeBili, "biliDefaultSpeed", "B 站全局倍速选择", "每条视频、分 P 与剧集起播时的默认倍速，临时调速仅对当前视频生效，直播保持原速")

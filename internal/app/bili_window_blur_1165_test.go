@@ -85,6 +85,39 @@ func TestBiliWindowsPlayOnBetweenOwnWindows(t *testing.T) {
 	wantPlaying(t, "after switching windows", map[*biliWindow]bool{w1: true, w2: true})
 }
 
+func TestBiliWindowsPauseBetweenOwnWindows(t *testing.T) {
+	a, w1, w2, testers := biliTwoWindowsPlaying(t, blurKeep)
+	main := testers[0]
+	a.openModeSettings(modeBili)
+	main.Frame()
+	tvClickScrolled(t, a, main, "切换窗口时暂停开关")
+	main.Advance(250 * time.Millisecond)
+	main.Frame()
+	shot(t, main, "bili-pause.png")
+	a.appActive = func() bool { return true }
+	w1.awayOff = true
+	a.checkWindowBlur(w1)
+	settleBlur(t, a, testers)
+	a.cameBack()
+	wantPlaying(t, "switch to second player and return", map[*biliWindow]bool{w1: false, w2: true})
+
+	a.biliTogglePlayFor(w1.player)
+	w2.awayOff = true
+	a.checkWindowBlur(w2)
+	settleBlur(t, a, testers)
+	a.cameBack()
+	wantPlaying(t, "back from main", map[*biliWindow]bool{w1: false, w2: false})
+
+	a.biliTogglePlayFor(w1.player)
+	a.blurAction = blurPause
+	a.appActive = func() bool { return false }
+	a.checkWindowBlur(w1)
+	settleBlur(t, a, testers)
+	wantPlaying(t, "external app", map[*biliWindow]bool{w1: false, w2: false})
+	a.cameBack()
+	wantPlaying(t, "back from external app", map[*biliWindow]bool{w1: true, w2: false})
+}
+
 // #1165: coming back plays on only what leaving paused, not a window the
 // user paused, and 不处理 pauses nothing.
 func TestBiliWindowsKeepTheUsersPause(t *testing.T) {
