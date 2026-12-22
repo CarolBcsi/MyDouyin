@@ -1250,6 +1250,9 @@ func (a *app) pluginOpenWorkWithEpisodeID(p *pluginApp, card plugin.CatalogCard,
 	if card.ID == "" && strings.TrimSpace(epToken) == "" {
 		return
 	}
+	if strings.TrimSpace(epToken) == "" && card.ContentKind == plugin.ContentKindEpisode {
+		epToken = card.ID
+	}
 	if top := p.top(); top != nil && top.kind == pluginPageGallery {
 		a.pluginPopFor(p)
 	}

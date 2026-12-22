@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -841,4 +842,32 @@ func TestPluginEmbyMKVDirectPlayAudioAndEmbeddedSubtitles(t *testing.T) {
 		defer optMu.Unlock()
 		return p.player.mkvAudioNum == 3 && len(gotAudioOpts) >= 2 && gotAudioOpts[len(gotAudioOpts)-1] == 3
 	})
+}
+
+// Opening a 继续观看 card plays the card's own episode, also when it is past the
+// first page of its series' list (#1358).
+func TestPluginEmbyEpisodeCardPlaysItsEpisode(t *testing.T) {
+	env := newPluginTestEnv(t)
+	fake := newFakeEmbyDesktopPlugin()
+	fake.configured = true
+	for i := range 60 {
+		id := fmt.Sprintf("ep-%d", i+1)
+		fake.episodes = append(fake.episodes, plugin.EpisodeItem{ID: id, Token: id, Number: i + 1, Title: id})
+	}
+	card := plugin.CatalogCard{ID: "ep-55", Title: "长剧", ContentKind: plugin.ContentKindEpisode}
+	fake.detail = plugin.WorkDetail{Card: card}
+	fake.stream = plugin.ResolvedStream{StreamURL: "http://emby.local/direct.mp4", URLKind: "mp4"}
+	registerFakeEmbyDesktop(env.a, fake)
+	env.a.switchMode(pluginMode("emby_test"))
+
+	p := env.a.activePlugin()
+	env.a.pluginOpenCardFor(p, card)
+	env.wait(t, "the whole series is listed at the card's episode", func() bool {
+		return p.player != nil && len(p.player.episodes) == 60 && p.player.epIdx == 54
+	})
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if len(fake.resolveCalls) != 1 || fake.resolveCalls[0].Token != "ep-55" {
+		t.Fatalf("resolve calls = %+v, want only ep-55", fake.resolveCalls)
+	}
 }

@@ -1395,7 +1395,7 @@ function formatSingleMovieTitle(item: EmbyItem): string {
 export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
   const conn = getActiveConn();
   if (!conn) return [];
-  let id = (itemId || "").trim();
+  const id = (itemId || "").trim();
   if (!id) return [];
 
   let item = getCachedItemSummary(id);
@@ -1407,14 +1407,9 @@ export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
   }
 
   if (item.Type === "Episode" && item.SeriesId) {
-    const series = await embyRequest<EmbyItem>(conn, `/Users/${encodeURIComponent(conn.userId)}/Items/${encodeURIComponent(item.SeriesId)}`, {
-      query: { Fields: DEFAULT_ITEM_FIELDS },
-    }).catch(() => null);
-    if (series && series.Type === "Series") {
-      item = series;
-      id = series.Id;
-      cacheItemSummary(item);
-    }
+    // A list without this episode would start the player on another one.
+    const all = await allEpisodes(item.SeriesId).catch(() => []);
+    if (all.some((ep) => ep.id === id)) return all;
   }
 
   if (item.Type === "Series") {

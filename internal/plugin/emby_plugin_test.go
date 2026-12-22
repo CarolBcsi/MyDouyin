@@ -1249,3 +1249,85 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 		t.Fatal("expected Emby origin to be cleared after Logout")
 	}
 }
+
+// openTestEmby installs the bundled Emby plugin and signs it in to serverURL.
+func openTestEmby(t *testing.T, serverURL string, opts RegistryOptions) Instance {
+	t.Helper()
+	opts.PluginsDir, opts.ProfileDir, opts.DisableBuiltin = t.TempDir(), t.TempDir(), true
+	reg, err := NewRegistry(opts)
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	t.Cleanup(func() { reg.Close() })
+	bundle, ok := BuiltinBundle("emby")
+	if !ok {
+		t.Fatal("BuiltinBundle(\"emby\") not found")
+	}
+	if _, err := reg.Install(bundle); err != nil {
+		t.Fatalf("Install(emby): %v", err)
+	}
+	inst, err := reg.Open("emby")
+	if err != nil {
+		t.Fatalf("Open(emby): %v", err)
+	}
+	if _, err := inst.(Configurable).CallAction(context.Background(), "test_and_save", map[string]string{
+		"server_url": serverURL, "auth_mode": "password", "username": "alice", "password": "super_secret_pw_99!",
+	}); err != nil {
+		t.Fatalf("test_and_save: %v", err)
+	}
+	return inst
+}
+
+// An episode card lists its whole series, or itself alone when the series can't
+// be read or doesn't list it: the card must still play (#1358).
+func TestEmbyEpisodeCardListsSeriesOrItself(t *testing.T) {
+	t.Parallel()
+	series := []string{"ep_s1e1", "ep_s1e3", "ep_s2e1", "ep_sp1"}
+	for _, tc := range []struct {
+		name, card string
+		replace    map[string]string // path suffix -> body, "" for HTTP 500
+		want       []string
+	}{
+		{name: "season 2", card: "ep_s2e1", want: series},
+		{name: "series unreadable", card: "ep_s2e1", replace: map[string]string{"/Items/ser_frieren": ""}, want: []string{"ep_s2e1"}},
+		{name: "episodes unreadable", card: "ep_s2e1", replace: map[string]string{"/ser_frieren/Episodes": ""}, want: []string{"ep_s2e1"}},
+		{name: "not in the list", card: "ep_s2e1", replace: map[string]string{
+			"/ser_frieren/Episodes": `{"Items":[{"Id":"ep_s1e1","Type":"Episode","IndexNumber":1}]}`,
+		}, want: []string{"ep_s2e1"}},
+		{name: "no SeriesId", card: "ep_orphan", replace: map[string]string{
+			"/Items/ep_orphan": `{"Id":"ep_orphan","Name":"孤集","Type":"Episode","IndexNumber":7}`,
+		}, want: []string{"ep_orphan"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mock, _ := newMockEmbyServer(t, "/emby")
+			defer mock.Close()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				for suffix, body := range tc.replace {
+					if strings.HasSuffix(r.URL.Path, suffix) {
+						if body == "" {
+							http.Error(w, "boom", http.StatusInternalServerError)
+							return
+						}
+						_, _ = io.WriteString(w, body)
+						return
+					}
+				}
+				mock.Config.Handler.ServeHTTP(w, r)
+			}))
+			defer srv.Close()
+			inst := openTestEmby(t, srv.URL, RegistryOptions{})
+			eps, err := inst.AllEpisodes(context.Background(), tc.card)
+			if err != nil {
+				t.Fatalf("AllEpisodes(%s): %v", tc.card, err)
+			}
+			var got []string
+			for _, ep := range eps {
+				got = append(got, ep.Token)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("AllEpisodes(%s) = %v, want %v", tc.card, got, tc.want)
+			}
+		})
+	}
+}

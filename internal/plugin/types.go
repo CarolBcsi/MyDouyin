@@ -361,6 +361,10 @@ const LayoutTimeline = "timeline"
 // ContentKindGallery opens a photo post through detail, without episode or stream requests.
 const ContentKindGallery = "gallery"
 
+// ContentKindEpisode is a card for one episode (Emby's 继续观看): its ID is also
+// that episode's ID and play token, and its episode list is the whole series.
+const ContentKindEpisode = "episode"
+
 // PostTranslation carries a platform's native translation of a post,
 // quote, comment, or user bio (such as X's inline Grok auto-translation
 // or strato on-demand translation).
