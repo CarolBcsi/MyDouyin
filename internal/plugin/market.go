@@ -16,77 +16,19 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
+
+	"douyin/internal/netproxy"
 )
 
 const (
 	// DefaultMarketURL is the official MyDouyin Plugin Market index.
 	DefaultMarketURL = "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/index.json"
 
-	officialPluginsRawPrefix = "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/"
-	officialPluginsCDNPrefix = "https://cdn.jsdelivr.net/gh/margbug01/mydouyin-plugins@main/"
-
 	maxMarketIndexBytes = 2 << 20 // 2 MiB
 	marketFetchTimeout  = 15 * time.Second
-	marketSourceTimeout = 4 * time.Second
-	marketHostCooldown  = 2 * time.Minute
 )
-
-var (
-	marketMirrorMu      sync.Mutex
-	marketHostSkipUntil = map[string]time.Time{}
-	marketGitHubProxies = []string{"https://wget.la/", "https://gh-proxy.org/", "https://gh-proxy.com/"}
-)
-
-func officialMarketIndexURLs() []string {
-	urls := make([]string, 0, 1+len(marketGitHubProxies)+1)
-	urls = append(urls, DefaultMarketURL)
-	for _, pfx := range marketGitHubProxies {
-		urls = append(urls, pfx+DefaultMarketURL)
-	}
-	urls = append(urls, officialPluginsCDNPrefix+"index.json")
-	return urls
-}
-
-func officialBundleFallbackURLs(rawURL string) []string {
-	rel, ok := strings.CutPrefix(rawURL, officialPluginsRawPrefix)
-	if !ok || rel == "" {
-		return nil
-	}
-	out := make([]string, 0, len(marketGitHubProxies)+1)
-	for _, pfx := range marketGitHubProxies {
-		out = append(out, pfx+rawURL)
-	}
-	out = append(out, officialPluginsCDNPrefix+rel)
-	return out
-}
-
-func marketURLOnCooldown(rawURL string, now time.Time) bool {
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Host == "" {
-		return false
-	}
-	marketMirrorMu.Lock()
-	until, ok := marketHostSkipUntil[u.Host]
-	marketMirrorMu.Unlock()
-	return ok && now.Before(until)
-}
-
-func markMarketHostState(rawURL string, failed bool, now time.Time) {
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Host == "" {
-		return
-	}
-	marketMirrorMu.Lock()
-	if failed {
-		marketHostSkipUntil[u.Host] = now.Add(marketHostCooldown)
-	} else {
-		delete(marketHostSkipUntil, u.Host)
-	}
-	marketMirrorMu.Unlock()
-}
 
 // MarketItem describes one plugin card in the Plugin Market catalog.
 type MarketItem struct {
@@ -424,7 +366,8 @@ func SeedMarketItems() []MarketItem {
 }
 
 // NewMarketHTTPClient builds an HTTP client for market index and bundle pulls,
-// honoring optional proxyURL for non-loopback targets.
+// honoring optional proxyURL for non-loopback targets. The official plugins
+// come through the release mirrors.
 func NewMarketHTTPClient(proxyURL string) *http.Client {
 	trimmed := strings.TrimSpace(proxyURL)
 	var parsed *url.URL
@@ -451,7 +394,7 @@ func NewMarketHTTPClient(proxyURL string) *http.Client {
 		return http.ProxyFromEnvironment(req)
 	}
 	return &http.Client{
-		Transport: tr,
+		Transport: netproxy.WithReleaseMirror(tr),
 		Timeout:   marketFetchTimeout,
 	}
 }
@@ -508,7 +451,7 @@ func FetchMarket(ctx context.Context, client *http.Client, extraSources []string
 	}
 
 	if !testing.Testing() {
-		if idx, ok := fetchOfficialMarketIndex(ctx, hc, officialMarketIndexURLs()); ok {
+		if idx, err := FetchMarketIndex(ctx, hc, DefaultMarketURL); err == nil {
 			merge(idx.Plugins)
 		}
 	}
@@ -529,33 +472,6 @@ func FetchMarket(ctx context.Context, client *http.Client, extraSources []string
 		merge(idx.Plugins)
 	}
 	return items, firstExtraErr
-}
-
-func fetchOfficialMarketIndex(ctx context.Context, hc *http.Client, urls []string) (MarketIndex, bool) {
-	now := time.Now()
-	active := make([]string, 0, len(urls))
-	for _, u := range urls {
-		if !marketURLOnCooldown(u, now) {
-			active = append(active, u)
-		}
-	}
-	if len(active) == 0 {
-		active = urls
-	}
-	for _, u := range active {
-		if ctx.Err() != nil {
-			return MarketIndex{}, false
-		}
-		attemptCtx, cancel := context.WithTimeout(ctx, marketSourceTimeout)
-		idx, err := FetchMarketIndex(attemptCtx, hc, u)
-		cancel()
-		if err == nil {
-			markMarketHostState(u, false, time.Now())
-			return idx, true
-		}
-		markMarketHostState(u, true, time.Now())
-	}
-	return MarketIndex{}, false
 }
 
 // FetchMarketIndex fetches and parses a remote MarketIndex JSON URL.
@@ -612,26 +528,15 @@ func pullBundleWithSHA(ctx context.Context, client *http.Client, rawURL, wantSHA
 	if wantSHA256 == "" {
 		return PullBundleFromURL(ctx, client, rawURL)
 	}
-	candidates := append([]string{rawURL}, officialBundleFallbackURLs(rawURL)...)
-	var lastErr error
-	for _, cand := range candidates {
-		if ctx.Err() != nil {
-			return Bundle{}, ctx.Err()
-		}
-		raw, _, err := fetchURLBytes(ctx, client, cand, maxBundleArchiveBytes)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		sum := sha256.Sum256(raw)
-		got := hex.EncodeToString(sum[:])
-		if got != wantSHA256 {
-			lastErr = fmt.Errorf("plugin: sha256 mismatch for %s (got %s, want %s)", cand, got, wantSHA256)
-			continue
-		}
-		return BundleFromZipBytes(raw)
+	raw, _, err := fetchURLBytes(netproxy.ExpectSHA256(ctx, wantSHA256), client, rawURL, maxBundleArchiveBytes)
+	if err != nil {
+		return Bundle{}, err
 	}
-	return Bundle{}, lastErr
+	sum := sha256.Sum256(raw)
+	if got := hex.EncodeToString(sum[:]); got != wantSHA256 {
+		return Bundle{}, fmt.Errorf("plugin: sha256 mismatch for %s (got %s, want %s)", rawURL, got, wantSHA256)
+	}
+	return BundleFromZipBytes(raw)
 }
 
 // PullBundleFromURL downloads and packages a plugin Bundle from:

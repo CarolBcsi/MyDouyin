@@ -26,7 +26,7 @@ import (
 
 const (
 	DefaultPlaybackConfigURL       = "https://mydouyin.pages.dev/mydouyin/hg-playback.json"
-	DefaultPlaybackConfigPublicKey = "B7L0fiMl3NgA3GUVbRP8BQpLcQ2dQRgQYgwPjEd2164="
+	DefaultPlaybackConfigPublicKey = netproxy.ReleasePublicKey
 
 	playbackConfigFile          = "hg-playback-config.json"
 	playbackConfigMaxBytes      = 64 << 10
@@ -631,34 +631,16 @@ func (s *playbackConfigStore) RefreshNow(ctx context.Context) (PlaybackConfig, e
 }
 
 func (s *playbackConfigStore) fetchAndVerify(ctx context.Context) (PlaybackConfig, []byte, error) {
+	type signed struct {
+		cfg PlaybackConfig
+		raw []byte
+	}
 	urls := netproxy.ReleaseBaseURLs(s.url)
-	if len(urls) == 0 {
-		urls = []string{s.url}
-	}
-	var lastErr error
-	for i, target := range urls {
-		if ctx.Err() != nil {
-			return PlaybackConfig{}, nil, ctx.Err()
-		}
-		attemptCtx := ctx
-		var cancel context.CancelFunc
-		if len(urls) > 1 {
-			if deadline, ok := ctx.Deadline(); ok {
-				if share := time.Until(deadline) / time.Duration(len(urls)-i); share > 0 {
-					attemptCtx, cancel = context.WithTimeout(ctx, share)
-				}
-			}
-		}
-		cfg, raw, err := s.fetchAndVerifyURL(attemptCtx, target)
-		if cancel != nil {
-			cancel()
-		}
-		if err == nil {
-			return cfg, raw, nil
-		}
-		lastErr = err
-	}
-	return PlaybackConfig{}, nil, lastErr
+	got, err := netproxy.Race(ctx, len(urls), playbackConfigFetchTimeout/time.Duration(len(urls)+1), func(ctx context.Context, i int) (signed, error) {
+		cfg, raw, err := s.fetchAndVerifyURL(ctx, urls[i])
+		return signed{cfg, raw}, err
+	})
+	return got.cfg, got.raw, err
 }
 
 func (s *playbackConfigStore) fetchAndVerifyURL(ctx context.Context, target string) (PlaybackConfig, []byte, error) {

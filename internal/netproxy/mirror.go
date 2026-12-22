@@ -1,13 +1,17 @@
 package netproxy
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,35 +19,46 @@ import (
 )
 
 // releaseHost and releasePath name MyDouyin's release files. The host itself
-// only redirects them to GitHub Releases (docs/_redirects), and a redirect
-// target gets no fallback, so GET requests for verified release files skip it
-// and walk an ordered mirror chain (#87, #446, #1317):
+// only redirects them to GitHub Releases (docs/_redirects), so GET requests for
+// them skip it and go to whichever of these answers (#87, #446, #1317, #1200):
 //
 //  1. MYDOUYIN_RELEASE_BASE, when set
 //  2. Optional extra mirrors from MYDOUYIN_RELEASE_MIRRORS (comma-separated base URLs)
-//  3. Direct GitHub Releases (https://github.com/<repo>/releases/...)
-//  4. Mainland-China reachable GitHub release proxy mirrors prefixing the exact
-//     GitHub release URL (only for release assets/manifests verified by MyGo
-//     Ed25519 signature or SHA-256 checksum).
+//  3. GitHub itself
+//  4. The mirrors in front of GitHub that the signed ReleaseIndex lists, or
+//     defaultGitHubProxyMirrors while it cannot be read
+//
+// A mirror counts as answering once the file itself comes, after every
+// redirect: github.com may be reachable where the host it sends downloads to
+// is not.
 const (
-	releaseHost           = "mydouyin.pages.dev"
-	legacyReleaseHost     = "dl.imclawd.tech"
-	releasePath           = "/mydouyin/"
-	envReleaseBase        = "MYDOUYIN_RELEASE_BASE"
-	envReleaseMirrors     = "MYDOUYIN_RELEASE_MIRRORS"
-	manifestHeaderTimeout = 4 * time.Second
-	assetHeaderTimeout    = 8 * time.Second
-	mirrorCooldown        = 2 * time.Minute
-	stickyMirrorTTL       = 10 * time.Minute
+	releaseHost        = "mydouyin.pages.dev"
+	legacyReleaseHost  = "dl.imclawd.tech"
+	releasePath        = "/mydouyin/"
+	pluginsHost        = "raw.githubusercontent.com"
+	pluginsPath        = "/margbug01/mydouyin-plugins/main/"
+	envReleaseBase     = "MYDOUYIN_RELEASE_BASE"
+	envReleaseMirrors  = "MYDOUYIN_RELEASE_MIRRORS"
+	smallStagger       = 2 * time.Second  // before the next mirror is asked too
+	smallTimeout       = 20 * time.Second // for all of them, when the caller sets no deadline
+	smallMaxBytes      = 4 << 20
+	assetHeaderTimeout = 8 * time.Second
+	mirrorCooldown     = 2 * time.Minute
+	stickyMirrorTTL    = 10 * time.Minute
 )
+
+// assetStallTimeout is how long a download may bring nothing before it goes on
+// from the next mirror. Tests shorten it.
+var assetStallTimeout = 15 * time.Second
 
 func isReleaseHost(host string) bool {
 	return host == releaseHost || host == legacyReleaseHost
 }
 
 // defaultGitHubProxyMirrors are mainland-China reachable reverse proxies for
-// GitHub Releases. Callers verify every downloaded release file via Ed25519
-// signature or SHA-256 checksum, so the transport mirror is untrusted.
+// GitHub, for a client that has read no ReleaseIndex yet. They are not trusted:
+// callers check the files they download, and releaseFile.runsCode tells the
+// manifests that only the index vouches for.
 // wget.la runs on a non-Cloudflare mainland OpenResty node so a Cloudflare-wide
 // outage or ISP block still leaves a working no-proxy upgrade route.
 var defaultGitHubProxyMirrors = []string{
@@ -187,52 +202,78 @@ func FormatReleaseError(err error) string {
 	return "所有更新源均不可达（" + reason + "），请检查网络或配置代理后重试"
 }
 
-// ReleaseBaseURLs returns candidate URLs for an arbitrary release-bucket file
-// (such as signed hg-playback.json) honoring MYDOUYIN_RELEASE_BASE and
-// MYDOUYIN_RELEASE_MIRRORS without falling back to GitHub Releases.
+// ReleaseBaseURLs returns the places that serve a signed file of the site, such
+// as hg-playback.json at defaultURL: those of MYDOUYIN_RELEASE_BASE and
+// MYDOUYIN_RELEASE_MIRRORS, then siteFileURLs. Another URL is returned alone.
 func ReleaseBaseURLs(defaultURL string) []string {
-	u, err := url.Parse(strings.TrimSpace(defaultURL))
-	if err != nil || !isReleaseHost(u.Host) || !strings.HasPrefix(u.Path, releasePath) {
-		if strings.TrimSpace(defaultURL) == "" {
-			return nil
-		}
-		return []string{strings.TrimSpace(defaultURL)}
+	defaultURL = strings.TrimSpace(defaultURL)
+	if defaultURL == "" {
+		return nil
+	}
+	u, err := url.Parse(defaultURL)
+	if err != nil || !isReleaseHost(u.Host) || !strings.HasPrefix(u.Path, releasePath) || u.Path == releasePath {
+		return []string{defaultURL}
 	}
 	name := strings.TrimPrefix(u.Path, releasePath)
-	if name == "" {
-		return []string{u.String()}
-	}
 	var out []string
-	seen := map[string]bool{}
-	add := func(raw string) {
-		if raw == "" || seen[raw] {
-			return
-		}
-		seen[raw] = true
-		out = append(out, raw)
-	}
 	if base, ok := parseReleaseBase(os.Getenv(envReleaseBase)); ok {
-		add(joinReleaseBase(base, name, u.RawQuery).String())
-	} else {
-		pu := *u
-		pu.Host = releaseHost
-		add(pu.String())
+		out = append(out, joinReleaseBase(base, name, u.RawQuery).String())
 	}
 	for _, base := range parseReleaseMirrors(os.Getenv(envReleaseMirrors)) {
-		add(joinReleaseBase(base, name, u.RawQuery).String())
+		out = append(out, joinReleaseBase(base, name, u.RawQuery).String())
 	}
-	return out
+	own, relayed := siteFileURLs(name)
+	return append(append(out, own...), relayed...)
 }
 
-// WithReleaseMirror wraps rt so GET requests for known release files walk an
-// ordered, sticky, timeout-bounded mirror chain (env base -> env mirrors ->
-// direct GitHub Releases -> mainland-China GitHub release proxy mirrors).
+// WithReleaseMirror wraps rt so GET requests for release files, and for those of
+// the official plugins, are answered by the first mirror that has them.
 func WithReleaseMirror(rt http.RoundTripper) http.RoundTripper {
+	m := newReleaseMirror(rt)
+	m.index = &sharedIndex
+	return m
+}
+
+func newReleaseMirror(rt http.RoundTripper) *releaseMirror {
 	return &releaseMirror{
 		rt:        rt,
 		skipUntil: make(map[string]time.Time),
 		now:       time.Now,
 	}
+}
+
+// releaseFile is a file the mirrors carry.
+type releaseFile struct {
+	name   string   // as ReleaseIndex.Files and the bases have it
+	github *url.URL // where GitHub has it
+	cdn    *url.URL // where jsDelivr has it, for a plugin's
+	small  bool     // read whole and checked, before anyone gets it
+	sum    string   // its SHA-256 in hex, "" when nothing tells
+	// runsCode is code, or a list naming code by its SHA-256, that nothing
+	// signs but the index. The desktop's updates and Android's packages carry
+	// their own signature.
+	runsCode bool
+}
+
+type sumKey struct{}
+
+// ExpectSHA256 has a plugin's package, asked for with ctx, be the file of that
+// SHA-256 in hex, so that it may come from a mirror that is not ours.
+func ExpectSHA256(ctx context.Context, sum string) context.Context {
+	return context.WithValue(ctx, sumKey{}, sum)
+}
+
+func releaseFileOf(u *url.URL) (releaseFile, bool) {
+	if gh := githubMirror(u); gh != nil {
+		name := strings.TrimPrefix(u.Path, releasePath)
+		engine := name == "tvbox-engine.json"
+		return releaseFile{name: name, github: gh, small: engine || isMutableReleaseManifest(u), runsCode: engine}, true
+	}
+	if rel, ok := strings.CutPrefix(u.Path, pluginsPath); ok && u.Scheme == "https" && u.Host == pluginsHost {
+		cdn := &url.URL{Scheme: "https", Host: "cdn.jsdelivr.net", Path: "/gh/margbug01/mydouyin-plugins@main/" + rel}
+		return releaseFile{name: "plugins/" + rel, github: u, cdn: cdn, small: true, runsCode: true}, true
+	}
+	return releaseFile{}, false
 }
 
 type mirrorCandidate struct {
@@ -241,6 +282,7 @@ type mirrorCandidate struct {
 	url            *url.URL
 	isDirectGitHub bool
 	isGitHubProxy  bool
+	foreign        bool // someone else's server, which could alter the file
 }
 
 type releaseMirror struct {
@@ -250,115 +292,280 @@ type releaseMirror struct {
 	stickyID    string
 	stickyUntil time.Time
 	now         func() time.Time
+
+	index *indexCache // nil reads no index
 }
 
 func (m *releaseMirror) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Method != http.MethodGet || req.Context().Err() != nil {
 		return m.rt.RoundTrip(req)
 	}
-	name, all := releaseMirrorCandidates(req.URL)
-	if len(all) == 0 {
+	f, ok := releaseFileOf(req.URL)
+	if !ok {
 		return m.rt.RoundTrip(req)
 	}
-	noCache := isMutableReleaseManifest(req.URL)
-	cands := m.orderCandidates(all, m.now())
+	x := m.releaseIndex(req.Context())
+	if sum, ok := req.Context().Value(sumKey{}).(string); ok {
+		f.sum = sum
+	} else if x != nil {
+		f.sum = x.Files[f.name]
+	}
+	cands := m.orderCandidates(releaseCandidates(f, x, req.URL.RawQuery), m.now())
+	if f.small {
+		return m.fetchSmall(req, f, cands)
+	}
+	return m.fetchAsset(req, f, cands)
+}
 
-	var (
-		attempts          []MirrorAttempt
-		skipGitHubProxies bool
-	)
-	for i, cand := range cands {
-		if skipGitHubProxies && cand.isGitHubProxy {
-			continue
-		}
-		if req.Context().Err() != nil {
-			return nil, req.Context().Err()
-		}
-
-		remaining := countRemaining(cands[i:], skipGitHubProxies)
-		timeout := attemptTimeout(req.Context(), noCache, remaining)
-		if timeout <= 0 {
-			if err := req.Context().Err(); err != nil {
-				return nil, err
-			}
-			timeout = time.Millisecond
-		}
-
-		attemptCtx, cancelAttempt := context.WithCancel(req.Context())
-		var timedOut atomic.Bool
+// get requests cand's copy, through its redirects, and gives up when the file
+// has not begun to come within timeout, 0 for none.
+func (m *releaseMirror) get(ctx context.Context, cand mirrorCandidate, header http.Header, timeout time.Duration) (*http.Response, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	var timedOut atomic.Bool
+	if timeout > 0 {
 		timer := time.AfterFunc(timeout, func() {
 			timedOut.Store(true)
-			cancelAttempt()
+			cancel()
 		})
-		attemptReq := req.Clone(attemptCtx)
-		attemptReq.URL = cand.url
-		attemptReq.Host = ""
-		if noCache {
-			setNoCacheHeaders(attemptReq)
+		defer timer.Stop()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cand.url.String(), nil)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	req.Header = header.Clone()
+	resp, err := (&http.Client{Transport: m.rt}).Do(req)
+	if err == nil && ctx.Err() != nil {
+		resp.Body.Close()
+		err = ctx.Err()
+	}
+	if err != nil {
+		cancel()
+		if timedOut.Load() {
+			err = context.DeadlineExceeded
 		}
+		return nil, err
+	}
+	resp.Body = &cancelOnCloseBody{ReadCloser: resp.Body, cancel: cancel}
+	return resp, nil
+}
 
-		resp, err := m.rt.RoundTrip(attemptReq)
-		timer.Stop()
+// fetchSmall asks the mirrors for a small file, the next one joining in when
+// the last fails or is slow, and answers with the first copy to come. One from
+// someone else's server has to match f.sum. Of a file without one, or whose
+// copies all differ, as while a release is being published, theirs is taken
+// only when it does not runsCode.
+func (m *releaseMirror) fetchSmall(req *http.Request, f releaseFile, cands []mirrorCandidate) (*http.Response, error) {
+	ctx, cancel := context.WithTimeout(req.Context(), smallTimeout)
+	defer cancel()
+	header := req.Header.Clone()
+	setNoCacheHeaders(&http.Request{Header: header})
 
-		if err == nil && attemptCtx.Err() == nil && resp.StatusCode < http.StatusBadRequest {
-			m.markSuccess(cand.id, m.now())
-			resp.Body = cancelOnCloseBody{ReadCloser: resp.Body, cancel: cancelAttempt}
-			return resp, nil
+	type answer struct {
+		cand   mirrorCandidate
+		status int
+		body   []byte
+		err    error
+	}
+	answers := make(chan answer, len(cands))
+	next, running := 0, map[string]mirrorCandidate{}
+	skipProxies := false
+	start := func() {
+		for next < len(cands) {
+			cand := cands[next]
+			next++
+			if skipProxies && cand.isGitHubProxy {
+				continue
+			}
+			running[cand.id] = cand
+			go func() {
+				resp, err := m.get(ctx, cand, header, 0)
+				if err != nil {
+					answers <- answer{cand: cand, err: err}
+					return
+				}
+				defer resp.Body.Close()
+				body, err := io.ReadAll(io.LimitReader(resp.Body, smallMaxBytes))
+				answers <- answer{cand, resp.StatusCode, body, err}
+			}()
+			return
 		}
-
-		// Canonical GitHub release returned 404: GitHub proxy mirrors proxy the
-		// exact same URL, so skip them instead of wasting extra round-trips.
-		if err == nil && attemptCtx.Err() == nil && cand.isDirectGitHub && resp.StatusCode == http.StatusNotFound {
-			skipGitHubProxies = true
-			if countRemaining(cands[i+1:], true) == 0 {
-				resp.Body = cancelOnCloseBody{ReadCloser: resp.Body, cancel: cancelAttempt}
-				return resp, nil
-			}
-		}
-
-		// On the last mirror, return a genuine 4xx response directly rather than
-		// wrapping it as a mirror transport failure.
-		if err == nil && attemptCtx.Err() == nil && resp.StatusCode < http.StatusInternalServerError && countRemaining(cands[i+1:], skipGitHubProxies) == 0 {
-			resp.Body = cancelOnCloseBody{ReadCloser: resp.Body, cancel: cancelAttempt}
-			return resp, nil
-		}
-
-		cancelAttempt()
-
-		if req.Context().Err() != nil {
-			if resp != nil && resp.Body != nil {
-				resp.Body.Close()
-			}
-			if len(attempts) > 0 {
-				attempts = append(attempts, MirrorAttempt{Mirror: cand.label, Err: req.Context().Err()})
-				return nil, &MirrorError{Name: name, Attempts: attempts}
-			}
-			return resp, err
-		}
-
-		if err != nil {
-			if timedOut.Load() && errors.Is(err, context.Canceled) {
-				err = context.DeadlineExceeded
-			}
-			m.markFailed(cand.id, m.now())
-			attempts = append(attempts, MirrorAttempt{Mirror: cand.label, Err: err})
-		} else {
-			if resp != nil && resp.Body != nil {
-				resp.Body.Close()
-			}
-			status := 0
-			if resp != nil {
-				status = resp.StatusCode
-			}
-			if status >= http.StatusInternalServerError {
-				m.markFailed(cand.id, m.now())
-			}
-			attempts = append(attempts, MirrorAttempt{Mirror: cand.label, StatusCode: status})
+	}
+	reply := func(a answer) *http.Response {
+		return &http.Response{
+			Status: fmt.Sprintf("%d %s", a.status, http.StatusText(a.status)), StatusCode: a.status,
+			Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+			Header:        http.Header{"Content-Type": {"application/octet-stream"}},
+			Body:          io.NopCloser(bytes.NewReader(a.body)),
+			ContentLength: int64(len(a.body)), Request: req,
 		}
 	}
 
-	return nil, &MirrorError{Name: name, Attempts: attempts}
+	var (
+		attempts []MirrorAttempt
+		refused  *answer // a 4xx: the file is not there
+		fallback *answer // not of f.sum, but it carries its own signature
+	)
+	start()
+	for len(running) > 0 {
+		timer := time.NewTimer(attemptTimeout(ctx, smallStagger, countRemaining(cands[next:], skipProxies)+1))
+		select {
+		case a := <-answers:
+			timer.Stop()
+			delete(running, a.cand.id)
+			switch {
+			case a.err != nil:
+				m.markFailed(a.cand.id, m.now())
+				attempts = append(attempts, MirrorAttempt{Mirror: a.cand.label, Err: a.err})
+			case a.status >= http.StatusBadRequest:
+				attempts = append(attempts, MirrorAttempt{Mirror: a.cand.label, StatusCode: a.status})
+				if a.status >= http.StatusInternalServerError {
+					m.markFailed(a.cand.id, m.now())
+				} else if refused == nil {
+					refused = &a
+				}
+				// The mirrors would ask GitHub for the same URL.
+				skipProxies = skipProxies || a.cand.isDirectGitHub && a.status == http.StatusNotFound
+			default:
+				if !a.cand.foreign || f.has(a.body) || f.sum == "" && !f.runsCode {
+					m.markSuccess(a.cand.id, m.now())
+					return reply(a), nil
+				}
+				attempts = append(attempts, MirrorAttempt{Mirror: a.cand.label, Err: errWrongSum})
+				if !f.runsCode && fallback == nil {
+					fallback = &a
+				}
+			}
+			start()
+		case <-timer.C:
+			start()
+		case <-ctx.Done():
+			timer.Stop()
+			for _, cand := range running {
+				attempts = append(attempts, MirrorAttempt{Mirror: cand.label, Err: ctx.Err()})
+			}
+			clear(running)
+		}
+	}
+	if fallback != nil {
+		return reply(*fallback), nil
+	}
+	err := &MirrorError{Name: f.name, Attempts: attempts}
+	if refused != nil && !err.AllNetworkErrors() {
+		return reply(*refused), nil
+	}
+	return nil, err
 }
+
+var errWrongSum = errors.New("not the file of the expected SHA-256")
+
+func (f releaseFile) has(body []byte) bool {
+	got := sha256.Sum256(body)
+	return hex.EncodeToString(got[:]) == strings.ToLower(f.sum)
+}
+
+// fetchAsset opens a download at the first mirror it comes from; should it
+// stop on the way, resumingBody goes on at the others.
+func (m *releaseMirror) fetchAsset(req *http.Request, f releaseFile, cands []mirrorCandidate) (*http.Response, error) {
+	ctx := req.Context()
+	var attempts []MirrorAttempt
+	skipProxies := false
+	for i, cand := range cands {
+		if skipProxies && cand.isGitHubProxy {
+			continue
+		}
+		left := countRemaining(cands[i+1:], skipProxies)
+		resp, err := m.get(ctx, cand, req.Header, attemptTimeout(ctx, assetHeaderTimeout, left+1))
+		if err != nil {
+			if ctx.Err() == nil {
+				m.markFailed(cand.id, m.now())
+			}
+			attempts = append(attempts, MirrorAttempt{Mirror: cand.label, Err: err})
+			if ctx.Err() != nil {
+				break
+			}
+			continue
+		}
+		if resp.StatusCode < http.StatusBadRequest {
+			m.markSuccess(cand.id, m.now())
+			if resp.StatusCode == http.StatusOK && resp.ContentLength > 0 {
+				resp.Body = &resumingBody{m: m, ctx: ctx, header: req.Header, body: resp.Body, cand: cand, rest: cands[i+1:], total: resp.ContentLength}
+			}
+			return resp, nil
+		}
+		if cand.isDirectGitHub && resp.StatusCode == http.StatusNotFound {
+			skipProxies = true // they would ask GitHub for the same URL
+			left = countRemaining(cands[i+1:], true)
+		}
+		if left == 0 && resp.StatusCode < http.StatusInternalServerError {
+			return resp, nil
+		}
+		resp.Body.Close()
+		if resp.StatusCode >= http.StatusInternalServerError {
+			m.markFailed(cand.id, m.now())
+		}
+		attempts = append(attempts, MirrorAttempt{Mirror: cand.label, StatusCode: resp.StatusCode})
+	}
+	return nil, &MirrorError{Name: f.name, Attempts: attempts}
+}
+
+// resumingBody is a download of a known size that goes on from the next mirror
+// when the one it comes from breaks off or sends nothing for assetStall. The
+// caller checks the whole file, so a mirror with another one does no harm.
+type resumingBody struct {
+	m          *releaseMirror
+	ctx        context.Context
+	header     http.Header
+	body       io.ReadCloser
+	cand       mirrorCandidate
+	rest       []mirrorCandidate
+	off, total int64
+}
+
+func (b *resumingBody) Read(p []byte) (int, error) {
+	for {
+		stall := time.AfterFunc(assetStallTimeout, func() { b.body.(*cancelOnCloseBody).cancel() })
+		n, err := b.body.Read(p)
+		stall.Stop()
+		b.off += int64(n)
+		if n > 0 || err == nil {
+			return n, nil
+		}
+		if b.off >= b.total || b.ctx.Err() != nil {
+			return 0, err
+		}
+		if !b.resume() {
+			return 0, io.ErrUnexpectedEOF
+		}
+	}
+}
+
+func (b *resumingBody) resume() bool {
+	b.m.markFailed(b.cand.id, b.m.now())
+	header := b.header.Clone()
+	header.Set("Range", fmt.Sprintf("bytes=%d-", b.off))
+	want := fmt.Sprintf("bytes %d-%d/%d", b.off, b.total-1, b.total)
+	for len(b.rest) > 0 && b.ctx.Err() == nil {
+		cand := b.rest[0]
+		b.rest = b.rest[1:]
+		resp, err := b.m.get(b.ctx, cand, header, assetHeaderTimeout)
+		if err != nil {
+			continue
+		}
+		if resp.StatusCode != http.StatusPartialContent || resp.Header.Get("Content-Range") != want {
+			resp.Body.Close()
+			continue
+		}
+		b.body.Close()
+		b.body, b.cand = resp.Body, cand
+		b.m.markSuccess(cand.id, b.m.now())
+		return true
+	}
+	return false
+}
+
+func (b *resumingBody) Close() error { return b.body.Close() }
 
 func countRemaining(cands []mirrorCandidate, skipGitHubProxies bool) int {
 	n := 0
@@ -371,26 +578,18 @@ func countRemaining(cands []mirrorCandidate, skipGitHubProxies bool) int {
 	return n
 }
 
-func attemptTimeout(ctx context.Context, noCache bool, remaining int) time.Duration {
-	base := assetHeaderTimeout
-	if noCache {
-		base = manifestHeaderTimeout
-	}
+// attemptTimeout is limit, or less when remaining attempts have to share what
+// is left of ctx's deadline.
+func attemptTimeout(ctx context.Context, limit time.Duration, remaining int) time.Duration {
 	deadline, ok := ctx.Deadline()
 	if !ok {
-		return base
+		return limit
 	}
-	rem := time.Until(deadline)
-	if rem <= 0 {
-		return 0
-	}
+	rem := max(time.Until(deadline), time.Millisecond)
 	if remaining <= 1 {
 		return rem
 	}
-	if share := rem / time.Duration(remaining); share < base {
-		return share
-	}
-	return base
+	return min(limit, rem/time.Duration(remaining))
 }
 
 func (m *releaseMirror) orderCandidates(all []mirrorCandidate, now time.Time) []mirrorCandidate {
@@ -408,16 +607,18 @@ func (m *releaseMirror) orderCandidates(all []mirrorCandidate, now time.Time) []
 		// Probe the canonical chain fresh so recovery works immediately.
 		active = append(active, all...)
 	}
-	if m.stickyID != "" && now.Before(m.stickyUntil) {
-		for i, c := range active {
-			if c.id == m.stickyID {
-				if i > 0 {
-					copy(active[1:i+1], active[0:i])
-					active[0] = c
-				}
-				break
-			}
+	first := func(is func(mirrorCandidate) bool) {
+		if i := slices.IndexFunc(active, is); i > 0 {
+			c := active[i]
+			copy(active[1:i+1], active[:i])
+			active[0] = c
 		}
+	}
+	if m.stickyID != "" && now.Before(m.stickyUntil) {
+		first(func(c mirrorCandidate) bool { return c.id == m.stickyID })
+	}
+	if host := ReleaseSource(); host != "" {
+		first(func(c mirrorCandidate) bool { return c.url.Host == host })
 	}
 	return active
 }
@@ -440,64 +641,82 @@ func (m *releaseMirror) markFailed(id string, now time.Time) {
 	m.mu.Unlock()
 }
 
-func releaseMirrorCandidates(u *url.URL) (string, []mirrorCandidate) {
-	gh := githubMirror(u)
-	if gh == nil {
-		return "", nil
-	}
-	name := strings.TrimPrefix(u.Path, releasePath)
-	ghCopy := *gh
-	ghCopy.RawQuery = u.RawQuery
-
+// releaseCandidates are the places to get f from, in the order to ask them.
+func releaseCandidates(f releaseFile, x *ReleaseIndex, rawQuery string) []mirrorCandidate {
 	var (
 		cands []mirrorCandidate
 		seen  = map[string]bool{}
 	)
 	add := func(c mirrorCandidate) {
-		key := c.url.String()
-		if seen[key] {
-			return
+		c.url.RawQuery = rawQuery
+		if key := c.url.String(); !seen[key] {
+			seen[key] = true
+			c.label = c.url.Host
+			cands = append(cands, c)
 		}
-		seen[key] = true
-		cands = append(cands, c)
 	}
-
-	// 1. MYDOUYIN_RELEASE_BASE
 	if base, ok := parseReleaseBase(os.Getenv(envReleaseBase)); ok {
-		pu := joinReleaseBase(base, name, u.RawQuery)
-		add(mirrorCandidate{id: "primary", label: pu.Host, url: pu})
+		add(mirrorCandidate{id: "primary", url: joinReleaseBase(base, f.name, "")})
 	}
-
-	// 2. Optional extra mirrors via MYDOUYIN_RELEASE_MIRRORS
 	for _, base := range parseReleaseMirrors(os.Getenv(envReleaseMirrors)) {
-		eu := joinReleaseBase(base, name, u.RawQuery)
-		add(mirrorCandidate{id: "env:" + base.String(), label: eu.Host, url: eu})
+		add(mirrorCandidate{id: "env:" + base.String(), url: joinReleaseBase(base, f.name, "")})
 	}
-
-	// 3. Direct GitHub Releases
-	add(mirrorCandidate{
-		id:             "github",
-		label:          ghCopy.Host,
-		url:            &ghCopy,
-		isDirectGitHub: true,
-	})
-
-	// 4. Mainland-China reachable GitHub release proxy mirrors
-	for _, prefix := range defaultGitHubProxyMirrors {
-		pu, ok := buildGitHubProxyURL(prefix, &ghCopy)
-		if !ok {
-			continue
+	gh := *f.github
+	add(mirrorCandidate{id: "github", url: &gh, isDirectGitHub: true})
+	if f.cdn != nil {
+		add(mirrorCandidate{id: "jsdelivr", url: f.cdn})
+	}
+	mirrors := defaultGitHubProxyMirrors
+	if x != nil {
+		mirrors = x.Mirrors
+		for _, raw := range x.Bases {
+			if base, ok := parseReleaseBase(raw); ok {
+				add(mirrorCandidate{id: "base:" + raw, url: joinReleaseBase(base, f.name, ""), foreign: true})
+			}
 		}
-		add(mirrorCandidate{
-			id:            "ghproxy:" + prefix,
-			label:         pu.Host,
-			url:           pu,
-			isGitHubProxy: true,
-		})
 	}
-
-	return name, cands
+	for _, prefix := range mirrors {
+		if pu, ok := buildGitHubProxyURL(prefix, &gh); ok {
+			add(mirrorCandidate{id: "ghproxy:" + prefix, url: pu, isGitHubProxy: true, foreign: true})
+		}
+	}
+	return cands
 }
+
+// releaseSource is the host the user has release files come from first, "" to
+// leave it to the app.
+var releaseSource atomic.Pointer[string]
+
+// ReleaseSources are the hosts SetReleaseSource may put first.
+func ReleaseSources() []string {
+	hosts := []string{"github.com"}
+	for _, prefix := range defaultGitHubProxyMirrors {
+		if u, err := url.Parse(prefix); err == nil {
+			hosts = append(hosts, u.Host)
+		}
+	}
+	return hosts
+}
+
+// SetReleaseSource has release files come from host first, the others standing
+// in when it fails. "" and a host no longer known leave it to the app.
+func SetReleaseSource(host string) {
+	if !slices.Contains(ReleaseSources(), host) {
+		host = ""
+	}
+	releaseSource.Store(&host)
+}
+
+// ReleaseSource is the host set with SetReleaseSource.
+func ReleaseSource() string {
+	if p := releaseSource.Load(); p != nil {
+		return *p
+	}
+	return ""
+}
+
+// ReleasePage is where a user downloads the app by hand.
+const ReleasePage = "https://" + releaseHost + "/#install"
 
 func parseReleaseBase(raw string) (*url.URL, bool) {
 	raw = strings.TrimSpace(raw)
@@ -567,7 +786,7 @@ type cancelOnCloseBody struct {
 	cancel context.CancelFunc
 }
 
-func (b cancelOnCloseBody) Close() error {
+func (b *cancelOnCloseBody) Close() error {
 	err := b.ReadCloser.Close()
 	b.cancel()
 	return err

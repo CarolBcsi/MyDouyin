@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -21,6 +23,10 @@ func (f *fakeRT) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok")), Request: req}, nil
 }
+
+// gotMu guards the requests a test collects: a manifest may be asked of two
+// mirrors at once.
+var gotMu sync.Mutex
 
 type funcRT func(*http.Request) (*http.Response, error)
 
@@ -41,7 +47,7 @@ func TestReleaseMirrorFetchesFromGitHub(t *testing.T) {
 	} {
 		f := &fakeRT{}
 		req, _ := http.NewRequest(http.MethodGet, tc.url, nil)
-		resp, err := WithReleaseMirror(f).RoundTrip(req)
+		resp, err := newReleaseMirror(f).RoundTrip(req)
 		if tc.want == "" {
 			if err == nil || len(f.got) != 1 {
 				t.Errorf("%s: want the original error and no retry, got err=%v requests=%v", tc.url, err, f.got)
@@ -61,8 +67,10 @@ func TestReleaseMirrorFallsBackWhenPrimaryStallsOrReturnsHTTPError(t *testing.T)
 
 	t.Run("blackholed primary does not starve GitHub mirror under caller deadline", func(t *testing.T) {
 		var got []string
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+			gotMu.Lock()
 			got = append(got, req.URL.String())
+			gotMu.Unlock()
 			if req.URL.Host == releaseHost {
 				<-req.Context().Done()
 				return nil, req.Context().Err()
@@ -81,8 +89,10 @@ func TestReleaseMirrorFallsBackWhenPrimaryStallsOrReturnsHTTPError(t *testing.T)
 
 	t.Run("HTTP 522 from primary falls back to GitHub mirror", func(t *testing.T) {
 		var got []string
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+			gotMu.Lock()
 			got = append(got, req.URL.String())
+			gotMu.Unlock()
 			if req.URL.Host == releaseHost {
 				return &http.Response{StatusCode: 522, Body: io.NopCloser(strings.NewReader("edge timeout")), Request: req}, nil
 			}
@@ -98,7 +108,7 @@ func TestReleaseMirrorFallsBackWhenPrimaryStallsOrReturnsHTTPError(t *testing.T)
 
 	t.Run("primary header timeout does not cancel streaming response body after 200 OK", func(t *testing.T) {
 		const apk = "https://mydouyin.pages.dev/mydouyin/mydouyin-tv-0.3.1-armeabi-v7a.apk"
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
 			pr, pw := io.Pipe()
 			go func() {
 				time.Sleep(150 * time.Millisecond)
@@ -127,8 +137,10 @@ func TestReleaseMirrorFallsBackWhenPrimaryStallsOrReturnsHTTPError(t *testing.T)
 
 	t.Run("subsequent release fetches skip dead primary during cooldown", func(t *testing.T) {
 		var got []string
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+			gotMu.Lock()
 			got = append(got, req.URL.String())
+			gotMu.Unlock()
 			if req.URL.Host == releaseHost {
 				return nil, errors.New("connection timed out")
 			}
@@ -152,7 +164,7 @@ func TestReleaseMirrorFallsBackWhenPrimaryStallsOrReturnsHTTPError(t *testing.T)
 
 	t.Run("mutable release manifests bypass intermediary caches on primary and mirror", func(t *testing.T) {
 		var sawHeaders []struct{ url, cc, pragma string }
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
 			sawHeaders = append(sawHeaders, struct{ url, cc, pragma string }{
 				url:    req.URL.String(),
 				cc:     req.Header.Get("Cache-Control"),
@@ -210,8 +222,10 @@ func TestReleaseMirrorMultiMirrorChainAndChinaFallback(t *testing.T) {
 
 	t.Run("primary refused and direct GitHub blackholed fall back to China mirror within bounded time", func(t *testing.T) {
 		var got []string
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+			gotMu.Lock()
 			got = append(got, req.URL.String())
+			gotMu.Unlock()
 			switch req.URL.Host {
 			case releaseHost:
 				return nil, errors.New("dial tcp [::1]:443: connect: connection refused")
@@ -248,8 +262,10 @@ func TestReleaseMirrorMultiMirrorChainAndChinaFallback(t *testing.T) {
 
 	t.Run("sticky healthy mirror serves follow-up APK directly without re-hitting dead primary or GitHub", func(t *testing.T) {
 		var got []string
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+			gotMu.Lock()
 			got = append(got, req.URL.String())
+			gotMu.Unlock()
 			switch req.URL.Host {
 			case releaseHost, "github.com", "wget.la":
 				return nil, errors.New("connection refused")
@@ -287,13 +303,13 @@ func TestReleaseMirrorMultiMirrorChainAndChinaFallback(t *testing.T) {
 	t.Run("sticky mirror remains preferred after dead primary cooldown expires until sticky TTL expires", func(t *testing.T) {
 		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 		var got []string
-		m := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		m := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
 			got = append(got, req.URL.Host)
 			if req.URL.Host == "wget.la" {
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok")), Request: req}, nil
 			}
 			return nil, errors.New("unreachable")
-		})).(*releaseMirror)
+		}))
 		m.now = func() time.Time { return now }
 
 		req1, _ := http.NewRequest(http.MethodGet, target, nil)
@@ -336,7 +352,7 @@ func TestReleaseMirrorMultiMirrorChainAndChinaFallback(t *testing.T) {
 	t.Run("all mirrors dead returns MirrorError with helpful formatted error and allows retry recovery", func(t *testing.T) {
 		online := false
 		var attempts int
-		rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+		rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
 			attempts++
 			if !online {
 				return nil, errors.New("dial tcp [::1]:443: connect: connection refused")
@@ -378,7 +394,7 @@ func TestReleaseMirrorEnvBaseAndCustomMirrors(t *testing.T) {
 
 	const orig = "https://mydouyin.pages.dev/mydouyin/update-darwin-arm64.json"
 	var saw []struct{ url, cc, pragma string }
-	rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+	rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
 		saw = append(saw, struct{ url, cc, pragma string }{
 			url:    req.URL.String(),
 			cc:     req.Header.Get("Cache-Control"),
@@ -419,15 +435,16 @@ func TestReleaseMirrorEnvBaseAndCustomMirrors(t *testing.T) {
 		"https://r2-alt.example.com/mydouyin/hg-playback.json",
 		"https://m1.example.com/files/hg-playback.json",
 		"https://m2.example.com/rel/hg-playback.json",
+		"https://mydouyin.pages.dev/mydouyin/hg-playback.json",
 	}
-	if strings.Join(gotBaseURLs, ",") != strings.Join(wantBaseURLs, ",") {
-		t.Fatalf("ReleaseBaseURLs = %v, want %v", gotBaseURLs, wantBaseURLs)
+	if len(gotBaseURLs) < len(wantBaseURLs) || !slices.Equal(gotBaseURLs[:len(wantBaseURLs)], wantBaseURLs) {
+		t.Fatalf("ReleaseBaseURLs = %v, want %v first", gotBaseURLs, wantBaseURLs)
 	}
 }
 
 func TestReleaseMirrorRewritesLegacyImclawdHost(t *testing.T) {
 	var got []string
-	rt := WithReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
+	rt := newReleaseMirror(funcRT(func(req *http.Request) (*http.Response, error) {
 		got = append(got, req.URL.String())
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok")), Request: req}, nil
 	}))
@@ -441,7 +458,7 @@ func TestReleaseMirrorRewritesLegacyImclawdHost(t *testing.T) {
 		t.Fatalf("legacy host requests = %v, want GitHub", got)
 	}
 	baseURLs := ReleaseBaseURLs("https://dl.imclawd.tech/mydouyin/hg-playback.json")
-	if len(baseURLs) != 1 || baseURLs[0] != "https://mydouyin.pages.dev/mydouyin/hg-playback.json" {
+	if len(baseURLs) < 2 || baseURLs[0] != "https://mydouyin.pages.dev/mydouyin/hg-playback.json" {
 		t.Fatalf("legacy ReleaseBaseURLs = %v, want rewrite to mydouyin.pages.dev", baseURLs)
 	}
 }

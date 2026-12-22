@@ -7,9 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"douyin/internal/netproxy"
 )
 
 type transport func(*http.Request) (*http.Response, error)
@@ -44,9 +47,15 @@ func TestMirrorCacheAndRefresh(t *testing.T) {
 		original := http.DefaultTransport
 		defer func() { http.DefaultTransport = original }()
 		offline := false
+		var mu sync.Mutex
 		calls := 0
 		http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+			if strings.HasSuffix(r.URL.Path, "/"+netproxy.ReleaseIndexName) {
+				return nil, errors.New("no index")
+			}
+			mu.Lock()
 			calls++
+			mu.Unlock()
 			if r.Header.Get("Cache-Control") != "no-cache" {
 				t.Error("missing cache bypass")
 			}
@@ -58,8 +67,8 @@ func TestMirrorCacheAndRefresh(t *testing.T) {
 			case "https://github.com/margbug01/MyDouyin/releases/latest/download/companion-latest.json":
 				return response(200, `{"version":"1.2.3","packages":{}}`), nil
 			default:
-				t.Fatalf("unexpected URL %s", r.URL)
-				return nil, nil
+				t.Errorf("unexpected URL %s", r.URL)
+				return nil, errors.New("unexpected URL")
 			}
 		})
 		h := New("1.0.0", "companion-latest.json")
@@ -104,9 +113,15 @@ func TestReleaseCheckFallsBackToChinaGitHubMirror(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		original := http.DefaultTransport
 		defer func() { http.DefaultTransport = original }()
+		var mu sync.Mutex
 		var hosts []string
 		http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+			if strings.HasSuffix(r.URL.Path, "/"+netproxy.ReleaseIndexName) {
+				return nil, errors.New("no index")
+			}
+			mu.Lock()
 			hosts = append(hosts, r.URL.Host)
+			mu.Unlock()
 			if r.Header.Get("Cache-Control") != "no-cache" {
 				t.Errorf("%s missing Cache-Control: no-cache", r.URL)
 			}
