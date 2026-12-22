@@ -592,6 +592,17 @@ class CoreClient(
         send<Unit>("DELETE", v1("companion", "saved", peerId))
     }
 
+    suspend fun exportSettings(theme: String): String = post(v1("backup", "settings", "export"), mapOf("theme" to theme))
+    suspend fun importSettings(data: String): TvSettings = post(v1("backup", "settings", "import"), mapOf("data" to data))
+    suspend fun exportSessions(password: String): String = post(v1("backup", "sessions", "export"), mapOf("password" to password))
+    suspend fun importSessions(data: String, password: String): Int =
+        post(v1("backup", "sessions", "import"), mapOf("data" to data, "password" to password))
+
+    suspend fun uploadSettings(theme: String) {
+        post<Map<String, String>, Unit>(v1("webdav", "settings", "upload"), mapOf("theme" to theme))
+    }
+    suspend fun restoreSettings(): TvSettings = post(v1("webdav", "settings", "restore"), emptyMap<String, String>())
+
     // --- WebDAV logins (#779) ---
 
     suspend fun webdav(): WebDavView = get(v1("webdav"))

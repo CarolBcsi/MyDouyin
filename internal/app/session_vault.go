@@ -2,17 +2,11 @@ package app
 
 import (
 	"bytes"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/pbkdf2"
-	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -31,14 +25,14 @@ import (
 )
 
 const (
-	sessionVaultFormat     = "mydouyin-encrypted-sessions"
-	sessionVaultVersion    = 1
-	sessionVaultKDF        = "pbkdf2-sha256"
-	sessionVaultIterations = 210_000
-	sessionVaultMaxIter    = 10_000_000
-	sessionVaultMinPass    = 8
-	sessionVaultMaxBytes   = 32 << 20
-	sessionVaultTVPanPath  = "Douyin/tvbox/pan-cookies.json"
+	sessionVaultFormat     = davsync.SessionVaultFormat
+	sessionVaultVersion    = davsync.SessionVaultVersion
+	sessionVaultKDF        = davsync.SessionVaultKDF
+	sessionVaultIterations = davsync.SessionVaultIterations
+
+	sessionVaultMinPass   = davsync.SessionVaultMinPass
+	sessionVaultMaxBytes  = davsync.SessionVaultMaxBytes
+	sessionVaultTVPanPath = davsync.SessionVaultTVPanPath
 )
 
 var (
@@ -47,34 +41,9 @@ var (
 	sessionVaultStates  = map[*app]*sessionVaultUIState{}
 )
 
-type sessionVaultEnvelope struct {
-	Format     string    `json:"format"`
-	Version    int       `json:"version"`
-	KDF        string    `json:"kdf"`
-	Iterations int       `json:"iterations"`
-	Salt       []byte    `json:"salt"`
-	Nonce      []byte    `json:"nonce"`
-	Ciphertext []byte    `json:"ciphertext"`
-	ExportedAt time.Time `json:"exportedAt"`
-	AppVersion string    `json:"appVersion"`
-}
-
-func (e sessionVaultEnvelope) aad() []byte {
-	return fmt.Appendf(nil, "%s/%d/%s/%d", e.Format, e.Version, e.KDF, e.Iterations)
-}
-
-type sessionVaultPlatform struct {
-	ID    string           `json:"id"`
-	Name  string           `json:"name"`
-	Files []companion.File `json:"files"`
-}
-
-type sessionVaultPayload struct {
-	ExportedAt time.Time              `json:"exportedAt"`
-	Platform   string                 `json:"platform"`
-	AppVersion string                 `json:"appVersion"`
-	Items      []sessionVaultPlatform `json:"items"`
-}
+type sessionVaultEnvelope = davsync.SessionVaultEnvelope
+type sessionVaultPlatform = davsync.SessionVaultPlatform
+type sessionVaultPayload = davsync.SessionVaultPayload
 
 type sessionVaultUIState struct {
 	open, isImport, busy bool
@@ -104,91 +73,15 @@ func (st *sessionVaultUIState) selectAll(on bool) {
 	}
 }
 func isSessionVaultAllowedPath(rel string) bool {
-	return davsync.IsAccountPath(rel) || rel == "Douyin/"+dy.LoginsFile || rel == sessionVaultTVPanPath
-}
-
-func filterSessionVaultItems(items []sessionVaultPlatform) []sessionVaultPlatform {
-	out := make([]sessionVaultPlatform, 0, len(items))
-	for _, it := range items {
-		var files []companion.File
-		for _, f := range it.Files {
-			if isSessionVaultAllowedPath(f.Path) && len(bytes.TrimSpace(f.Data)) > 0 {
-				files = append(files, companion.File{Path: f.Path, Data: append([]byte(nil), f.Data...)})
-			}
-		}
-		if len(files) > 0 {
-			out = append(out, sessionVaultPlatform{ID: it.ID, Name: it.Name, Files: files})
-		}
-	}
-	return out
-}
-
-func sessionVaultAEAD(password string, salt []byte, iterations int) (cipher.AEAD, error) {
-	key, err := pbkdf2.Key(sha256.New, password, salt, iterations, 32)
-	if err != nil {
-		return nil, err
-	}
-	block, _ := aes.NewCipher(key)
-	return cipher.NewGCM(block)
+	return davsync.IsSessionVaultAllowedPath(rel)
 }
 
 func sealSessionVault(items []sessionVaultPlatform, password string, now time.Time) ([]byte, error) {
-	if len([]rune(password)) < sessionVaultMinPass {
-		return nil, fmt.Errorf("加密密码至少需要 %d 位字符", sessionVaultMinPass)
-	}
-	clean := filterSessionVaultItems(items)
-	if len(clean) == 0 {
-		return nil, errors.New("请至少选择一个平台")
-	}
-	nowUTC := now.UTC()
-	plain, _ := json.Marshal(sessionVaultPayload{
-		ExportedAt: nowUTC, Platform: runtime.GOOS + "/" + runtime.GOARCH, AppVersion: appVersion(), Items: clean,
-	})
-	env := sessionVaultEnvelope{
-		Format: sessionVaultFormat, Version: sessionVaultVersion, KDF: sessionVaultKDF,
-		Iterations: sessionVaultIterations, Salt: make([]byte, 32), ExportedAt: nowUTC, AppVersion: appVersion(),
-	}
-	rand.Read(env.Salt)
-	aead, err := sessionVaultAEAD(password, env.Salt, env.Iterations)
-	if err != nil {
-		return nil, err
-	}
-	env.Nonce = make([]byte, aead.NonceSize())
-	rand.Read(env.Nonce)
-	env.Ciphertext = aead.Seal(nil, env.Nonce, plain, env.aad())
-	return json.MarshalIndent(env, "", "  ")
+	return davsync.SealSessionVault(items, password, now, appVersion())
 }
+
 func openSessionVault(raw []byte, password string) (sessionVaultPayload, error) {
-	var env sessionVaultEnvelope
-	if len(raw) == 0 || len(raw) > sessionVaultMaxBytes || json.Unmarshal(raw, &env) != nil || env.Format != sessionVaultFormat || env.Version < 1 {
-		return sessionVaultPayload{}, errors.New("这不是有效的 MyDouyin 加密登录会话文件")
-	}
-	if env.Version > sessionVaultVersion || env.KDF != sessionVaultKDF {
-		return sessionVaultPayload{}, errors.New("该加密会话来自更新版本的 MyDouyin，请先更新再导入")
-	}
-	if password == "" {
-		return sessionVaultPayload{}, errors.New("请输入解密密码")
-	}
-	corruptErr := errors.New("加密会话文件已损坏，未修改本地登录状态")
-	if env.Iterations < 1 || env.Iterations > sessionVaultMaxIter || len(env.Salt) < 16 || len(env.Ciphertext) == 0 {
-		return sessionVaultPayload{}, corruptErr
-	}
-	aead, err := sessionVaultAEAD(password, env.Salt, env.Iterations)
-	if err != nil || len(env.Nonce) != aead.NonceSize() {
-		return sessionVaultPayload{}, corruptErr
-	}
-	plain, err := aead.Open(nil, env.Nonce, env.Ciphertext, env.aad())
-	if err != nil {
-		return sessionVaultPayload{}, errors.New("密码错误或备份文件已损坏，未修改本地登录状态")
-	}
-	var payload sessionVaultPayload
-	if json.Unmarshal(plain, &payload) != nil {
-		return sessionVaultPayload{}, corruptErr
-	}
-	if payload.Items = filterSessionVaultItems(payload.Items); len(payload.Items) == 0 {
-		return sessionVaultPayload{}, errors.New("该加密会话文件中不包含有效的登录会话")
-	}
-	return payload, nil
+	return davsync.OpenSessionVault(raw, password)
 }
 
 func (a *app) sessionVaultTVStore(mustExist bool) *tvbox.Store {

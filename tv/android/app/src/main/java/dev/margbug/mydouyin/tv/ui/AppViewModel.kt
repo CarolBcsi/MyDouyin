@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ComponentCallbacks2
 import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -5852,7 +5853,40 @@ class AppViewModel internal constructor(
     var webdav by mutableStateOf(WebDavView())
         private set
 
-    /** The WebDAV action running: "test", "upload" or "restore"; "" for none. */
+    private fun applyBackup(saved: TvSettings) {
+        if (saved.theme.isNotEmpty()) chooseThemeMode(AppThemeMode.fromId(saved.theme))
+        applySavedSettings(settings, saved.copy(douyinPickTabs = settings.douyinPickTabs, theme = themeMode.id))
+        if (mode in hiddenModes) selectMode(startupMode(settings.defaultMode, modes, hiddenModes))
+    }
+
+    /** A password is only supplied for a separate encrypted session document. */
+    fun backupDocument(uri: Uri, export: Boolean, password: String?) {
+        val c = client ?: return
+        val resolver = getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            runCatching {
+                if (export) {
+                    withContext(Dispatchers.IO) {
+                        val data = if (password == null) c.exportSettings(themeMode.id) else c.exportSessions(password)
+                        val out = resolver.openOutputStream(uri, "wt") ?: error("无法写入备份文件")
+                        out.use { it.write(data.toByteArray()) }
+                    }
+                    if (password == null) "已导出设置" else "已导出加密登录会话"
+                } else if (password == null) {
+                    applyBackup(withContext(Dispatchers.IO) { c.importSettings(resolver.readBackup(uri, 4)) })
+                    "已导入设置"
+                } else {
+                    val count = withContext(Dispatchers.IO) { c.importSessions(resolver.readBackup(uri, 32), password) }
+                    check(count > 0) { "文件中没有支持的登录会话" }
+                    refreshAuth()
+                    loadModes()
+                    invalidateAllModes()
+                    "已导入 $count 个登录文件"
+                }
+            }.onSuccess { showToast(it) }.onFailure(::showError)
+        }
+    }
+
     var webdavBusy by mutableStateOf("")
         private set
 
@@ -5872,7 +5906,15 @@ class AppViewModel internal constructor(
                 when (action) {
                     "test" -> c.webdavTest().let { "WebDAV 连接正常" }
                     "upload" -> webdavUploadedMessage(c.webdavUpload())
-                    else -> {
+                    "settingsUpload" -> {
+                        c.uploadSettings(themeMode.id)
+                        "已上传安卓设置，未上传账号"
+                    }
+                    "settingsRestore" -> {
+                        applyBackup(c.restoreSettings())
+                        "已恢复安卓设置，账号未变"
+                    }
+                    "restore" -> {
                         val res = c.webdavRestore()
                         refreshAuth()
                         loadModes()
@@ -5880,6 +5922,7 @@ class AppViewModel internal constructor(
                         if (res.tvboxSubscriptions > 0) refreshSources()
                         webdavRestoredMessage(res)
                     }
+                    else -> error("未知的 WebDAV 操作")
                 }
             }.onSuccess { showToast(it) }.onFailure(::showError)
             webdavBusy = ""

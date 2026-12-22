@@ -1327,6 +1327,7 @@ private fun LazyListScope.generalSettingsItems(
     item {
         SettingRow("无痕模式（停止并隐藏观看记录）", onOff(s.incognito)) { set { it.copy(incognito = !it.incognito) } }
     }
+    item { SettingRow("导入导出与 WebDAV", "设置与登录会话") { vm.showPage(Page.COMPANION) } }
     item { SettingsHeader("版本与更新") }
     item { SettingRow("当前版本", appVersionLine(LocalContext.current)) { vm.checkUpdate() } }
     item { SettingRow("检查更新", updateLabel(vm.update)) { vm.checkUpdate() } }
@@ -1920,7 +1921,7 @@ fun CompanionPane(vm: AppViewModel) {
                 }
             }
         }
-        SectionTitle("WebDAV 云同步")
+        SectionTitle("导入导出与 WebDAV")
         WebDavSyncSection(
             vm,
             WebDavColors(text = TvColors.text, dim = TvColors.textDim, faint = TvColors.textFaint, field = TvColors.ground, accent = accent),

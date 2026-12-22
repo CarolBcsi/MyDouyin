@@ -315,7 +315,7 @@ private fun SettingsMainList(
         }
 
         item(key = "group-companion") {
-            PhoneSectionGroup(title = "客厅伴侣与同步") { CompanionSummaryRow(vm) }
+            PhoneSectionGroup(title = "客厅伴侣、备份与 WebDAV") { CompanionSummaryRow(vm) }
         }
 
         item(key = "group-appearance") {
