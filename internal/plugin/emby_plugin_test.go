@@ -1391,3 +1391,51 @@ func TestEmbyKindLabels(t *testing.T) {
 		t.Fatalf("episode detail kind %q label %q err=%v", det.Card.ContentKind, det.Card.KindLabel, err)
 	}
 }
+
+// A line says what its version is instead of the file's name, leaves out what
+// the server does not say, and stays apart from a version like it (#1353).
+func TestEmbyLineLabels(t *testing.T) {
+	t.Parallel()
+	const (
+		uhd = `"Size":15354598195,"MediaStreams":[{"Type":"Video","Codec":"hevc","Width":3840,"Height":2160,"VideoRange":"HDR"},
+			{"Type":"Audio","Codec":"aac","Channels":2},{"Type":"Audio","Codec":"eac3","Channels":6,"DisplayTitle":"EAC3 5.1 Atmos","IsDefault":true}]`
+		fhd = `"MediaStreams":[{"Type":"Video","Codec":"h264","Width":1920,"Height":800}]`
+	)
+	for _, tc := range []struct {
+		name, sources string
+		want          []string
+	}{
+		{"specs", `{"Id":"a","Name":"漫长的季节.2023.S01E01.第1集","Container":"mkv",` + uhd + `},
+			{"Id":"b","Container":"mkv","Size":33608155136,"MediaStreams":[{"Type":"Video","Codec":"hevc","Width":3840,"Height":2160},{"Type":"Audio","Codec":"pcm_s16le","Channels":2}]}`,
+			[]string{"原片直连 · 4K HDR HEVC · EAC3 5.1 Atmos · 14.3G", "原片直连 · 4K HEVC · PCM 2.0 · 31.3G", "服务器转码 · 1080p", "服务器转码 · 720p"}},
+		{"alike", `{"Id":"a","Name":"A",` + fhd + `},{"Id":"b","Name":"B",` + fhd + `}`,
+			[]string{"原片直连 · 1080p H.264 · 片源 1", "原片直连 · 1080p H.264 · 片源 2", "服务器转码 · 1080p", "服务器转码 · 720p"}},
+		{"nothing known", `{"Id":"a","Name":"长文件名.mkv","Container":"mkv"},{"Id":"b","Name":"另一个长文件名"}`,
+			[]string{"原片直连 · MKV", "原片直连 · 片源 2", "服务器转码 · 1080p", "服务器转码 · 720p"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mock, _ := newMockEmbyServer(t, "/emby")
+			defer mock.Close()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/PlaybackInfo") {
+					_, _ = io.WriteString(w, `{"PlaySessionId":"p","MediaSources":[`+tc.sources+`]}`)
+					return
+				}
+				mock.Config.Handler.ServeHTTP(w, r)
+			}))
+			defer srv.Close()
+			stream, err := openTestEmby(t, srv.URL, RegistryOptions{}).ResolvePlayable(context.Background(), "mov_dune", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, l := range stream.Lines {
+				got = append(got, l.Label)
+			}
+			if !slices.Equal(got, tc.want) || stream.Label != tc.want[0] {
+				t.Fatalf("lines = %q playing %q, want %q", got, stream.Label, tc.want)
+			}
+		})
+	}
+}

@@ -250,6 +250,16 @@ function parseBoolFlag(raw: string): boolean {
   return s === "true" || s === "1" || s === "yes" || s === "on";
 }
 
+function videoRange(s: EmbyMediaStream): string {
+  const text = `${s.VideoRangeType || ""} ${s.VideoRange || ""} ${s.DisplayTitle || ""}`.toLowerCase();
+  if (text.includes("dovi") || text.includes("dolby vision")) return "DoVi";
+  return text.includes("hdr") ? "HDR" : "";
+}
+
+function hasAtmos(s: EmbyMediaStream): boolean {
+  return `${s.DisplayTitle || ""} ${s.Title || ""} ${s.Profile || ""}`.toLowerCase().includes("atmos");
+}
+
 function extractVideoSpecs(item: EmbyItem): string[] {
   const streams: EmbyMediaStream[] = [];
   if (Array.isArray(item.MediaSources) && item.MediaSources.length > 0 && Array.isArray(item.MediaSources[0].MediaStreams)) {
@@ -271,18 +281,15 @@ function extractVideoSpecs(item: EmbyItem): string[] {
       else if (w >= 1900 || h >= 1000) push("1080P");
       else if (w >= 1200 || h >= 700) push("720P");
 
-      const rangeText = `${s.VideoRangeType || ""} ${s.VideoRange || ""} ${s.DisplayTitle || ""}`.toLowerCase();
-      if (rangeText.includes("dovi") || rangeText.includes("dolby vision")) push("DoVi");
-      else if (rangeText.includes("hdr")) push("HDR");
+      push(videoRange(s));
 
       const codec = (s.Codec || "").toLowerCase();
       if (codec === "hevc" || codec === "h265") push("HEVC");
       else if (codec === "av1") push("AV1");
       else if (codec === "h264" || codec === "avc") push("H.264");
     } else if (s.Type === "Audio") {
-      const title = `${s.DisplayTitle || ""} ${s.Title || ""} ${s.Profile || ""}`.toLowerCase();
       const codec = (s.Codec || "").toLowerCase();
-      if (title.includes("atmos")) push("Atmos");
+      if (hasAtmos(s)) push("Atmos");
       else if (codec === "truehd") push("TrueHD");
       else if (codec.includes("dts")) push("DTS");
       else if (codec === "eac3") push("EAC3");
@@ -1724,18 +1731,52 @@ function formatSubtitleLabel(s: EmbyMediaStream, fmt: string): string {
   return parts.join(" · ");
 }
 
-function mediaSourceVersionLabel(ms: EmbyMediaSource, index: number): string {
-  if (ms.Name && ms.Name.trim()) return ms.Name.trim();
-  const video = (ms.MediaStreams || []).find((s) => s.Type === "Video");
-  const parts: string[] = [];
-  if (video) {
-    if ((video.Width || 0) >= 3800 || (video.Height || 0) >= 2000) parts.push("4K");
-    else if ((video.Width || 0) >= 1900 || (video.Height || 0) >= 1000) parts.push("1080p");
-    else if ((video.Width || 0) >= 1200 || (video.Height || 0) >= 700) parts.push("720p");
-    if (video.Codec) parts.push(video.Codec.toUpperCase());
-  }
-  if (ms.Container) parts.push(normalizeContainer(ms.Container).toUpperCase());
-  return parts.length > 0 ? parts.join(" ") : `片源 ${index + 1}`;
+const CODEC_NAMES: Record<string, string> = {
+  hevc: "HEVC", h265: "HEVC", h264: "H.264", avc: "H.264", truehd: "TrueHD", mpeg2video: "MPEG-2", vc1: "VC-1", dca: "DTS",
+};
+
+function codecName(codec?: string): string {
+  const c = (codec || "").trim().toLowerCase();
+  if (c.startsWith("pcm")) return "PCM";
+  return CODEC_NAMES[c] || c.toUpperCase();
+}
+
+function resolutionLabel(s: EmbyMediaStream): string {
+  const w = s.Width || 0;
+  const h = s.Height || 0;
+  if (w >= 3800 || h >= 2000) return "4K";
+  if (w >= 1900 || h >= 1000) return "1080p";
+  if (w >= 1200 || h >= 700) return "720p";
+  return h > 0 ? `${h}p` : "";
+}
+
+function fileSizeLabel(size?: number): string {
+  if (!size || size <= 0) return "";
+  const gb = size / 1024 ** 3;
+  return gb >= 1 ? `${gb.toFixed(1)}G` : `${Math.max(1, Math.round(size / 1024 ** 2))}M`;
+}
+
+// mediaSourceSpec tells a version by what it is, 4K HDR HEVC · EAC3 5.1 Atmos ·
+// 14.3G, less whatever the server does not say.
+function mediaSourceSpec(ms: EmbyMediaSource, index: number): string {
+  const streams = (ms.MediaStreams || []).filter((s) => s);
+  const video = streams.find((s) => s.Type === "Video");
+  const audios = streams.filter((s) => s.Type === "Audio");
+  const audio = audios.find((s) => s.IsDefault) || audios[0];
+  const words = (...parts: string[]) => parts.filter((p) => p).join(" ");
+  const parts = [
+    video ? words(resolutionLabel(video), videoRange(video), codecName(video.Codec)) : "",
+    audio ? words(codecName(audio.Codec), channelLayoutLabel(audio.Channels), hasAtmos(audio) ? "Atmos" : "") : "",
+    fileSizeLabel(ms.Size),
+  ].filter((p) => p);
+  if (parts.length > 0) return parts.join(" · ");
+  return ms.Container ? normalizeContainer(ms.Container).toUpperCase() : `片源 ${index + 1}`;
+}
+
+// mediaSourceLabels numbers the versions whose specs are the same.
+function mediaSourceLabels(sources: EmbyMediaSource[]): string[] {
+  const specs = sources.map(mediaSourceSpec);
+  return specs.map((spec, i) => (specs.filter((s) => s === spec).length > 1 ? `${spec} · 片源 ${i + 1}` : spec));
 }
 
 function buildHlsUrl(
@@ -1977,10 +2018,11 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
   const directFirst = prefs.playStrategy !== "transcode_first";
 
   const lines: LineOption[] = [];
+  const verLabels = mediaSourceLabels(mediaSources);
 
   for (let i = 0; i < mediaSources.length; i++) {
     const ms = mediaSources[i];
-    const verLabel = mediaSourceVersionLabel(ms, i);
+    const verLabel = verLabels[i];
     const subtitles = extractSubtitles(conn, itemId, ms, token, prefs.subLang);
     const { tracks: audioTracks, defaultIndex: audioIdx } = extractAudioTracks(
       conn,
@@ -2032,7 +2074,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
       lines.push({
         id: `hls1080:${ms.Id}`,
         provider_id: `hls1080:${ms.Id}`,
-        label: mediaSources.length > 1 && i > 0 ? `服务器转码 1080p · ${verLabel}` : "服务器转码 1080p",
+        label: mediaSources.length > 1 && i > 0 ? `服务器转码 · 1080p · ${verLabel}` : "服务器转码 · 1080p",
         url: hls1080Url,
         url_kind: "hls",
         preference_weight: (directFirst ? 60 : 100) - i * 5,
@@ -2047,7 +2089,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
       lines.push({
         id: `hls720:${ms.Id}`,
         provider_id: `hls720:${ms.Id}`,
-        label: mediaSources.length > 1 && i > 0 ? `服务器转码 720p · ${verLabel}` : "服务器转码 720p",
+        label: mediaSources.length > 1 && i > 0 ? `服务器转码 · 720p · ${verLabel}` : "服务器转码 · 720p",
         url: hls720Url,
         url_kind: "hls",
         preference_weight: (directFirst ? 50 : 90) - i * 5,

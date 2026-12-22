@@ -3704,9 +3704,13 @@ func (a *app) pluginLineMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 		btn.Background(ui.RGBA(255, 255, 255, 0.24))
 	}
 	btn.Children(func() {
-		rawText(c, lbl).FontSize(12).FontWeight(600).TextColor(white).SingleLine().MaxWidth(84)
+		rawText(c, lbl).FontSize(12).FontWeight(600).TextColor(white).SingleLine().MaxWidth(112)
 	})
-	a.pickerMenu(c, prefix+"-line-menu", btn, &pl.lineOpen, 196, func() {
+	menuW := float32(196)
+	if slices.ContainsFunc(pl.lines, func(l plugin.LineOption) bool { return len([]rune(pluginLineOptionLabel(l))) > 18 }) {
+		menuW = 372 // 原片直连 · 4K HDR HEVC · EAC3 5.1 Atmos · 14.3G · 片源 2
+	}
+	a.pickerMenu(c, prefix+"-line-menu", btn, &pl.lineOpen, menuW, func() {
 		ui.Scroll(c.Key(prefix + "-line-menu-scroll")).MaxHeight(300).Gap(2).Children(func() {
 			for i, opt := range pl.lines {
 				l := opt
