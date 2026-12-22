@@ -350,10 +350,16 @@ func TestTVAutoLineMovesOnFromARouteWithNoPicture(t *testing.T) {
 func TestTVAutoLineStopsAfterOneRoundAndOff(t *testing.T) {
 	a, tt, clock, opened := newTVLineApp(t, false, func(string) bool { return true })
 	a.tvOpenVodAt("alist", tvbox.Vod{SiteKey: "alist", ID: "v1", Title: "漫长的季节"}, 0, "夸克原画", 0)
-	for range 8 {
+	step := func() {
 		waitTV(t, a, tt, "route settled", func() bool { return a.tv.player != nil && !a.tv.player.loading })
 		tvStep(a, tt, clock, 0)
 		tvStep(a, tt, clock, dramaLineWait)
+	}
+	for deadline := time.Now().Add(giveUp); (a.tv.player == nil || a.tv.player.errMsg == "") && time.Now().Before(deadline); {
+		step()
+	}
+	for range 4 { // and there it stays
+		step()
 	}
 	if got := opened(); len(got) != 3 || a.tv.player.pl.vp != nil || !strings.Contains(a.tv.player.errMsg, "3 条线路都试过了") {
 		t.Fatalf("opened %q, error %q", got, a.tv.player.errMsg)

@@ -90,7 +90,7 @@ func drainPost(t *testing.T, a *app) {
 	select {
 	case fn := <-a.posted:
 		fn()
-	case <-time.After(2 * time.Second):
+	case <-time.After(giveUp):
 		t.Fatal("nothing posted back")
 	}
 }

@@ -37,8 +37,8 @@ func TestInteractionsSayWhatTheyDidInClearAndFullScreen(t *testing.T) {
 			says := func(key ui.Key, want string) {
 				t.Helper()
 				tt.Key(0, key)
-				waitFor(t, a, tt, func() bool { return tt.HasText(want) })
-				tt.Advance(5 * time.Second) // the toast gone before the next one
+				waitFor(t, a, tt, func() bool { return tt.HasText(want) && !s.liking && !s.saving }) // a key pressed before the last one's request ends does nothing
+				tt.Advance(5 * time.Second)                                                          // the toast gone before the next one
 			}
 			says(ui.KeyZ, "已点赞")
 			says(ui.KeyZ, "已取消点赞")

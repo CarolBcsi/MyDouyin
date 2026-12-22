@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -191,12 +192,18 @@ func TestRelatedFilterSkipCap1041(t *testing.T) {
 	a, sh, tt := relatedPanel(dyFilter{Related: dyRelatedFilter{SheetOnLandscape: dyOrientNoPortrait}}, 1920, 1080, false)
 	sh.rel = &sheetFeed{next: relatedBatches(&fetches)}
 	a.moreFeed(sh, sheetTabRelated)
-	for range 40 {
+	step := func() {
 		for len(a.posted) > 0 {
 			(<-a.posted)()
 		}
 		tt.Frame()
 		tt.Advance(autoLoadDwell)
+	}
+	for deadline := time.Now().Add(giveUp); len(sh.rel.items) < 36 && time.Now().Before(deadline); {
+		step()
+	}
+	for range 10 { // no page after the third
+		step()
 	}
 	if got := fetches.Load(); got != 3 || len(sh.rel.items) != 36 {
 		t.Fatalf("fetched %d pages, %d loaded; want 3 and 36", got, len(sh.rel.items))

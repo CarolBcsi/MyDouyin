@@ -149,7 +149,7 @@ func TestSplitWindowPopOutMyLiveAndBrowseDouyinOrBiliFullWidth(t *testing.T) {
 		Group:    "游戏",
 		URL:      "https://live.bilibili.com/7734200",
 	})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
@@ -236,11 +236,11 @@ func TestSplitWindowControlsShortcutsIndependentAudioSwapDockModalIsolationAndCl
 
 	// Start playing Hongguo episode 1, then open in-window split so Hongguo moves to the side pane.
 	a.applyLaunchCLI([]string{"hg", "龙王赘婿"})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
-		return a.hgPlaying() && n >= 1
+		return a.hgPlaying() && n >= 1 && a.hg.player.pl.vp != nil
 	})
 	a.splitOpen()
 

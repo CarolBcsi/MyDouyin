@@ -36,7 +36,7 @@ func turnApp(t *testing.T, fail *bool) (*app, *slot, *ui.Tester) {
 // they did, as #967 has them.
 func TestTurnToastsShowByDefault976(t *testing.T) {
 	fail := false
-	a, _, tt := turnApp(t, &fail)
+	a, s, tt := turnApp(t, &fail)
 	if a.turnToastsOff {
 		t.Fatal("点赞 / 收藏操作提示 should be on by default")
 	}
@@ -45,7 +45,7 @@ func TestTurnToastsShowByDefault976(t *testing.T) {
 		want string
 	}{{ui.KeyZ, "已点赞"}, {ui.KeyZ, "已取消点赞"}, {ui.KeyC, "已收藏"}, {ui.KeyC, "已取消收藏"}} {
 		tt.Key(0, step.key)
-		waitFor(t, a, tt, func() bool { return tt.HasText(step.want) })
+		waitFor(t, a, tt, func() bool { return tt.HasText(step.want) && !s.liking && !s.saving })
 		tt.Advance(5 * time.Second)
 	}
 }

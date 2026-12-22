@@ -106,7 +106,7 @@ func TestTVDanmakuPickerEpisodesAndStyle(t *testing.T) {
 
 	click("选择弹幕")
 	click("搜索弹幕")
-	waitTV(t, a, tt, "matches", func() bool { return tt.HasText("第2集") })
+	waitTV(t, a, tt, "matches", func() bool { r, ok := tt.Find("第2集"); return ok && r.W > 0 }) // laid out, a frame after it is there
 	for _, s := range []string{work, "第1集", "第2集"} {
 		if r, ok := tt.Find(s); !ok || r.W <= 0 {
 			t.Fatalf("%q not shown in %q", s, tt.Texts())

@@ -15,9 +15,9 @@ import (
 	"douyin/internal/yt"
 )
 
-func waitCLI(t *testing.T, a *app, timeout time.Duration, cond func() bool) {
+func waitCLI(t *testing.T, a *app, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(timeout)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
 		for {
 			select {
@@ -33,7 +33,7 @@ func waitCLI(t *testing.T, a *app, timeout time.Duration, cond func() bool) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("timed out waiting for CLI condition after %v", timeout)
+	t.Fatal("timed out waiting for CLI condition")
 }
 
 func newCLIHongguoService(series []hg.Series, episodes []hg.Episode) *playerStubHGService {
@@ -321,7 +321,7 @@ func TestCLIHongguoAutoPlayAndBackToSearch(t *testing.T) {
 
 	a.applyLaunchCLI([]string{"hg", "龙王赘婿"})
 
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
@@ -354,7 +354,7 @@ func TestCLIHongguoExplicitEpisode(t *testing.T) {
 
 	a.applyLaunchCLI([]string{"hg", "--ep", "3", "龙王赘婿"})
 
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
@@ -376,7 +376,7 @@ func TestCLIHongguoSearchOnlyAndEmptyResults(t *testing.T) {
 	a, _, _, _ := newHGPlayerTestEnv(t, svc, 2*time.Minute)
 
 	a.applyLaunchCLI([]string{"hg", "--search", "龙王赘婿"})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		top := a.hg.top()
 		return top != nil && top.kind == hgPageSearch && top.search != nil && top.search.active().loaded
 	})
@@ -386,7 +386,7 @@ func TestCLIHongguoSearchOnlyAndEmptyResults(t *testing.T) {
 
 	// Empty search results stay on the search page without opening a player.
 	a.applyLaunchCLI([]string{"hg", "不存在的剧名"})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		top := a.hg.top()
 		return top != nil && top.kind == hgPageSearch && top.search != nil &&
 			top.search.query == "不存在的剧名" && top.search.active().loaded
@@ -406,7 +406,7 @@ func TestCLIHongguoReplacesRunningPlayer(t *testing.T) {
 	a, _, opened, mu := newHGPlayerTestEnv(t, svc, 2*time.Minute)
 
 	a.applyLaunchCLI([]string{"hg", "甲剧"})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
@@ -414,7 +414,7 @@ func TestCLIHongguoReplacesRunningPlayer(t *testing.T) {
 	})
 
 	a.handleSecondInstance([]string{"hg", "乙剧"})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
@@ -464,7 +464,7 @@ func TestCLIInboxAndControlCommandsNoFocusSteal(t *testing.T) {
 		t.Fatalf("attach focusCalls = %d, want 1", focusCalls)
 	}
 
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
@@ -476,38 +476,38 @@ func TestCLIInboxAndControlCommandsNoFocusSteal(t *testing.T) {
 
 	// Control commands run via inbox without stealing window focus.
 	inbox.push([]string{"pause"})
-	waitCLI(t, a, time.Second, func() bool { return a.hg.player.paused })
+	waitCLI(t, a, func() bool { return a.hg.player.paused })
 	if focusCalls != 1 {
 		t.Fatalf("pause stole focus: focusCalls=%d", focusCalls)
 	}
 
 	inbox.push([]string{"toggle"})
-	waitCLI(t, a, time.Second, func() bool { return !a.hg.player.paused })
+	waitCLI(t, a, func() bool { return !a.hg.player.paused })
 	if focusCalls != 1 {
 		t.Fatalf("toggle stole focus: focusCalls=%d", focusCalls)
 	}
 
 	inbox.push([]string{"next"})
-	waitCLI(t, a, time.Second, func() bool { return a.hg.player.epIdx == 1 })
+	waitCLI(t, a, func() bool { return a.hg.player.epIdx == 1 })
 	if focusCalls != 1 {
 		t.Fatalf("next stole focus: focusCalls=%d", focusCalls)
 	}
 
 	inbox.push([]string{"prev"})
-	waitCLI(t, a, time.Second, func() bool { return a.hg.player.epIdx == 0 })
+	waitCLI(t, a, func() bool { return a.hg.player.epIdx == 0 })
 	if focusCalls != 1 {
 		t.Fatalf("prev stole focus: focusCalls=%d", focusCalls)
 	}
 
 	inbox.push([]string{"mute"})
-	waitCLI(t, a, time.Second, func() bool { return a.muted })
+	waitCLI(t, a, func() bool { return a.muted })
 	if focusCalls != 1 {
 		t.Fatalf("mute stole focus: focusCalls=%d", focusCalls)
 	}
 
 	// Plain second-instance launch with no args focuses the window.
 	inbox.push(nil)
-	waitCLI(t, a, time.Second, func() bool { return focusCalls == 2 })
+	waitCLI(t, a, func() bool { return focusCalls == 2 })
 }
 
 func TestCLIOtherModesAndHubSearch(t *testing.T) {
@@ -566,7 +566,7 @@ func TestCLIPluginModeFlagListAndVerify(t *testing.T) {
 	}
 
 	a.applyLaunchCLI([]string{"--mode", "novavod", "沙丘"})
-	waitCLI(t, a, 2*time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		p := a.activePlugin()
 		return a.mode == pluginMode("novavod") && a.activePluginID == "novavod" && p != nil && p.top() != nil && p.top().search.loaded
 	})
@@ -660,7 +660,7 @@ func TestCLISecondInstanceNewWindowForwardsToDetachedSplitWindow(t *testing.T) {
 
 	// Simulate launching MyDouyin.exe a second time with --new-window live (including Windows argv[0]).
 	inbox.push([]string{`C:\Program Files\MyDouyin\MyDouyin.exe`, "--new-window", "live"})
-	waitCLI(t, a, time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		return a.split.on && a.split.detached && a.split.side == modeLive
 	})
 	if a.mode != modeDouyin {
@@ -669,7 +669,7 @@ func TestCLISecondInstanceNewWindowForwardsToDetachedSplitWindow(t *testing.T) {
 
 	// Forwarding --secondary bili switches the detached secondary window to MyBili while Monitor 1 stays on MyDouyin.
 	inbox.push([]string{"--secondary", "bili"})
-	waitCLI(t, a, time.Second, func() bool {
+	waitCLI(t, a, func() bool {
 		return a.split.on && a.split.detached && a.split.side == modeBili
 	})
 	if a.mode != modeDouyin {
