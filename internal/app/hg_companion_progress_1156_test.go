@@ -43,7 +43,7 @@ func TestHGCompanionSyncedProgressPlaysFromThere1156(t *testing.T) {
 			}
 			a.hgRecordWatch(s1, hg.Episode{ID: "fr1-e20", Index: 20}, 10*time.Second, time.Minute)
 
-			srv := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "电脑"}, a.companionHandlers())
+			srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "电脑"}, a.companionHandlers())
 			if err := srv.Start(); err != nil {
 				t.Fatal(err)
 			}

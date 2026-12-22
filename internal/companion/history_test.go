@@ -47,7 +47,7 @@ func TestLegacySinglePairingMigrationAndMultiPeerRegistry(t *testing.T) {
 	}
 
 	// Pairing a new companion keeps the migrated legacy entry in Saved.
-	srvB := NewServer(ServerConfig{StateDir: t.TempDir(), Name: "MyDouyin NAS"}, Handlers{})
+	srvB := NewServer(ServerConfig{Port: freeTCPPort(t), StateDir: t.TempDir(), Name: "MyDouyin NAS"}, Handlers{})
 	if err := srvB.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -126,8 +126,8 @@ func TestLegacySinglePairingMigrationAndMultiPeerRegistry(t *testing.T) {
 
 func TestClientActivateSwitchesLiveStreamWithoutRepairing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		first := NewServer(ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, Handlers{})
-		second := NewServer(ServerConfig{StateDir: t.TempDir(), Name: "MyDouyin NAS"}, Handlers{})
+		first := NewServer(ServerConfig{Port: freeTCPPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, Handlers{})
+		second := NewServer(ServerConfig{Port: freeTCPPort(t), StateDir: t.TempDir(), Name: "MyDouyin NAS"}, Handlers{})
 		mux := http.NewServeMux()
 		mux.Handle("first.test/", first.routes())
 		mux.Handle("second.test/", second.routes())

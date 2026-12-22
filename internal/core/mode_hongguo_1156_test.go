@@ -20,7 +20,7 @@ func TestHongguoTakesTheDesktopsSyncedProgress1156(t *testing.T) {
 	swap(t, &newHGService, func(hg.Config) (hg.Service, error) { return &fakeHG{cdn: cdn.URL}, nil })
 
 	desk, _ := hub.OpenLog("")
-	srv := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
+	srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
 		Export:  func(context.Context, []string) (companion.Export, error) { return companion.Export{}, nil },
 		History: desk,
 	})

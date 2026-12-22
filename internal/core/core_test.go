@@ -552,7 +552,7 @@ func BenchmarkMergedHistory(b *testing.B) {
 func TestCompanionPairSyncAndHandoff(t *testing.T) {
 	desk, _ := hub.OpenLog("")
 	desk.Record(hub.Item{Source: hub.Bili, ID: "BV9", Title: "桌面看的", Progress: 90 * time.Second, WatchedAt: time.Now().Add(-time.Minute)})
-	srv := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
+	srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
 		History: desk,
 		Export: func(context.Context, []string) (companion.Export, error) {
 			return companion.Export{Files: []companion.File{

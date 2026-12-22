@@ -709,7 +709,7 @@ func TestCompanionAdditiveLiveFollowsMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
+	srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
 		Export: func(context.Context, []string) (companion.Export, error) {
 			return companion.Export{Files: []companion.File{
 				{Path: "Douyin/live-follows.json", Data: desktopPayload},

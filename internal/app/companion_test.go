@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"net"
 	"os"
 	"path/filepath"
@@ -135,7 +136,7 @@ func TestCompanionYTPageSigning(t *testing.T) {
 			}()
 			defer close(a.posted)
 			defer a.call(a.ytWeb.destroy)
-			srv := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir()}, a.companionHandlers())
+			srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir()}, a.companionHandlers())
 			if err := srv.Start(); err != nil {
 				t.Fatal(err)
 			}
@@ -468,4 +469,22 @@ func TestCompanionExportPluginAuthAndEmbyState(t *testing.T) {
 			t.Fatalf("desktop export missing %q (got keys: %v)", want, got)
 		}
 	}
+}
+
+// companionPort is a free port for one test's companion server. On the default
+// one, servers of tests run in turn or at once, and the MyDouyin running on
+// this machine, answer for each other. None is handed out below 32768.
+func companionPort(t *testing.T) int {
+	t.Helper()
+	var err error
+	for range 50 {
+		port := 20000 + rand.IntN(10000)
+		var ln net.Listener
+		if ln, err = net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port))); err == nil {
+			ln.Close()
+			return port
+		}
+	}
+	t.Fatal(err)
+	return 0
 }

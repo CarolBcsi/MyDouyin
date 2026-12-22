@@ -21,7 +21,7 @@ import (
 
 func startPair(t *testing.T, h Handlers) (*Server, *Client) {
 	t.Helper()
-	s := NewServer(ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, h)
+	s := NewServer(ServerConfig{Port: freeTCPPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, h)
 	if err := s.Start(); err != nil {
 		t.Fatal(err)
 	}

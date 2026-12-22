@@ -332,7 +332,7 @@ func TestCompanionSyncFanqieSessionAndLosslessShelfMerge(t *testing.T) {
 	}
 	t.Cleanup(func() { newFQService = old })
 
-	compSrv := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "Desktop"}, companion.Handlers{
+	compSrv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "Desktop"}, companion.Handlers{
 		Export: func(context.Context, []string) (companion.Export, error) {
 			return companion.Export{Files: []companion.File{
 				{Path: "Douyin/fanqie/fanqie-session.json", Data: deskSessionJSON},

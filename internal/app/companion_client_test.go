@@ -161,7 +161,7 @@ func TestCompanionClientEndToEndSyncOfflineSwitchAndEngineRelay(t *testing.T) {
 		WatchedAt: time.Now().Add(-5 * time.Minute),
 	})
 
-	srvA := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "飞牛 NAS 伴侣"}, companion.Handlers{
+	srvA := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "飞牛 NAS 伴侣"}, companion.Handlers{
 		History: hubA,
 		EngineURL: func(context.Context) (string, error) {
 			return "http://127.0.0.1:18088", nil
@@ -205,7 +205,7 @@ func TestCompanionClientEndToEndSyncOfflineSwitchAndEngineRelay(t *testing.T) {
 	defer srvA.Close()
 
 	// Companion Server B (different proxy="" / region="SG" / TVBox sub-b, no bilibili/fanqie/tts).
-	srvB := companion.NewServer(companion.ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
+	srvB := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
 		Export: func(context.Context, []string) (companion.Export, error) {
 			return companion.Export{Files: []companion.File{
 				{Path: "Douyin/settings.json", Data: []byte(`{"proxyUrl":"","tiktokRegion":"SG"}`)},
