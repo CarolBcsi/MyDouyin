@@ -24,6 +24,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/companion"
+	"douyin/internal/davsync"
 	"douyin/internal/dy"
 	"douyin/internal/fq"
 	"douyin/internal/fq/tts"
@@ -1011,7 +1012,7 @@ func isPCAdditiveOrSettingsPath(rel string) bool {
 		companionTVBoxStatePath:
 		return true
 	}
-	return companion.IsPluginAuthOrStatePath(rel)
+	return davsync.IsAccountList(rel) || companion.IsPluginAuthOrStatePath(rel)
 }
 
 func parsePCRemoteSettings(raw []byte) (pcCompanionSettings, error) {
@@ -1193,6 +1194,11 @@ func (a *app) importPCCompanionFilesWithCleanup(files []companion.File, ds pcCom
 		}
 		a.plugins = nil
 	}
+
+	valid = davsync.MergeAccountLists(valid, func(rel string) []byte {
+		b, _ := os.ReadFile(filepath.Join(profileDir, filepath.FromSlash(strings.TrimPrefix(rel, "Douyin/"))))
+		return b
+	})
 
 	// Clean stale managed files removed when switching companions.
 	for _, rel := range staleManaged {

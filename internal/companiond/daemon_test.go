@@ -1077,3 +1077,45 @@ func TestEndToEndCompanionPairingExportHistoryAndForget(t *testing.T) {
 		t.Fatal("expected Ping after DELETE /admin/api/devices/{id} to fail with 401")
 	}
 }
+
+// The TV gets every YouTube and Bilibili account kept here, and no YouTube
+// one once it is signed out in the admin page (#758).
+func TestExportCarriesEveryAccountUntilSignedOut(t *testing.T) {
+	dataDir := t.TempDir()
+	srv := startTestDaemon(t, func(c *Config) { c.DataDir = dataDir })
+	dir := filepath.Join(dataDir, "Douyin")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"youtube-session.json":   `{"oauth":{"refreshToken":"rt-a","deviceId":"a"},"account":{"Name":"a"}}`,
+		"youtube-accounts.json":  `{"active":"a","accounts":[{"id":"a","account":{"Name":"a"},"oauth":{"refreshToken":"rt-a","deviceId":"a"}},{"id":"b","account":{"Name":"b"},"oauth":{"refreshToken":"rt-b","deviceId":"b"}}]}`,
+		"bilibili-session.json":  `{"sessdata":"s1","dede_user_id":"1"}`,
+		"bilibili-accounts.json": `{"active_mid":"1","accounts":[{"mid":"1","session":{"sessdata":"s1"}},{"mid":"2","session":{"sessdata":"s2"}}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exported := func() string {
+		t.Helper()
+		exp, err := srv.exportCompanionFiles(t.Context(), []string{companion.PartSessions})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all string
+		for _, f := range exp.Files {
+			all += string(f.Data)
+		}
+		return all
+	}
+	if all := exported(); !strings.Contains(all, "rt-b") || !strings.Contains(all, "s2") {
+		t.Fatalf("export lacks the accounts not in use: %s", all)
+	}
+	if err := srv.accounts.Logout(t.Context(), "youtube"); err != nil {
+		t.Fatal(err)
+	}
+	if all := exported(); strings.Contains(all, "rt-") {
+		t.Fatalf("signed-out accounts still exported: %s", all)
+	}
+}

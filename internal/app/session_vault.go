@@ -20,12 +20,14 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"douyin/internal/bili"
 	"douyin/internal/companion"
 	"douyin/internal/davsync"
 	"douyin/internal/dy"
 	"douyin/internal/fq"
 	"douyin/internal/tiktok"
 	"douyin/internal/tvbox"
+	"douyin/internal/yt"
 )
 
 const (
@@ -227,8 +229,8 @@ func (a *app) collectSessionVaultPlatforms() []sessionVaultPlatform {
 		}
 	}
 	for _, sp := range []struct{ id, name, req, opt string }{
-		{"douyin", "抖音", "cookies.json", ""}, {"bilibili", "B 站", "bilibili-session.json", "bilibili-device.json"},
-		{"youtube", "YouTube", "youtube-session.json", ""}, {"hongguo", "红果短剧", "hongguo-session.json", "hongguo-device.json"},
+		{"douyin", "抖音", "cookies.json", ""}, {"bilibili", "B 站", "bilibili-session.json", "bilibili-device.json," + bili.AccountsFile},
+		{"youtube", "YouTube", "youtube-session.json", yt.AccountsFile}, {"hongguo", "红果短剧", "hongguo-session.json", "hongguo-device.json"},
 		{"ximalaya", "喜马拉雅", "ximalaya-session.json", ""}, {"renren", "人人影视", "renren-session.json", ""},
 		{"live", "聚合直播（虎牙 / 斗鱼）", "huya-cookies.json,douyu-cookies.json", ""},
 	} {

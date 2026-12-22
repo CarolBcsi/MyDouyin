@@ -1,6 +1,7 @@
 package yt
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,7 +12,8 @@ import (
 	"strings"
 )
 
-const accountsFilename = "youtube-accounts.json"
+// AccountsFile keeps every login beside youtube-session.json, the one in use.
+const AccountsFile = "youtube-accounts.json"
 
 // placeholderAccountName is what a fresh login is called until its profile loads.
 const placeholderAccountName = "YouTube 用户"
@@ -54,11 +56,53 @@ func sameAccount(a, b Account) bool {
 	return a.Name != "" && a.Name != placeholderAccountName && a.Name == b.Name
 }
 
+// MergeAccounts is one device's logins with another's over them, as an
+// AccountsFile. Each side is its AccountsFile and youtube-session.json, nil
+// for one it lacks. An account on both sides takes in's login, one on a
+// single side stays, and in's session names the active one. It is nil when
+// there is nothing the session file alone does not say.
+func MergeAccounts(kept, keptSession, in, inSession []byte) []byte {
+	var out savedAccountsFile
+	add := func(a SavedAccount) {
+		if a.ID == "" || !hasOAuthSession(a.OAuth) {
+			return
+		}
+		same := func(o SavedAccount) bool { return o.ID == a.ID || sameAccount(o.Account, a.Account) }
+		i := slices.IndexFunc(out.Accounts, same)
+		if i < 0 {
+			out.Accounts = append(out.Accounts, a)
+			return
+		}
+		out.Accounts[i] = a
+	}
+	for _, side := range [][2][]byte{{kept, keptSession}, {in, inSession}} {
+		var f savedAccountsFile
+		_ = json.Unmarshal(side[0], &f)
+		for _, a := range f.Accounts {
+			add(a)
+		}
+		var s persistedSession
+		if json.Unmarshal(side[1], &s) == nil && hasOAuthSession(s.OAuth) {
+			f.Active = accountID(s.OAuth)
+			add(SavedAccount{ID: f.Active, Account: s.Account, OAuth: s.OAuth})
+		}
+		out.Active = cmp.Or(f.Active, out.Active)
+	}
+	if len(out.Accounts) == 0 || len(out.Accounts) == 1 && kept == nil && in == nil {
+		return nil
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
 func (c *Client) accountsPath() string {
 	if strings.TrimSpace(c.cfg.ProfileDir) == "" {
 		return ""
 	}
-	return filepath.Join(c.cfg.ProfileDir, accountsFilename)
+	return filepath.Join(c.cfg.ProfileDir, AccountsFile)
 }
 
 // loadSavedAccounts reads youtube-accounts.json after the session file,

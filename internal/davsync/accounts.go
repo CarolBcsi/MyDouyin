@@ -15,7 +15,10 @@ import (
 	"strings"
 	"time"
 
+	"douyin/internal/bili"
 	"douyin/internal/companion"
+	"douyin/internal/dy"
+	"douyin/internal/yt"
 )
 
 // AccountsName is the sealed accounts file, beside the settings backup.
@@ -70,9 +73,72 @@ func (s sealed) header() []byte {
 	return fmt.Appendf(nil, "%s/%d/%s/%d", s.Format, s.Version, s.KDF, s.Iterations)
 }
 
-// IsAccountPath reports whether rel is a login: a mode's session, cookie or
-// device file. A sealed file carries these only, and opening one keeps
-// these only, so it never brings settings or anything else in.
+// accountLists are the files that keep every account of a platform, beside
+// the session file of the one in use. merge joins one device's pair to
+// another's (yt.MergeAccounts).
+var accountLists = []struct {
+	list, session string
+	merge         func(kept, keptSession, in, inSession []byte) []byte
+}{
+	{"Douyin/" + yt.AccountsFile, "Douyin/youtube-session.json", yt.MergeAccounts},
+	{"Douyin/" + bili.AccountsFile, "Douyin/bilibili-session.json", bili.MergeAccounts},
+	{"Douyin/" + dy.LoginsFile, "Douyin/cookies.json", mergeDouyinLogins},
+}
+
+// mergeDouyinLogins leaves the sessions out: cookies.json does not say whose
+// it is.
+func mergeDouyinLogins(kept, _, in, _ []byte) []byte {
+	logins := dy.MergeLogins(dy.ParseLogins(kept), dy.ParseLogins(in))
+	if len(logins) == 0 {
+		return nil
+	}
+	b, _ := json.Marshal(logins)
+	return b
+}
+
+// IsAccountList reports whether rel keeps every account of a platform. One
+// device's joins another's rather than replacing it.
+func IsAccountList(rel string) bool {
+	for _, l := range accountLists {
+		if l.list == rel {
+			return true
+		}
+	}
+	return false
+}
+
+// MergeAccountLists is files, on their way over what a device or the folder
+// keeps, with each platform's accounts kept there joined in: replacing a
+// session or an account list drops no login (#758). kept reads a file there,
+// nil when there is none.
+func MergeAccountLists(files []File, kept func(rel string) []byte) []File {
+	out := slices.Clone(files)
+	in := func(rel string) []byte {
+		for _, f := range files {
+			if f.Path == rel {
+				return f.Data
+			}
+		}
+		return nil
+	}
+	for _, l := range accountLists {
+		list, session := in(l.list), in(l.session)
+		if list == nil && session == nil {
+			continue
+		}
+		merged := l.merge(kept(l.list), kept(l.session), list, session)
+		if merged == nil {
+			continue
+		}
+		out = slices.DeleteFunc(out, func(f File) bool { return f.Path == l.list })
+		out = append(out, File{Path: l.list, Data: merged})
+	}
+	return out
+}
+
+// IsAccountPath reports whether rel is a login: a mode's session, cookie,
+// device or account list file. A sealed file carries these only, and opening
+// one keeps these only, so it never brings settings or anything else in.
 func IsAccountPath(rel string) bool {
 	if path.Clean(rel) != rel {
 		return false
@@ -80,6 +146,9 @@ func IsAccountPath(rel string) bool {
 	switch rel {
 	case "Douyin/cookies.json", "TikTok/cookies.json", "Douyin/fanqie/fanqie-session.json",
 		"Douyin/bilibili-device.json", "Douyin/hongguo-device.json":
+		return true
+	}
+	if IsAccountList(rel) {
 		return true
 	}
 	name, ok := strings.CutPrefix(rel, "Douyin/")
@@ -164,10 +233,17 @@ func Open(b []byte, passphrase string) (Accounts, error) {
 
 // Merge is local's account files over cloud's: a file local has replaces
 // cloud's, and cloud's others stay, so a device signed in to fewer
-// platforms does not drop another device's logins.
+// platforms does not drop another device's logins, nor one signed in to
+// fewer accounts of a platform.
 func Merge(cloud, local []File) []File {
-	out := accountFiles(local)
-	for _, f := range accountFiles(cloud) {
+	cloud = accountFiles(cloud)
+	out := MergeAccountLists(accountFiles(local), func(rel string) []byte {
+		if i := slices.IndexFunc(cloud, func(f File) bool { return f.Path == rel }); i >= 0 {
+			return cloud[i].Data
+		}
+		return nil
+	})
+	for _, f := range cloud {
 		if !slices.ContainsFunc(out, func(l File) bool { return l.Path == f.Path }) {
 			out = append(out, f)
 		}

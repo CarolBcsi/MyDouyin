@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -192,4 +193,103 @@ func TestWebDAVRestoreWithoutTVBoxBackup(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(tv.env.profileDir), "Douyin", "tvbox", "tvbox-state.json")); string(b) != own {
 		t.Fatalf("MyTV state changed: %s", b)
 	}
+}
+
+func ytLoginFile(id string) string {
+	return fmt.Sprintf(`{"oauth":{"refreshToken":"rt-%[1]s","deviceId":"%[1]s"},"account":{"Name":"%[1]s","ChannelID":"UC-%[1]s"}}`, id)
+}
+
+func ytAccountsFile(ids ...string) string {
+	var list []string
+	for _, id := range ids {
+		list = append(list, strings.Replace(ytLoginFile(id), "{", `{"id":"`+id+`",`, 1))
+	}
+	return `{"active":"` + ids[0] + `","accounts":[` + strings.Join(list, ",") + `]}`
+}
+
+func biliLoginFile(mid string) string {
+	return fmt.Sprintf(`{"sessdata":"sess-%[1]s","dede_user_id":"%[1]s","account":{"mid":%[1]s,"name":"%[1]s"}}`, mid)
+}
+
+func biliAccountsFile(mids ...string) string {
+	var list []string
+	for _, mid := range mids {
+		list = append(list, `{"mid":"`+mid+`","name":"`+mid+`","session":`+biliLoginFile(mid)+`}`)
+	}
+	return `{"active_mid":"` + mids[0] + `","accounts":[` + strings.Join(list, ",") + `]}`
+}
+
+// savedAccounts are the accounts c lists for m, sorted, the active one starred.
+func savedAccounts(t *testing.T, c *Core, m Mode) []string {
+	t.Helper()
+	var got accountsResponse
+	if code := call(t, c, "GET", "/api/v1/auth/"+string(m)+"/accounts", nil, &got); code != http.StatusOK {
+		t.Fatalf("%s accounts: HTTP %d", m, code)
+	}
+	var out []string
+	for _, a := range got.Accounts {
+		if a.Active {
+			a.Name += "*"
+		}
+		out = append(out, a.Name)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// A platform signed in to more than once carries all its accounts, and a
+// device with accounts of its own drops none, here or in the folder (#758).
+func TestWebDAVKeepsEveryAccount(t *testing.T) {
+	srv := httptest.NewServer(davtest.New("/dav/"))
+	defer srv.Close()
+	device := func(files map[string]string) *Core {
+		c := startCore(t, Config{})
+		for rel, data := range files {
+			writeProfileFile(t, c, rel, data)
+		}
+		call(t, c, "PUT", "/api/v1/webdav", map[string]string{"url": srv.URL + "/dav/", "dir": "home", "user": davtest.User, "password": davtest.Password, "passphrase": "correct horse"}, nil)
+		return c
+	}
+	run := func(c *Core, action string) {
+		t.Helper()
+		if code := call(t, c, "POST", "/api/v1/webdav/"+action, map[string]string{}, nil); code != http.StatusOK {
+			t.Fatalf("%s: HTTP %d", action, code)
+		}
+	}
+	check := func(who string, c *Core, youtube, bili []string) {
+		t.Helper()
+		if got := savedAccounts(t, c, ModeYouTube); !slices.Equal(got, youtube) {
+			t.Errorf("%s: YouTube accounts %q, want %q", who, got, youtube)
+		}
+		if got := savedAccounts(t, c, ModeBili); !slices.Equal(got, bili) {
+			t.Errorf("%s: Bilibili accounts %q, want %q", who, got, bili)
+		}
+	}
+
+	phone := device(map[string]string{
+		"Douyin/youtube-session.json": ytLoginFile("alice"), "Douyin/youtube-accounts.json": ytAccountsFile("alice", "bob"),
+		"Douyin/bilibili-session.json": biliLoginFile("101"), "Douyin/bilibili-accounts.json": biliAccountsFile("101", "102"),
+	})
+	run(phone, "upload")
+	// The tablet's Carol came by a sync from before account lists: only her session file holds her.
+	tablet := device(map[string]string{
+		"Douyin/youtube-session.json":  ytLoginFile("carol"),
+		"Douyin/bilibili-session.json": biliLoginFile("103"), "Douyin/bilibili-accounts.json": biliAccountsFile("103"),
+	})
+	run(tablet, "restore")
+	check("tablet", tablet, []string{"alice*", "bob", "carol"}, []string{"101*", "102", "103"})
+	for _, name := range []string{"youtube-accounts.json", "bilibili-accounts.json"} {
+		if fi, err := os.Stat(filepath.Join(tablet.env.profileDir, name)); err != nil || fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v, want mode 0600", name, fi, err)
+		}
+	}
+
+	// Another phone knows Dave alone: its upload leaves the folder's others in.
+	run(device(map[string]string{
+		"Douyin/youtube-session.json": ytLoginFile("dave"), "Douyin/youtube-accounts.json": ytAccountsFile("dave"),
+		"Douyin/bilibili-session.json": biliLoginFile("104"),
+	}), "upload")
+	fresh := device(nil)
+	run(fresh, "restore")
+	check("new device", fresh, []string{"alice", "bob", "dave*"}, []string{"101", "102", "104*"})
 }

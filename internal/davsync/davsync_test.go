@@ -130,6 +130,9 @@ func TestOnlyLoginsAreSealedOrOpened(t *testing.T) {
 		"Douyin/cookies.json":                true,
 		"Douyin/bilibili-session.json":       true,
 		"Douyin/bilibili-device.json":        true,
+		"Douyin/bilibili-accounts.json":      true, // every login, beside the one in use
+		"Douyin/youtube-accounts.json":       true,
+		"Douyin/accounts.json":               false, // names WebView sessions of one computer
 		"Douyin/huya-cookies.json":           true,
 		"Douyin/dongpian-session.json":       true, // a plugin's
 		"Douyin/fanqie/fanqie-session.json":  true,

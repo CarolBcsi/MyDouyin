@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"douyin/internal/bili"
 	"douyin/internal/companion"
 	"douyin/internal/dy"
 	"douyin/internal/fq"
@@ -246,7 +247,9 @@ var companionFiles = map[string][]string{
 	companion.PartSessions: {
 		"Douyin/bilibili-session.json",
 		"Douyin/bilibili-device.json",
+		"Douyin/" + bili.AccountsFile,
 		"Douyin/youtube-session.json",
+		"Douyin/" + yt.AccountsFile,
 		"Douyin/renren-session.json",
 		"Douyin/hongguo-session.json",
 		"Douyin/hongguo-device.json",

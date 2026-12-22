@@ -1313,7 +1313,7 @@ func (m *accountManager) Logout(ctx context.Context, platform string) error {
 		if biliCli != nil {
 			_ = biliCli.Logout(ctx)
 		}
-		_ = os.Remove(filepath.Join(m.douyinDir(), "bilibili-accounts.json"))
+		_ = os.Remove(filepath.Join(m.douyinDir(), bili.AccountsFile))
 	case "ximalaya":
 		if xmCli != nil {
 			_ = xmCli.Logout(ctx)
@@ -1322,6 +1322,7 @@ func (m *accountManager) Logout(ctx context.Context, platform string) error {
 		if ytCli != nil {
 			_ = ytCli.Logout()
 		}
+		_ = os.Remove(filepath.Join(m.douyinDir(), yt.AccountsFile))
 	case "hongguo":
 		if hgAcct != nil {
 			_ = hgAcct.Logout()

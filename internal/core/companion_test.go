@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -818,5 +819,31 @@ func TestCompanionTwitterSyncAndNonDestructivePluginAuthMerge(t *testing.T) {
 	pairAndWait(srvD)
 	if got, err := os.ReadFile(filepath.Join(c.env.profileDir, "twitter-session.json")); err != nil || !strings.Contains(string(got), "tw-tok-D") || !strings.Contains(string(got), "tw-ct0-D") {
 		t.Fatalf("authenticated Docker companion did not update twitter session: %q, %v", got, err)
+	}
+}
+
+// A sync brings every account the desktop keeps and leaves the TV's own in
+// place, also once the desktop no longer sends any (#758).
+func TestCompanionSyncJoinsAccounts(t *testing.T) {
+	c := startCore(t, Config{})
+	writeProfileFile(t, c, "Douyin/youtube-session.json", ytLoginFile("tv"))
+	writeProfileFile(t, c, "Douyin/youtube-accounts.json", ytAccountsFile("tv"))
+	desktop := []companion.File{
+		{Path: "Douyin/youtube-session.json", Data: []byte(ytLoginFile("alice"))},
+		{Path: "Douyin/youtube-accounts.json", Data: []byte(ytAccountsFile("alice", "bob"))},
+	}
+	for range 2 { // a second sync changes nothing
+		if _, err := c.applyCompanionFilesLocked("pc", desktop, companionDesktopSettings{}); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := savedAccounts(t, c, ModeYouTube), []string{"alice*", "bob", "tv"}; !slices.Equal(got, want) {
+			t.Fatalf("after a sync: %q, want %q", got, want)
+		}
+	}
+	if _, err := c.applyCompanionFilesLocked("nas", []companion.File{{Path: "Douyin/ximalaya-session.json", Data: []byte(`{}`)}}, companionDesktopSettings{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := savedAccounts(t, c, ModeYouTube), []string{"alice", "bob", "tv"}; !slices.Equal(got, want) {
+		t.Fatalf("after another companion's sync: %q, want %q", got, want)
 	}
 }

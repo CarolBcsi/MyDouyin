@@ -16,11 +16,13 @@ import (
 	"sync"
 	"time"
 
+	"douyin/internal/bili"
 	"douyin/internal/companion"
 	"douyin/internal/hub"
 	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
 	"douyin/internal/tvbox"
+	"douyin/internal/yt"
 )
 
 // Version is the companion daemon release version (overridable via ldflags or Config.Version).
@@ -52,7 +54,9 @@ var exportFilesByPart = map[string][]string{
 	companion.PartSessions: {
 		"Douyin/bilibili-session.json",
 		"Douyin/bilibili-device.json",
+		"Douyin/" + bili.AccountsFile,
 		"Douyin/youtube-session.json",
+		"Douyin/" + yt.AccountsFile,
 		"Douyin/renren-session.json",
 		"Douyin/hongguo-session.json",
 		"Douyin/hongguo-device.json",
