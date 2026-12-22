@@ -192,11 +192,16 @@ func (s *nativeSurface) video(c *ui.Context, p videoPlayer, cover bool, viewport
 	return s.videoFit(c, p, onOff(cover, ui.Cover, ui.Contain), viewport, radius)
 }
 
-func (s *nativeSurface) videoFit(c *ui.Context, p videoPlayer, fit ui.Fit, viewport ui.Element, radius float32) ui.Element {
-	var o orientation
+// orientationOf is how p's picture is turned and mirrored as videoFit shows it.
+func (s *nativeSurface) orientationOf(p videoPlayer) (o orientation) {
 	if s.rotation != nil && !s.unrotatedCapture {
 		o = s.rotation.of(p)
 	}
+	return o
+}
+
+func (s *nativeSurface) videoFit(c *ui.Context, p videoPlayer, fit ui.Fit, viewport ui.Element, radius float32) ui.Element {
+	o := s.orientationOf(p)
 	cover := fit == ui.Cover
 	stream, ok := p.(*streamPlayer)
 	if !ok || !stream.native || s.window == nil {

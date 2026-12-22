@@ -2194,6 +2194,7 @@ export async function resolvePlayable(episodeToken: string, preferredProviderID:
     next_episode_token: res.nextToken,
     lines: res.lines,
     subtitles: line.subtitles || [],
+    subtitle_lang: getPrefs().subLang,
     audio_tracks: line.audio_tracks || [],
     resume_position_sec: res.resumePositionSec,
     duration_sec: res.durationSec,

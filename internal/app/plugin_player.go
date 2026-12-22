@@ -197,7 +197,9 @@ type pluginPlayer struct {
 	wantMKVAudioNum uint64
 	mkvSubTracks    []media.SubtitleTrack
 	embedSubNum     uint64
+	embedAway       uint64 // what embedSubNum was before a line without it, to come back to
 	embedSubAuto    bool
+	subPicture      subtitlePicture
 	subPicked       bool // the user picked the subtitle shown, in this episode
 	audioTracks     []plugin.AudioTrack
 	activeAudioID   string
@@ -3206,7 +3208,7 @@ func (a *app) pluginStage(c *ui.Context, p *pluginApp, pl *pluginPlayer, attachF
 		a.stageIndicator(c)
 		a.drawStageClock(c, a.fullScreen(), alpha)
 		subBottom := onOff(wantControls, float32(78), 28)
-		a.pluginSubtitleOverlay(c, pl, at, subBottom, bounds.H)
+		a.pluginSubtitleOverlay(c, p, pl, at, subBottom, bounds, wantControls)
 		a.syncAndDrawAISubtitle(c, prefix, pl.aiSubSource(), at, pl.paused, false, subBottom, bounds.H)
 
 		if a.theater && !a.fullScreen() {

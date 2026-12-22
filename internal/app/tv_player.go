@@ -44,6 +44,7 @@ const (
 type tvTrackProvider interface {
 	MKVTracks() (audio []media.AudioTrack, activeAudio uint64, subs []media.SubtitleTrack)
 	MKVSubtitleAt(trackNum uint64, at time.Duration) string
+	MKVSubtitlePicture(trackNum uint64, at time.Duration) (pic *media.SubtitlePicture, next time.Duration, reading bool)
 }
 
 // tvPlayer is MyTV's active player: a VOD episode on one route, or a live
@@ -146,7 +147,8 @@ type tvPlayer struct {
 	wantAudioNum  uint64
 	embedSubs     []media.SubtitleTrack
 	embedSubNum   uint64 // active embedded subtitle track number; 0 = off
-	embedSubAuto  bool   // true once initial auto-selection ran or user chose/cleared
+	subPicture    subtitlePicture
+	embedSubAuto  bool // true once initial auto-selection ran or user chose/cleared
 
 	// 4K 海外源 and 在线字幕: the title's every.film IDs, looked up once and
 	// shared by both. onlineSubs marks tracks from the open web, fetched
@@ -1460,7 +1462,9 @@ func (a *app) tvSelectStream(tp *tvPlayer, idx int) {
 	}
 	pos := tp.currentPos()
 	tp.streamIdx = idx
+	off := len(tp.embedSubs) > 0 && tp.embedSubAuto && tp.embedSubNum == 0
 	tp.resetContainerTracks()
+	tp.embedSubAuto = off // turned off, it stays off
 	a.tvOpenStream(tp, pos)
 }
 
@@ -1482,7 +1486,7 @@ func (a *app) tvSyncMKVTracks(tp *tvPlayer) {
 	}
 	if len(subs) > 0 && tp.subIdx < 0 && !a.aiSub.manualOn && !tp.embedSubAuto {
 		tp.embedSubAuto = true
-		if pick := tvPickEmbeddedSubtitle(subs); pick != 0 {
+		if pick := pickEmbeddedSubtitle(subs, "zh"); pick != 0 {
 			tp.embedSubNum = pick
 		}
 	}
@@ -2277,7 +2281,7 @@ func (a *app) tvStage(c *ui.Context, t *tvApp, tp *tvPlayer) {
 		subBottom := onOff(wantControls, float32(76), 28)
 		hasNative := tp.subLoading || tp.hasSubtitleActive()
 		if !a.syncAndDrawAISubtitle(c, "tv", tp.aiSubSource(), at, tp.paused, hasNative, subBottom, bounds.H) {
-			a.tvSubtitleOverlay(c, tp, at, subBottom, bounds.H)
+			a.tvSubtitleOverlay(c, tp, at, subBottom, bounds, wantControls)
 		}
 		a.tvStageStatus(c, tp)
 		a.boostBadge(c)
@@ -2296,17 +2300,25 @@ func (a *app) tvStage(c *ui.Context, t *tvApp, tp *tvPlayer) {
 }
 
 // tvSubtitleOverlay draws the external or container-embedded subtitle cue at at.
-func (a *app) tvSubtitleOverlay(c *ui.Context, tp *tvPlayer, at time.Duration, bottom, stageH float32) {
+func (a *app) tvSubtitleOverlay(c *ui.Context, tp *tvPlayer, at time.Duration, bottom float32, stage ui.Rect, controls bool) {
 	if a.clear {
 		return
 	}
+	if isPictureTrack(tp.embedSubs, tp.embedSubNum) {
+		if prov := tp.trackProvider(); prov != nil {
+			tp.subPicture.draw(c, "tv-subtitle-picture-", prov, tp.embedSubNum, tp.pl.vp, a.mainVideo.orientationOf(tp.pl.vp), at, tp.paused,
+				a.speedOf(modeTVBox), stage, onOff(controls, bottom, 0))
+		}
+		return
+	}
+	tp.subPicture = subtitlePicture{}
 	text := tp.activeSubtitle(at)
 	if text == "" {
 		return
 	}
 	ui.Row(c.Key("tv-subtitle-layer")).Absolute().Left(48).Right(48).Bottom(bottom).
 		Justify(ui.Center).AlignItems(ui.End).PassThrough().ZIndex(6).Children(func() {
-		size := a.subtitleFont(stageH)
+		size := a.subtitleFont(stage.H)
 		ui.Box(c.Key("tv-subtitle-pill")).MaxWidth(size*44).Padding(size*0.36, size*0.82).Radius(10).
 			Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
 			ui.Text(c, tl(text)).FontSize(size).FontWeight(600).TextColor(white).MaxLines(3).TextAlign(ui.Center).PassThrough()

@@ -1107,6 +1107,9 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if transcodeStream.URLKind != "hls" || !strings.Contains(transcodeStream.StreamURL, "/Videos/mov_dune/master.m3u8") || !strings.Contains(transcodeStream.StreamURL, "MaxStreamingBitrate=8000000") {
 		t.Fatalf("expected HLS 8Mbps transcode stream first, got kind=%q url=%q", transcodeStream.URLKind, transcodeStream.StreamURL)
 	}
+	if stream.SubtitleLang != "zh-Hans" || transcodeStream.SubtitleLang != "off" {
+		t.Fatalf("subtitle languages = %q, %q; want 默认字幕语言 zh-Hans, then off", stream.SubtitleLang, transcodeStream.SubtitleLang)
+	}
 	for _, sub := range transcodeStream.Subtitles {
 		if sub.Default {
 			t.Fatalf("expected no default subtitle when sub_lang=off: %+v", transcodeStream.Subtitles)

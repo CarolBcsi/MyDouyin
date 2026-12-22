@@ -24,10 +24,11 @@ type AudioTrack struct {
 	Label    string // human-readable label, e.g. "国语 · AAC 2.0"
 }
 
-// SubtitleTrack describes a container-embedded text subtitle track inside an MKV stream.
+// SubtitleTrack describes a container-embedded subtitle track inside an MKV
+// stream: text, or pictures where Picture says so.
 type SubtitleTrack struct {
 	TrackNum uint64
-	Codec    string // "S_TEXT/UTF8", "S_TEXT/ASS", "S_TEXT/SSA", "S_TEXT/WEBVTT", "S_TEXT/ASCII"
+	Codec    string // "S_TEXT/UTF8", "S_TEXT/ASS", "S_TEXT/SSA", "S_TEXT/WEBVTT", "S_TEXT/ASCII", "S_HDMV/PGS"
 	Language string
 	Name     string
 	Default  bool
@@ -215,6 +216,9 @@ func buildSubtitleTrackInfo(tr mkvTrack, idx int) SubtitleTrack {
 		label = langLabel
 	default:
 		label = fmt.Sprintf("字幕 %d", idx+1)
+	}
+	if tr.codecID == mkvCodecPGS && !strings.Contains(strings.ToUpper(label), "PGS") {
+		label += " · PGS" // beside a text track of the same language
 	}
 
 	return SubtitleTrack{
@@ -419,7 +423,9 @@ func newMKVSubtitleStore(tracks []SubtitleTrack) *mkvSubtitleStore {
 	}
 	m := make(map[uint64]*mkvSubTrackBuf, len(tracks))
 	for _, tr := range tracks {
-		m[tr.TrackNum] = &mkvSubTrackBuf{}
+		if !tr.Picture() {
+			m[tr.TrackNum] = &mkvSubTrackBuf{}
+		}
 	}
 	return &mkvSubtitleStore{tracks: m}
 }

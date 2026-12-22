@@ -17,6 +17,7 @@ type fakeMKVPlayer struct {
 	activeAudio uint64
 	subTracks   []media.SubtitleTrack
 	cues        map[uint64][]media.SubtitleCue
+	picture     func(trackNum uint64, at time.Duration) (*media.SubtitlePicture, time.Duration, bool)
 }
 
 func (f *fakeMKVPlayer) MKVTracks() ([]media.AudioTrack, uint64, []media.SubtitleTrack) {
@@ -34,6 +35,13 @@ func (f *fakeMKVPlayer) MKVSubtitleAt(trackNum uint64, at time.Duration) string 
 		}
 	}
 	return ""
+}
+
+func (f *fakeMKVPlayer) MKVSubtitlePicture(trackNum uint64, at time.Duration) (*media.SubtitlePicture, time.Duration, bool) {
+	if f.picture == nil {
+		return nil, 0, false
+	}
+	return f.picture(trackNum, at)
 }
 
 func (f *fakeMKVPlayer) addCue(trackNum uint64, cue media.SubtitleCue) {

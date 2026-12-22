@@ -4,7 +4,7 @@ package media
 
 import "time"
 
-// MKVTracks returns the audio and embedded text subtitle tracks of the active
+// MKVTracks returns the audio and embedded subtitle tracks of the active
 // MKV loopback proxy route behind l, along with the currently remuxed audio
 // track number. Non-MKV streams return nil slices and 0.
 func (l *Live) MKVTracks() (audio []AudioTrack, activeAudio uint64, subs []SubtitleTrack) {
@@ -21,6 +21,15 @@ func (l *Live) MKVSubtitleAt(trackNum uint64, at time.Duration) string {
 		return ""
 	}
 	return MKVSubtitleAtForProxy(l.subtitleSource().url, trackNum, at)
+}
+
+// MKVSubtitlePicture is MKVSubtitleAt for a Picture track, as
+// MKVSubtitlePictureForProxy has it.
+func (l *Live) MKVSubtitlePicture(trackNum uint64, at time.Duration) (pic *SubtitlePicture, next time.Duration, reading bool) {
+	if l == nil {
+		return nil, 0, false
+	}
+	return MKVSubtitlePictureForProxy(l.subtitleSource().url, trackNum, at)
 }
 
 // MKVSubtitleCues returns a snapshot of all embedded subtitle cues collected

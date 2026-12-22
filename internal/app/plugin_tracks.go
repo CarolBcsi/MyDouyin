@@ -167,9 +167,10 @@ func (pl *pluginPlayer) resetTrackState() {
 	pl.mkvAudioNum = 0
 	pl.wantMKVAudioNum = 0
 	pl.mkvSubTracks = nil
-	pl.embedSubNum = 0
+	pl.embedSubNum, pl.embedAway = 0, 0
 	pl.embedSubAuto = false
 	pl.subPicked = false
+	pl.subPicture = subtitlePicture{}
 	pl.audioTracks = nil
 	pl.activeAudioID = ""
 	pl.previewSpec = nil
@@ -286,8 +287,9 @@ func pluginSubtitleLang(tag, text string) (base, script string) {
 }
 
 // pluginFindEmbeddedSubtitle is the embedded track that stands in for tr: one
-// of its language, rather with its name, script and forced flag, 0 where there
-// is none. A track of no known language goes by its name alone.
+// of its language, rather text than pictures, and rather with its name, script
+// and forced flag, 0 where there is none. A track of no known language goes by
+// its name alone.
 func pluginFindEmbeddedSubtitle(subs []media.SubtitleTrack, tr plugin.SubtitleTrack) uint64 {
 	base, script := pluginSubtitleLang(tr.Lang, tr.Label)
 	best, pick := -1, uint64(0)
@@ -299,6 +301,9 @@ func pluginFindEmbeddedSubtitle(subs []media.SubtitleTrack, tr plugin.SubtitleTr
 			continue
 		}
 		score := 0
+		if !s.Picture() {
+			score += 8
+		}
 		if named {
 			score += 4
 		}
@@ -441,6 +446,9 @@ func (a *app) pluginSyncMKVTracks(p *pluginApp, pl *pluginPlayer) {
 	}
 	prov := pl.trackProvider()
 	if prov == nil || pl.isLive() {
+		if pl.embedSubNum != 0 {
+			pl.embedAway = pl.embedSubNum
+		}
 		pl.mkvAudioTracks, pl.mkvAudioNum, pl.mkvSubTracks, pl.embedSubNum = nil, 0, nil, 0
 		return
 	}
@@ -448,15 +456,25 @@ func (a *app) pluginSyncMKVTracks(p *pluginApp, pl *pluginPlayer) {
 	pl.mkvAudioTracks = audio
 	pl.mkvAudioNum = activeAudio
 	pl.mkvSubTracks = subs
-	if pl.embedSubNum != 0 && !slices.ContainsFunc(subs, func(s media.SubtitleTrack) bool { return s.TrackNum == pl.embedSubNum }) {
-		pl.embedSubNum = 0
+	has := func(num uint64) bool {
+		return slices.ContainsFunc(subs, func(s media.SubtitleTrack) bool { return s.TrackNum == num })
+	}
+	if pl.embedSubNum != 0 && !has(pl.embedSubNum) {
+		pl.embedSubNum, pl.embedAway = 0, pl.embedSubNum
+	}
+	if pl.embedAway != 0 && has(pl.embedAway) {
+		if pl.embedSubNum == 0 && pl.subIdx < 0 && !pl.subOff {
+			pl.embedSubNum = pl.embedAway
+		}
+		pl.embedAway = 0
 	}
 	pluginFallBackToEmbedded(p, pl)
 	// Tracks listed with none picked: the user's 默认字幕语言 has none among them.
 	left := pluginIsEmby(p) && len(pl.subTracks) > 0
 	if len(subs) > 0 && !left && pl.subIdx < 0 && !pl.subOff && !a.subtitlesOff && !a.aiSub.on && !pl.embedSubAuto {
 		pl.embedSubAuto = true
-		if pick := tvPickEmbeddedSubtitle(subs); pick != 0 {
+		lang := pluginFirstNonEmpty(pl.stream.SubtitleLang, a.preferredSubtitleLang()) // MyEmby has its own 默认字幕语言
+		if pick := pickEmbeddedSubtitle(subs, lang); pick != 0 && pl.embedSubNum == 0 {
 			pl.embedSubNum = pick
 		}
 	}
@@ -567,21 +585,33 @@ func (a *app) pluginSelectEmbeddedSubtitle(pl *pluginPlayer, trackNum uint64) {
 	}
 	a.pluginLoadSubtitleTrack(nil, pl, -1)
 	pl.subOff = false
-	pl.embedSubNum = trackNum
+	pl.embedSubNum, pl.embedAway = trackNum, 0
 	pl.embedSubAuto = true
 }
 
-func (a *app) pluginSubtitleOverlay(c *ui.Context, pl *pluginPlayer, at time.Duration, subBottom, stageH float32) {
+func isPictureTrack(subs []media.SubtitleTrack, num uint64) bool {
+	return num != 0 && slices.ContainsFunc(subs, func(s media.SubtitleTrack) bool { return s.TrackNum == num && s.Picture() })
+}
+
+func (a *app) pluginSubtitleOverlay(c *ui.Context, p *pluginApp, pl *pluginPlayer, at time.Duration, subBottom float32, stage ui.Rect, controls bool) {
 	if a.clear || a.aiSub.on || pl == nil || pl.subOff {
 		return
 	}
+	if isPictureTrack(pl.mkvSubTracks, pl.embedSubNum) {
+		if prov := pl.trackProvider(); prov != nil {
+			pl.subPicture.draw(c, "pl-"+pl.pluginID+"-subtitle-picture-", prov, pl.embedSubNum, pl.pl.vp, a.mainVideo.orientationOf(pl.pl.vp), at, pl.paused,
+				a.rateOf(p.mode()), stage, onOff(controls, subBottom, 0))
+		}
+		return
+	}
+	pl.subPicture = subtitlePicture{}
 	text := pl.activeSubtitle(at)
 	if text == "" {
 		return
 	}
 	ui.Row(c.Key("pl-"+pl.pluginID+"-subtitle-layer")).Absolute().Left(64).Right(64).Bottom(subBottom).
 		Justify(ui.Center).AlignItems(ui.End).PassThrough().ZIndex(6).Children(func() {
-		size := a.subtitleFont(stageH)
+		size := a.subtitleFont(stage.H)
 		ui.Box(c.Key("pl-"+pl.pluginID+"-subtitle-pill")).MaxWidth(size*44).Padding(size*0.38, size*0.85).Radius(10).
 			Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
 			rawText(c, text).FontSize(size).FontWeight(600).TextColor(white).MaxLines(3).TextAlign(ui.Center).PassThrough()

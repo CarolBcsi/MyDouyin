@@ -788,6 +788,7 @@ type ResolvedStream struct {
 	NextEpisodeToken    string            `json:"next_episode_token,omitempty"`
 	Lines               []LineOption      `json:"lines,omitempty"`
 	Subtitles           []SubtitleTrack   `json:"subtitles,omitempty"`
+	SubtitleLang        string            `json:"subtitle_lang,omitempty"` // the language the plugin's settings want shown, "off" for none
 	AudioTracks         []AudioTrack      `json:"audio_tracks,omitempty"`
 	ResumePositionSec   float64           `json:"resume_position_sec,omitempty"`
 	DurationSec         float64           `json:"duration_sec,omitempty"`

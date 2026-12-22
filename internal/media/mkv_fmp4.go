@@ -132,6 +132,7 @@ type mkvPlan struct {
 	subTracks      []SubtitleTrack
 	subTrackSpecs  map[uint64]mkvSubTrackSpec
 	subs           *mkvSubtitleStore
+	pgs            *mkvPGSStore // nil without a PGS track
 	initMP4        []byte
 	segments       []mkvSegment
 
@@ -382,7 +383,9 @@ func newMKVPlanWithAudio(ctx, life context.Context, client *http.Client, source 
 		subSpecs = make(map[uint64]mkvSubTrackSpec, len(sel.subtitleTracks))
 		for i, tr := range sel.subtitleTracks {
 			subInfos[i] = buildSubtitleTrackInfo(tr, i)
-			subSpecs[tr.number] = newMKVSubTrackSpec(tr)
+			if !subInfos[i].Picture() {
+				subSpecs[tr.number] = newMKVSubTrackSpec(tr)
+			}
 		}
 	}
 
@@ -460,7 +463,7 @@ func newMKVPlanWithAudio(ctx, life context.Context, client *http.Client, source 
 		return nil, fmt.Errorf("media: build MKV init.mp4: %w", err)
 	}
 
-	return &mkvPlan{
+	p := &mkvPlan{
 		life:           life,
 		source:         source,
 		headers:        hdrs,
@@ -477,7 +480,13 @@ func newMKVPlanWithAudio(ctx, life context.Context, client *http.Client, source 
 		subs:           newMKVSubtitleStore(subInfos),
 		initMP4:        initMP4,
 		segments:       segments,
-	}, nil
+	}
+	p.pgs = newMKVPGSStore(sel.subtitleTracks, segments, func(off int64, size int) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(p.life, mkvProbeTimeout)
+		defer cancel()
+		return fetchMKVRange(ctx, p.client, p.source, p.headers, p.head, off, off+int64(size))
+	})
+	return p, nil
 }
 
 func (p *mkvPlan) trackInfo() (audio []AudioTrack, activeAudio uint64, subs []SubtitleTrack) {
@@ -645,6 +654,9 @@ func (p *mkvPlan) runRemux(idx int, job *mkvRemux) {
 	data, err := fetchMKVRange(p.life, p.client, p.source, p.headers, p.head, seg.start, seg.end)
 	if err == nil {
 		job.data, err = p.remuxClustersToFMP4(data, uint32(idx+1))
+	}
+	if err == nil && p.pgs != nil {
+		p.pgs.addSegment(idx, seg.start, data, p.timestampScale)
 	}
 	job.err = err
 	p.cacheMu.Lock()
@@ -1151,7 +1163,7 @@ func planMKVTracks(tracks []mkvTrack, wantAudio uint64) (mkvTrackSelection, erro
 				bestAudio = &cp
 			}
 		case 17: // Subtitle
-			if isSupportedMKVTextSubtitleCodec(tr.codecID) {
+			if isSupportedMKVTextSubtitleCodec(tr.codecID) || tr.codecID == mkvCodecPGS {
 				sel.subtitleTracks = append(sel.subtitleTracks, tr)
 			} else if tr.codecID != "" {
 				VideoDiagf("MKV: skipping unsupported subtitle track %d (%s)", tr.number, tr.codecID)

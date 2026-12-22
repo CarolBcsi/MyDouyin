@@ -889,7 +889,7 @@ func testMKVBlockGroup(trackNum byte, relTime int16, durTicks uint64, payload []
 //   - Track 3: English AAC 5.1 audio (non-default) with marker bytes "EN_AUD"
 //   - Track 4: S_TEXT/UTF8 Chinese subtitle (default)
 //   - Track 5: S_TEXT/ASS English subtitle with CodecPrivate & style tags
-//   - Track 6: S_HDMV/PGS graphic subtitle (ignored safely)
+//   - Track 6: S_HDMV/PGS graphic subtitle, damaged
 //   - Track 7: S_TEXT/UTF8 zlib-compressed subtitle
 //
 // Spanning 2 Clusters (0s and 8s -> 2 HLS segments) with Cues so both streaming
@@ -1038,9 +1038,8 @@ func TestMKVMultiAudioAndEmbeddedSubtitlesStreamingAndSeek(t *testing.T) {
 	if audioTracks[1].TrackNum != 3 || audioTracks[1].Label != "English · AAC 5.1" || audioTracks[1].Channels != 6 {
 		t.Fatalf("audioTracks[1] = %+v, want track 3 'English · AAC 5.1'", audioTracks[1])
 	}
-	// PGS track 6 must be skipped; UTF8(4), ASS(5), zlib-UTF8(7) must be exposed.
-	if len(subTracks) != 3 {
-		t.Fatalf("subTracks len = %d, want 3 (PGS skipped): %+v", len(subTracks), subTracks)
+	if len(subTracks) != 4 {
+		t.Fatalf("subTracks len = %d, want 4: %+v", len(subTracks), subTracks)
 	}
 	if subTracks[0].TrackNum != 4 || subTracks[0].Codec != "S_TEXT/UTF8" || !subTracks[0].Default {
 		t.Fatalf("subTracks[0] = %+v", subTracks[0])
@@ -1048,8 +1047,11 @@ func TestMKVMultiAudioAndEmbeddedSubtitlesStreamingAndSeek(t *testing.T) {
 	if subTracks[1].TrackNum != 5 || subTracks[1].Codec != "S_TEXT/ASS" {
 		t.Fatalf("subTracks[1] = %+v", subTracks[1])
 	}
-	if subTracks[2].TrackNum != 7 || subTracks[2].Codec != "S_TEXT/UTF8" {
+	if subTracks[2].TrackNum != 6 || !subTracks[2].Picture() {
 		t.Fatalf("subTracks[2] = %+v", subTracks[2])
+	}
+	if subTracks[3].TrackNum != 7 || subTracks[3].Codec != "S_TEXT/UTF8" {
+		t.Fatalf("subTracks[3] = %+v", subTracks[3])
 	}
 
 	// Fetch init.mp4 and segment 0: verify Mandarin audio payload and segment-0 subtitles.

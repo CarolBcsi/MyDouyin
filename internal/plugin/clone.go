@@ -686,6 +686,7 @@ func cloneResolvedStream(rs ResolvedStream) ResolvedStream {
 		NextEpisodeToken:    strings.Clone(rs.NextEpisodeToken),
 		Lines:               cloneLineOptions(rs.Lines),
 		Subtitles:           cloneSubtitleTracks(rs.Subtitles),
+		SubtitleLang:        strings.Clone(rs.SubtitleLang),
 		AudioTracks:         cloneAudioTracks(rs.AudioTracks),
 		ResumePositionSec:   rs.ResumePositionSec,
 		DurationSec:         rs.DurationSec,

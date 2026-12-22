@@ -2573,7 +2573,7 @@ func (p *streamProxy) routeOf(proxyURL string) *proxyRoute {
 }
 
 // MKVTracksForProxy returns the playable audio tracks, active audio track
-// number, and embedded text subtitle tracks of an active MKV loopback route.
+// number, and embedded subtitle tracks of an active MKV loopback route.
 func MKVTracksForProxy(proxyURL string) (audio []AudioTrack, activeAudio uint64, subs []SubtitleTrack) {
 	if r := localProxy.routeOf(proxyURL); r != nil && r.mkvPlan != nil {
 		return r.mkvPlan.trackInfo()
@@ -2588,6 +2588,17 @@ func MKVSubtitleAtForProxy(proxyURL string, trackNum uint64, at time.Duration) s
 		return r.mkvPlan.subtitleAt(trackNum, at)
 	}
 	return ""
+}
+
+// MKVSubtitlePictureForProxy returns the picture of a Picture track on screen
+// at at, on an active MKV loopback route, nil for none, and how long from at
+// it changes, 0 if nothing more is known to come. With reading it is still on
+// its way, and next is when to ask again.
+func MKVSubtitlePictureForProxy(proxyURL string, trackNum uint64, at time.Duration) (pic *SubtitlePicture, next time.Duration, reading bool) {
+	if r := localProxy.routeOf(proxyURL); r != nil && r.mkvPlan != nil && r.mkvPlan.pgs != nil {
+		return r.mkvPlan.pgs.at(trackNum, at)
+	}
+	return nil, 0, false
 }
 
 // MKVSubtitleCuesForProxy returns a copy of all embedded subtitle cues
