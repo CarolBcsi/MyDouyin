@@ -1719,7 +1719,7 @@ function buildHlsUrl(
     return u.toString();
   }
 
-  return buildApiUrl(conn, `/videos/${encodeURIComponent(itemId)}/master.m3u8`, {
+  return buildApiUrl(conn, `/Videos/${encodeURIComponent(itemId)}/master.m3u8`, {
     MediaSourceId: ms.Id,
     PlaySessionId: playSessionId,
     DeviceId: getOrCreateDeviceId(),
@@ -1948,7 +1948,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
 
     if (ms.SupportsDirectPlay !== false) {
       const container = normalizeContainer(ms.Container);
-      const directUrl = buildApiUrl(conn, `/videos/${encodeURIComponent(itemId)}/stream.${container}`, {
+      const directUrl = buildApiUrl(conn, `/Videos/${encodeURIComponent(itemId)}/stream.${container}`, {
         Static: true,
         MediaSourceId: ms.Id,
         PlaySessionId: playSessionId,

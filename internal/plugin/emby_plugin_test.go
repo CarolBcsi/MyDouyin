@@ -543,7 +543,7 @@ func TestEmbyManifestBundleIconAndSeedMarket(t *testing.T) {
 	if err := json.Unmarshal(b.ManifestJSON, &m); err != nil {
 		t.Fatalf("unmarshal emby manifest: %v", err)
 	}
-	if m.ID != "emby" || m.Version != "0.1.0" || m.Name != "MyEmby" || m.Label != "Emby" {
+	if m.ID != "emby" || m.Version != "0.1.1" || m.Name != "MyEmby" || m.Label != "Emby" {
 		t.Fatalf("unexpected emby manifest identity: %+v", m)
 	}
 	if m.Group != GroupVODDrama || m.AccentColor != "#52B54B" {
@@ -761,7 +761,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	embyLog.mu.Lock()
 	hasDeviceAuth := false
 	for _, h := range embyLog.authHeaders {
-		if strings.Contains(h, `Client="MyDouyin"`) && strings.Contains(h, `Device="MyDouyin"`) && strings.Contains(h, `DeviceId="`) && strings.Contains(h, `Version="0.1.0"`) {
+		if strings.Contains(h, `Client="MyDouyin"`) && strings.Contains(h, `Device="MyDouyin"`) && strings.Contains(h, `DeviceId="`) && strings.Contains(h, `Version="0.1.1"`) {
 			hasDeviceAuth = true
 			break
 		}
@@ -1055,7 +1055,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolvePlayable(mov_dune): %v", err)
 	}
-	if stream.URLKind != "mkv" || !strings.Contains(stream.StreamURL, "/videos/mov_dune/stream.mkv") || !strings.Contains(stream.StreamURL, "MediaSourceId=ms_4k") {
+	if stream.URLKind != "mkv" || !strings.Contains(stream.StreamURL, "/Videos/mov_dune/stream.mkv") || !strings.Contains(stream.StreamURL, "MediaSourceId=ms_4k") {
 		t.Fatalf("expected 4K DirectPlay MKV stream first, got kind=%q url=%q", stream.URLKind, stream.StreamURL)
 	}
 	if stream.ResumePositionSec != 1800 || stream.DurationSec != 9960 || stream.PlaySessionID != "ps_session_9001" || stream.MediaSourceID != "ms_4k" {
@@ -1098,7 +1098,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolvePlayable(transcode_first): %v", err)
 	}
-	if transcodeStream.URLKind != "hls" || !strings.Contains(transcodeStream.StreamURL, "MaxStreamingBitrate=8000000") {
+	if transcodeStream.URLKind != "hls" || !strings.Contains(transcodeStream.StreamURL, "/Videos/mov_dune/master.m3u8") || !strings.Contains(transcodeStream.StreamURL, "MaxStreamingBitrate=8000000") {
 		t.Fatalf("expected HLS 8Mbps transcode stream first, got kind=%q url=%q", transcodeStream.URLKind, transcodeStream.StreamURL)
 	}
 	for _, sub := range transcodeStream.Subtitles {
