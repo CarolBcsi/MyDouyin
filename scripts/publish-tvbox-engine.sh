@@ -69,6 +69,7 @@ upload_dir() { # packages first, so the manifest never points at a missing file
 }
 if [[ -n $upload_only ]]; then
   upload_dir "$upload_only"
+  "$repo/scripts/publish-release-index.sh"
   exit 0
 fi
 
@@ -165,4 +166,5 @@ cat "$out/tvbox-engine.json"
 
 if [[ $upload -eq 1 ]]; then
   upload_dir "$out"
+  "$repo/scripts/publish-release-index.sh" # apps take the engine's manifest from a mirror only as listed there
 fi

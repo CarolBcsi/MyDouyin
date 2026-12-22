@@ -458,6 +458,16 @@ if [[ $r2_only -eq 0 ]]; then
   publish_github
 fi
 
+# Last: the index lists the manifests uploaded above.
+if [[ $r2_only -eq 0 ]]; then
+  if [[ $dry_run -eq 1 ]]; then
+    printf '[dry-run] sign and publish the release index\n'
+  else
+    "$repo/scripts/publish-release-index.sh" ||
+      printf 'release-mobile: the release is out, but its index or a mirror is not right; run scripts/publish-release-index.sh again\n' >&2
+  fi
+fi
+
 if [[ $close_issues -eq 1 ]]; then
   close_script="$repo/scripts/ops/close-fixed.sh"
   if [[ ! -x $close_script ]]; then

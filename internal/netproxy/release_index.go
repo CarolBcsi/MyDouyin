@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -278,3 +279,25 @@ func (m *releaseMirror) readIndex(ctx context.Context, url string) ([]byte, erro
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, releaseIndexMaxBytes))
 }
+
+// ReleaseManifests is where GitHub has each file whose SHA-256 belongs in
+// ReleaseIndex.Files.
+func ReleaseManifests() map[string]string {
+	out := map[string]string{"plugins/index.json": "https://" + pluginsHost + pluginsPath + "index.json"}
+	for _, name := range []string{
+		"update-darwin-arm64.json", "update-darwin-amd64.json", "update-windows-amd64.json", "update-windows-arm64.json",
+		"update-linux-amd64.json", "mobile-latest.json", "companion-latest.json", "SHA256SUMS", "tvbox-engine.json",
+	} {
+		out[name] = githubMirror(&url.URL{Host: releaseHost, Path: releasePath + name}).String()
+	}
+	return out
+}
+
+// ReleaseIndexURLs are the places apps read the index from.
+func ReleaseIndexURLs() []string {
+	own, relayed := siteFileURLs(ReleaseIndexName)
+	return append(own, relayed...)
+}
+
+// DefaultMirrors are the mirrors of an app that has read no index.
+func DefaultMirrors() []string { return slices.Clone(defaultGitHubProxyMirrors) }
