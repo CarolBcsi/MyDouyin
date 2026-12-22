@@ -679,11 +679,14 @@ func (a *app) sidePickerTVMine(c *ui.Context, playing bool, w float32) {
 	if t.store != nil {
 		hist, favs = t.store.History(), t.store.Favorites()
 	}
+	if a.incognito {
+		hist = nil // hidden with 观看记录, not deleted (#1151)
+	}
 	st := splitPickLayout(w, true)
 	ui.Scroll(c.Key("split-tv-mine-body")).Grow(1).Padding(0, 0, onOff(wide, float32(20), 12), 0).Children(func() {
 		sidePickerHead(c, st, "继续观看", onOff(len(hist) > 0, fmt.Sprint(len(hist)), ""))
 		if len(hist) == 0 {
-			ui.Text(c, tl("看过的影片会出现在这里")).FontSize(12.5).TextColor(pal.faint).Padding(0, st.pad+barGutter, 8, st.pad)
+			ui.Text(c, tl(a.tvNoHistoryHint())).FontSize(12.5).TextColor(pal.faint).Padding(0, st.pad+barGutter, 8, st.pad)
 		} else {
 			items := make([]hub.Item, 0, len(hist))
 			for _, h := range hist {

@@ -553,7 +553,7 @@ func (a *app) tvCheckpoint(force bool) {
 	route, _ := tp.route()
 	dur := tp.duration()
 	epIdx := tp.vodEpisodeIndex()
-	if t.store != nil {
+	if t.store != nil && !a.incognito { // 无痕模式 leaves no record here either (#1151)
 		_ = t.store.SaveHistory(tvbox.HistoryEntry{
 			SiteKey:     tp.site.Key,
 			SiteName:    tp.site.Name,

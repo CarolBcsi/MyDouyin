@@ -207,6 +207,13 @@ func TestSplitMyTVMenuTabsLiveAndMine(t *testing.T) {
 	if !tt.HasText("继续观看") || !tt.HasText("漫长的季节") || !tt.HasText("我的收藏") || !tt.HasText("三体") {
 		t.Fatalf("我的 tab missing history/favorites: %q", tt.Texts())
 	}
+	a.incognito = true // hides what was watched, not the favorites (#1151)
+	tt.Frame()
+	if tt.HasText("漫长的季节") || !tt.HasText("三体") {
+		t.Fatalf("我的 tab in 无痕模式: %q", tt.Texts())
+	}
+	a.incognito = false
+	tt.Frame()
 	click(t, tt, "漫长的季节")
 	waitUntil(t, a, tt, "resumed VOD in secondary pane", func() bool {
 		return a.tv != nil && a.tv.player != nil && !a.tv.player.live && a.tv.player.vod.ID == "v1" && a.tv.player.pl.vp != nil
