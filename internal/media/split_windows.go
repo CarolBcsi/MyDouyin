@@ -30,11 +30,7 @@ type splitSource interface {
 	restore()
 }
 
-// splitAudio is the sound of a split stream (StreamOptions.SplitAudio):
-// mygo/audio plays it, time-stretched, while Media Foundation plays the
-// picture without sound, which then changes speed without a stall (#26).
-// The picture keeps the time: the sound follows it, a little faster or
-// slower while it is near, from where the picture is when it is not.
+// Media Foundation 单独播放画面，mygo/audio 跟随画面调速，避免带音轨的视频变速时卡顿（#26）。
 type splitAudio struct {
 	split splitSource
 	base  string // the route's audio.ts
@@ -196,9 +192,8 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 	if s.p == nil {
 		s.dec = &splitDecoder{split: s.split, base: s.base}
 		s.p = newAudioPlayer(s.dec, &l.boost)
-		s.p.SetPreservesPitch(splitPreservesPitch(l.speed, l.speed))
+		s.setSpeed(l.speed, l.speed)
 		s.p.SetVolume(l.splitVolumeLocked())
-		s.speed = 0
 	}
 	s.attachEnd(l)
 	if s.split != nil {
@@ -322,12 +317,11 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		VideoDiagf("split sound hold at %v waiting for video %v", s.p.Position(), v)
 		s.p.Pause()
 		s.playAt = time.Time{}
+		return
 	case splitActionSeek:
 		s.seek(v, now)
-		s.setSpeed(dec.speed, l.speed)
-	default:
-		s.setSpeed(dec.speed, l.speed)
 	}
+	s.setSpeed(dec.speed, l.speed)
 }
 
 // checkSound also runs while the picture is parked and audio drives the clock.
@@ -384,13 +378,12 @@ func (s *splitAudio) seek(v time.Duration, now time.Time) {
 	s.lastA, s.lastAAt = s.p.Position(), time.Time{}
 }
 
-func (s *splitAudio) setSpeed(r, target float64) {
-	if want := splitPreservesPitch(target, r); s.p.PreservesPitch() != want {
-		s.p.SetPreservesPitch(want)
+func (s *splitAudio) setSpeed(requested, target float64) {
+	if speed := splitPlaybackSpeed(s.speed, requested, target); speed != s.speed {
+		s.speed = s.p.SetSpeed(speed).Speed()
 	}
-	if d := r - s.speed; d > 0.002 || d < -0.002 || (r == target && s.speed != r) {
-		s.p.SetSpeed(r)
-		s.speed = r
+	if want := splitPreservesPitch(target, s.speed); s.p.PreservesPitch() != want {
+		s.p.SetPreservesPitch(want)
 	}
 }
 
@@ -436,10 +429,6 @@ func (s *splitAudio) failed() bool {
 	return s.dec != nil && s.dec.failed.Load()
 }
 
-// openDASHSplit plays the picture of the DASH stream at base without its
-// sound, and the sound, from audio.ts, through mygo/audio, which keeps its
-// pitch at any speed (#223). It returns nil, closing what it opened, when
-// either does not start: the muxed stream plays as before.
 func openDASHSplit(original, base string, release func(), opts StreamOptions, p *dashPlan) *Live {
 	dec := &splitDecoder{split: p, base: base + "audio.ts"}
 	sound := make(chan error, 1)
@@ -460,7 +449,7 @@ func openDASHSplit(original, base string, release func(), opts StreamOptions, p 
 	}
 	l := newLive(vp, release, true, opts)
 	l.split = &splitAudio{split: p, dec: dec, p: newAudioPlayer(dec, &l.boost), native: original}
-	l.split.p.SetPreservesPitch(splitPreservesPitch(l.speed, l.speed))
+	l.split.setSpeed(l.speed, l.speed)
 	l.split.attachEnd(l)
 	video.OnUnseen(vp, func() { l.onVideoUnseen(vp) })
 	vp.SetVolume(l.volumeLocked()) // l is not shared yet

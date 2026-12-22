@@ -178,7 +178,7 @@ func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
 		{0.919770, 1, 0.919770, true},
 		{0.920235, 1, 0.919770, true},
 		{1, 1, 1, false},
-		{0.920235, 1, 0.920235, false},
+		{0.920235, 0.920235, 0.920235, true},
 		{0.919770, 1, 0.920235, false},
 		{2, 2, 2, true},
 		{1, 1, 1, false},

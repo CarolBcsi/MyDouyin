@@ -283,9 +283,7 @@ func (m *splitClockSim) aPos() time.Duration {
 }
 
 func (m *splitClockSim) setSpeed(r float64) {
-	if d := r - m.aSpeed; d > 0.002 || d < -0.002 || r == m.speed {
-		m.aSpeed = r
-	}
+	m.aSpeed = splitPlaybackSpeed(m.aSpeed, r, m.speed)
 }
 
 func (m *splitClockSim) play() {

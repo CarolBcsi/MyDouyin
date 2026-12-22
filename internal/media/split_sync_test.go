@@ -349,11 +349,15 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 		{"60fps", time.Second / 60, false, 0, 0},
 		{"24fps向下取整", time.Second / 24, true, 0, 4 * time.Second},
 		{"30fps启动偏差", time.Second / 30, true, 2 * (time.Second / 30), 6 * time.Second},
+		{"23.976fps音频领先", 1001 * time.Second / 24000, true, -120 * time.Millisecond, 6 * time.Second},
+		{"29.97fps音频领先", 1001 * time.Second / 30000, true, -120 * time.Millisecond, 6 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := splitClockSim{speed: 1, aSpeed: 1, now: time.Unix(100, 0)}
+			m.a = max(0, -tc.offset.Seconds())
 			pinned := false
-			for at := time.Duration(0); at <= 10*time.Second; at += simTick {
+			for i := range 600 {
+				at := time.Duration(i) * time.Second / 60
 				v := at
 				if tc.frame > 0 {
 					if !tc.floored {
@@ -361,7 +365,7 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 					}
 					v = v / tc.frame * tc.frame
 				}
-				requested := m.syncPlaying(t, at, v+tc.offset)
+				requested := m.syncPlaying(t, at, v+max(0, tc.offset))
 				if at == 0 && tc.offset > 0 && m.aSpeed <= 1 {
 					t.Fatalf("启动偏差 %v 时音频未提速", tc.offset)
 				}
@@ -374,7 +378,7 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 				if tc.offset > 0 && requested == 1 {
 					pinned = true
 				}
-				m.a += simTick.Seconds() * m.aSpeed
+				m.a += m.aSpeed / 60
 			}
 		})
 	}
