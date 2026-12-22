@@ -83,6 +83,12 @@ func init() {
 		"切换到下一个 / 上一个标签页（未展开多标签侧栏时）": "Switch to Next / Previous Tab (when no multi-tab side panel is open)",
 		"当前标签页后退 / 前进":               "Navigate Back / Forward in Current Tab",
 		"刷新当前标签页":                    "Reload Current Tab",
+		"快速打开频道":                     "Quick Open",
+		"新建标签页，右键快速打开频道":             "New Tab (right-click to open a channel)",
+		"更多频道":      "More Channels",
+		"在新标签页打开%s": "Open %s in a New Tab",
+		"把%s固定在前面":  "Keep %s in Front",
+		"取消固定%s":    "Unpin %s",
 	} {
 		if _, exists := enText[zh]; !exists {
 			enText[zh] = en

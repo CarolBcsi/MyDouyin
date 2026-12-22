@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"runtime"
 	"slices"
@@ -480,7 +481,7 @@ var keyGroups = []struct {
 		{onOff(runtime.GOOS == "darwin", "⌘ + 滚轮", "Ctrl + 滚轮"), "缩放画面（抖音与直播），放大后左键拖动画面"},
 	}, []keyActionID{actPrev, actNext, actPlayPause, actSeekBack, actSeekForward, actBoostHold, actSeekStart, actClear, actFullscreen, actTheater, actVolumeUp, actVolumeDown, actSpeedUp, actSpeedDown, actSpeedReset, actRotateVideo, actResetRotation, actMirrorH, actMirrorV}},
 	{"静音", nil, []keyActionID{actVideoMute, actTabMute, actAppMute, actGlobalMute}},
-	{"快速打开分区 / 模式", nil, []keyActionID{actQuickDouyin, actQuickBili, actQuickYouTube, actQuickTikTok, actQuickHongguo, actQuickLive, actQuickTV, actQuickFanqie, actQuickXimalaya, actQuickRenren}},
+	{quickModeGroup, nil, quickModeActionIDs[:]},
 	{"窗口", nil, []keyActionID{
 		actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5, actModeGroup6,
 		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset,
@@ -655,8 +656,9 @@ type boundKeys struct {
 }
 
 // keyBindings are every action's keys, resolved as the settings load and
-// as a key is bound, so that frames only read them.
-type keyBindings [actCount]boundKeys
+// as a key is bound, so that frames only read them. Besides keyActions' they
+// hold those of 快速打开's plugins, installed or not (quickPluginAction).
+type keyBindings map[keyActionID]boundKeys
 
 func bind(combos []keyCombo) boundKeys {
 	names := make([]string, len(combos))
@@ -668,7 +670,8 @@ func bind(combos []keyCombo) boundKeys {
 
 // resolveKeys binds each action to its keys in overrides, or to its default
 // ones where overrides has none or none that parse.
-func resolveKeys(overrides map[string]string) (b keyBindings) {
+func resolveKeys(overrides map[string]string) keyBindings {
+	b := keyBindings{}
 	for id, act := range keyActions {
 		combos := act.keys
 		if s, ok := overrides[act.id]; ok {
@@ -676,7 +679,14 @@ func resolveKeys(overrides map[string]string) (b keyBindings) {
 				combos = cs
 			}
 		}
-		b[id] = bind(combos)
+		b[keyActionID(id)] = bind(combos)
+	}
+	for id, s := range overrides {
+		if plugin, ok := strings.CutPrefix(id, quickPluginPrefix); ok && plugin != "" {
+			if cs, ok := parseCombos(s); ok {
+				b[quickPluginAction(pluginMode(plugin))] = bind(cs)
+			}
+		}
 	}
 	// Existing custom bindings take precedence over defaults added later.
 	for _, id := range []keyActionID{
@@ -710,11 +720,13 @@ func resolveKeys(overrides map[string]string) (b keyBindings) {
 var defaultBindings = resolveKeys(nil)
 
 // bound is the keys of action id, the defaults before any settings load.
-func (a *app) bound(id keyActionID) *boundKeys {
-	if a.keys[id].combos == nil {
-		return &defaultBindings[id]
+func (a *app) bound(id keyActionID) boundKeys {
+	for _, b := range []keyBindings{a.keys, defaultBindings} {
+		if k := b[id]; k.combos != nil {
+			return k
+		}
 	}
-	return &a.keys[id]
+	return bind([]keyCombo{}) // a plugin's, none by default
 }
 
 var fqKeyActionIDs = []keyActionID{
@@ -735,8 +747,8 @@ func (a *app) fqShortcutBound(k keyCombo) bool {
 // defaults for the settings to save.
 func (a *app) setKeyBindings(b keyBindings) {
 	overrides := map[string]string{}
-	for id, act := range keyActions {
-		if !slices.Equal(b[id].combos, act.keys) {
+	for id := range b {
+		if act := keyActionOf(id); !slices.Equal(b[id].combos, act.keys) {
 			overrides[act.id] = formatCombos(b[id].combos)
 		}
 	}
@@ -752,18 +764,17 @@ func (a *app) setKeyBindings(b keyBindings) {
 // where id's keys work.
 func keyOwners(b *keyBindings, id, skip keyActionID, k keyCombo) []keyActionID {
 	var out []keyActionID
-	for other := range actCount {
-		if other != id && other != skip && keyActions[other].scope.overlaps(keyActions[id].scope) && slices.Contains(b[other].combos, k) {
+	for _, other := range slices.Sorted(maps.Keys(*b)) {
+		if other != id && other != skip && slices.Contains((*b)[other].combos, k) && keyActionOf(other).scope.overlaps(keyActionOf(id).scope) {
 			out = append(out, other)
 		}
 	}
 	return out
 }
 
-func (a *app) snapshotBindings() (b keyBindings) {
-	for i := range actCount {
-		b[i] = *a.bound(i)
-	}
+func (a *app) snapshotBindings() keyBindings {
+	b := maps.Clone(defaultBindings)
+	maps.Copy(b, a.keys)
 	return b
 }
 
@@ -791,7 +802,7 @@ func (a *app) bindKey(id keyActionID, slot int, k keyCombo) {
 	for _, other := range keyOwners(&b, id, actNone, k) {
 		rest := slices.DeleteFunc(slices.Clone(b[other].combos), func(c keyCombo) bool { return c == k })
 		for _, old := range oldKeys {
-			if keyActions[other].scope == scopeGlobal && !globalKeyOK(old) {
+			if keyActionOf(other).scope == scopeGlobal && !globalKeyOK(old) {
 				continue
 			}
 			if len(keyOwners(&b, other, id, old)) == 0 && !slices.Contains(rest, old) {
@@ -802,10 +813,10 @@ func (a *app) bindKey(id keyActionID, slot int, k keyCombo) {
 	}
 	a.setKeyBindings(b)
 	if oldKeys == nil && len(keys) > 1 {
-		a.toast = "「" + keyActions[id].what + "」加上了 " + k.label()
+		a.toast = "「" + keyActionOf(id).what + "」加上了 " + k.label()
 		return
 	}
-	a.toast = "「" + keyActions[id].what + "」改用 " + k.label()
+	a.toast = "「" + keyActionOf(id).what + "」改用 " + k.label()
 }
 
 // unbindKey takes action id's key at slot away, leaving its others (#1209).
@@ -819,7 +830,7 @@ func (a *app) unbindKey(id keyActionID, slot int) {
 	b[id] = bind(slices.Delete(slices.Clone(keys), slot, slot+1))
 	a.setKeyBindings(b)
 	a.keyRec = nil
-	a.toast = "「" + keyActions[id].what + "」不再用 " + gone.label()
+	a.toast = "「" + keyActionOf(id).what + "」不再用 " + gone.label()
 }
 
 // keyRecording is 快捷键 waiting for the key of action id, or, once a key
@@ -850,7 +861,7 @@ func (a *app) recordKey(ev ui.InputEvent) {
 		b := a.snapshotBindings()
 		b[r.id] = bind([]keyCombo{})
 		a.setKeyBindings(b)
-		a.toast = "「" + keyActions[r.id].what + "」不再有快捷键"
+		a.toast = "「" + keyActionOf(r.id).what + "」不再有快捷键"
 		a.keyRec = nil
 		return
 	}
@@ -859,11 +870,11 @@ func (a *app) recordKey(ev ui.InputEvent) {
 	}
 	// An action's own default may be a key the system keeps elsewhere, as
 	// 关闭当前标签页's ⌘W: it can have it back.
-	if what, ok := lockedKey(k); ok && !slices.Contains(keyActions[r.id].keys, k) {
+	if what, ok := lockedKey(k); ok && !slices.Contains(keyActionOf(r.id).keys, k) {
 		r.note = k.label() + " 留给了「" + what + "」，换一个键"
 		return
 	}
-	if keyActions[r.id].scope == scopeGlobal && !globalKeyOK(k) {
+	if keyActionOf(r.id).scope == scopeGlobal && !globalKeyOK(k) {
 		r.note = "老板键在别的程序里也生效，要带 " + modNames[0].label + "、" + modNames[1].label + " 或 " + modNames[3].label + "，或者用 F1～F24"
 		switch r.id {
 		case actStealth:
@@ -887,9 +898,9 @@ func (a *app) recordKey(ev ui.InputEvent) {
 			taken = keys[r.slot].label()
 		}
 		if len(owners) == 1 {
-			r.note = k.label() + " 已用于「" + keyActions[owners[0]].what + "」，交换后它改用 " + taken
+			r.note = k.label() + " 已用于「" + a.keyOwnerName(owners[0]) + "」，交换后它改用 " + taken
 		} else {
-			r.note = fmt.Sprintf("%s 已用于「%s」等 %d 项，交换后它们改用 %s", k.label(), keyActions[owners[0]].what, len(owners), taken)
+			r.note = fmt.Sprintf("%s 已用于「%s」等 %d 项，交换后它们改用 %s", k.label(), a.keyOwnerName(owners[0]), len(owners), taken)
 		}
 		return
 	}
@@ -1365,9 +1376,13 @@ var quickModeActionIDs = [...]keyActionID{
 }
 
 func (a *app) quickModeKeys(c *ui.Context) {
-	for _, id := range quickModeActionIDs {
+	for _, id := range a.quickModeActions() {
 		for _, k := range a.bound(id).combos {
-			c.OnShortcut(k.mods, k.key, a.onKey(c, id, func() { keyActions[id].run(a, nil) }))
+			c.OnShortcut(k.mods, k.key, func() {
+				if !c.ShortcutRepeated() {
+					keyActionOf(id).run(a, nil)
+				}
+			})
 		}
 	}
 }
@@ -1375,6 +1390,11 @@ func (a *app) quickModeKeys(c *ui.Context) {
 func (a *app) comboBoundIn(k keyCombo, scope keyScope) bool {
 	for id := range actCount {
 		if keyActions[id].scope.overlaps(scope) && slices.Contains(a.bound(id).combos, k) {
+			return true
+		}
+	}
+	for _, id := range a.quickModeActions() {
+		if keyActionOf(id).scope.overlaps(scope) && slices.Contains(a.bound(id).combos, k) {
 			return true
 		}
 	}

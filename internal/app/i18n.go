@@ -410,7 +410,10 @@ func compileTemplates() {
 		if a.fixed != b.fixed {
 			return b.fixed - a.fixed
 		}
-		return strings.Compare(a.en, b.en)
+		if a.en != b.en {
+			return strings.Compare(a.en, b.en)
+		}
+		return len(b.probe) - len(a.probe) // "快速打开 %s" before "快速打开%s", which takes the space in
 	})
 	for _, ps := range pieces {
 		slices.SortFunc(ps, func(a, b piece) int {

@@ -265,6 +265,12 @@ type browserWorkspace struct {
 	switcherBox   ui.Handle
 	switcherFocus bool
 
+	// 快速打开频道, the panel a right click on + opens (#1346): the channels
+	// pinned in front, by appMode.String, and how often each was opened.
+	quick       browserQuickPanel
+	quickPins   []string
+	channelUses map[string]int
+
 	// Pending restored session applied once window/services are ready.
 	pendingRestoreTabs   []browserSavedTab
 	pendingRestoreGroups []browserSavedGroup

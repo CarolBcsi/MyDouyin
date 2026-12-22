@@ -284,6 +284,8 @@ type settings struct {
 	BrowserAutoPip         bool                `json:"browserAutoPip,omitempty"`
 	BrowserSleepMinutes    int                 `json:"browserSleepMinutes,omitempty"`
 	BrowserDirectPreview   bool                `json:"browserDirectPreview,omitempty"`
+	BrowserQuickPins       []string            `json:"browserQuickPins,omitempty"` // channels pinned in +'s 快速打开频道, by appMode.String (#1346)
+	ChannelUses            map[string]int      `json:"channelUses,omitempty"`      // times each channel was opened, by appMode.String (#1346)
 	BrowserSavedTabs       []browserSavedTab   `json:"browserSavedTabs,omitempty"`
 	BrowserSavedGroups     []browserSavedGroup `json:"browserSavedGroups,omitempty"`
 	BrowserSavedActive     int                 `json:"browserSavedActive,omitempty"`
@@ -538,6 +540,8 @@ func (s settings) equal(other settings) bool {
 		s.BrowserAutoPip == other.BrowserAutoPip &&
 		normalizeBrowserSleepMinutes(s.BrowserSleepMinutes) == normalizeBrowserSleepMinutes(other.BrowserSleepMinutes) &&
 		s.BrowserDirectPreview == other.BrowserDirectPreview &&
+		slices.Equal(s.BrowserQuickPins, other.BrowserQuickPins) &&
+		maps.Equal(s.ChannelUses, other.ChannelUses) &&
 		slices.Equal(s.BrowserSavedTabs, other.BrowserSavedTabs) &&
 		slices.Equal(s.BrowserSavedGroups, other.BrowserSavedGroups) &&
 		s.BrowserSavedActive == other.BrowserSavedActive &&
@@ -819,6 +823,8 @@ func (a *app) loadSettings(file string) {
 	a.browser.autoPip = s.BrowserAutoPip
 	a.browser.sleepMinutes = normalizeBrowserSleepMinutes(s.BrowserSleepMinutes)
 	a.browser.dyDirectPreview = s.BrowserDirectPreview
+	a.browser.quickPins = slices.Clone(s.BrowserQuickPins)
+	a.browser.channelUses = maps.Clone(s.ChannelUses)
 	a.browserClearPendingRestore()
 	reg := a.initPluginRegistryForSettingsFile(file, s.ProxyURL)
 	a.orbit.theme = s.Theme
@@ -1398,6 +1404,8 @@ func (a *app) current() settings {
 		BrowserAutoPip:         a.browser.autoPip,
 		BrowserSleepMinutes:    normalizeBrowserSleepMinutes(a.browser.sleepMinutes),
 		BrowserDirectPreview:   a.browser.dyDirectPreview,
+		BrowserQuickPins:       a.browser.quickPins,
+		ChannelUses:            a.browser.channelUses,
 		BrowserSavedTabs:       browserSavedTabs,
 		BrowserSavedGroups:     browserSavedGroups,
 		BrowserSavedActive:     browserSavedActive,
@@ -1531,6 +1539,8 @@ func (a *app) saveSettings() {
 	s.KeyBindings = maps.Clone(s.KeyBindings)
 	s.MutedVideos = slices.Clone(s.MutedVideos)
 	s.LiveRoomDelays = maps.Clone(s.LiveRoomDelays)
+	s.BrowserQuickPins = slices.Clone(s.BrowserQuickPins)
+	s.ChannelUses = maps.Clone(s.ChannelUses)
 	s.BrowserSavedTabs = slices.Clone(s.BrowserSavedTabs)
 	s.BrowserSavedGroups = slices.Clone(s.BrowserSavedGroups)
 	a.saved = s
@@ -1761,7 +1771,7 @@ func (a *app) keyNote(id keyActionID) string {
 
 func keyGroupScope(title string) string {
 	switch title {
-	case "窗口", "浏览器标签页", "快速打开分区 / 模式":
+	case "窗口", "浏览器标签页", quickModeGroup:
 		return "window"
 	case "静音":
 		return "player"
@@ -3695,8 +3705,12 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 			}
 		}
 		var acts []keyActionID
-		for _, id := range g.acts {
-			if matches(g.title, keyActions[id].what, a.keyNote(id), a.bound(id).name) {
+		groupActs := g.acts
+		if g.title == quickModeGroup {
+			groupActs = a.quickModeActions()
+		}
+		for _, id := range groupActs {
+			if matches(g.title, keyActionOf(id).what, a.keyNote(id), a.bound(id).name) {
 				acts = append(acts, id)
 			}
 		}
@@ -3709,7 +3723,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 				s.row(k.what, "", func() { pill(ui.Row(c), k.name, pal.hairline) })
 			}
 			for _, id := range acts {
-				act := keyActions[id]
+				act := keyActionOf(id)
 				r := a.keyRec
 				if r == nil || r.id != id {
 					s.row(act.what, a.keyNote(id), func() {
@@ -3767,7 +3781,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 // keyPills are action id's keys in 快捷键, one pill each: a click records a
 // key in its place, × takes it away and + records one more (#1209).
 func (a *app) keyPills(c *ui.Context, id keyActionID, pill func(ui.Element, string, ui.Color)) {
-	act := keyActions[id]
+	act := keyActionOf(id)
 	keys := a.bound(id).combos
 	record := func(slot int) { a.keyRec = &keyRecording{id: id, slot: slot, focus: true, other: actNone} }
 	// It wraps, each key with its ×, rather than push past the row.

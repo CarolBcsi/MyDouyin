@@ -61,10 +61,8 @@ func (a *app) keyHintTriggers() []keyCombo {
 	if a.keyHintTrigger == keyHintQuestion {
 		return out
 	}
-	for id := range actCount {
-		if slices.Contains(a.bound(id).combos, slashKey) {
-			return out
-		}
+	if a.comboBoundIn(slashKey, scopeWindow) {
+		return out
 	}
 	return append(out, slashKey)
 }
