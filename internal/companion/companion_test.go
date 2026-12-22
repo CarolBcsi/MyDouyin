@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -276,13 +277,25 @@ func TestAuthedMapsStatusAndUnpairedErrors(t *testing.T) {
 	}
 }
 
+// listenReusable listens on a port a test can close and take again. One from
+// ":0" may meanwhile go to any program; the system hands out none below 32768.
+func listenReusable(t *testing.T) (net.Listener, int) {
+	t.Helper()
+	var err error
+	for range 50 {
+		port := 20000 + rand.IntN(10000)
+		var ln net.Listener
+		if ln, err = net.Listen("tcp", ":"+strconv.Itoa(port)); err == nil {
+			return ln, port
+		}
+	}
+	t.Fatal(err)
+	return nil, 0
+}
+
 func freeTCPPort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
+	ln, port := listenReusable(t)
 	ln.Close()
 	return port
 }
@@ -314,11 +327,7 @@ func TestServerPersistsAndRebindsPortAcrossRestarts(t *testing.T) {
 
 func TestServerDefaultPortAndOccupiedFallback(t *testing.T) {
 	// Occupy a known port and seed companion.json with it.
-	occupy, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	occupiedPort := occupy.Addr().(*net.TCPAddr).Port
+	occupy, occupiedPort := listenReusable(t)
 	t.Cleanup(func() { occupy.Close() })
 
 	dir := t.TempDir()
