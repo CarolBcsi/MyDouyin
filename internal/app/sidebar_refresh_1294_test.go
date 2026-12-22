@@ -77,7 +77,7 @@ func TestSidebarRefresh1294_YouTube(t *testing.T) {
 	})
 	stubOfflineServices(a)
 	tt := newTester(a)
-	t.Cleanup(func() { a.ytClose(); a.settingsSave.cancel() })
+	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
 
 	a.switchMode(modeYouTube)
 	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT首页批1") })
@@ -331,7 +331,7 @@ func TestSidebarRefresh1294_BiliPopularAndTikTok(t *testing.T) {
 	})
 	stubOfflineServices(a)
 	tt := newTester(a)
-	t.Cleanup(func() { a.biliClose(); a.settingsSave.cancel() })
+	t.Cleanup(func() { a.biliClose(); stopSettingsSave(a) })
 
 	a.switchMode(modeBili)
 	a.biliSelectRoot(biliRootPopular)

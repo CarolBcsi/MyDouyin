@@ -23,7 +23,7 @@ func newQuickPluginApp(t *testing.T, settings string) *app {
 	stubOfflineServices(a)
 	a.loadSettings(file)
 	a.openHubLog()
-	t.Cleanup(a.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(a) })
 	installQuickPlugin(t, a, "comic")
 	installQuickPlugin(t, a, "zhihu")
 	return a

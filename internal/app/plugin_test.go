@@ -760,7 +760,7 @@ func newPluginTestEnv(t *testing.T) *pluginTestEnv {
 		a.fqClose()
 		a.hgClose()
 		a.biliClose()
-		a.settingsSave.cancel()
+		stopSettingsSave(a)
 		if a.hub != nil {
 			_ = a.hub.Flush()
 		}

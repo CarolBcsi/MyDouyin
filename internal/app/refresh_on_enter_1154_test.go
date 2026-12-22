@@ -22,7 +22,7 @@ func TestDouyinRefreshOnEnter1154(t *testing.T) {
 		newYTService: func(yt.Config) yt.Service { return &stubYTService{} },
 	})
 	stubOfflineServices(a)
-	t.Cleanup(func() { a.ytClose(); a.settingsSave.cancel() })
+	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
 	tt := newTester(a)
 	a.fill()
 	settleList(t, a, tt, a.feed)

@@ -120,7 +120,7 @@ func TestDouyinStaleListRefreshes1010(t *testing.T) {
 		newYTService: func(yt.Config) yt.Service { return &stubYTService{} },
 	})
 	stubOfflineServices(a)
-	t.Cleanup(func() { a.ytClose(); a.settingsSave.cancel() })
+	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
 	a.live = numberedList("直播", true)
 	tt := newTester(a)
 	a.fill()
@@ -224,7 +224,7 @@ func TestYTRefresh1010(t *testing.T) {
 	})
 	stubOfflineServices(a)
 	tt := newTester(a)
-	t.Cleanup(func() { a.ytClose(); a.settingsSave.cancel() })
+	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
 	a.switchMode(modeYouTube)
 	home := func(want string, after string) {
 		t.Helper()

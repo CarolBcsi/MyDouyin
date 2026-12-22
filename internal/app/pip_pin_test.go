@@ -116,7 +116,7 @@ func TestShortcutGlobalPlayPause(t *testing.T) {
 	a.loadSettings(file)
 	t.Cleanup(func() {
 		a.hgClose()
-		a.settingsSave.cancel()
+		stopSettingsSave(a)
 	})
 
 	if a.bound(actGlobalPlay).name != "未设置" || len(host.callbacks) != 0 {

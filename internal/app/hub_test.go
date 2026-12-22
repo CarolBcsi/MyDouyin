@@ -76,7 +76,7 @@ func newHubApp(t *testing.T) *app {
 	}
 	a.tt = tt
 	t.Cleanup(func() {
-		a.settingsSave.cancel()
+		stopSettingsSave(a)
 		if a.hub != nil {
 			_ = a.hub.Flush()
 		}

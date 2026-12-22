@@ -641,7 +641,7 @@ func newXMTestApp(t *testing.T, svc *fakeXMService) (*app, *ui.Tester, *fakeXMSe
 		a.xmClose()
 		a.biliClose()
 		a.fqClose()
-		a.settingsSave.cancel()
+		stopSettingsSave(a)
 		if a.hub != nil {
 			_ = a.hub.Flush()
 		}

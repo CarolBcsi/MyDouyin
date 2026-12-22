@@ -142,7 +142,7 @@ func TestMute981GlobalHotkey(t *testing.T) {
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, globalKeys: host})
 	a.loadSettings(file)
 	a.setVolume(0.6, false)
-	t.Cleanup(a.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(a) })
 	if len(a.bound(actGlobalMute).combos) != 0 || len(a.bound(actAppMute).combos) != 0 || len(host.callbacks) != 0 {
 		t.Fatalf("defaults: 全局静音 %q 应用静音 %q registered %v", a.bound(actGlobalMute).name, a.bound(actAppMute).name, host.callbacks)
 	}
@@ -170,7 +170,7 @@ func TestMute981GlobalHotkey(t *testing.T) {
 	nextHost := newFakeGlobalShortcutHost()
 	next := &app{globalKeys: nextHost}
 	next.loadSettings(file)
-	t.Cleanup(next.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(next) })
 	if nextHost.callbacks["Ctrl+Alt+M"] == nil {
 		t.Fatalf("read back: %v registered %v", next.keyOverrides, nextHost.callbacks)
 	}
@@ -269,12 +269,12 @@ func TestMute980RememberedBounded(t *testing.T) {
 	p, _ := mutePage(1)
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings(file)
-	t.Cleanup(a.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(a) })
 	a.toggleVideoMute(a.shownVideo())
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(file)
-	t.Cleanup(next.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(next) })
 	if !next.videoMutes.has("A") {
 		t.Fatalf("read back: %v", next.videoMutes.ids)
 	}
@@ -326,7 +326,7 @@ func TestMute1173TabMuteBindingPersists(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
-	t.Cleanup(a.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(a) })
 	a.bindKey(actTabMute, 0, keyCombo{ui.Ctrl | ui.Alt, ui.KeyT})
 	if len(a.bound(actTabMute).combos) != 1 || a.bound(actTabMute).combos[0] != (keyCombo{ui.Ctrl | ui.Alt, ui.KeyT}) {
 		t.Fatalf("tab mute binding = %q", a.bound(actTabMute).name)
@@ -336,7 +336,7 @@ func TestMute1173TabMuteBindingPersists(t *testing.T) {
 	}
 	next := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	next.loadSettings(file)
-	t.Cleanup(next.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(next) })
 	if len(next.bound(actTabMute).combos) != 1 || next.bound(actTabMute).combos[0] != (keyCombo{ui.Ctrl | ui.Alt, ui.KeyT}) {
 		t.Fatalf("tab mute binding did not persist: %q", next.bound(actTabMute).name)
 	}

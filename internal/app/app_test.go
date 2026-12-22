@@ -35,6 +35,14 @@ func stub(title string, n int) *page {
 
 func init() { diskWritesWait = true }
 
+// stopSettingsSave drops a save of the settings not yet begun, and waits for
+// one being written, which would meet the removal of the test's temp dir.
+func stopSettingsSave(a *app) {
+	a.settingsSave.cancel()
+	a.settingsSave.writeMu.Lock() // held while a save is written
+	defer a.settingsSave.writeMu.Unlock()
+}
+
 // giveUp is when a wait for an event fails its test. A wait ends as the event
 // comes, so this only has to outlast a slow machine: CI's, or one busy with
 // other work, takes seconds over what is instant alone.

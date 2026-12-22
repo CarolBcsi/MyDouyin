@@ -30,7 +30,7 @@ func TestShortcutsF13ToF24AndManualPicker1210(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := newBrowserChromeTestApp()
 	a.loadSettings(file)
-	t.Cleanup(a.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(a) })
 	a.openSettings(settingsKeys)
 	tt := newTester(a)
 	tt.Frame()
@@ -69,7 +69,7 @@ func TestShortcutsF13ToF24AndManualPicker1210(t *testing.T) {
 	}
 	reloaded := newBrowserChromeTestApp()
 	reloaded.loadSettings(file)
-	t.Cleanup(reloaded.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(reloaded) })
 	if got := reloaded.bound(actBrowserNewTab).combos; len(got) != 1 || got[0] != wantCombo {
 		t.Fatalf("reloaded actBrowserNewTab = %v, want [%v]", got, wantCombo)
 	}

@@ -77,7 +77,7 @@ func gestureApp(t *testing.T) (*app, *ui.Tester) {
 		newYTService: func(yt.Config) yt.Service { return &stubYTService{} },
 	})
 	stubOfflineServices(a)
-	t.Cleanup(func() { a.ytClose(); a.settingsSave.cancel() })
+	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
 	tt := newTester(a)
 	a.fill()
 	settleList(t, a, tt, a.feed)

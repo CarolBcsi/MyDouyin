@@ -21,7 +21,7 @@ func TestClearScreenKeepsBrowserTabs1374(t *testing.T) {
 			}
 			a := newBrowserChromeTestApp()
 			a.loadSettings(file)
-			t.Cleanup(a.settingsSave.cancel)
+			t.Cleanup(func() { stopSettingsSave(a) })
 			tt := newTester(a)
 			tt.Frame()
 			if !a.clear || !a.browser.on {

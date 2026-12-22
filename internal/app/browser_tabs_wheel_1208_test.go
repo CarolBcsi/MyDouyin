@@ -177,7 +177,7 @@ func TestBrowserWheelSwitchSettings1208(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	s := newBrowserOpenTestApp(t)
 	s.loadSettings(file)
-	t.Cleanup(s.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(s) })
 	s.browser.wheelKey, s.browser.wheelReverse = browserWheelAlt, true
 	s.saveSettings()
 	if err := s.flushSettings(); err != nil {
@@ -190,7 +190,7 @@ func TestBrowserWheelSwitchSettings1208(t *testing.T) {
 	}
 	next := newBrowserOpenTestApp(t)
 	next.loadSettings(file)
-	t.Cleanup(next.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(next) })
 	if next.browser.wheelKey != browserWheelAlt || !next.browser.wheelReverse {
 		t.Fatalf("restart: key %q reverse %v", next.browser.wheelKey, next.browser.wheelReverse)
 	}

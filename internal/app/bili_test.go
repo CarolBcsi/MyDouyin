@@ -876,7 +876,7 @@ func newBiliTestApp(t *testing.T, svc bili.Service) (*app, *ui.Tester, *biliOpen
 	t.Cleanup(func() {
 		a.biliClose()
 		a.hgClose()
-		a.settingsSave.cancel()
+		stopSettingsSave(a)
 	})
 	return a, tt, opened
 }

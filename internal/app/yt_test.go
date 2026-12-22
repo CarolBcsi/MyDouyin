@@ -391,7 +391,7 @@ func TestYTModeSwitchLazyInitAndPersistence(t *testing.T) {
 	t.Cleanup(func() {
 		a.ytClose()
 		a.biliClose()
-		a.settingsSave.cancel()
+		stopSettingsSave(a)
 	})
 
 	tt.Frame()

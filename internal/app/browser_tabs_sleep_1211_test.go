@@ -15,7 +15,7 @@ func TestBrowserSleepCustomMinutes1211(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 2)}})
 	a.loadSettings(file)
-	t.Cleanup(a.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(a) })
 	tt := ui.NewTester(func(c *ui.Context) {
 		testViewMu.Lock()
 		defer testViewMu.Unlock()
@@ -67,7 +67,7 @@ func TestBrowserSleepCustomMinutes1211(t *testing.T) {
 	flushTestSettings(t, a)
 	next := withRoots(&app{pages: []*page{stub("推荐", 2)}})
 	next.loadSettings(file)
-	t.Cleanup(next.settingsSave.cancel)
+	t.Cleanup(func() { stopSettingsSave(next) })
 	if next.browser.sleepMinutes != 120 || next.browserSleepChoice() != "自定义" {
 		t.Fatalf("restart: sleepMinutes %d, choice %q", next.browser.sleepMinutes, next.browserSleepChoice())
 	}
