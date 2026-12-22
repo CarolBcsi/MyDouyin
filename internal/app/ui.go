@@ -7287,10 +7287,22 @@ func (a *app) dmReplyInput(c *ui.Context, d *dms, open *dy.Chat) {
 // shared work as its cover, a shared comment with its work's, as Douyin's
 // web page shows them; one clicked plays.
 func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
-	if d.scroll.Y >= d.scroll.MaxY-3 {
-		d.scroll.Y = math.MaxFloat32
+	// Setting Y every frame cancels a wheel notch before its first movement.
+	// Reveal the bottom padding instead, so only a layout change needs to scroll.
+	const gap = 10
+	list := ui.Scroll(c.Key("chat:" + ch.ID))
+	type followState struct {
+		lastY  float32
+		pinned bool
 	}
-	ui.Scroll(c.Key("chat:"+ch.ID)).TrackScroll(&d.scroll).Grow(1).Padding(8, 14, listFade, 14).Gap(10).Children(func() {
+	s := ui.Local(list, "follow", func() followState { return followState{} })
+	if d.scroll == (ui.ScrollState{}) || d.scroll.Y > s.lastY {
+		s.pinned = d.scroll.Y >= d.scroll.MaxY-3
+	} else if d.scroll.Y < d.scroll.MaxY {
+		s.pinned = false
+	}
+	s.lastY = d.scroll.Y
+	list.TrackScroll(&d.scroll).Grow(1).Padding(8, 14, 0, 14).Gap(gap).Children(func() {
 		for i, m := range ch.Msgs {
 			if m.Tip {
 				ui.Text(c.Key(fmt.Sprint(i)), tl(m.Text)).FontSize(11).TextColor(pal.faint).TextAlign(ui.Center).Margin(4, 16)
@@ -7315,6 +7327,10 @@ func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
 			})
 		}
 		a.dmOutgoingBubbles(c, d, ch.ID)
+		end := ui.Box(c.Key("end")).Height(listFade - gap)
+		if s.pinned {
+			end.ScrollIntoView()
+		}
 	})
 	// A poll can replace old messages or refresh signed image URLs.
 	for id, im := range d.pictures {
