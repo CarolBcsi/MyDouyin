@@ -74,6 +74,8 @@ func mkvCodecDisplayName(mp4Codec string) string {
 		return "AC-3"
 	case "ec-3":
 		return "E-AC-3"
+	case "fLaC":
+		return "FLAC"
 	default:
 		return strings.ToUpper(mp4Codec)
 	}
@@ -158,6 +160,9 @@ func buildAudioTrackInfo(tr mkvTrack, idx int) AudioTrack {
 	langTag := mkvEffectiveLang(tr.languageIETF, tr.language)
 	langLabel := mkvLangDisplay(langTag, false)
 	codec := mkvCodecDisplayName(tr.mp4Codec)
+	if tr.isPCM() {
+		codec = "PCM"
+	}
 	chLayout := mkvChannelLayout(int(tr.channels))
 
 	title := strings.TrimSpace(tr.name)
