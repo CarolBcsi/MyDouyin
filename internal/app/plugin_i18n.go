@@ -115,6 +115,7 @@ func init() {
 	enText["电影"] = "Movies"
 	enText["动漫"] = "Anime"
 	enText["综艺"] = "Variety"
+	enText["动画电影"] = "Animated film"
 	enText["短剧"] = "Short Dramas"
 	enText["分类"] = "Category"
 	enText["地区"] = "Region"

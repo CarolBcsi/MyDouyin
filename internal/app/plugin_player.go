@@ -967,6 +967,7 @@ func (a *app) pluginCheckpointFor(p *pluginApp, force bool) {
 			Title:        title,
 			PosterURL:    poster,
 			ContentKind:  kind,
+			KindLabel:    pluginFirstNonEmpty(pl.detail.Card.KindLabel, pl.card.KindLabel),
 			Remarks:      remarks,
 			EpisodeID:    pl.currentEpisodeID(),
 			EpisodeToken: pl.currentEpisodeToken(),
@@ -1183,6 +1184,7 @@ func (a *app) pluginOpenHistoryEntryFor(p *pluginApp, e plugin.HistoryEntry) {
 		Title:       e.Title,
 		PosterURL:   e.PosterURL,
 		ContentKind: e.ContentKind,
+		KindLabel:   e.KindLabel,
 		Remarks:     e.Remarks,
 	}, e.EpisodeID, e.EpisodeToken, e.EpisodeNum, e.ProviderID, pluginSecDuration(e.PositionSec))
 }
@@ -2722,7 +2724,7 @@ func (a *app) pluginWatchHeader(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 			if s := strings.TrimSpace(card.Score); s != "" && s != "0" && s != "0.0" {
 				rawText(c, "★ "+s).FontSize(12).FontWeight(600).TextColor(ui.Hex("#ff9f43")).SingleLine()
 			}
-			if kindLbl := pluginKindLabel(card.ContentKind); kindLbl != "" {
+			if kindLbl := pluginCardKindLabel(card); kindLbl != "" {
 				ui.Row(c).Height(19).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
 					ui.Text(c, tl(kindLbl)).FontSize(11).TextColor(pal.muted).SingleLine()
 				})
@@ -2923,7 +2925,7 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 		Background(pal.raised).Border(1, pal.cardBorder).Clip().Children(func() {
 		ui.Row(c.Key(prefix+"-drawer-head")).Height(44).Padding(0, 10, 0, 14).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("选集与季数")).FontSize(14).FontWeight(700).TextColor(pal.strong).Grow(1)
-			if len(pl.episodes) > 0 {
+			if len(pl.episodes) > 0 && pl.detail.Card.ContentKind != "movie" {
 				ui.Text(c, tl(fmt.Sprintf("共 %d 集", len(pl.episodes)))).FontSize(12).TextColor(pal.muted)
 			}
 			if iconButton(c.Key(prefix+"-drawer-close"), iconClose, 14, pal.muted, "收起侧栏").Clicked() {

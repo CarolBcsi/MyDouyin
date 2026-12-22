@@ -195,6 +195,7 @@ type pluginPlayMeta struct {
 	title        string
 	posterURL    string
 	contentKind  string
+	kindLabel    string
 	remarks      string
 	episodeID    string
 	episodeToken string
@@ -688,6 +689,9 @@ func (p *pluginMode) catalogCards(cs []plugin.CatalogCard) []MediaCard {
 
 func pluginCardMeta(c plugin.CatalogCard) string {
 	var parts []string
+	if c.KindLabel != "" {
+		parts = append(parts, c.KindLabel)
+	}
 	if c.Year > 0 {
 		parts = append(parts, strconv.Itoa(c.Year))
 	}
@@ -1248,6 +1252,9 @@ func (p *pluginMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 	}
 
 	tags := slices.Clone(det.Card.Genres)
+	if l := det.Card.KindLabel; l != "" && !slices.Contains(tags, l) {
+		tags = slices.Insert(tags, 0, l)
+	}
 	if det.EpisodeProgressText != "" && !slices.Contains(tags, det.EpisodeProgressText) {
 		tags = append(tags, det.EpisodeProgressText)
 	}
@@ -2335,6 +2342,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		title:        title,
 		posterURL:    rawCoverURL,
 		contentKind:  card.ContentKind,
+		kindLabel:    card.KindLabel,
 		remarks:      card.Remarks,
 		episodeID:    realEpID,
 		episodeToken: token,
@@ -2680,6 +2688,7 @@ func (p *pluginMode) Report(_ context.Context, r ProgressReport) error {
 		Title:        adaptFirst(r.Card.Title, meta.title, prev.Title, variantID),
 		PosterURL:    adaptFirst(rawCover(r.Card.Cover), meta.posterURL, prev.PosterURL),
 		ContentKind:  adaptFirst(meta.contentKind, prev.ContentKind),
+		KindLabel:    adaptFirst(meta.kindLabel, prev.KindLabel),
 		Remarks:      adaptFirst(r.Card.Badge, meta.remarks, prev.Remarks),
 		EpisodeID:    epID,
 		EpisodeToken: epToken,

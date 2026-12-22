@@ -1337,3 +1337,57 @@ func TestEmbyEpisodeCardListsSeriesOrItself(t *testing.T) {
 		})
 	}
 }
+
+// A card says what sort of work it is by its Type and genres, in either
+// language; an episode by its series'. content_kind stays what it was (#1352).
+func TestEmbyKindLabels(t *testing.T) {
+	t.Parallel()
+	mock, _ := newMockEmbyServer(t, "/emby")
+	defer mock.Close()
+	latest := `[
+		{"Id":"a","Name":"漫长","Type":"Series","Genres":["剧情"]},
+		{"Id":"b","Name":"沧元图","Type":"Series","Genres":["动画","奇幻"]},
+		{"Id":"c","Name":"Frieren","Type":"Series","Genres":["Animation"]},
+		{"Id":"d","Name":"奔跑吧","Type":"Series","Genres":["Reality"]},
+		{"Id":"e","Name":"蓝色星球","Type":"Series","Genres":["Documentary"]},
+		{"Id":"f","Name":"沙丘2","Type":"Movie","Genres":["科幻"]},
+		{"Id":"g","Name":"哪吒","Type":"Movie","Genres":["Animation","Family"]},
+		{"Id":"h","Name":"舒马赫1994","Type":"Movie","Genres":["纪录片","运动"]},
+		{"Id":"i","Name":"无类型","Type":"Movie"},
+		{"Id":"j","Name":"沙丘合集","Type":"BoxSet","Genres":["动画"]},
+		{"Id":"k","Name":"家庭录像","Type":"Video"},
+		{"Id":"l","Name":"第 1 集","Type":"Episode","SeriesId":"gone","SeriesName":"查不到的剧","ParentIndexNumber":1,"IndexNumber":1}
+	]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/Items/Latest") {
+			_, _ = io.WriteString(w, latest)
+			return
+		}
+		mock.Config.Handler.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	inst := openTestEmby(t, srv.URL, RegistryOptions{})
+	hf, err := inst.HomeFeed(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := hf.Sections[0].Cards[0]; c.ID != "ep_s1e3" || c.KindLabel != "动漫" || c.ContentKind != ContentKindEpisode {
+		t.Fatalf("继续观看 card = %q kind %q label %q, want ep_s1e3 episode 动漫", c.ID, c.ContentKind, c.KindLabel)
+	}
+	got := map[string]string{}
+	for _, c := range hf.Sections[len(hf.Sections)-1].Cards {
+		got[c.ID] = c.KindLabel
+	}
+	for id, want := range map[string]string{
+		"a": "电视剧", "b": "动漫", "c": "动漫", "d": "综艺", "e": "纪录片", "f": "电影", "g": "动画电影",
+		"h": "纪录片", "i": "电影", "j": "合集", "k": "", "l": "电视剧",
+	} {
+		if got[id] != want {
+			t.Errorf("%s = %q, want %q", id, got[id], want)
+		}
+	}
+	det, err := inst.Detail(context.Background(), "ep_s2e1")
+	if err != nil || det.Card.KindLabel != "动漫" || det.Card.ContentKind != ContentKindEpisode {
+		t.Fatalf("episode detail kind %q label %q err=%v", det.Card.ContentKind, det.Card.KindLabel, err)
+	}
+}

@@ -726,7 +726,7 @@ func (p pluginHubProvider) Search(ctx context.Context, q string) ([]hub.Item, er
 		if strings.TrimSpace(c.ID) == "" {
 			continue
 		}
-		meta := strings.TrimSpace(strings.Join(rrNonEmpty(c.Area, pluginKindLabel(c.ContentKind), c.Remarks), " · "))
+		meta := strings.TrimSpace(strings.Join(rrNonEmpty(c.Area, pluginCardKindLabel(c), c.Remarks), " · "))
 		out = append(out, hub.Item{
 			Source:      src,
 			ID:          c.ID,

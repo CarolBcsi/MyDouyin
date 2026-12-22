@@ -352,7 +352,7 @@ func clonePreviewSprites(in *PreviewSprites) *PreviewSprites {
 // then detached from the script runtime's memory.
 func cloneCatalogCard(c CatalogCard) CatalogCard {
 	out := c
-	for _, s := range []*string{&out.ID, &out.WorkID, &out.Title, &out.ContentKind, &out.Area, &out.Language,
+	for _, s := range []*string{&out.ID, &out.WorkID, &out.Title, &out.ContentKind, &out.KindLabel, &out.Area, &out.Language,
 		&out.PosterURL, &out.BackdropURL, &out.Remarks, &out.Description, &out.Score, &out.CoverAspect, &out.Aspect, &out.AvatarURL,
 		&out.AuthorID, &out.AuthorToken, &out.AuthorHandle, &out.AuthorVerified, &out.RepostedBy, &out.TimeText,
 		&out.PreviewURL, &out.PreviewURLKind} {

@@ -409,6 +409,7 @@ type CatalogCard struct {
 	WorkID      string   `json:"work_id,omitempty"`
 	Title       string   `json:"title"`
 	ContentKind string   `json:"content_kind,omitempty"`
+	KindLabel   string   `json:"kind_label,omitempty"` // the type to show, where ContentKind alone does not say it
 	Year        int      `json:"year,omitempty"`
 	Area        string   `json:"area,omitempty"`
 	Language    string   `json:"language,omitempty"`
@@ -888,6 +889,7 @@ type HistoryEntry struct {
 	Title        string    `json:"title"`
 	PosterURL    string    `json:"poster_url,omitempty"`
 	ContentKind  string    `json:"content_kind,omitempty"`
+	KindLabel    string    `json:"kind_label,omitempty"`
 	Remarks      string    `json:"remarks,omitempty"`
 	EpisodeID    string    `json:"episode_id,omitempty"`
 	EpisodeToken string    `json:"episode_token,omitempty"`

@@ -2597,12 +2597,22 @@ func pluginFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
+// pluginCardKindLabel is the type a card shows: the plugin's own word for it,
+// or its content kind's.
+func pluginCardKindLabel(card plugin.CatalogCard) string {
+	return pluginFirstNonEmpty(card.KindLabel, pluginKindLabel(card.ContentKind))
+}
+
 func pluginKindLabel(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "movie":
 		return "电影"
 	case "series":
 		return "剧集"
+	case plugin.ContentKindEpisode:
+		return "电视剧"
+	case "boxset":
+		return "合集"
 	case "anime":
 		return "动漫"
 	case "variety":

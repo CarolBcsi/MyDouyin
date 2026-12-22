@@ -933,3 +933,35 @@ func TestHubPluginEpisodeLine(t *testing.T) {
 		}
 	}
 }
+
+// The rail and the player show the plugin's type; history saved before it had
+// one takes it from the home page. A film's drawer counts no episodes (#1352).
+func TestPluginEmbyKindLabels(t *testing.T) {
+	env := newPluginTestEnv(t)
+	fake := newFakeEmbyDesktopPlugin()
+	fake.configured = true
+	film := plugin.CatalogCard{ID: "f", Title: "舒马赫1994", ContentKind: "movie", KindLabel: "纪录片"}
+	fake.detail = plugin.WorkDetail{Card: film}
+	fake.episodes = []plugin.EpisodeItem{{ID: "f", Token: "f", Number: 1, Title: "正片"}}
+	fake.stream = plugin.ResolvedStream{StreamURL: "http://emby.local/direct.mp4", URLKind: "mp4"}
+	registerFakeEmbyDesktop(env.a, fake)
+	env.a.switchMode(pluginMode("emby_test"))
+	p := env.a.activePlugin()
+	env.wait(t, "home", func() bool { return p.homeLoaded && !p.homeLoading })
+	p.homeSections = []plugin.FeedSection{{ID: "x", Title: "x", Cards: []plugin.CatalogCard{{ID: "e", WorkID: "s", Title: "沧元图", ContentKind: "episode", KindLabel: "动漫"}}}}
+	p.hist.Put(plugin.HistoryEntry{VariantID: "s", Title: "沧元图", ContentKind: "series", EpisodeNum: 1, PositionSec: 9})
+	env.tt.Frame()
+	if n := strings.Count(strings.Join(env.tt.Texts(), "\n"), "动漫"); n != 2 {
+		t.Fatalf("动漫 shown %d times, want on the old entry and the card: %q", n, env.tt.Texts())
+	}
+
+	env.a.pluginOpenCardFor(p, film)
+	env.wait(t, "the film", func() bool { return p.player != nil && len(p.player.episodes) == 1 && env.tt.HasText("纪录片") })
+	if env.tt.HasText("共 1 集") {
+		t.Fatalf("a film counts episodes: %q", env.tt.Texts())
+	}
+	env.a.pluginCheckpointFor(p, true)
+	if e, _ := p.hist.Get("f"); e.KindLabel != "纪录片" {
+		t.Fatalf("history entry = %+v, want its type kept", e)
+	}
+}

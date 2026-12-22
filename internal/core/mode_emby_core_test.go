@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -913,7 +914,7 @@ func TestEmbyEpisodeCardStartsAtItsEpisode(t *testing.T) {
 func TestEmbyEpisodeWordingForPhones(t *testing.T) {
 	c := startCore(t, Config{})
 	registerFakeEmby(t, c, embyTestManifest(), &fakeEmbyInstance{
-		detailCard: plugin.CatalogCard{ID: "s", Title: "漫长的季节", ContentKind: "series"},
+		detailCard: plugin.CatalogCard{ID: "s", Title: "漫长的季节", ContentKind: "series", KindLabel: "电视剧", Year: 2023, Genres: []string{"悬疑"}},
 		episodes: []plugin.EpisodeItem{
 			{ID: "a", Token: "a", Number: 1, Track: "第 1 季", Title: "第1季 第1集 事故"},
 			{ID: "b", Token: "b", Number: 1, Track: "第 2 季", Title: "第2季 第1集"},
@@ -922,6 +923,9 @@ func TestEmbyEpisodeWordingForPhones(t *testing.T) {
 	var det Detail
 	if st := call(t, c, http.MethodGet, "/api/v1/modes/emby_test/detail?id=s", nil, &det); st != http.StatusOK {
 		t.Fatalf("detail status = %d", st)
+	}
+	if det.Card.Subtitle != "电视剧 · 2023 · 悬疑" || !slices.Equal(det.Tags, []string{"电视剧", "悬疑"}) {
+		t.Fatalf("detail subtitle %q tags %q", det.Card.Subtitle, det.Tags) // the type, #1352
 	}
 	ep := det.Routes[0].Episodes[0]
 	if ep.Title != "第1季 第1集 事故" || ep.Extra["episodeLabel"] != "第1季 第1集" || ep.Extra["shortTitle"] != "第1集" {

@@ -971,7 +971,7 @@ func (a *app) pluginPosterCardWithAspect(
 			} else if isRadio {
 				renderRadioProceduralCover(c, key, card, cardW, false)
 			}
-			if kindLbl := pluginKindLabel(card.ContentKind); kindLbl != "" {
+			if kindLbl := pluginCardKindLabel(card); kindLbl != "" {
 				ui.Row(c).Absolute().Top(8).Left(8).Height(20).PaddingX(7).Radius(5).
 					AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).Children(func() {
 					ui.Text(c, tl(kindLbl)).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine()
@@ -1216,6 +1216,19 @@ func (a *app) pluginHomeHead(c *ui.Context, p *pluginApp) {
 	})
 }
 
+// homeKindLabel is the type the home page shows for a work, for history saved
+// before entries kept their own.
+func (p *pluginApp) homeKindLabel(id string) string {
+	for _, sec := range p.homeSections {
+		for _, card := range sec.Cards {
+			if card.ID == id || card.WorkID == id {
+				return card.KindLabel
+			}
+		}
+	}
+	return ""
+}
+
 func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []plugin.HistoryEntry, cardW float32) {
 	prefix := "pl-" + p.id
 	railTitle := onOff(isRadioPlugin(p), "最近收听", "继续观看")
@@ -1243,6 +1256,7 @@ func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []
 						Title:       title,
 						PosterURL:   e.PosterURL,
 						ContentKind: e.ContentKind,
+						KindLabel:   pluginFirstNonEmpty(e.KindLabel, p.homeKindLabel(e.VariantID)),
 						Remarks:     e.Remarks,
 					}
 					a.pluginPosterCard(c, p, key, card, cardW, badge, func(_ plugin.CatalogCard) {

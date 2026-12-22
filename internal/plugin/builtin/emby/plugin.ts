@@ -92,6 +92,7 @@ interface CatalogCard {
   work_id?: string;
   title: string;
   content_kind?: string;
+  kind_label?: string;
   year?: number;
   area?: string;
   genres?: string[];
@@ -305,6 +306,44 @@ function itemContentKind(item: EmbyItem): string {
   }
 }
 
+// Emby's genres come in the language of whatever scraped the item. The first
+// row that has one names the item, for a film and for a show.
+const GENRE_KINDS: Array<{ genres: string[]; film: string; show: string }> = [
+  { genres: ["纪录片", "纪录", "记录片", "紀錄片", "紀錄", "documentary"], film: "纪录片", show: "纪录片" },
+  {
+    genres: ["综艺", "綜藝", "真人秀", "真人實境秀", "脱口秀", "脫口秀", "variety", "variety show", "reality", "reality-tv", "reality tv", "talk", "talk show", "talk-show", "game show", "game-show"],
+    film: "综艺",
+    show: "综艺",
+  },
+  { genres: ["动漫", "動漫", "动画", "動畫", "动画片", "動畫片", "番剧", "animation", "anime"], film: "动画电影", show: "动漫" },
+];
+
+// kindLabel says what sort of work an item is. Without a genre that tells, its
+// Type does.
+function kindLabel(type?: string, genres?: string[]): string {
+  const film = type === "Movie";
+  if (type === "BoxSet") return "合集";
+  if (!film && type !== "Series" && type !== "Season" && type !== "Episode") return "";
+  const have = (genres || []).flatMap((g) => (g || "").toLowerCase().split(/[\/|,，、;；]/)).map((g) => g.trim());
+  const kind = GENRE_KINDS.find((k) => k.genres.some((g) => have.includes(g)));
+  if (kind) return film ? kind.film : kind.show;
+  return film ? "电影" : "电视剧";
+}
+
+// fillSeriesGenres gives episodes, which have no genres of their own, those of
+// their series.
+async function fillSeriesGenres(conn: ActiveConnection, items: EmbyItem[]): Promise<void> {
+  const episodes = items.filter((it) => it.Type === "Episode" && it.SeriesId && !it.Genres?.length);
+  const ids = [...new Set(episodes.map((ep) => ep.SeriesId!))].filter((id) => !getCachedItemSummary(id)?.Genres);
+  if (ids.length > 0) {
+    const resp = await embyRequest<EmbyItemsResponse>(conn, `/Users/${encodeURIComponent(conn.userId)}/Items`, {
+      query: { Ids: ids.join(","), Fields: DEFAULT_ITEM_FIELDS },
+    }).catch(() => null);
+    for (const series of Array.isArray(resp?.Items) ? resp!.Items! : []) cacheItemSummary(series);
+  }
+  for (const ep of episodes) ep.Genres = getCachedItemSummary(ep.SeriesId!)?.Genres;
+}
+
 // The host words an episode the same on every client. A host from before it did
 // shows the code instead.
 function episodeLabel(ep: EmbyItem): string {
@@ -375,6 +414,7 @@ function mapEmbyItemToCard(conn: ActiveConnection, item: EmbyItem, opts?: { land
     work_id: isEpisode && item.SeriesId ? item.SeriesId : item.Id,
     title,
     content_kind: itemContentKind(item),
+    kind_label: kindLabel(item.Type, item.Genres) || undefined,
     year: item.ProductionYear || 0,
     area: Array.isArray(item.ProductionLocations) ? item.ProductionLocations.join(" / ") : "",
     genres: Array.isArray(item.Genres) ? item.Genres : [],
@@ -1017,6 +1057,8 @@ export async function homeFeed(_cursor: string) {
   ]);
 
   const resumeItems = Array.isArray(resumeRes?.Items) ? resumeRes.Items : [];
+  const nextUpItems = Array.isArray(nextUpRes?.Items) ? nextUpRes.Items : [];
+  await fillSeriesGenres(conn, [...resumeItems, ...nextUpItems]);
   if (resumeItems.length > 0) {
     sections.push({
       id: "resume",
@@ -1028,7 +1070,6 @@ export async function homeFeed(_cursor: string) {
     });
   }
 
-  const nextUpItems = Array.isArray(nextUpRes?.Items) ? nextUpRes.Items : [];
   if (nextUpItems.length > 0) {
     sections.push({
       id: "nextup",
@@ -1062,6 +1103,7 @@ export async function homeFeed(_cursor: string) {
     }),
   );
 
+  await fillSeriesGenres(conn, latestResults.flatMap((r) => r.list));
   for (const { lib, list } of latestResults) {
     if (list.length === 0) continue;
     sections.push({
@@ -1095,6 +1137,7 @@ export async function browseCatalog(q: BrowseQuery) {
       query: { StartIndex: startIndex, Limit: limit, Recursive: true, Fields: DEFAULT_ITEM_FIELDS, MediaTypes: "Video" },
     });
     const items = Array.isArray(resp?.Items) ? resp.Items : [];
+    await fillSeriesGenres(conn, items);
     const total = resp?.TotalRecordCount ?? items.length;
     return {
       cards: items.map((it) => mapEmbyItemToCard(conn, it, { landscape: true })),
@@ -1109,6 +1152,7 @@ export async function browseCatalog(q: BrowseQuery) {
       query: { UserId: conn.userId, StartIndex: startIndex, Limit: limit, Fields: DEFAULT_ITEM_FIELDS },
     });
     const items = Array.isArray(resp?.Items) ? resp.Items : [];
+    await fillSeriesGenres(conn, items);
     const total = resp?.TotalRecordCount ?? items.length;
     return {
       cards: items.map((it) => mapEmbyItemToCard(conn, it, { landscape: true })),
@@ -1210,6 +1254,7 @@ export async function browseCatalog(q: BrowseQuery) {
     query: queryParams,
   });
   const items = Array.isArray(resp?.Items) ? resp.Items : [];
+  await fillSeriesGenres(conn, items);
   const total = resp?.TotalRecordCount ?? items.length;
 
   return {
@@ -1248,7 +1293,8 @@ export async function suggest(prefix: string) {
       .map((h) => {
         const subParts: string[] = [];
         if (h.Series) subParts.push(h.Series);
-        if (h.Type) subParts.push(h.Type);
+        const kind = kindLabel(h.Type) || h.Type;
+        if (kind) subParts.push(kind);
         if (h.ProductionYear) subParts.push(String(h.ProductionYear));
         return {
           label: h.Name!,
@@ -1286,6 +1332,17 @@ export async function detail(itemId: string) {
           query: { UserId: conn.userId, Limit: 12, Fields: DEFAULT_ITEM_FIELDS },
         }).catch(() => ({ Items: [] })),
   ]);
+
+  let totalCount = item.RecursiveItemCount || item.ChildCount || 0;
+  if (item.Type === "Episode" && item.SeriesId) {
+    const series = await embyRequest<EmbyItem>(conn, `/Users/${encodeURIComponent(conn.userId)}/Items/${encodeURIComponent(item.SeriesId)}`, {
+      query: { Fields: DEFAULT_ITEM_FIELDS },
+    }).catch(() => null);
+    if (series) {
+      totalCount = series.RecursiveItemCount || series.ChildCount || totalCount;
+      if (!item.Genres?.length) item.Genres = series.Genres;
+    }
+  }
 
   const card = mapEmbyItemToCard(conn, item, { landscape: false });
   if (tmdb) {
@@ -1340,19 +1397,10 @@ export async function detail(itemId: string) {
     id: rel.Id,
     title: rel.Name,
     season: rel.ProductionYear ? String(rel.ProductionYear) : "",
-    remarks: rel.CommunityRating ? `★ ${rel.CommunityRating.toFixed(1)}` : rel.Type || "",
+    remarks: rel.CommunityRating ? `★ ${rel.CommunityRating.toFixed(1)}` : kindLabel(rel.Type, rel.Genres),
     poster_url: primaryPosterUrl(conn, rel),
   }));
 
-  let totalCount = item.RecursiveItemCount || item.ChildCount || 0;
-  if (item.Type === "Episode" && item.SeriesId) {
-    const series = await embyRequest<EmbyItem>(conn, `/Users/${encodeURIComponent(conn.userId)}/Items/${encodeURIComponent(item.SeriesId)}`, {
-      query: { Fields: DEFAULT_ITEM_FIELDS },
-    }).catch(() => null);
-    if (series) {
-      totalCount = series.RecursiveItemCount || series.ChildCount || totalCount;
-    }
-  }
   let episodeProgressText = "";
   if ((item.Type === "Series" || item.Type === "Episode") && totalCount > 0) {
     episodeProgressText = `共 ${totalCount} 集`;
