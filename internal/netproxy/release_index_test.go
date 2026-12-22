@@ -326,3 +326,38 @@ func TestReleaseSourceComesFirst(t *testing.T) {
 		t.Errorf("source = %q for one no longer known, want automatic", s)
 	}
 }
+
+type delayedResetBody struct {
+	r     io.Reader
+	delay time.Duration
+}
+
+func (b delayedResetBody) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if err == io.EOF {
+		time.Sleep(b.delay)
+		return 0, errors.New("connection reset by peer")
+	}
+	return n, err
+}
+
+func (delayedResetBody) Close() error { return nil }
+
+func TestResumingBodyStallTimerRace(t *testing.T) {
+	defer func(d time.Duration) { assetStallTimeout = d }(assetStallTimeout)
+	assetStallTimeout = 5 * time.Millisecond
+	const file = "0123456789abcdef"
+	w := &web{pages: map[string]func(*http.Request) *http.Response{
+		"https://github.com/": func(*http.Request) *http.Response {
+			return &http.Response{
+				StatusCode:    200,
+				Body:          delayedResetBody{r: strings.NewReader(file[:6]), delay: 15 * time.Millisecond},
+				ContentLength: int64(len(file)),
+			}
+		},
+		"https://wget.la/": text(file),
+	}}
+	if got, err := fetch(t, newReleaseMirror(w), testRelease+"mydouyin-tv-0.4.11-universal.apk"); got != file || err != nil {
+		t.Fatalf("download = %q, %v; want %q", got, err, file)
+	}
+}
