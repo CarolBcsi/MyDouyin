@@ -34,6 +34,27 @@ func (h *hiddenStore) hide(key string) {
 	}
 }
 
+// Platform shelves often omit the watch time. A later local play makes the card visible again.
+func (h *hiddenStore) visibleCards(cards []MediaCard, log *hub.Log) []MediaCard {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.at) == 0 {
+		return cards
+	}
+	out := cards[:0:0]
+	for _, card := range cards {
+		src := hubSource(card.Source)
+		at, hidden := h.at[hub.Item{Source: src, ID: card.ID}.Key()]
+		if hidden && (card.WatchedAt == nil || !card.WatchedAt.After(at)) {
+			if it, ok := log.Get(src, card.ID); !ok || !it.WatchedAt.After(at) {
+				continue
+			}
+		}
+		out = append(out, card)
+	}
+	return out
+}
+
 // filter drops the hidden items not watched since they were hidden.
 func (h *hiddenStore) filter(items []hub.Item) []hub.Item {
 	h.mu.Lock()

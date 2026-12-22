@@ -3,8 +3,11 @@ package dev.margbug.mydouyin.tv.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -31,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.annotation.GraphicsMode
 
 /** The phone's 片库 › 观看记录 against a stub Core that keeps [records] and answers by `mode` and `limit`, as the real one does. */
 @RunWith(RobolectricTestRunner::class)
@@ -138,6 +142,31 @@ class PhoneHistoryListTest {
         chip("全部").performClick()
         compose.onNodeWithText("共 500 条记录").assertExists()
         compose.onNodeWithText("抖音视频 0").assertExists()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun selectAllUsesOnlyTheVisibleRecordsAndWaitsForConfirmation() {
+        val keep = List(500) { MediaCard(Mode.DOUYIN, "$it", "山野 $it") }
+        records = keep + List(3) { MediaCard(Mode.BILI, "$it", "海边散步 $it") }
+        openHistory()
+        chip(label(Mode.BILI)).performClick()
+        await { vm.filteredHistory.valueOrNull?.size == 3 }
+        compose.onNodeWithText("多选").performClick()
+        compose.onNodeWithText("全选").performClick()
+        compose.saveUiCapture("history")
+        compose.onNodeWithText("删除 3 条").performClick()
+        compose.onNodeWithText("删除 3 条观看记录？").assertIsDisplayed()
+        assertEquals(503, records.size)
+        compose.onNodeWithText("删除").performClick()
+        await { records == keep && vm.historyPicks == null }
+        chip("全部").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("山野 499")
+        compose.onNodeWithText("多选").performClick()
+        compose.onNodeWithText("全选").performClick()
+        compose.onNodeWithText("删除 1 条").assertExists()
+        compose.runMain { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("多选").assertExists()
+        assertEquals(keep, records)
     }
 
     /** #1117: deleting a platform's last record leaves its chip on with a note, and 全部 loses it too. */

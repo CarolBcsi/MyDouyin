@@ -5034,6 +5034,12 @@ class AppViewModel internal constructor(
                     .exceptionOrNull()
             }
             val gone = deleted.mapTo(HashSet(), ::historyPickKey)
+            if (gone.isNotEmpty()) {
+                historyJob?.cancel()
+                filteredHistoryJob?.cancel()
+                val sources = deleted.mapTo(HashSet()) { it.source.id }
+                HISTORY_FEEDS.filter { it.substringBefore('/') in sources }.forEach(feeds::remove)
+            }
             dropHistory { historyPickKey(it) in gone }
             historyPicks = historyPicks?.minus(gone)
             val hongguo = deleted.filter { it.source == Mode.HONGGUO }.mapTo(HashSet()) { it.id }
@@ -5085,15 +5091,15 @@ class AppViewModel internal constructor(
     }
 
     /** Picks every record shown, or none when all are picked already. */
-    fun toggleAllHistoryPicks() {
+    fun toggleAllHistoryPicks(shown: List<MediaCard> = history.valueOrNull.orEmpty()) {
         val picks = historyPicks ?: return
-        val all = history.valueOrNull.orEmpty().mapTo(LinkedHashSet(), ::historyPickKey)
+        val all = shown.mapTo(LinkedHashSet(), ::historyPickKey)
         historyPicks = if (picks.containsAll(all)) emptySet() else all
     }
 
-    fun deletePickedHistory() {
+    fun deletePickedHistory(shown: List<MediaCard> = history.valueOrNull.orEmpty()) {
         val picks = historyPicks ?: return
-        val cards = history.valueOrNull.orEmpty().filter { historyPickKey(it) in picks }.distinctBy(::historyPickKey)
+        val cards = shown.filter { historyPickKey(it) in picks }.distinctBy(::historyPickKey)
         if (cards.isEmpty()) return showToast("请先选择要删除的记录")
         deleteHistory(cards) { endHistoryPicks(afterDelete = true) }
     }

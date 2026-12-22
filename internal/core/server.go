@@ -311,16 +311,24 @@ func (c *Core) feed(r *http.Request) (any, error) {
 	filter, _ := url.ParseQuery(q.Get("filter"))
 	fq := FeedQuery{Channel: q.Get("channel"), Cursor: q.Get("cursor"), Filter: filter}
 	incognito := c.env.hub.Paused()
-	if incognito && historyChannels[string(m)+"/"+fq.Channel] {
+	isHistory := historyChannels[string(m)+"/"+fq.Channel] || m == ModeHongguo && fq.Channel == "track" && filter.Get("track") == "recent"
+	if incognito && isHistory {
 		return FeedPage{Items: []MediaCard{}}, nil
 	}
 	p, err := a.Feed(r.Context(), fq)
-	if incognito {
-		var shown []Shelf // a new slice: the mode may keep the page
+	if isHistory {
+		p.Items = c.hidden.visibleCards(p.Items, c.env.hub)
+	}
+	if len(p.Shelves) > 0 {
+		var shown []Shelf
 		for _, sh := range p.Shelves {
-			if !historyShelves[sh.ID] {
-				shown = append(shown, sh)
+			if historyShelves[sh.ID] {
+				if incognito {
+					continue
+				}
+				sh.Items = c.hidden.visibleCards(sh.Items, c.env.hub)
 			}
+			shown = append(shown, sh)
 		}
 		p.Shelves = shown
 	}

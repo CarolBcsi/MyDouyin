@@ -1143,8 +1143,10 @@ export async function resolvePlayable(token: string) {
 	if !replay.Actions.Collected {
 		t.Error("saved station lost its mark on restart")
 	}
+	call(t, c, "DELETE", "/api/v1/hub/history?source=radio&id=st_aac", nil, nil)
+	checkMine("bookmarks/st_aac")
 	collect(false)
-	checkMine("history/st_aac")
+	checkMine()
 
 	// Play live_hls radio station: IsLive=true, StreamType=hls.
 	hlsSess, hlsBody := playAndFetch(t, c, PlayRequest{

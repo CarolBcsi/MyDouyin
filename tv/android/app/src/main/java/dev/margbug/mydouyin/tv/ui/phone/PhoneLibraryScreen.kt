@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +25,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -194,6 +199,9 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
         scope.launch {
             if (exportDownloads(context, listOf(item)) == 0) vm.showToast("文件已不在本机或无法分享")
         }
+    }
+    DisposableEffect(trimmed, selectedTab, vm.historyFilter) {
+        onDispose { vm.endHistoryPicks() }
     }
 
     fun refresh(tab: PhoneLibraryTab) = when (tab) {
@@ -384,7 +392,9 @@ private fun LibrarySearchResults(
     val loading = shelves.loading.values.any { it }
     LibraryList(bottom) {
         if (history.isNotEmpty()) {
-            item(key = "q-history-head") { PhoneSectionHeader("继续观看 · ${history.size}") }
+            stickyHeader(key = "q-history-head") {
+                Box(Modifier.background(MyDouyinColors.current.canvas)) { HistoryActions(vm, history, "继续观看 · ${history.size}") }
+            }
             historyRows(vm, history, onLong)
         }
         LibraryShelfGroup.entries.forEach { libraryShelfItems(vm, shelves, it, contentWidth, onLong, showEmpty = false, query = query) }
@@ -402,10 +412,50 @@ private fun LibrarySearchResults(
     }
 }
 
+@Composable
+private fun HistoryActions(vm: AppViewModel, cards: List<MediaCard>, title: String) {
+    val picks = vm.historyPicks
+    var confirm by remember { mutableStateOf<List<MediaCard>?>(null) }
+    BackHandler(enabled = picks != null && confirm == null) { vm.endHistoryPicks() }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (picks == null) {
+            PhoneText(title, Modifier.weight(1f), style = PhoneTypography.meta, color = MyDouyinColors.current.textSecondary)
+            PhoneChip("多选", false, { vm.startHistoryPicks() })
+        } else {
+            val selected = cards.distinctBy(vm::historyPickKey).filter { vm.historyPickKey(it) in picks }
+            PhoneChip("取消", false, { vm.endHistoryPicks() })
+            PhoneChip(if (cards.all { vm.historyPickKey(it) in picks }) "全不选" else "全选", false, { vm.toggleAllHistoryPicks(cards) })
+            Spacer(Modifier.weight(1f))
+            PhoneChip("删除 ${selected.size} 条", selected.isNotEmpty(), { if (selected.isNotEmpty()) confirm = selected }, accent = MyDouyinColors.current.danger)
+        }
+    }
+    confirm?.let { batch ->
+        PhoneConfirmSheet(
+            title = "删除 ${batch.size} 条观看记录？",
+            message = if (batch.any { it.source == Mode.YOUTUBE }) "同时尝试从 YouTube 账号移除对应记录。此操作无法撤销。" else "此操作无法撤销。",
+            onConfirm = { vm.deletePickedHistory(batch) },
+        ) { confirm = null }
+    }
+}
+
 private fun LazyListScope.historyRows(vm: AppViewModel, cards: List<MediaCard>, onLong: (MediaCard, List<MediaCard>) -> Unit) {
     itemsIndexed(cards, key = { i, c -> "h:${c.source.id}:${c.id}:$i" }) { _, card ->
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            LibraryHistoryRow(vm, card, onClick = { vm.openCard(card) }, onLongClick = { onLong(card, cards) })
+        val picked = vm.historyPicks?.contains(vm.historyPickKey(card))
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (picked != null) PhoneText(
+                if (picked) "●" else "○",
+                Modifier.semantics { selected = picked }.clickable { vm.toggleHistoryPick(card) }.padding(end = 10.dp),
+                color = if (picked) MyDouyinColors.current.positive else MyDouyinColors.current.textSecondary,
+                style = PhoneTypography.sectionTitle,
+            )
+            LibraryHistoryRow(vm, card,
+                onClick = { if (picked != null) vm.toggleHistoryPick(card) else vm.openCard(card) },
+                onLongClick = { if (picked != null) vm.toggleHistoryPick(card) else onLong(card, cards) },
+            )
         }
     }
 }
@@ -459,6 +509,7 @@ private fun LibraryHistoryList(
     onLong: (MediaCard, List<MediaCard>) -> Unit,
 ) {
     val tokens = MyDouyinColors.current
+    if (cards.isNotEmpty()) HistoryActions(vm, cards, "共 ${cards.size} 条记录")
     LibraryList(bottom, state) {
         if (cards.isEmpty()) {
             item(key = "history-empty") {
@@ -468,13 +519,7 @@ private fun LibraryHistoryList(
             }
             return@LibraryList
         }
-        item(key = "history-meta") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                PhoneText("共 ${cards.size} 条记录", style = PhoneTypography.meta, color = tokens.textTertiary)
-                PhoneText("长按卡片可删除", style = PhoneTypography.meta, color = tokens.textTertiary)
-            }
-        }
-        if (cards.any { it.source == Mode.YOUTUBE }) item(key = "history-youtube-clear") {
+        if (vm.historyPicks == null && cards.any { it.source == Mode.YOUTUBE }) item(key = "history-youtube-clear") {
             ConfirmTwice("清空 YouTube 观看记录", "再点一次，清空本机的 YouTube 记录", vm::clearYouTubeHistory) { label, armed, tap ->
                 PhoneText(
                     label, style = PhoneTypography.meta, color = if (armed) tokens.danger else tokens.textSecondary, maxLines = 1,
