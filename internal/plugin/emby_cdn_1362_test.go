@@ -8,10 +8,12 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"douyin/internal/media"
 )
@@ -198,6 +200,47 @@ func TestEmbyMediaClientRefusesRebinding(t *testing.T) {
 	}
 	if err == nil || hits.Load() != 0 || !strings.Contains(err.Error(), "no public address") {
 		t.Fatalf("err = %v, hits = %d, want the dial refused", err, hits.Load())
+	}
+}
+
+// The proxy resolves a name again by itself, so it is not given one that may
+// turn out to be on the LAN: an IPv4 address in a form only some resolvers
+// read, or a name with a LAN address among its public ones.
+func TestEmbyMediaClientKeepsLANFromProxy(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		proxied []string
+	)
+	proxy := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		proxied = append(proxied, r.URL.Host)
+	}))
+	defer proxy.Close()
+	mock, _ := newMockEmbyServer(t, "/emby")
+	defer mock.Close()
+	inst := openTestEmby(t, mock.URL, RegistryOptions{ProxyURL: proxy.URL})
+	setTestLookup(inst, func(host string) []netip.Addr {
+		if host == "mixed.example" {
+			return []netip.Addr{netip.MustParseAddr("203.0.113.10"), netip.MustParseAddr("192.168.1.9")}
+		}
+		return nil
+	})
+	for _, host := range []string{"2130706433", "0x7f000001", "127.1", "0177.0.0.1", "127.1.", "mixed.example", "cdn.example"} {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+host+"/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp, err := inst.MediaClient().Do(req); err == nil {
+			resp.Body.Close()
+		}
+		cancel()
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(proxied, []string{"cdn.example"}) {
+		t.Fatalf("the proxy was asked for %q, want only cdn.example", proxied)
 	}
 }
 

@@ -832,13 +832,14 @@ type pluginMediaRoundTripper struct {
 func (rt pluginMediaRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	if rt.host.manifest.Network.AllowConfiguredOrigins {
 		if err := rt.host.allowRequest(req); err != nil {
-			if rt.host.allowPublicMedia(req) != nil {
+			out, perr := rt.host.allowPublicMedia(req)
+			if perr != nil {
 				if req != nil && req.Body != nil {
 					req.Body.Close()
 				}
 				return nil, err
 			}
-			req = publicMediaRequest(req)
+			req = out
 		}
 	}
 	return rt.host.roundTrip(req)
@@ -857,31 +858,43 @@ var publicMediaHeaders = []string{
 // allowPublicMedia lets the media client, and not the plugin's own fetch, reach
 // an origin the user did not configure: a media server sends its streams to a
 // CDN by redirect or in an HLS playlist (#1362). The server names the target,
-// so it must be on the public internet.
-func (h *pluginNetHost) allowPublicMedia(req *http.Request) error {
+// so it must be on the public internet. It returns the request to send.
+func (h *pluginNetHost) allowPublicMedia(req *http.Request) (*http.Request, error) {
 	if req == nil || req.URL == nil {
-		return fmt.Errorf("plugin %s: missing request url", h.manifest.ID)
+		return nil, fmt.Errorf("plugin %s: missing request url", h.manifest.ID)
 	}
 	if _, err := normalizeOriginURL(req.URL); err != nil {
-		return fmt.Errorf("plugin %s: %w", h.manifest.ID, err)
+		return nil, fmt.Errorf("plugin %s: %w", h.manifest.ID, err)
 	}
 	host := req.URL.Hostname()
 	// The transport dials an international name in its ASCII form, which
 	// safeDialContext would not know as this host.
 	if IsLANOrTailscaleHost(host) || strings.ContainsFunc(host, func(r rune) bool { return r > unicode.MaxASCII }) {
-		return fmt.Errorf("plugin %s: %q is not a public media host", h.manifest.ID, host)
+		return nil, fmt.Errorf("plugin %s: %q is not a public media host", h.manifest.ID, host)
 	}
+	out := publicMediaRequest(req)
 	if _, err := netip.ParseAddr(host); err == nil {
-		return nil
+		return out, nil
+	}
+	// No top-level domain starts with a digit: this is an IPv4 address in a form
+	// like 127.1 or 0x7f000001, which a proxy may read and reach the LAN by.
+	labels := strings.TrimSuffix(host, ".")
+	if tld := labels[strings.LastIndexByte(labels, '.')+1:]; tld == "" || tld[0] >= '0' && tld[0] <= '9' {
+		return nil, fmt.Errorf("plugin %s: %q is not a public media host", h.manifest.ID, host)
 	}
 	addrs, err := h.lookupHostIPs(req.Context(), host)
 	if err != nil {
-		return nil // as in checkHostNotBlocked, left to the proxy or safeDialContext
+		return out, nil // as in checkHostNotBlocked, left to the proxy or safeDialContext
 	}
-	if len(publicAddrs(addrs)) == 0 || slices.ContainsFunc(addrs, IsMetadataOrBlockedAddr) {
-		return fmt.Errorf("plugin %s: %q has no public address", h.manifest.ID, host)
+	public := publicAddrs(addrs)
+	if len(public) == 0 || slices.ContainsFunc(addrs, IsMetadataOrBlockedAddr) {
+		return nil, fmt.Errorf("plugin %s: %q has no public address", h.manifest.ID, host)
 	}
-	return nil
+	if len(public) < len(addrs) {
+		// A proxy could pick the LAN address; safeDialContext does not.
+		out = withBypassProxy(out)
+	}
+	return out, nil
 }
 
 func publicAddrs(addrs []netip.Addr) []netip.Addr {
@@ -927,8 +940,10 @@ func (h *pluginNetHost) checkRedirect(req *http.Request, via []*http.Request) er
 
 func (h *pluginNetHost) checkMediaRedirect(req *http.Request, via []*http.Request) error {
 	err := h.checkRedirect(req, via)
-	if err != nil && len(via) < 10 && h.allowPublicMedia(req) == nil {
-		return nil
+	if err != nil && len(via) < 10 {
+		if _, perr := h.allowPublicMedia(req); perr == nil {
+			return nil
+		}
 	}
 	return err
 }
