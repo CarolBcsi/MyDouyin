@@ -127,6 +127,7 @@ type Video struct {
 	AuthorUID        string // the numeric ID, which Watched takes
 	AuthorHandle     string // uniqueId / @handle (TikTok profile fallback)
 	AuthorFollow     int    // 0: not following, 1: following, 2: mutual
+	AuthorRoom       string `json:"-"` // the room the author was live in as the list came, "0" for none; "" where the list does not say
 	Size             int64
 	PlayURL          string   // carries audio unless ReplayAudioURLs supplies a separate track
 	PlayBackupURLs   []string // backup HTTP(S) CDN addresses for PlayURL, tried on preflight failure
@@ -1357,6 +1358,10 @@ type aweme struct {
 		SecUID       string `json:"sec_uid"`
 		Avatar       addr   `json:"avatar_thumb"`
 		FollowStatus int    `json:"follow_status"`
+		// RoomID is the author's room on air, else 0. 推荐 gives it (read
+		// 2026-12-22: 3 of some 60 videos, each a room their profile had on
+		// air too); 相关推荐 leaves it out.
+		RoomID flexID `json:"room_id"`
 	}
 	Video struct {
 		Duration int    `json:"duration"`
@@ -1542,7 +1547,7 @@ func videos(list []aweme) []Video {
 			mix = Mix{ID: string(a.Series.ID), Name: a.Series.Name, Episode: a.Series.Stats.Episode, Updated: a.Series.Stats.Updated, IsSeries: true}
 		}
 		public := a.Visibility.Private == "0" && (a.Visibility.Part == "" || a.Visibility.Part == "0" || a.Visibility.Part == "false")
-		v := Video{Mix: mix, Public: public, ID: a.ID, AwemeType: a.Type, Ad: a.Ads, Desc: a.Desc, Author: a.Author.Nickname, AuthorID: a.Author.SecUID, AuthorUID: a.Author.UID, AuthorFollow: a.Author.FollowStatus,
+		v := Video{Mix: mix, Public: public, ID: a.ID, AwemeType: a.Type, Ad: a.Ads, Desc: a.Desc, Author: a.Author.Nickname, AuthorID: a.Author.SecUID, AuthorUID: a.Author.UID, AuthorFollow: a.Author.FollowStatus, AuthorRoom: string(a.Author.RoomID),
 			Likes: a.Stats.Likes, Comments: a.Stats.Comments, Collects: a.Stats.Collects, Shares: a.Stats.Shares,
 			Cover: a.Video.Cover.first(), Poster: firstNonEmpty(a.Video.Origin.first(), a.Video.Cover.first()), WideCover: a.Video.Wide.first(),
 			Avatar: a.Author.Avatar.first(), Created: time.Unix(a.Created, 0),
@@ -2329,7 +2334,7 @@ func (p profile) user() User {
 	}
 	u := User{ID: p.SecUID, Name: p.Nickname, Signature: p.Signature, Avatar: p.Avatar.first(), Works: p.Works, Saves: p.Saves,
 		Following: p.Following, Followers: p.Followers, Liked: p.Liked, UID: p.UID,
-		Handle: handle, Place: strings.TrimPrefix(p.Place, "IP属地："), FollowStatus: p.FollowStatus, Remark: strings.TrimSpace(p.Remark)}
+		Handle: handle, Place: strings.TrimPrefix(p.Place, "IP属地："), FollowStatus: p.FollowStatus, Remark: strings.TrimSpace(p.Remark), OnAir: p.LiveStatus == 1}
 	if p.LiveStatus != 1 || len(p.RoomData) == 0 {
 		return u
 	}
@@ -2626,6 +2631,7 @@ type User struct {
 	Handle, Place               string // 抖音号 and IP属地, which the same fill in
 	FollowStatus                int    // 0: not following, 1: following, 2: mutual
 	Live                        *Video // a room the account is broadcasting in now
+	OnAir                       bool   // broadcasting now, also when its room could not be read (Live nil)
 
 	// Nickname is, in a chat, the account's own name, where Name is the
 	// user's remark for it if they gave one (#830).

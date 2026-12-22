@@ -48,6 +48,9 @@ func (a *app) refreshFollowLive() {
 			if g.at == started { // logout may have reset it while the request was in flight
 				g.busy = false
 				a.followLive = rooms
+				for _, v := range rooms {
+					a.noteAuthorLive(dy.User{ID: v.AuthorID, OnAir: v.Live != nil && !v.Live.Ended})
+				}
 			}
 		})
 	}()

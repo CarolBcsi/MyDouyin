@@ -390,7 +390,7 @@ func (a *app) browserOpenDouyinAuthorTab(mode appMode, name, id, handle string, 
 			q.next = a.c.Posts(id)
 			go func() {
 				if u, err := a.c.Profile(id); err == nil {
-					a.post(func() { q.user = &u })
+					a.post(func() { q.user = &u; a.noteAuthorLive(u) })
 				}
 			}()
 		}

@@ -271,6 +271,8 @@ var enTextCore = map[string]string{
 	"这条图文没有配乐":  "This photo post has no music",
 	"视频暂时无法播放":  "This video can't be played right now",
 	"主播已下播":     "The streamer has ended the live stream",
+	"正在直播，点头像进直播间；点作者名字看主页":                      "Live now. The avatar opens the live room, the name opens the profile",
+	"没能进入直播间，请稍后重试":                              "Could not open the live room. Try again later",
 	"系统缺少媒体功能，Windows N 版需安装 Media Feature Pack": "Your system is missing media features. Windows N editions need the Media Feature Pack",
 	"查看翻译":         "See translation",
 	"翻译中…":         "Translating…",

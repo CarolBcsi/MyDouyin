@@ -2713,6 +2713,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 		case s.vp != nil && !a.paused:
 			c.After(500 * time.Millisecond) // the time moves on
 		}
+		a.watchAuthorLive(s)
 		// 网页全屏 draws no top bar: the stage's top edge moves the window, as
 		// in the other players; the top back button, caption and rail above it
 		// keep their clicks.
@@ -5089,12 +5090,25 @@ func (a *app) rail(c *ui.Context, p *page, s *slot, height, alpha float32, activ
 			// The avatar opens TA的作品 beside the video (#29); the name
 			// opens the author's page.
 			works := s.v.Live == nil && a.tabShows(sheetTabAuthor, s.v)
+			// While they are live it leads to their room (#1385); F still
+			// opens TA的作品, and the name the author's page.
+			live := a.authorOnAir(s.v)
+			const ring = float32(2) // drawn around the picture, not over it
+			if live {
+				a.liveRipples(c, avatarSize+2*ring)
+			}
 			ab := ui.ButtonBase(c.Key("avatar")).Absolute().Top(0).Left(0).FocusRing(false).Label(tl(onOff(works, "TA的作品", "作者主页"))).
-				Radius(999).Border(2, white)
+				Radius(999).Border(ring, onOff(live, vid.accent, white))
 			ab.Children(func() { a.avatar(c, vid, s.v.Avatar, s.v.Author, avatarSize) })
+			if live {
+				ab.Label(tl("观看" + s.v.Author + "的直播")).Tooltip(tl("正在直播，点头像进直播间；点作者名字看主页"))
+				a.liveTag(c, avatarSize+2*ring)
+			}
 			a.keyBadge(c, ab, actAuthor)
 			if ab.Clicked() {
 				switch {
+				case live:
+					a.enterAuthorLive(s)
 				case !works:
 					a.openAuthorHandle(p, s.v.Author, s.v.AuthorID, s.v.AuthorHandle)
 				default:
@@ -6801,11 +6815,13 @@ const playingBarsFPS = 20
 // playingBars draws the three bars over 播放中, bouncing while the video
 // plays and standing still while it is paused. They move by repainting alone,
 // never building the view, and only while on screen.
-func (a *app) playingBars(c *ui.Context) {
+func (a *app) playingBars(c *ui.Context) { a.beatingBars(c, "work-playing-bars", 16, 14, 3) }
+
+// beatingBars is playingBars w by h, each bar bw wide.
+func (a *app) beatingBars(c *ui.Context, key string, w, h, bw float32) {
 	moving := !a.paused && len(a.pages) > 0 && a.cur().plays()
-	ui.Box(c.Key("work-playing-bars")).Size(16, 14).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box(c.Key(key)).Size(w, h).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 		moves := moving && !p.Preferences().ReduceMotion
-		const bw = 3
 		gap := (r.W - 3*bw) / 2
 		for i, f := range playingBarHeights(p.Now(), moves) {
 			h := max(bw, r.H*f)

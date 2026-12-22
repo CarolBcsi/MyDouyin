@@ -437,6 +437,7 @@ type app struct {
 	followMsg      string     // why they did not load
 	followLive     []dy.Video // the followed accounts currently broadcasting
 	followLiveSync syncGate
+	authorLive     authorLiveState // which authors of the videos played are live (#1385)
 
 	// saveToasts are a download's progress and outcome, each changing the
 	// toast of its ID in place, for the view to flush (#57, #1246).
@@ -3237,7 +3238,7 @@ func (a *app) loadAuthorProfile(sh *sheet) {
 	f.profile = u
 	go func() {
 		if got, err := get(id); err == nil {
-			a.post(func() { *u = got })
+			a.post(func() { *u = got; a.noteAuthorLive(got) })
 		}
 	}()
 }
@@ -6405,7 +6406,7 @@ func (a *app) openAuthorHandle(p *page, name, id, handle string) {
 		a.open(q)
 		go func() {
 			if u, err := a.c.Profile(id); err == nil {
-				a.post(func() { q.user = &u })
+				a.post(func() { q.user = &u; a.noteAuthorLive(u) })
 			}
 		}()
 	}
