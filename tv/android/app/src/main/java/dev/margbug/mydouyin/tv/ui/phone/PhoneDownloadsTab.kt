@@ -1,7 +1,7 @@
 package dev.margbug.mydouyin.tv.ui.phone
 
-import android.content.Context
-import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import dev.margbug.mydouyin.tv.core.DownloadItem
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.ui.AppViewModel
@@ -46,12 +46,15 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSegmentedControl
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneTypography
 import dev.margbug.mydouyin.tv.ui.designsystem.modeAccentFor
-import java.io.File
 
 private enum class DownloadSort(val label: String) { RECENT("最近更新"), SIZE("占用空间"), TITLE("剧名") }
 
 internal val DownloadItem.diskBytes: Long
-    get() = if (phase == DownloadPhase.COMPLETED) maxOf(bytesTotal, bytesDone) else bytesDone
+    get() = when (phase) {
+        DownloadPhase.COMPLETED -> bytesDone.takeIf { it > 0 } ?: bytesTotal
+        DownloadPhase.ACTIVE -> bytesDone
+        DownloadPhase.FAILED -> 0L // The core removes partial files but retains the transfer counters.
+    }
 
 internal data class DownloadGroup(val key: String, val items: List<DownloadItem>, val drama: Boolean) {
     val title = items.first().title.ifBlank { "短剧" }
@@ -102,57 +105,96 @@ internal fun PhoneDownloadsTab(vm: AppViewModel, bottom: Dp, onDelete: (List<Dow
         val rows = group.items.filter { filter == null || it.phase == filter }
         if (rows.isEmpty()) null else group to rows
     }
-    LibraryList(bottom) {
-        item("controls") {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PhoneSegmentedControl(listOf(null) + DownloadPhase.entries, filter, { it?.label ?: "全部" }, { filter = it }, Modifier.fillMaxWidth())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DownloadSort.entries.forEach { PhoneChip(it.label, sort == it, { sort = it }) }
+    val selection = remember { DownloadSelection() }
+    val ids = selection.ids
+    val selected = if (ids == null) emptyList() else store.items.filter { it.jobId in ids }
+    LaunchedEffect(ids, selected.size) {
+        if (ids != null && selected.size != ids.size) selection.ids = selected.mapTo(mutableSetOf()) { it.jobId }
+    }
+    BackHandler(enabled = ids != null) { selection.ids = null }
+    Column {
+        Box(Modifier.weight(1f)) {
+            LibraryList(if (ids == null) bottom else 8.dp) {
+                item("controls") {
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PhoneSegmentedControl(listOf(null) + DownloadPhase.entries, filter, { it?.label ?: "全部" }, { filter = it }, Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                DownloadSort.entries.forEach { PhoneChip(it.label, sort == it, { sort = it }) }
+                            }
+                            PhoneChip(if (ids == null) "批量" else "完成", ids != null, { selection.ids = if (ids == null) emptySet() else null })
+                        }
+                        if (ids == null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (action in listOf(DownloadAction.RETRY, DownloadAction.CANCEL)) {
+                                val targets = store.items.filter(action::applies)
+                                if (targets.isNotEmpty()) PhoneChip("全部${action.label}", false, { store.perform(action, targets) })
+                            }
+                        }
+                    }
+                }
+                if (visible.isEmpty()) item("downloads-empty") {
+                    if (groups.isEmpty()) {
+                        LibraryEmpty(if (store.loading) "正在读取离线下载…" else store.error ?: "暂无离线下载",
+                            "在详情页、播放器或短视频的「下载」里加入，下载完成后没有网络也能在这里播放")
+                    } else LibraryEmpty("暂无匹配的下载", "试试其他筛选条件")
+                }
+                visible.forEach { (group, rows) ->
+                    val expanded = group.key in store.expanded
+                    if (group.drama) item(group.key) {
+                        DramaCard(vm, group, rows, selection, expanded, onDelete) {
+                            store.expanded = if (expanded) store.expanded - group.key else store.expanded + group.key
+                        }
+                    }
+                    if (!group.drama || expanded) rows.forEach { row ->
+                        item("job:${row.jobId}") { DownloadRow(vm, row, onExport, onDelete, group.drama, selection) }
+                    }
                 }
             }
         }
-        if (visible.isEmpty()) item("downloads-empty") {
-            if (groups.isEmpty()) {
-                LibraryEmpty(if (store.loading) "正在读取离线下载…" else store.error ?: "暂无离线下载",
-                    "在详情页、播放器或短视频的「下载」里加入，下载完成后没有网络也能在这里播放")
-            } else LibraryEmpty("暂无匹配的下载", "试试其他筛选条件")
-        }
-        visible.forEach { (group, rows) ->
-            val expanded = group.key in store.expanded
-            if (group.drama) item(group.key) {
-                DramaCard(vm, group, expanded, onDelete) {
-                    store.expanded = if (expanded) store.expanded - group.key else store.expanded + group.key
-                }
-            }
-            if (!group.drama || expanded) rows.forEach { row ->
-                item("job:${row.jobId}") { DownloadRow(vm, row, onExport, onDelete, group.drama) }
-            }
+        if (ids != null) Box(Modifier.padding(bottom = bottom)) {
+            DownloadBatchBar(vm, selected, visible.flatMap { it.second }, selection)
         }
     }
 }
 
 @Composable
-private fun DramaCard(vm: AppViewModel, group: DownloadGroup, expanded: Boolean, onDelete: (List<DownloadItem>) -> Unit, toggle: () -> Unit) {
+private fun DramaCard(
+    vm: AppViewModel,
+    group: DownloadGroup,
+    rows: List<DownloadItem>,
+    selection: DownloadSelection,
+    expanded: Boolean,
+    onDelete: (List<DownloadItem>) -> Unit,
+    toggle: () -> Unit,
+) {
+    val ids = selection.ids
     val tokens = MyDouyinColors.current
     val cover = group.items.firstOrNull { it.cover.isNotBlank() } ?: group.items.first()
     val completed = group.items.filter { it.phase == DownloadPhase.COMPLETED }
     val retryable = group.items.filter { it.phase == DownloadPhase.FAILED }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp)).background(tokens.surface)
-            .clickable(role = Role.Button, onClick = toggle).padding(10.dp),
+            .combinedClickable(role = Role.Button, onLongClick = { selection.toggle(rows) }) {
+                if (ids == null) toggle() else selection.toggle(rows)
+            }.padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (ids != null) DownloadCheck(ids, rows)
         MediaArtworkView(url = if (cover.cover.isBlank()) "" else vm.imageUrl(cover.cover, cover.source),
             seed = group.key, title = group.title, modifier = Modifier.size(52.dp, 72.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            PhoneText(group.title, style = PhoneTypography.cardTitleCompact, maxLines = 2)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PhoneText(group.title, modifier = Modifier.weight(1f), style = PhoneTypography.cardTitleCompact, maxLines = 2)
+                if (ids == null) {
+                    if (retryable.isNotEmpty()) RowAction(PhoneIcons.Refresh, "继续下载没下完的集") { vm.downloads.perform(DownloadAction.RETRY, retryable) }
+                    if (completed.isNotEmpty()) RowAction(PhoneIcons.Trash, DELETE_DRAMA_LABEL) { onDelete(completed) }
+                }
+                RowAction(if (expanded) PhoneIcons.ChevronUp else PhoneIcons.ChevronDown, if (expanded) "收起" else "展开", toggle)
+            }
             PhoneText(group.subtitle, style = PhoneTypography.meta, color = tokens.textSecondary)
             val pending = group.pending
             if (pending.isNotEmpty()) PhoneText(pending, style = PhoneTypography.meta, color = tokens.textSecondary)
         }
-        if (retryable.isNotEmpty()) RowAction(PhoneIcons.Refresh, "继续下载没下完的集") { vm.downloads.retry(retryable) }
-        if (completed.isNotEmpty()) RowAction(PhoneIcons.Trash, DELETE_DRAMA_LABEL) { onDelete(completed) }
-        PhoneIcon(if (expanded) PhoneIcons.ChevronUp else PhoneIcons.ChevronDown, if (expanded) "收起" else "展开", Modifier.size(16.dp), tint = tokens.textSecondary)
     }
 }
 
@@ -171,23 +213,6 @@ internal fun downloadDeletePrompt(items: List<DownloadItem>): Pair<String, Strin
 
 internal const val DELETE_DRAMA_LABEL = "删除整部剧"
 
-/** Only a single-file download can leave the app; an HLS download is a folder of segments the core serves. */
-internal fun DownloadItem.canExport(): Boolean = phase == DownloadPhase.COMPLETED && filePath.isNotEmpty() && !streamType.equals("hls", ignoreCase = true)
-
-/** Hands a finished file to another app (`ACTION_SEND` through the `.update` FileProvider, which covers files/core/downloads/). */
-internal fun exportDownload(context: Context, item: DownloadItem): Boolean {
-    val file = File(item.filePath)
-    if (!file.isFile) return false
-    val uri = runCatching { FileProvider.getUriForFile(context, "${context.packageName}.update", file) }.getOrNull() ?: return false
-    val send = Intent(Intent.ACTION_SEND)
-        .setType(if (item.mediaType.startsWith("audio")) "audio/*" else "video/*")
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    return runCatching {
-        context.startActivity(Intent.createChooser(send, "导出「${item.title}」").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.isSuccess
-}
-
 @Composable
 internal fun DownloadRow(
     vm: AppViewModel,
@@ -195,7 +220,9 @@ internal fun DownloadRow(
     onExport: (DownloadItem) -> Unit,
     onDelete: (List<DownloadItem>) -> Unit,
     episodeTitle: Boolean = false,
+    selection: DownloadSelection? = null,
 ) {
+    val ids = selection?.ids
     val tokens = MyDouyinColors.current
     val accent = modeAccentFor(item.source, vm.modeInfo(item.source), tokens.isDark)
     val phase = item.phase
@@ -207,11 +234,18 @@ internal fun DownloadRow(
     Row(
         Modifier.fillMaxWidth().padding(horizontal = if (episodeTitle) 26.dp else 16.dp)
             .clip(RoundedCornerShape(12.dp)).background(tokens.surface)
-            .clickable(role = Role.Button, enabled = phase == DownloadPhase.COMPLETED) { vm.openDownload(item) }
+            .combinedClickable(
+                role = Role.Button,
+                onLongClick = selection?.let { { it.toggle(listOf(item)) } },
+                onClick = {
+                    if (ids != null) selection.toggle(listOf(item)) else if (phase == DownloadPhase.COMPLETED) vm.openDownload(item)
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (ids != null) DownloadCheck(ids, listOf(item))
         if (!episodeTitle) MediaArtworkView(
             url = if (item.cover.isBlank()) "" else vm.imageUrl(item.cover, item.source),
             seed = "${item.source.id}/${item.id}",
@@ -241,14 +275,14 @@ internal fun DownloadRow(
                 DownloadPhase.COMPLETED -> PhoneText("已下载 · ${formatBytes(item.diskBytes)}", style = PhoneTypography.meta, color = tokens.textSecondary)
             }
         }
-        when (phase) {
-            DownloadPhase.ACTIVE -> RowAction(PhoneIcons.Close, "取消下载") { vm.downloads.cancel(item) }
+        if (ids == null) when (phase) {
+            DownloadPhase.ACTIVE -> RowAction(PhoneIcons.Close, "取消下载") { vm.downloads.perform(DownloadAction.CANCEL, listOf(item)) }
             DownloadPhase.COMPLETED -> {
                 if (item.canExport()) RowAction(PhoneIcons.Share, "导出") { onExport(item) }
                 RowAction(PhoneIcons.Trash, "删除") { onDelete(listOf(item)) }
             }
             DownloadPhase.FAILED -> {
-                RowAction(PhoneIcons.Refresh, "重试") { vm.downloads.retry(listOf(item)) }
+                RowAction(PhoneIcons.Refresh, "重试") { vm.downloads.perform(DownloadAction.RETRY, listOf(item)) }
                 RowAction(PhoneIcons.Trash, "删除") { onDelete(listOf(item)) }
             }
         }

@@ -190,6 +190,11 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
     var deleting by remember { mutableStateOf<List<DownloadItem>?>(null) }
     val context = LocalContext.current
     val trimmed = query.trim()
+    fun export(item: DownloadItem) {
+        scope.launch {
+            if (exportDownloads(context, listOf(item)) == 0) vm.showToast("文件已不在本机或无法分享")
+        }
+    }
 
     fun refresh(tab: PhoneLibraryTab) = when (tab) {
         PhoneLibraryTab.HISTORY -> vm.refreshHistory()
@@ -247,14 +252,10 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
                 val bottom = phoneListBottomPadding()
                 val onLong: (MediaCard, List<MediaCard>) -> Unit = { card, list -> menu = CardMenuTarget(card, list, null) }
                 when {
-                    trimmed.isNotEmpty() -> LibrarySearchResults(vm, shelves, trimmed, contentWidth, bottom, onLong, { deleting = it }) {
-                        if (!exportDownload(context, it)) vm.showToast("文件已不在本机")
-                    }
+                    trimmed.isNotEmpty() -> LibrarySearchResults(vm, shelves, trimmed, contentWidth, bottom, onLong, { deleting = it }, ::export)
                     selectedTab == PhoneLibraryTab.HISTORY -> LibraryHistoryTab(vm, bottom, onLong)
                     selectedTab == PhoneLibraryTab.SOURCES -> PhoneSourcesList(vm, inBrowse = false, bottomPadding = bottom)
-                    selectedTab == PhoneLibraryTab.DOWNLOADS -> PhoneDownloadsTab(vm, bottom, onDelete = { deleting = it }) {
-                        if (!exportDownload(context, it)) vm.showToast("文件已不在本机")
-                    }
+                    selectedTab == PhoneLibraryTab.DOWNLOADS -> PhoneDownloadsTab(vm, bottom, { deleting = it }, ::export)
                     else -> {
                         val group = LibraryShelfGroup.entries.first { it.forTab(selectedTab) }
                         LibraryList(bottom) { libraryShelfItems(vm, shelves, group, contentWidth, onLong, showEmpty = true) }
@@ -266,7 +267,7 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
     menu?.let { PhoneCardActionSheet(vm, it) { menu = null } }
     deleting?.let { items ->
         val (title, message) = downloadDeletePrompt(items)
-        PhoneConfirmSheet(title = title, message = message, onConfirm = { vm.downloads.delete(items) }) { deleting = null }
+        PhoneConfirmSheet(title = title, message = message, onConfirm = { vm.downloads.perform(DownloadAction.DELETE, items, wholeDrama = items.size > 1) }) { deleting = null }
     }
 }
 
