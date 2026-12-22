@@ -4881,6 +4881,8 @@ func (a *app) empty(p *page) {
 func (a *app) play(p *page, i int) {
 	// The stage takes over the same slot and playback position.
 	a.searchInline = nil
+	p.list[i].clock.letGo(a.clockNow())
+	p.list[i].rewindAlbum(a.clockNow())
 	p.idx, p.playing, a.paused, a.sheet = i, true, false, nil
 	a.pickLiveRoom(p.list[i])
 	a.applyDefaultVideoPanel(p.list[i])
@@ -5640,6 +5642,7 @@ func (a *app) release(s *slot) {
 	}
 	s.players = players{}
 	s.clock.stop(a.clockNow())
+	s.clock.letGo(a.clockNow())
 	s.rewindAlbum(a.clockNow())
 	if a.clip != nil && a.clip.s == s {
 		a.closeClip()
@@ -6207,6 +6210,10 @@ func (a *app) advanceAfterFrame(p *page, s *slot) {
 		if !a.autoNext || a.paused || !a.isShortVideo() || a.cur() != p || !p.plays() || p.idx >= len(p.list) || p.list[p.idx] != s {
 			return
 		}
+		if s.clock.held { // turned back to a picture just as the last one was over
+			s.clock.run(a.clockNow())
+			return
+		}
 		if p.isWatchHistory() && !a.hasAutoNext(p) {
 			return
 		}
@@ -6305,7 +6312,18 @@ func (a *app) watch(s *slot, at time.Duration) bool {
 	return looped && a.autoNext
 }
 
+// toggle pauses or plays as the user asks: played on, a 图文 post turned by
+// hand moves on by itself again.
 func (a *app) toggle() {
+	if s := a.shownVideo(); s != nil && a.paused {
+		a.playOnAlbum(s)
+	}
+	a.flipPlayback()
+}
+
+// flipPlayback pauses or plays, all else as it was: for a pause the app made
+// itself, and for undoing one.
+func (a *app) flipPlayback() {
 	a.blurClick.cancelArmed()
 	a.pictureTap.pending = false // a click's pause waiting for a second press: this one is it
 	a.spaceTap.slot = nil

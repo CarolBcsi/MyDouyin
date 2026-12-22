@@ -2352,7 +2352,7 @@ func (a *app) pictureInput(p *page, ev ui.InputEvent) bool {
 				}
 			case started.second:
 				if started.toggled {
-					a.toggle()
+					a.flipPlayback()
 				}
 				if action == doubleFullscreen {
 					a.toggleFullScreen()
@@ -2414,7 +2414,7 @@ func (a *app) pressSpacePlayPause(c *ui.Context) {
 	tap := a.spaceTap
 	if tap.slot == s && tap.nav == a.lastNav && !tap.at.IsZero() && now.Sub(tap.at) <= doubleClickWait {
 		if tap.toggled {
-			a.toggle()
+			a.flipPlayback()
 		}
 		a.likeOn(s)
 		a.likeHeartSeq++

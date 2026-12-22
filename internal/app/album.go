@@ -19,7 +19,8 @@ import (
 // albumDwell, then the next; after the last, 连播 goes to the next video and
 // otherwise the first picture comes again. Its music, if it has any, loops
 // under it (musicPlayer). A 实况 picture plays its clip over it, silent as
-// Douyin's are, and shows long enough for the clip to play through.
+// Douyin's are, and shows long enough for the clip to play through. Turned to
+// a picture by hand, it stays there, the music going on (albumClock.held).
 const (
 	albumDwell      = 3500 * time.Millisecond
 	maxLiveDwell    = 10 * time.Second // a 实况 picture shows its clip's length, up to this
@@ -132,6 +133,7 @@ type albumClock struct {
 	since  time.Time     // when it went on playing; zero while paused
 	shown  time.Duration // how long idx showed before since
 	before time.Duration // how long the post played before idx came, for 已看 and the comments fetched ahead
+	held   bool          // the user turned to idx: it stays until they play on or leave the post (#1388)
 }
 
 func (c *albumClock) running() bool { return !c.since.IsZero() }
@@ -166,6 +168,15 @@ func (c *albumClock) show(i int, now time.Time) {
 	c.idx, c.shown = i, 0
 	if c.running() {
 		c.since = now
+	}
+}
+
+// letGo has the slideshow move on by itself again, a picture held shown for
+// its dwell anew first.
+func (c *albumClock) letGo(now time.Time) {
+	if c.held {
+		c.held = false
+		c.show(c.idx, now)
 	}
 }
 
@@ -280,13 +291,26 @@ func (a *app) albumPlaying(s *slot) bool {
 	return p.plays() && p.idx < len(p.list) && p.list[p.idx] == s
 }
 
-// showPhoto shows s's picture i, which a press chose: its dwell from the start.
+// showPhoto shows s's picture i, which a press chose, and holds it.
 func (a *app) showPhoto(s *slot, i int) {
 	ps := s.photos()
 	if len(ps) == 0 {
 		return
 	}
 	s.clock.show((i%len(ps)+len(ps))%len(ps), a.clockNow())
+	s.clock.held = true
+}
+
+// playOnAlbum has s's slideshow go on by itself from the picture held, once
+// a 实况 clip still playing over it is through.
+func (a *app) playOnAlbum(s *slot) {
+	now := a.clockNow()
+	ph, i := s.photoAt()
+	if shown := s.clock.elapsed(now); shown < photoDwell(ph) || a.clipLeft(s, i, ph, shown) > 0 {
+		s.clock.held = false
+		return
+	}
+	s.clock.letGo(now)
 }
 
 // stepPhoto shows s's next picture (d 1) or the last (-1), round the ends,
@@ -307,8 +331,9 @@ func (a *app) stepPhoto(s *slot, d int) {
 // rewindAlbum has s, a 图文 post put away on its last picture, start again
 // from its first: back on it, the last one's dwell would be over at once and
 // 连播 would go straight on again, as it did after a swipe away (#806, #992).
+// A picture held stays, as over a page opened from it.
 func (s *slot) rewindAlbum(now time.Time) {
-	if n := len(s.photos()); n > 0 && s.clock.idx >= n-1 {
+	if n := len(s.photos()); n > 0 && s.clock.idx >= n-1 && !s.clock.held {
 		s.clock.show(0, now)
 	}
 }
@@ -321,11 +346,18 @@ func (a *app) tickAlbum(s *slot, now time.Time) time.Duration {
 	}
 	n := len(s.photos())
 	ph, i := s.photoAt()
-	if left := photoDwell(ph) - s.clock.elapsed(now); left > 0 {
+	left, clip := photoDwell(ph)-s.clock.elapsed(now), a.clipLeft(s, i, ph, s.clock.elapsed(now))
+	if s.clock.held && clip > clipEndMargin {
+		return clip - clipEndMargin // its bar stands still: no other frame would find the clip through
+	}
+	if left > 0 {
 		return left
 	}
-	if left := a.clipLeft(s, i, ph, s.clock.elapsed(now)); left > 0 {
-		return left
+	if clip > 0 {
+		return clip
+	}
+	if s.clock.held {
+		return 0
 	}
 	p := a.cur()
 	switch {
@@ -738,7 +770,8 @@ func (a *app) albumNav(c *ui.Context, s *slot, h, alpha float32, active bool) bo
 // albumProgress is a slideshow's progress over its bar: a bar for each
 // picture, the one shown filling over its dwell, for up to albumSegmentMax
 // pictures; for more, one line to press or drag to a picture. Either takes
-// a press to its picture.
+// a press to its picture. A picture held has its bar alone lit, whole and
+// still, or the line up to it.
 func (a *app) albumProgress(c *ui.Context, s *slot) {
 	n := len(s.photos())
 	if n < 2 {
@@ -773,13 +806,16 @@ func (a *app) albumProgress(c *ui.Context, s *slot) {
 	clock := s.clock
 	ph, _ := s.photoAt()
 	dwell := photoDwell(ph)
-	playing := clock.running()
+	playing := clock.running() && !clock.held
 	bar.Draw(func(p *ui.Painter, r ui.Rect) {
 		h := onOff(hot || a.dragging, float32(5), 3)
 		y := r.Y + r.H/2 - h/2
 		f := min(1, float32(clock.elapsed(a.clockNow()))/float32(dwell))
 		if playing {
 			p.AnimationFrameRate(progressFPS)
+		}
+		if clock.held {
+			f = 1
 		}
 		if n > albumSegmentMax {
 			p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: h}, ui.RGBA(255, 255, 255, 0.3), h/2)
@@ -792,7 +828,7 @@ func (a *app) albumProgress(c *ui.Context, s *slot) {
 			x := r.X + float32(i)*(segW+gap)
 			p.Fill(ui.Rect{X: x, Y: y, W: segW, H: h}, ui.RGBA(255, 255, 255, 0.3), h/2)
 			switch {
-			case i < clock.idx:
+			case i < clock.idx && !clock.held:
 				p.Fill(ui.Rect{X: x, Y: y, W: segW, H: h}, white, h/2)
 			case i == clock.idx:
 				p.Fill(ui.Rect{X: x, Y: y, W: segW * f, H: h}, white, h/2)

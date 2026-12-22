@@ -143,7 +143,7 @@ func (a *app) playToggle() func() {
 	switch {
 	case a.isShortVideo():
 		if !a.paused {
-			toggle = a.toggle
+			toggle = a.flipPlayback
 		}
 	case a.hgPlaying():
 		if hp := a.hg.player; hp != nil && !hp.paused && !hp.finished {
