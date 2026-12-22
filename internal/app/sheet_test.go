@@ -289,7 +289,7 @@ func TestSearchPromptAskedOnce(t *testing.T) {
 func TestSheetTabsFitNarrowPanel(t *testing.T) {
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	sh := &sheet{total: 123456, done: true, v: dy.Video{ID: "v", AuthorID: "au", Mix: dy.Mix{ID: "m", Name: "某剧"}}}
-	labels := []string{"TA的作品", "评论 " + count(sh.total), "合集", "相关推荐", "关闭评论"}
+	labels := []string{"TA的作品", "评论 " + count(sh.total), "合集", "相关推荐", "评论区查找", "关闭评论"}
 	uncounted := false
 	widths := func(winW int) []ui.Rect {
 		tt := ui.NewTester(func(c *ui.Context) { a.commentPanel(c, sh, sideW(float32(winW))) }, winW, 760)
@@ -311,6 +311,9 @@ func TestSheetTabsFitNarrowPanel(t *testing.T) {
 		t.Fatalf("narrow panel %v", w)
 	}
 	narrow, wide := widths(1100), widths(1600)
+	if need, room := wide[0].W+wide[1].W+wide[2].W+wide[3].W+3*sheetTabMinGap, narrow[4].X-narrow[0].X-6; uncounted && need <= room {
+		t.Errorf("评论 dropped its count with room for it: %v of %v", need, room)
+	}
 	for i, r := range narrow {
 		if r.X+r.W > 340 || r.W < wide[i].W-0.5 && !(uncounted && i == 1) {
 			t.Errorf("%q at %+v in 340, %+v in 420", labels[i], r, wide[i])
