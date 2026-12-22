@@ -1417,9 +1417,6 @@ func BenchmarkParseFeed(b *testing.B) {
 	}
 }
 
-// Followers goes by the min_time each page answers, past a first page that
-// comes back empty with more to come, as Douyin's did on 2026-12-02, and
-// stops when there is no more or the cursor stops moving.
 // 关注 carries the user's remark for each account, beside its own name (#1350).
 func TestFollowingRemark(t *testing.T) {
 	c, _ := fakeDouyin(func(*http.Request) string {
@@ -1431,6 +1428,9 @@ func TestFollowingRemark(t *testing.T) {
 	}
 }
 
+// Followers goes by the min_time each page answers, past a first page that
+// comes back empty with more to come, as Douyin's did on 2026-12-02, and
+// stops when there is no more or the cursor stops moving.
 func TestFollowers(t *testing.T) {
 	pages := []string{
 		`{"status_code":0,"followers":[],"has_more":true,"min_time":1796202000,"max_time":1796202000}`,
