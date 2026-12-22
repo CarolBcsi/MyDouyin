@@ -794,6 +794,7 @@ func TestChatExtraCardDecoding(t *testing.T) {
 		{21, `{"room_id":123,"text":"原文"}`, Message{Text: "原文"}},
 		{110, `{"item_id":"740001","description":"视频简介","cover_url":"https://img.example.com/v.jpg"}`,
 			Message{Text: "[视频] 视频简介", Share: Share{ID: "740001", Title: "视频简介", Cover: "https://img.example.com/v.jpg"}}},
+		{8, `{"itemId":"42","cover_url":"tos-cn-i-0813/abc"}`, Message{Text: "[视频]", Share: Share{ID: "42"}}},
 		{110, `{"description":"纯卡片说明"}`, Message{Text: "纯卡片说明"}},
 		{110, `{"cover_url":[],"item_id":"42"}`, Message{Text: "[视频]", Share: Share{ID: "42"}}},
 		{502, `{"poi_name":"陆家嘴","poi_address":"上海市浦东新区"}`, Message{Text: "[位置] 陆家嘴"}},

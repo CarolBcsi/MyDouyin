@@ -387,6 +387,7 @@ var enTextDouyin = map[string]string{
 	"[语音] %d秒":   "[Voice message] %ds",
 	"[链接] %s":    "[Link] %s",
 	"[链接] 链接卡片":  "[Link]",
+	"[直播] %s":    "[Live] %s",
 	"[位置] %s":    "[Location] %s",
 	"[红包/转账] %s": "[Red packet/Transfer] %s",
 	"[评论] %s":    "[Comment] %s",

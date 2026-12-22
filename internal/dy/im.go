@@ -934,8 +934,8 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 			title := cmp.Or(strings.TrimSpace(body.Title), strings.TrimSpace(body.Description))
 			m.Share = Share{ID: itemID, Album: kind == 77, Title: title,
 				Comment: body.Comment, Commenter: body.Commenter}
-			if len(cover.URLs) > 0 {
-				m.Share.Cover = cover.URLs[0]
+			if urls := webURLs(cover.URLs); len(urls) > 0 { // a bare uri would hide the work's own cover
+				m.Share.Cover = urls[0]
 			}
 			switch {
 			case body.Comment != "":
