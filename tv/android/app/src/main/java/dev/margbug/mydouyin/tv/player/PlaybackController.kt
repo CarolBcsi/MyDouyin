@@ -267,6 +267,7 @@ class PlaybackController(
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             if (!switching) isPlaying = playing
+            if (!switching && playing && session?.source?.id == "radio") reportProgress(stationStarted = true)
             syncAudioService()
         }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -1524,13 +1525,13 @@ class PlaybackController(
     internal var lastReport: Job? = null
         private set
 
-    private fun reportProgress(finished: Boolean = false, flush: Boolean = false) {
+    private fun reportProgress(finished: Boolean = false, flush: Boolean = false, stationStarted: Boolean = false) {
         val s = session ?: return
         val r = request ?: return
-        if (s.isLive) return
+        if (s.isLive && !stationStarted) return
         val c = client() ?: return
-        val pos = (positionMs() / 1000).toInt()
-        val dur = (durationMs() / 1000).toInt()
+        val pos = if (s.isLive) 0 else (positionMs() / 1000).toInt()
+        val dur = if (s.isLive) 0 else (durationMs() / 1000).toInt()
         val base = origin ?: MediaCard(source = s.source, id = s.id)
         val card = base.copy(
             title = s.title.ifEmpty { base.title },

@@ -1101,6 +1101,10 @@ func (c *Core) itemCard(it hub.Item) MediaCard {
 		if it.Episode > 0 {
 			card.Subtitle = "读到第 " + strconv.Itoa(it.Episode) + " 章"
 		}
+	case "radio":
+		card.IsLive, card.Aspect = true, Aspect1x1
+		card.Extra["contentKind"] = "radio"
+		card.Episode, card.ProgressSec, card.DurationSec = 0, 0, 0
 	case ModeXimalaya:
 		card.Aspect = Aspect3x4
 		if it.Episode > 0 {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaMetadata
@@ -27,10 +28,12 @@ import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.CoreEndpoint
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.PlayActions
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.RouteOption
 import dev.margbug.mydouyin.tv.player.PlaybackController
+import dev.margbug.mydouyin.tv.player.audioStageInfo
 import dev.margbug.mydouyin.tv.remote.UiIntent
 import dev.margbug.mydouyin.tv.ui.phone.LONG_STAGE_TAG
 import dev.margbug.mydouyin.tv.ui.phone.RADIO_BACKDROP_TAG
@@ -39,6 +42,7 @@ import dev.margbug.mydouyin.tv.ui.phone.RadioStatus
 import dev.margbug.mydouyin.tv.ui.phone.isAudioStation
 import dev.margbug.mydouyin.tv.ui.phone.radioStageInfo
 import java.lang.reflect.Proxy
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.TestScope
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -176,6 +180,23 @@ class RadioStage1011Test {
         return player
     }
 
+    @Test fun playingAStationReportsHistoryAndLetsMeSaveItLocally() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setBody(
+                if (request.requestUrl?.encodedPath == "/api/v1/play/interact") """{"canCollect":true,"collected":true}""" else "{}",
+            )
+        }
+        play(station, session.copy(actions = PlayActions(canCollect = true)))
+        val report = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS))
+        assertEquals("/api/v1/play/progress", report.requestUrl?.encodedPath)
+        assertTrue(report.body.readUtf8().contains("\"id\":\"cnr1\""))
+        compose.onNodeWithText("本地收藏").performClick()
+        compose.onNode(hasClickAction() and hasText("已收藏")).assertIsDisplayed()
+        val save = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS))
+        assertEquals("/api/v1/play/interact", save.requestUrl?.encodedPath)
+        assertTrue(save.body.readUtf8().contains("\"on\":true"))
+    }
+
     @Test fun aStationPlaysOnItsLitStageWithItsCardAndEveryControl() {
         val player = play(station, session)
         compose.onNodeWithTag(RADIO_STAGE_TAG).assertIsDisplayed()
@@ -210,6 +231,12 @@ class RadioStage1011Test {
 
     private fun onStage(text: String) =
         compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(RADIO_STAGE_TAG)), useUnmergedTree = true)
+
+    @Test fun tvShowsTheStationOnItsAudioStage() {
+        val info = requireNotNull(audioStageInfo(session, station, "", isPlaying = true, buffering = false))
+        assertEquals(station.title, info.albumTitle)
+        assertEquals("正在收听", info.statusText)
+    }
 
     @Test fun aLiveVideoKeepsItsPicture() {
         val room = MediaCard(Mode.DOUYIN, "room", title = "直播间", isLive = true)

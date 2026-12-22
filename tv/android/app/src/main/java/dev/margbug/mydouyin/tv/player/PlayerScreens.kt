@@ -757,10 +757,10 @@ internal fun audioStageInfo(
     buffering: Boolean,
 ): AudioStageInfo? {
     val source = session?.source ?: origin?.source
-    if (source != Mode.XIMALAYA) return null
+    if (source != Mode.XIMALAYA && source?.id != "radio") return null
     val album = session?.title?.takeIf { it.isNotBlank() }
         ?: origin?.title?.takeIf { it.isNotBlank() }
-        ?: "喜马拉雅"
+        ?: if (source == Mode.XIMALAYA) "喜马拉雅" else "网络电台"
     val epFromList = session?.episodes?.firstOrNull { it.index == session.currentEpisodeIndex }?.title.orEmpty()
     val rawEp = session?.subtitle?.takeIf { it.isNotBlank() }
         ?: epFromList.takeIf { it.isNotBlank() }

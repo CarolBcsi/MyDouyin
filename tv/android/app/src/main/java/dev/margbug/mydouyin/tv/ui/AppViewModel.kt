@@ -404,7 +404,7 @@ internal const val YOUTUBE_HISTORY = "FEhistory"
 
 /** The feeds ([AppViewModel.feedKey]) with a list of what was watched, which the core hides in 无痕模式 (#1151). */
 private val HISTORY_FEEDS = setOf(
-    "tvbox/discover", "bili/mine", "renren/mine", "ximalaya/mine", "youtube/library", "douyin/history", "fanqie/recent", "emby/home",
+    "tvbox/discover", "bili/mine", "renren/mine", "ximalaya/mine", "youtube/library", "douyin/history", "fanqie/recent", "emby/home", "radio/mine",
 )
 
 /** The modes [TvSettings.refreshOnEnter] loads anew each time one is switched to (#1154). */
@@ -1933,6 +1933,10 @@ class AppViewModel internal constructor(
                 closing?.let(::syncDetailWatched)
                 playback.close()
                 // 继续观看 shows what was just watched once its last report has landed (#979).
+                if (closing?.source?.id == "radio") viewModelScope.launch {
+                    playback.lastReport?.join()
+                    invalidateRadioLibrary()
+                }
                 if (closing != null && !closing.isLive) viewModelScope.launch {
                     playback.lastReport?.join()
                     if (closing.source == Mode.HONGGUO) {
@@ -2518,6 +2522,11 @@ class AppViewModel internal constructor(
         } else if (mode == Mode.FANQIE && page == Page.FEED && (channelId == "shelf" || channelId == "recent")) {
             channelId?.let { ensureFeed(Mode.FANQIE, it) }
         }
+    }
+
+    private fun invalidateRadioLibrary() {
+        feeds.remove("radio/mine")
+        if (mode.id == "radio" && channelId == "mine") ensureFeed(mode, "mine")
     }
 
     private fun invalidateAllModes() {
@@ -4357,6 +4366,7 @@ class AppViewModel internal constructor(
                         invalidateMode(Mode.LIVE)
                         if (mode == Mode.LIVE) loadChannels(Mode.LIVE)
                     }
+                    if (s.source.id == "radio" && action == InteractAction.COLLECT) invalidateRadioLibrary()
                     if (s.source == Mode.XIMALAYA && action == InteractAction.COLLECT) {
                         invalidateMode(Mode.XIMALAYA)
                     }

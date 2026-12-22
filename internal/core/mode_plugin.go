@@ -335,10 +335,16 @@ func (p *pluginMode) Channels(ctx context.Context) ([]ChannelTab, error) {
 			Kind:  kind,
 		})
 	}
+	if p.mode == "radio" {
+		out = slices.Insert(out, min(1, len(out)), ChannelTab{ID: "mine", Title: "我的电台", Kind: "shelves"})
+	}
 	return out, nil
 }
 
 func (p *pluginMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
+	if p.mode == "radio" && q.Channel == "mine" {
+		return p.radioLibrary(ctx)
+	}
 	if id, ok := strings.CutPrefix(q.Channel, "author:"); ok {
 		return p.authorFeed(ctx, id, q)
 	}
@@ -2389,6 +2395,9 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		sess.AuthorAvatar = p.e.ImageURL(p.mode, s.AuthorAvatar)
 		sess.Actions = p.noteActions(*s)
 	}
+	if p.mode == "radio" {
+		sess.Actions = PlayActions{CanCollect: true, Collected: p.e.hub.IsBookmarked(hubSource(p.mode), variantID)}
+	}
 	if realEpID != "" && p.supportsDanmaku() {
 		sess.Danmaku = DanmakuInfo{
 			Supported: true,
@@ -3698,6 +3707,9 @@ func (p *pluginMode) noteActions(s plugin.NoteSocial) PlayActions {
 // the plugin finds the author of work in.ID, from a creator page (id "",
 // author:<id> or user:<id>) it is given user:<id>.
 func (p *pluginMode) Interact(ctx context.Context, in Interaction) (PlayActions, error) {
+	if p.mode == "radio" && in.Action == plugin.InteractCollect {
+		return p.collectStation(strings.TrimSpace(in.ID), in.On)
+	}
 	msg := p.label() + "不支持互动"
 	ia, ok := p.inst.(plugin.Interactor)
 	if !ok || !p.manifest().HasCapability(plugin.CapInteract) {

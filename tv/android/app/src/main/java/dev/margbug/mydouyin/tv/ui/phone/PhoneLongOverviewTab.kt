@@ -359,6 +359,10 @@ private fun LiveHeader(vm: AppViewModel, s: PlaySession, info: MediaCard?) {
             val meta = listOf("● 直播中", info?.subtitle.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
             PhoneText(meta, style = PhoneTypography.meta, color = tokens.positive, maxLines = 1)
         }
+        if (s.source.id == "radio" && s.actions.canCollect) {
+            if (s.actions.collected) PhoneSecondaryButton("已收藏", vm::collectFromPlayer, height = 32.dp)
+            else PhonePrimaryButton("本地收藏", vm::collectFromPlayer, height = 32.dp)
+        }
         if (s.actions.canFollow) {
             val followed = s.actions.followed
             if (followed) PhoneSecondaryButton("已关注", { vm.interact(InteractAction.FOLLOW) }, height = 32.dp)
