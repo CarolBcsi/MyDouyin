@@ -1061,7 +1061,8 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
         }
     }
 
-    /// Answers requests to `path` with this reply instead of the default one.
+    /// Answers requests to `path` with this reply instead of the default one; `path?cursor=x` answers
+    /// only those for that page.
     static func route(_ path: String, _ status: Int, _ body: Data) {
         state.withLock { $0.routes[path] = (status, body) }
     }
@@ -1089,10 +1090,13 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let body = request.httpBody ?? Self.read(request.httpBodyStream)
         let path = request.url?.path ?? ""
+        let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+        let page = path + "?cursor=" + (query.first { $0.name == "cursor" }?.value ?? "")
         let (status, data, delay) = Self.state.withLock { state -> (Int, Data, TimeInterval) in
             state.captured.append(Captured(request: request, body: body))
-            let (status, data) = state.routes[path] ?? (state.status, state.body)
-            return (status, data, state.delays[path] ?? 0)
+            let route = state.routes[page] == nil ? path : page
+            let (status, data) = state.routes[route] ?? (state.status, state.body)
+            return (status, data, state.delays[route] ?? 0)
         }
         let response = HTTPURLResponse(
             url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",

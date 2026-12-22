@@ -1467,6 +1467,12 @@ final class ShortFeedViewController: UIViewController {
         pool.activeEngine?.play()
     }
 
+    /// The page of the author of the video on screen; 抖音's opens at that video (#1390). A live room,
+    /// a 合集 card and a 私信 video (`live:`, `mix:`, `dmvideo:`) are not among the author's works.
+    private func openCreator(of card: MediaCard) {
+        router.openCreator(of: card, at: card.source == .douyin && !card.id.contains(":") ? card.id : "", from: self)
+    }
+
     /// Moves within the 合集 playing here; from any other feed it opens over it, so 返回 finds that feed where it was.
     private func playEpisode(at index: Int, of episodes: [MediaCard], in mix: DouyinMix) {
         if case .mix(let playing) = kind, playing.id == mix.id,
@@ -1682,7 +1688,7 @@ final class ShortFeedViewController: UIViewController {
         case .creatorProfile:
             if let card = currentCreatorCard, (translationX < -72 || velocityX < -550) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                router.openCreator(of: card, from: self)
+                openCreator(of: card)
             }
         case .channelSwitch:
             if abs(translationX) > 56 || abs(velocityX) > 450 {
@@ -1729,7 +1735,7 @@ final class ShortFeedViewController: UIViewController {
             case .creatorProfile:
                 if let card = currentCreatorCard, (translation.x < -72 || velocity.x < -550) {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    router.openCreator(of: card, from: self)
+                    openCreator(of: card)
                 }
             case .channelSwitch:
                 if abs(translation.x) > 56 || abs(velocity.x) > 450 {
@@ -2186,8 +2192,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 })
             }
             cell.onOpenCreator = { [weak self] in
-                guard let self else { return }
-                self.router.openCreator(of: card, from: self)
+                self?.openCreator(of: card)
             }
             cell.onToggleFollow = { [weak self, weak cell] in
                 guard let self else { return }

@@ -132,6 +132,9 @@ type FeedPage struct {
 	Filters    []FilterGroup `json:"filters"`
 	NextCursor string        `json:"nextCursor"`
 	HasMore    bool          `json:"hasMore"`
+	// PrevCursor reads the items before Items, in a list opened part way down:
+	// 抖音's author:<id> with the filter at=<video id> (#1390). "" at the top.
+	PrevCursor string `json:"prevCursor,omitempty"`
 }
 
 type Episode struct {

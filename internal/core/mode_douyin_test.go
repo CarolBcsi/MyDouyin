@@ -477,6 +477,12 @@ func (f *fakeDYAPI) Posts(secUID string) dy.Pager[dy.Video] {
 	return slicePager(f.postPages[secUID], f.postErr)
 }
 
+func (f *fakeDYAPI) PostsFrom(secUID string, _ int64) dy.Pager[dy.Video] { return f.Posts(secUID) }
+
+func (f *fakeDYAPI) PostsNewer(string, int64, int64, int64) func() ([]dy.Video, bool, error) {
+	return func() ([]dy.Video, bool, error) { return nil, false, nil }
+}
+
 func (f *fakeDYAPI) SetFollowed(uid, secUID string, on bool) (int, error) {
 	if uid == "" {
 		return 0, errors.New("missing uid")
@@ -941,8 +947,12 @@ func (f *tracingDYAPI) MyPosts(string) dy.Pager[dy.Video]         { return slice
 func (f *tracingDYAPI) LiveRoom(context.Context, string) (dy.Video, error) {
 	return dy.Video{}, errors.New("unused")
 }
-func (f *tracingDYAPI) Profile(string) (dy.User, error) { return dy.User{}, errors.New("unused") }
-func (f *tracingDYAPI) Posts(string) dy.Pager[dy.Video] { return slicePager(nil, nil) }
+func (f *tracingDYAPI) Profile(string) (dy.User, error)                     { return dy.User{}, errors.New("unused") }
+func (f *tracingDYAPI) Posts(string) dy.Pager[dy.Video]                     { return slicePager(nil, nil) }
+func (f *tracingDYAPI) PostsFrom(secUID string, _ int64) dy.Pager[dy.Video] { return f.Posts(secUID) }
+func (f *tracingDYAPI) PostsNewer(string, int64, int64, int64) func() ([]dy.Video, bool, error) {
+	return nil
+}
 func (f *tracingDYAPI) SetFollowed(string, string, bool) (int, error) {
 	return 0, errors.New("unused")
 }

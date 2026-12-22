@@ -53,6 +53,8 @@ type dyAPI interface {
 	SearchUsers(keyword string) ([]dy.User, error)
 	Profile(secUID string) (dy.User, error)
 	Posts(secUID string) dy.Pager[dy.Video]
+	PostsFrom(secUID string, cursor int64) dy.Pager[dy.Video]
+	PostsNewer(secUID string, afterMs, ceilMs, hintSpanMs int64) func() ([]dy.Video, bool, error)
 	SetFollowed(uid, secUID string, on bool) (int, error)
 	PublishComment(req dy.PublishCommentReq) (dy.Comment, error)
 	Chats() ([]dy.Chat, error)
@@ -318,7 +320,7 @@ func dyPicksTab(tabs []dy.Tab, raw string) int {
 
 func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	if secUID, ok := strings.CutPrefix(q.Channel, "author:"); ok {
-		return m.authorFeed(ctx, strings.TrimSpace(secUID), q.Cursor)
+		return m.authorFeed(ctx, strings.TrimSpace(secUID), q.Cursor, q.Filter.Get("at"))
 	}
 	if id, ok := strings.CutPrefix(q.Channel, "mix:"); ok {
 		return m.mixFeed(ctx, id)
@@ -899,9 +901,50 @@ func (m *dyMode) collectVideoPages(ctx context.Context, key, cursor string, star
 	return out, cur, nil
 }
 
-func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor string) (FeedPage, error) {
+// dyNewerPosts starts the cursors that read an author's posts upward.
+const dyNewerPosts = "newer-posts:"
+
+// authorPostsAt is secUID's posts from video at down, with the cursors of the
+// older and the newer ones, or nothing where no page read from its publish
+// time holds it: Douyin has a pinned video only atop the newest posts, and a
+// deleted one nowhere.
+func (m *dyMode) authorPostsAt(ctx context.Context, secUID, at string) (cards []MediaCard, next, prev string) {
+	v, _, _, err := m.lookupVideo(ctx, at)
+	if err != nil || v.Created.IsZero() {
+		return nil, "", ""
+	}
+	// The cursor is exclusive: a second later, the video itself comes first.
+	vs, next, err := m.pages.page(ctx, "author:"+secUID, "", func() dy.Pager[dy.Video] {
+		return m.api().PostsFrom(secUID, v.Created.UnixMilli()+1000)
+	})
+	if err != nil || !slices.ContainsFunc(vs, func(p dy.Video) bool { return p.ID == at }) {
+		return nil, "", ""
+	}
+	top, bottom := vs[0].Created.UnixMilli(), vs[len(vs)-1].Created.UnixMilli()
+	newer := m.api().PostsNewer(secUID, top, 0, top-bottom)
+	prev = m.pages.hold(dyNewerPosts+secUID, &pagerSlot[dy.Video]{next: func() ([]dy.Video, error) {
+		for {
+			vs, more, err := newer()
+			if err != nil || len(vs) > 0 || !more {
+				return vs, err
+			}
+		}
+	}})
+	return shortCards(m.e, ModeDouyin, m.videos, vs, false), next, prev
+}
+
+// authorFeed is a creator's page. at opens the posts at that video instead of
+// the newest (#1390); without it, or when it is on no page, they start there.
+func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (FeedPage, error) {
 	if secUID == "" {
 		return FeedPage{}, errBadRequest("缺少作者 ID")
+	}
+	if strings.HasPrefix(cursor, dyNewerPosts) {
+		vs, prev, err := m.pages.page(ctx, dyNewerPosts+secUID, cursor, nil)
+		if err != nil {
+			return FeedPage{}, dyErr(err)
+		}
+		return FeedPage{Items: shortCards(m.e, ModeDouyin, m.videos, vs, false), PrevCursor: prev}, nil
 	}
 	key := "author:" + secUID
 	start := func() dy.Pager[dy.Video] { return m.api().Posts(secUID) }
@@ -918,6 +961,7 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor string) (FeedPag
 		profErr error
 		cards   []MediaCard
 		next    string
+		prev    string
 		postErr error
 		wg      sync.WaitGroup
 	)
@@ -928,7 +972,12 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor string) (FeedPag
 	}()
 	go func() {
 		defer wg.Done()
-		cards, next, postErr = m.collectVideoPages(ctx, key, "", start, 1, 2)
+		if at != "" {
+			cards, next, prev = m.authorPostsAt(ctx, secUID, at)
+		}
+		if len(cards) == 0 {
+			cards, next, postErr = m.collectVideoPages(ctx, key, "", start, 1, 2)
+		}
 	}()
 	wg.Wait()
 
@@ -960,7 +1009,7 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor string) (FeedPag
 	if cards == nil {
 		cards = []MediaCard{}
 	}
-	return FeedPage{Hero: hero, Shelves: shelves, Items: cards, NextCursor: next, HasMore: next != ""}, nil
+	return FeedPage{Hero: hero, Shelves: shelves, Items: cards, NextCursor: next, HasMore: next != "", PrevCursor: prev}, nil
 }
 
 func (m *dyMode) Suggest(_ context.Context, q string) ([]string, error) { return m.c.Suggest(q) }
@@ -2161,16 +2210,21 @@ func (p *cursorPages[T]) page(ctx context.Context, key, cursor string, start fun
 	if len(a.items) == 0 {
 		return a.items, "", nil
 	}
-	next = key + "#" + randHex(6)
+	return a.items, p.hold(key, slot), nil
+}
+
+// hold keeps slot for the cursor it returns.
+func (p *cursorPages[T]) hold(key string, slot *pagerSlot[T]) string {
+	cursor := key + "#" + randHex(6)
 	p.mu.Lock()
-	p.m[next] = slot
-	p.order = append(p.order, next)
+	defer p.mu.Unlock()
+	p.m[cursor] = slot
+	p.order = append(p.order, cursor)
 	for len(p.order) > keepPagers {
 		delete(p.m, p.order[0])
 		p.order = p.order[1:]
 	}
-	p.mu.Unlock()
-	return a.items, next, nil
+	return cursor
 }
 
 func (p *cursorPages[T]) clear() {

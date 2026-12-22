@@ -402,7 +402,7 @@ struct CreatorProfile: Hashable, Sendable {
     let followed: Bool
     let liveRoomCard: MediaCard?
     let artworkMood: ArtworkMood
-    let works: [MediaCard]
+    var works: [MediaCard]
     var followingText: String = ""
 }
 
@@ -570,6 +570,8 @@ struct PagedFeedResult: Hashable, Sendable {
     let filters: [FilterGroupItem]
     let nextCursor: String
     let hasMore: Bool
+    /// Reads the items before these, in a list opened part way down; "" at its top.
+    var prevCursor: String = ""
 }
 
 struct PagedCommentResult: Hashable, Sendable {

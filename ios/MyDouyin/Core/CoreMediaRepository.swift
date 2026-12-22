@@ -615,7 +615,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
             shelves: shelves,
             gridItems: gridItems
         )
-        return PagedFeedResult(snapshot: snapshot, filters: filters, nextCursor: page.nextCursor, hasMore: page.hasMore)
+        return PagedFeedResult(snapshot: snapshot, filters: filters, nextCursor: page.nextCursor, hasMore: page.hasMore, prevCursor: page.prevCursor)
     }
 
     func detail(_ wire: CoreDetail) -> MediaDetailData {

@@ -10,8 +10,9 @@ protocol AppRouting: AnyObject {
     /// short feed around it; a loaded `detail` saves the drama player a fetch.
     func play(_ card: MediaCard, episodeIndex: Int?, playlist: [MediaCard], detail: MediaDetailData?, from presenter: UIViewController)
     func openDetail(for card: MediaCard, from presenter: UIViewController)
-    /// A plugin creator's page also needs the card's `authorToken`.
-    func openCreator(authorId: String, name: String, source: ModeID, authorToken: String, from presenter: UIViewController)
+    /// A plugin creator's page also needs the card's `authorToken`. 抖音's opens at the work `videoId`
+    /// names, "" for the newest.
+    func openCreator(authorId: String, name: String, source: ModeID, authorToken: String, at videoId: String, from presenter: UIViewController)
     func openShortFeed(items: [MediaCard], startIndex: Int, kind: SwipeFeedKind, from presenter: UIViewController)
     /// Opens the drama player at once; without a `detail` it loads the episodes itself (#1148).
     /// `episodeIndex` nil starts at the episode the series was left off at.
@@ -45,12 +46,12 @@ extension AppRouting {
     }
 
     func openCreator(authorId: String, name: String, source: ModeID, from presenter: UIViewController) {
-        openCreator(authorId: authorId, name: name, source: source, authorToken: "", from: presenter)
+        openCreator(authorId: authorId, name: name, source: source, authorToken: "", at: "", from: presenter)
     }
 
     /// The page of `card`'s creator, carrying the author token a plugin's author page needs.
-    func openCreator(of card: MediaCard, from presenter: UIViewController) {
-        openCreator(authorId: card.creatorId, name: card.author, source: card.source, authorToken: card.authorToken, from: presenter)
+    func openCreator(of card: MediaCard, at videoId: String = "", from presenter: UIViewController) {
+        openCreator(authorId: card.creatorId, name: card.author, source: card.source, authorToken: card.authorToken, at: videoId, from: presenter)
     }
 
     func openComments(for card: MediaCard, from presenter: UIViewController) {
@@ -144,9 +145,9 @@ final class AppRouter: AppRouting {
         }
     }
 
-    func openCreator(authorId: String, name: String, source: ModeID, authorToken: String, from presenter: UIViewController) {
+    func openCreator(authorId: String, name: String, source: ModeID, authorToken: String, at videoId: String, from presenter: UIViewController) {
         let vc = CreatorProfileViewController(
-            authorId: authorId, initialName: name, source: source, authorToken: authorToken, store: store, router: self
+            authorId: authorId, initialName: name, source: source, authorToken: authorToken, playingId: videoId, store: store, router: self
         )
         vc.hidesBottomBarWhenPushed = true
         if let nav = presenter.navigationController {

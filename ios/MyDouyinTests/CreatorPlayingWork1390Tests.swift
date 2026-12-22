@@ -1,0 +1,96 @@
+import UIKit
+import XCTest
+@testable import MyDouyin
+
+/// From the video playing, its author's page opens at that video (#1390).
+@MainActor
+final class CreatorPlayingWork1390Tests: XCTestCase {
+    private var window: UIWindow?
+    private let path = "/api/v1/modes/douyin/feed"
+
+    override func tearDown() async throws {
+        window?.isHidden = true
+        window = nil
+        MockURLProtocol.reset()
+    }
+
+    /// A page of the works numbered `range`, the lower the newer, each with a thousand likes more than its number.
+    private func page(_ range: ClosedRange<Int>, next: String = "", prev: String = "", hero: Bool = false) -> Data {
+        let items = range.map { #"{"source":"douyin","id":"p\#($0)","title":"作品 \#($0)","author":"作者","authorId":"sec-u1","aspect":"9:16","extra":{"likes":\#($0 + 1000)}}"# }
+        let heroJSON = hero ? #""hero":{"source":"douyin","id":"user:sec-u1","title":"作者","author":"作者"},"# : ""
+        return Data(#"{\#(heroJSON)"items":[\#(items.joined(separator: ","))],"nextCursor":"\#(next)","hasMore":\#(!next.isEmpty),"prevCursor":"\#(prev)"}"#.utf8)
+    }
+
+    private func requests() -> [[String: String]] {
+        MockURLProtocol.captured(path: path).map { capture in
+            let items = URLComponents(url: capture.request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            return Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 })
+        }
+    }
+
+    /// Swipes left on p500 in a feed and waits for its author's works.
+    private func openCreator(_ harness: DouyinHarness) async throws -> (page: CreatorProfileViewController, grid: UICollectionView) {
+        let feed = ShortFeedViewController(items: [harness.card("p500")], store: harness.store, router: harness.router)
+        let nav = UINavigationController(rootViewController: feed)
+        window = harness.show(nav)
+        window?.layoutIfNeeded()
+        feed.performHorizontalSwipe(startX: 350, translationX: -120, velocityX: -900)
+        let creator = try XCTUnwrap(nav.topViewController as? CreatorProfileViewController)
+        await waitFor("the works", in: window) { (creator.view.shown(UICollectionView.self).first?.numberOfItems(inSection: 1) ?? 0) > 0 }
+        return (creator, try XCTUnwrap(creator.view.shown(UICollectionView.self).first))
+    }
+
+    /// Where on screen work `number` is, told by its likes; nil when it is not.
+    private func y(of number: Int, in grid: UICollectionView) -> CGFloat? {
+        grid.visibleCells.first { $0.shows("\(number + 1000)") }.map { $0.convert($0.bounds, to: nil).midY }
+    }
+
+    func testOpensAtTheVideoWithNewerWorksAboveAndOlderBelow() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route(path, 200, page(500...517, next: "older", prev: "newer", hero: true))
+        MockURLProtocol.route(path + "?cursor=newer", 200, page(488...499, prev: "newer2"))
+        let (creator, grid) = try await openCreator(harness)
+        XCTAssertEqual(requests().first?["filter"], "at=p500")
+
+        await waitFor("the newer works", in: window) { grid.numberOfItems(inSection: 1) == 30 }
+        await waitFor("works on both sides", in: window) { self.y(of: 497, in: grid) != nil && self.y(of: 503, in: grid) != nil }
+        XCTAssertEqual(y(of: 500, in: grid) ?? -1, 422, accuracy: 60, "the video is mid-screen")
+        XCTAssertEqual(grid.visibleCells.filter { $0.shows("正在看") }.map { $0.shows("1500") }, [true], "it alone is marked")
+        XCTAssertEqual(requests().filter { $0["cursor"] == "newer2" }.count, 0, "the next batch waits for a scroll")
+
+        grid.setContentOffset(CGPoint(x: 0, y: 200), animated: false)
+        await waitFor("the way to the newest", in: window) { creator.view.button(titled: "看最新") != nil }
+        MockURLProtocol.route(path, 200, page(0...17, next: "p18", hero: true))
+        creator.view.button(titled: "看最新")?.sendActions(for: .touchUpInside)
+        await waitFor("the newest works", in: window) { self.y(of: 0, in: grid) != nil }
+        XCTAssertNil(requests().last?["filter"].flatMap { $0.isEmpty ? nil : $0 })
+        XCTAssertNil(creator.view.button(titled: "看最新"))
+    }
+
+    func testNewerWorksDoNotMoveWhatTheReaderScrolledTo() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route(path, 200, page(500...529, next: "older", prev: "newer", hero: true))
+        MockURLProtocol.route(path + "?cursor=newer", 200, page(490...499))
+        MockURLProtocol.delay(path + "?cursor=newer", 0.6)
+        let (_, grid) = try await openCreator(harness)
+
+        grid.delegate?.scrollViewWillBeginDragging?(grid)
+        grid.scrollToItem(at: IndexPath(item: 15, section: 1), at: .centeredVertically, animated: false)
+        grid.layoutIfNeeded()
+        let before = try XCTUnwrap(y(of: 515, in: grid))
+        XCTAssertEqual(grid.numberOfItems(inSection: 1), 30)
+        await waitFor("the newer works", in: window) { grid.numberOfItems(inSection: 1) == 40 }
+        window?.layoutIfNeeded()
+        // Ten more works move the grid's columns by one; the row stays within one row of where it was.
+        XCTAssertEqual(y(of: 515, in: grid) ?? -1, before, accuracy: 175)
+    }
+
+    func testAVideoNotAmongTheWorksShowsTheNewest() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route(path, 200, page(0...17, next: "older", hero: true))
+        let (creator, grid) = try await openCreator(harness)
+        await waitFor("the newest works", in: window) { self.y(of: 0, in: grid) != nil }
+        XCTAssertFalse(creator.view.shows("正在看"))
+        XCTAssertEqual(grid.contentOffset.y, 0, accuracy: 1, "the page starts at its top")
+    }
+}

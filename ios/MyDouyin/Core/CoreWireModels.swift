@@ -281,6 +281,8 @@ struct CoreFeedPage: Codable, Sendable, Hashable {
     @Lenient var filters: [CoreFilterGroup] = []
     @Lenient var nextCursor: String = ""
     @Lenient var hasMore: Bool = false
+    /// Reads the items before these, in a list opened part way down.
+    @Lenient var prevCursor: String = ""
 }
 
 struct CoreEpisode: Codable, Sendable, Hashable {
