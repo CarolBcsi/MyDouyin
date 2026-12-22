@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"compress/zlib"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -20,48 +21,56 @@ import (
 func TestMKVPCMRemuxPlansAndBuildsDFLA(t *testing.T) {
 	t.Parallel()
 
-	makePCMTrack := func(num uint64, codecID string, rate float64, ch, bits uint64) []byte {
-		var rateBuf [8]byte
-		binary.BigEndian.PutUint64(rateBuf[:], math.Float64bits(rate))
-		audioElems := [][]byte{
-			encodeTestEBML(ebmlIDSamplingFreq, rateBuf[:]),
-			encodeTestEBML(ebmlIDChannels, []byte{byte(ch)}),
-		}
+	makePCMTrack := func(codecID string, rate float64, ch, bits byte, extra ...[]byte) []byte {
+		audio := encodeTestEBML(ebmlIDSamplingFreq, binary.BigEndian.AppendUint64(nil, math.Float64bits(rate)))
+		audio = append(audio, encodeTestEBML(ebmlIDChannels, []byte{ch})...)
 		if bits > 0 {
-			audioElems = append(audioElems, encodeTestEBML(ebmlIDBitDepth, []byte{byte(bits)}))
+			audio = append(audio, encodeTestEBML(ebmlIDBitDepth, []byte{bits})...)
 		}
-		return encodeTestEBML(ebmlIDTrackEntry, bytes.Join([][]byte{
-			encodeTestEBML(ebmlIDTrackNumber, []byte{byte(num)}),
-			encodeTestEBML(ebmlIDTrackType, []byte{2}),
-			encodeTestEBML(ebmlIDFlagDefault, []byte{1}),
-			encodeTestEBML(ebmlIDLanguage, []byte("chi")),
-			encodeTestEBML(ebmlIDCodecID, []byte(codecID)),
-			encodeTestEBML(ebmlIDAudio, bytes.Join(audioElems, nil)),
-		}, nil))
+		return testMKVTrack(2, 2, codecID, nil, append(extra, encodeTestEBML(ebmlIDAudio, audio))...)
 	}
+	videoTrk := testMKVTrack(1, 1, "V_MPEGH/ISO/HEVC", testHVCC(), testMKVVideo())
 
-	videoBox := encodeTestEBML(ebmlIDVideo, bytes.Join([][]byte{
-		encodeTestEBML(ebmlIDPixelWidth, []byte{0x07, 0x80}),  // 1920
-		encodeTestEBML(ebmlIDPixelHeight, []byte{0x04, 0x38}), // 1080
-	}, nil))
-	videoTrk := testMKVTrack(1, 1, "V_MPEG4/ISO/AVC", []byte{1, 0x64, 0, 0x1f, 0xff, 0xe1, 0, 4, 0x67, 0x64, 0, 0x1f, 1, 0, 4, 0x68, 0xee, 0x3c, 0x80}, videoBox)
+	t.Run("压缩音轨与备选音轨", func(t *testing.T) {
+		compression := encodeTestEBML(ebmlIDContentCompression, encodeTestEBML(ebmlIDContentCompAlgo, []byte{0}))
+		enc := encodeTestEBML(ebmlIDContentEncodings, encodeTestEBML(ebmlIDContentEncoding, compression))
+		pcm := makePCMTrack("A_PCM/INT/LIT", 48000, 2, 24, enc)
+		aac := testMKVTrack(3, 2, "A_AAC", nil)
+		for _, extra := range [][]byte{nil, aac} {
+			tracks := parseMKVTracks(bytes.Join([][]byte{videoTrk, pcm, extra}, nil))
+			sel, err := planMKVTracks(tracks, 0)
+			if err != nil || !sel.audio.isPCM() || !sel.audio.zlibCompressed {
+				t.Fatalf("压缩 PCM 选轨失败，音轨 %+v，错误 %v", sel.audio, err)
+			}
+			if extra != nil {
+				sel, err = planMKVTracks(tracks, 3)
+				if err != nil || sel.audio == nil || sel.audio.mp4Codec != "mp4a" {
+					t.Fatalf("切换 AAC 失败，音轨 %+v，错误 %v", sel.audio, err)
+				}
+			}
+		}
+	})
 
 	for _, tc := range []struct {
-		name     string
-		codecID  string
-		rate     float64
-		ch, bits uint64
-		wantBits uint16
+		name      string
+		codecID   string
+		rate      float64
+		ch, bits  byte
+		wantBits  uint16
+		entryRate uint32
 	}{
-		{"s24le 48k stereo", "A_PCM/INT/LIT", 48000, 2, 24, 24},
-		{"s16le default depth", "A_PCM/INT/LIT", 44100, 2, 0, 16},
-		{"s24be 96k 6ch", "A_PCM/INT/BIG", 96000, 6, 24, 24},
-		{"u8 mono", "A_PCM/INT/LIT", 16000, 1, 8, 8},
+		{"s24le 48k stereo", "A_PCM/INT/LIT", 48000, 2, 24, 24, 48000},
+		{"s16le default depth", "A_PCM/INT/LIT", 44100, 2, 0, 16, 44100},
+		{"s24be 96k 6ch", "A_PCM/INT/BIG", 96000, 6, 24, 24, 48000},
+		{"192k", "A_PCM/INT/LIT", 192000, 8, 24, 24, 48000},
+		{"88.2k", "A_PCM/INT/LIT", 88200, 2, 16, 16, 44100},
+		{"奇数采样率", "A_PCM/INT/LIT", 96001, 2, 16, 16, 65535},
+		{"u8 mono", "A_PCM/INT/LIT", 16000, 1, 8, 8, 16000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tracks := parseMKVTracks(bytes.Join([][]byte{
 				videoTrk,
-				makePCMTrack(2, tc.codecID, tc.rate, tc.ch, tc.bits),
+				makePCMTrack(tc.codecID, tc.rate, tc.ch, tc.bits),
 			}, nil))
 			sel, err := planMKVTracks(tracks, 0)
 			if err != nil {
@@ -81,17 +90,21 @@ func TestMKVPCMRemuxPlansAndBuildsDFLA(t *testing.T) {
 			if err != nil {
 				t.Fatalf("buildMKVInitMP4: %v", err)
 			}
-			if !bytes.Contains(initMP4, []byte("fLaC")) || !bytes.Contains(initMP4, []byte("dfLa")) {
-				t.Fatalf("init.mp4 missing fLaC/dfLa boxes")
+			entry := boxPayload(t, initMP4, "fLaC")
+			if got := binary.BigEndian.Uint32(entry[24:]); got != tc.entryRate<<16 {
+				t.Errorf("采样项频率为 %d，应为 %d", got>>16, tc.entryRate)
+			}
+			infoBox := boxPayload(t, entry, "dfLa")
+			if got := binary.BigEndian.Uint64(infoBox[18:]) >> 44; got != uint64(tc.rate) {
+				t.Errorf("STREAMINFO 频率为 %d，应为 %.0f", got, tc.rate)
 			}
 		})
 	}
 
-	// Unsupported PCM depths/formats still fall back to ErrNeedsExternalPlayer.
 	for _, tc := range []struct {
 		name    string
 		codecID string
-		bits    uint64
+		bits    byte
 	}{
 		{"32-bit int PCM", "A_PCM/INT/LIT", 32},
 		{"float PCM", "A_PCM/FLOAT/IEEE", 32},
@@ -99,7 +112,7 @@ func TestMKVPCMRemuxPlansAndBuildsDFLA(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tracks := parseMKVTracks(bytes.Join([][]byte{
 				videoTrk,
-				makePCMTrack(2, tc.codecID, 48000, 2, tc.bits),
+				makePCMTrack(tc.codecID, 48000, 2, tc.bits),
 			}, nil))
 			_, err := planMKVTracks(tracks, 0)
 			if !errors.Is(err, ErrNeedsExternalPlayer) {
@@ -109,39 +122,149 @@ func TestMKVPCMRemuxPlansAndBuildsDFLA(t *testing.T) {
 	}
 }
 
-func TestMKVPCMRepackHandlesTinyTailAndDiscontinuity(t *testing.T) {
+func testPCMPlan() *mkvPlan {
+	return &mkvPlan{
+		life:           context.Background(),
+		video:          mkvTrack{number: 1},
+		audio:          &mkvTrack{number: 2, codecID: "A_PCM/INT/LIT", mp4Codec: "fLaC", sampleRate: 48000, channels: 1, bitDepth: 16, frameSamples: flacPCMBlockSamples},
+		timestampScale: 1_000_000,
+	}
+}
+
+func testPCMCluster(blocks ...[]byte) []byte {
+	data := testMKVSimpleBlock(1, 0, true, []byte{1})
+	for _, b := range blocks {
+		data = append(data, b...)
+	}
+	return encodeTestEBML(ebmlIDCluster, data)
+}
+
+func TestMKVPCMBlockTimeline(t *testing.T) {
 	t.Parallel()
-
-	tr := &mkvTrack{
-		codecID:    "A_PCM/INT/LIT",
-		mp4Codec:   "fLaC",
-		sampleRate: 48000,
-		channels:   2,
-		bitDepth:   24,
+	for _, tc := range []struct {
+		name        string
+		secondMS    int16
+		wantSamples int64
+	}{
+		{"空档补静音", 90, 6240},
+		{"重叠裁剪", 30, 3360},
+		{"连续", 40, 3840},
+		{"毫秒舍入", 41, 3840},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPCMPlan()
+			p.audio.bitDepth = 8
+			a := bytes.Repeat([]byte{0x20}, 1920)
+			b := bytes.Repeat([]byte{0x50}, 1920)
+			cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, a), testMKVSimpleBlock(2, tc.secondMS, true, b))
+			data, err := p.remuxClustersToFMP4(cluster, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			audio, err := ParseMoofSegment(data, &InitTrackMeta{TrackID: 2, Timescale: 48000})
+			if err != nil || len(audio) == 0 {
+				t.Fatalf("音频解析失败 %v", err)
+			}
+			last := audio[len(audio)-1]
+			if got := last.PTS + int64(last.Dur); got != tc.wantSamples {
+				t.Errorf("分片内音轨结束于 %d，应为 %d", got, tc.wantSamples)
+			}
+			want := append(a, bytes.Repeat([]byte{0x80}, max(0, int(tc.wantSamples)-3840))...)
+			want = append(want, b[max(0, 3840-int(tc.wantSamples)):]...)
+			ref, err := p.remuxClustersToFMP4(testPCMCluster(testMKVSimpleBlock(2, 0, true, want)), 1)
+			if err != nil || !bytes.Equal(data, ref) {
+				t.Errorf("输出与参考 8 位 PCM 不符，错误 %v", err)
+			}
+		})
 	}
-	frameBytes := 2 * 3
+}
 
-	// 4096 + 10 samples across two contiguous blocks (with 0.25 ms Matroska
-	// rounding jitter) coalesce into one 4096-sample fixed block plus a
-	// 10-sample trailing block rather than splitting on jitter.
-	b1 := make([]byte, 2048*frameBytes)
-	b2 := make([]byte, (2048+10)*frameBytes)
-	out := repackMKVPCMToFLAC(tr, []mkvAudioSample{
-		{ptsSample: 0, samples: 2048, data: b1},
-		{ptsSample: 2048 + 12, samples: 2058, data: b2}, // +0.25 ms rounding jitter
-	})
-	if len(out) != 2 || out[0].samples != 4096 || out[1].samples != 10 || out[1].ptsSample != 4096 {
-		t.Fatalf("contiguous coalesce: got %+v, want [4096@0, 10@4096]", out)
+func TestMKVPCMSegmentOrder(t *testing.T) {
+	t.Parallel()
+	p := testPCMPlan()
+	first := bytes.Repeat([]byte{1, 2}, 4800)
+	second := bytes.Repeat([]byte{3, 4}, 3402)
+	left := testPCMCluster(testMKVSimpleBlock(2, 0, true, first))
+	right := testPCMCluster(testMKVSimpleBlock(2, 100, true, second))
+	p.head = append(left, right...)
+	p.segments = []mkvSegment{
+		{end: int64(len(left)), duration: 0.1},
+		{start: int64(len(left)), end: int64(len(p.head)), startSec: 0.1, duration: 0.071},
 	}
+	meta := &InitTrackMeta{TrackID: 2, Timescale: 48000}
+	read := func(i int) []fMP4Sample {
+		t.Helper()
+		seg, err := p.remuxSegment(t.Context(), i)
+		if err != nil {
+			t.Fatal(err)
+		}
+		audio, err := ParseMoofSegment(seg, meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return audio
+	}
+	tail := read(1)
+	head := read(0)
+	if len(head) != 2 || len(tail) != 1 || tail[0].Dur != 10 {
+		t.Fatalf("前片 %d 帧，后片 %d 帧，应为两个完整块和一个 10 采样尾块", len(head), len(tail))
+	}
+	whole := testPCMCluster(testMKVSimpleBlock(2, 0, true, append(first, second...)))
+	ref, err := testPCMPlan().remuxClustersToFMP4(whole, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := ParseMoofSegment(ref, meta)
+	if err != nil || len(want) != 3 {
+		t.Fatalf("参考分片解析失败 %v", err)
+	}
+	for i, s := range append(head, tail...) {
+		if s.PTS != int64(i*flacPCMBlockSamples) || s.Dur != want[i].Dur || len(s.Data) < 5 || int(s.Data[4]) != i || !bytes.Equal(s.Data, want[i].Data) {
+			t.Errorf("跨片 FLAC 帧 %d 的时间戳、帧头或采样内容不符，PTS %d，时长 %d", i, s.PTS, s.Dur)
+		}
+	}
+}
 
-	// A genuine 50 ms gap must flush separately and preserve the second run's PTS.
-	b3 := make([]byte, 1920*frameBytes)
-	out2 := repackMKVPCMToFLAC(tr, []mkvAudioSample{
-		{ptsSample: 0, samples: 1920, data: b3},
-		{ptsSample: 1920 + 2400, samples: 1920, data: b3},
-	})
-	if len(out2) != 2 || out2[0].ptsSample != 0 || out2[1].ptsSample != 4320 {
-		t.Fatalf("discontinuity split: got %+v, want 2 frames at PTS 0 and 4320", out2)
+func TestMKVPCMZlib(t *testing.T) {
+	t.Parallel()
+	raw := bytes.Repeat([]byte{1, 2}, 2400)
+	var compressed bytes.Buffer
+	zw := zlib.NewWriter(&compressed)
+	if _, err := zw.Write(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	p := testPCMPlan()
+	remux := func(block []byte) ([]byte, error) {
+		cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, block))
+		return p.remuxClustersToFMP4(cluster, 1)
+	}
+	want, err := remux(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.audio.zlibCompressed = true
+	got, err := remux(compressed.Bytes())
+	if err != nil || !bytes.Equal(got, want) {
+		t.Errorf("压缩音轨与原音轨转封装结果不同，长度 %d / %d，错误 %v", len(got), len(want), err)
+	}
+	if _, err := remux(compressed.Bytes()[:compressed.Len()-2]); err == nil {
+		t.Error("损坏的压缩音频块被当成 PCM 接受")
+	}
+	laced := append([]byte{0x82, 0, 0, 0x84, 1}, bytes.Repeat(compressed.Bytes(), 2)...)
+	got, err = p.remuxClustersToFMP4(testPCMCluster(encodeTestEBML(ebmlIDSimpleBlock, laced)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.audio.zlibCompressed = false
+	want, err = remux(bytes.Repeat(raw, 2))
+	if err != nil || !bytes.Equal(got, want) {
+		t.Errorf("合帧内的压缩块未按解压后长度连续播放，错误 %v", err)
+	}
+	if _, err := remux(raw[1:]); err == nil {
+		t.Error("不完整的 PCM 采样应当报错")
 	}
 }
 
@@ -182,7 +305,6 @@ func TestMKVPCMVerbatimFLACBitExactRoundTrip(t *testing.T) {
 				t.Fatalf("ffmpeg create mkv: %v\n%s", err, out)
 			}
 
-			// Extract the exact PCM stored inside the MKV as ground truth.
 			cmdRef := exec.Command(ffmpeg, "-y", "-v", "error", "-i", mkvPath, "-vn", "-f", tc.ffFmt, "-c:a", tc.ffCodec, refPCMPath)
 			if out, err := cmdRef.CombinedOutput(); err != nil {
 				t.Fatalf("ffmpeg extract ref pcm: %v\n%s", err, out)
