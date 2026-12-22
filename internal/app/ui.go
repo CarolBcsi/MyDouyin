@@ -3535,7 +3535,12 @@ func (a *app) pipView(c *ui.Context) {
 	case lcell != nil:
 		toggle = func() { a.liveToggleCellPlay(ls) }
 	}
-	c.OnShortcut(0, ui.KeyEscape, func() { a.leavePip(); a.redraw() })
+	c.OnShortcut(0, ui.KeyEscape, func() {
+		if !a.pipMenus.dismiss() {
+			a.leavePip()
+		}
+		a.redraw()
+	})
 	for _, k := range a.bound(actPlayPause).combos {
 		c.OnShortcut(k.mods, k.key, func() { toggle(); a.redraw() })
 	}
@@ -3770,12 +3775,9 @@ func (a *app) pipView(c *ui.Context) {
 		} else {
 			*speedOpen = false
 		}
-		// Popovers pass outside presses through. The first click should only dismiss the menu.
-		if !*speedOpen {
-			ui.Box(c.Key("pip-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
-				return a.pipPictureInput(ev, toggle, startPipSystemDrag)
-			})
-		}
+		ui.Box(c.Key("pip-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
+			return a.pipPictureInput(ev, toggle, startPipSystemDrag)
+		})
 		if !box.Hovered() && !paused && !*speedOpen {
 			return
 		}
@@ -3846,6 +3848,11 @@ type pipPress struct {
 // SetPosition where native dragging is unavailable.
 func (a *app) pipPictureInput(ev ui.InputEvent, toggle func(), startDrag func(*mygo.Window) bool) bool {
 	p := &a.pipPress
+	// A press that dismisses a menu can still start a window drag.
+	if a.pipMenus.pictureInput(ev) && ev.Kind == ui.InputPointerUp {
+		*p = pipPress{}
+		return true
+	}
 	if ev.Button != 0 {
 		return false
 	}
@@ -3859,6 +3866,7 @@ func (a *app) pipPictureInput(ev ui.InputEvent, toggle func(), startDrag func(*m
 	dx, dy := ev.X-p.x, ev.Y-p.y
 	if !p.dragged && dx*dx+dy*dy >= 16 {
 		p.dragged, p.clicked = true, false
+		a.pipMenus.swallow = false // a system drag can take the release
 		if ev.Kind == ui.InputPointerMove {
 			// ReleaseCapture can synchronously send a canceled pointer up.
 			drag := *p
@@ -3915,14 +3923,11 @@ func (a *app) pipSpeedButton(c *ui.Context, bp *biliPlayer, open *bool) {
 	if a.fwd.boosted {
 		b.Background(vid.accent)
 	}
-	if b.Clicked() {
-		*open = !*open
-	}
 	// Fit both minimum shapes, 240×135 and 135×240.
 	w, _ := c.Size()
 	const cellW = 54
 	cols := onOff(w >= 240, 4, 2)
-	a.barMenu(c, "pip-speed-menu", b, open, float32(cols*cellW+12), func() {
+	a.pickerMenu(c, "pip-speed-menu", b, open, float32(cols*cellW+12), func() {
 		ui.Row(c).Wrap().GapY(1).Children(func() {
 			for _, rate := range speeds {
 				item := choice(c, fmt.Sprintf("%gx", rate), rate == base).Size(cellW, 26).PaddingX(3)
