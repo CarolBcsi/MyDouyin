@@ -115,7 +115,9 @@ fi
 
 pub_args=(--version "$version")
 [[ $dry_run -eq 1 ]] && pub_args+=(--dry-run)
-[[ $no_site -eq 1 ]] && pub_args+=(--no-site)
+# The site takes install-companion.sh from the latest release, which has none
+# until the companion is published below: the index deploys the site last.
+[[ $no_site -eq 1 || $with_companion -eq 1 ]] && pub_args+=(--no-site)
 [[ $r2_only -eq 1 ]] && pub_args+=(--r2-only)
 [[ $github_only -eq 1 ]] && pub_args+=(--github-only)
 [[ $no_prune -eq 1 ]] && pub_args+=(--no-prune)
