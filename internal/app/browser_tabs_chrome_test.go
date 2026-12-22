@@ -910,8 +910,7 @@ func TestBrowserTabsCtrlTabPanelConflictIsPerDirection(t *testing.T) {
 			a := newBrowserChromeTestApp()
 			a.setBrowserMode(true)
 			a.openModeBrowserTab(modeBili, true)
-			a.keys[actPanelTabNext] = bind(tc.next)
-			a.keys[actPanelTabPrev] = bind(tc.prev)
+			a.keys = keyBindings{actPanelTabNext: bind(tc.next), actPanelTabPrev: bind(tc.prev)}
 			panelOpen := true
 			panelCur := 0
 			var panelTabs []int
