@@ -1574,13 +1574,23 @@ func (a *app) collect(s *slot) {
 
 func (a *app) douyinFollowingUser(secUID string) dy.User {
 	if secUID != "" && !a.isTikTok() {
-		for _, u := range a.follows {
-			if u.ID == secUID {
-				return u
+		for i := range a.follows {
+			if a.follows[i].ID == secUID {
+				return a.follows[i]
 			}
 		}
 	}
 	return dy.User{}
+}
+
+// remark is the user's remark for secUID, an account they follow, as Douyin's
+// web page writes it after the name: "（备注）", or "" (#1350). It comes with
+// 关注's accounts, so showing it asks Douyin for nothing more.
+func (a *app) remark(secUID string) string {
+	if r := a.douyinFollowingUser(secUID).Remark; r != "" {
+		return "（" + r + "）"
+	}
+	return ""
 }
 
 // followStatus also uses membership in 关注 when an entry carries no positive relation.

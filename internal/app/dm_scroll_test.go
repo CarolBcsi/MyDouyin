@@ -64,3 +64,94 @@ func TestDMChatScroll(t *testing.T) {
 	}
 	checkLatest("message 19")
 }
+
+func TestDMChatWheel(t *testing.T) {
+	a, _ := dmTestApp(t)
+	chat := dy.Chat{ID: "group", ShortID: 1, Group: true, Peer: dy.User{Name: "Group"}}
+	for i := range 30 {
+		chat.Msgs = append(chat.Msgs, dy.Message{Text: fmt.Sprintf("msg %d", i)})
+	}
+	pollTestDMs(t, a, chat)
+	a.openDMs()
+	drain(t, a, func() bool { return !a.dmFetching })
+	tt := newTester(a)
+	tt.Frame()
+	click(t, tt, "Group")
+	d := a.dms
+	d.outgoing = []dmOutgoing{{chat: chat.ID, text: "reply"}}
+	tt.Frame()
+	last, ok := tt.Find("msg 29")
+	if !ok || d.scroll.Y == 0 || d.scroll.Y != d.scroll.MaxY {
+		t.Fatal("chat did not open at the bottom")
+	}
+
+	// A wheel notch, unlike a precise trackpad scroll, starts moving on the next frame.
+	x, y := last.X, last.Y-80
+	tt.Move(x, y)
+	tt.Wheel(x, y, 0, -120)
+	tt.Advance(200 * time.Millisecond)
+	reading := d.scroll.Y
+	if reading >= d.scroll.MaxY {
+		t.Fatal("wheel stuck at the bottom")
+	}
+	a.dmTextDone(d, chat, "reply", "reply", dy.Message{Text: "reply"}, nil)
+	tt.Frame()
+	if d.scroll.Y != reading {
+		t.Fatalf("send confirmation moved chat from %v to %v", reading, d.scroll.Y)
+	}
+
+	// A shorter list clamps the offset. This isn't the user scrolling back down.
+	chat = d.chats[d.open]
+	short := chat
+	short.Msgs = chat.Msgs[12:]
+	pollTestDMs(t, a, short)
+	for range 3 {
+		tt.Frame()
+	}
+	clamped := d.scroll.Y
+	if clamped >= reading || clamped != d.scroll.MaxY {
+		t.Fatal("shorter list did not clamp the scroll position")
+	}
+	pollTestDMs(t, a, chat)
+	tt.Frame()
+	if d.scroll.Y != clamped {
+		t.Fatalf("refresh moved chat from %v to %v", clamped, d.scroll.Y)
+	}
+	tt.Scroll(x, y, 0, d.scroll.MaxY-2-clamped)
+	tt.Frame()
+	if d.scroll.Y != d.scroll.MaxY {
+		t.Fatal("scrolling down near the end did not resume following")
+	}
+}
+
+// A window made taller brings the end into view: what comes next shows too.
+func TestDMChatFollowsAfterResize(t *testing.T) {
+	a, _ := dmTestApp(t)
+	chat := dy.Chat{ID: "chat", ShortID: 1, Peer: dy.User{Name: "Alice"}}
+	for i := range 30 {
+		chat.Msgs = append(chat.Msgs, dy.Message{Text: fmt.Sprintf("message %d", i)})
+	}
+	pollTestDMs(t, a, chat)
+	a.openDMs()
+	drain(t, a, func() bool { return !a.dmFetching })
+	tt := newTester(a)
+	tt.SetSize(1100, 620)
+	tt.Frame()
+	click(t, tt, "Alice")
+	tt.Frame()
+	last, _ := tt.Find("message 29")
+	tt.Scroll(last.X, last.Y-80, 0, -60)
+	tt.Frame()
+	if a.dms.scroll.Y >= a.dms.scroll.MaxY {
+		t.Fatal("chat did not scroll up")
+	}
+	tt.SetSize(1100, 760)
+	tt.Frame()
+	tt.Frame()
+	chat.Msgs = append(chat.Msgs, dy.Message{Text: "incoming"})
+	pollTestDMs(t, a, chat)
+	tt.Frame()
+	if a.dms.scroll.Y != a.dms.scroll.MaxY {
+		t.Fatalf("new message is below the view: %v of %v", a.dms.scroll.Y, a.dms.scroll.MaxY)
+	}
+}

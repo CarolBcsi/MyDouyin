@@ -29,22 +29,24 @@ type imResource struct {
 	Key    string   `json:"skey"`
 }
 
-func (r imResource) picture(content []byte, inline string, video bool, fallback ...[]string) *DMPicture {
-	urls := func(lists ...[]string) []string {
-		var out []string
-		for _, list := range lists {
-			for _, raw := range list {
-				u, err := url.Parse(raw)
-				if err == nil && u.Hostname() != "" && u.User == nil && (u.Scheme == "https" || u.Scheme == "http") {
-					out = append(out, raw)
-				}
+// webURLs are the addresses in lists that a picture can be fetched from.
+func webURLs(lists ...[]string) []string {
+	var out []string
+	for _, list := range lists {
+		for _, raw := range list {
+			u, err := url.Parse(raw)
+			if err == nil && u.Hostname() != "" && u.User == nil && (u.Scheme == "https" || u.Scheme == "http") {
+				out = append(out, raw)
 			}
 		}
-		return out
 	}
-	p := &DMPicture{Video: video, key: r.Key, thumb: urls(r.Thumb, r.Medium), origin: urls(r.Origin, r.Large, r.URLs)}
+	return out
+}
+
+func (r imResource) picture(content []byte, inline string, video bool, fallback ...[]string) *DMPicture {
+	p := &DMPicture{Video: video, key: r.Key, thumb: webURLs(r.Thumb, r.Medium), origin: webURLs(r.Origin, r.Large, r.URLs)}
 	if len(p.thumb)+len(p.origin) == 0 {
-		p.origin, p.key = urls(fallback...), ""
+		p.origin, p.key = webURLs(fallback...), ""
 	}
 	if strings.HasPrefix(inline, "data:image/") {
 		_, inline, _ = strings.Cut(inline, ",")

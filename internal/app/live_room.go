@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -297,12 +296,9 @@ func (a *app) liveMessagePanel(c *ui.Context, chat *liveRoomView) {
 		if chat.status != "" || len(shown) == 0 {
 			ui.Text(c, tl(onOff(chat.status != "", chat.status, "等待直播消息…"))).Padding(4, 14, 8, 14).FontSize(12).TextColor(pal.muted)
 		}
-		if chat.scroll.Y >= chat.scroll.MaxY-3 {
-			chat.scroll.Y = math.MaxFloat32
-		}
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() { // the list, above the field to write in
 			listFoot(c)
-			ui.Scroll(c.Key("messages")).Grow(1).Padding(0, 14, listFade, 14).TrackScroll(&chat.scroll).Children(func() {
+			chatScroll(c.Key("messages"), &chat.scroll, 0, 0, func() {
 				for _, m := range shown {
 					a.liveMessageLine(c, m)
 				}

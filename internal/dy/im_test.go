@@ -777,3 +777,56 @@ func TestShareFriendsPreservesUID(t *testing.T) {
 		t.Fatalf("share friends UIDs = %+v, want 1001 and 1002", us)
 	}
 }
+
+func TestChatExtraCardDecoding(t *testing.T) {
+	for _, tc := range []struct {
+		kind    uint64
+		content string
+		want    Message
+	}{
+		{17, `{"duration":14462}`, Message{Text: "[语音] 14秒"}},
+		{17, `{"duration":2905}`, Message{Text: "[语音] 3秒"}},
+		{17, `{"duration":999}`, Message{Text: "[语音]"}},
+		{17, `{}`, Message{Text: "[语音]"}},
+		{26, `{"title":"技术周刊","link_url":"https://example.com"}`, Message{Text: "[链接] 技术周刊"}},
+		{21, `{"room_id":123456,"room_owner_name":"主播A","room_description":"开播啦"}`, Message{Text: "[直播] 主播A 开播啦"}},
+		{26, `{"title":"标题","item_id":"42"}`, Message{Text: "[视频]", Share: Share{ID: "42"}}},
+		{21, `{"room_id":123,"text":"原文"}`, Message{Text: "原文"}},
+		{110, `{"item_id":"740001","description":"视频简介","cover_url":"https://img.example.com/v.jpg"}`,
+			Message{Text: "[视频] 视频简介", Share: Share{ID: "740001", Title: "视频简介", Cover: "https://img.example.com/v.jpg"}}},
+		{8, `{"itemId":"42","cover_url":"tos-cn-i-0813/abc"}`, Message{Text: "[视频]", Share: Share{ID: "42"}}},
+		{110, `{"description":"纯卡片说明"}`, Message{Text: "纯卡片说明"}},
+		{110, `{"cover_url":[],"item_id":"42"}`, Message{Text: "[视频]", Share: Share{ID: "42"}}},
+		{502, `{"poi_name":"陆家嘴","poi_address":"上海市浦东新区"}`, Message{Text: "[位置] 陆家嘴"}},
+		{135, `{"title":"新年红包"}`, Message{Text: "[红包/转账] 新年红包"}},
+		{15, `{"hello_text":"打个招呼吧"}`, Message{Text: "打个招呼吧"}},
+	} {
+		ch, err := chat(pb(nil).bytes(2, pb(nil).uint(6, tc.kind).str(8, tc.content)), "me")
+		if err != nil || len(ch.Msgs) != 1 || ch.Msgs[0] != tc.want {
+			t.Errorf("kind %d %s: got %+v, %v, want %+v", tc.kind, tc.content, ch.Msgs, err, tc.want)
+		}
+	}
+}
+
+func TestChatCoverURL(t *testing.T) {
+	for _, kind := range []uint64{27, 30} {
+		ch, err := chat(pb(nil).bytes(2, pb(nil).uint(6, kind).str(8, `{"cover_url":"https://img.example.com/c.jpg"}`)), "me")
+		if err != nil || len(ch.Msgs) != 1 {
+			t.Fatalf("kind %d: %+v, %v", kind, ch, err)
+		}
+		if p := ch.Msgs[0].Picture; p == nil || p.Video != (kind == 30) || !slices.Equal(p.origin, []string{"https://img.example.com/c.jpg"}) {
+			t.Errorf("kind %d: picture = %+v", kind, p)
+		}
+	}
+}
+
+func TestChatEmptyPlaceholder(t *testing.T) {
+	raw := pb(nil).
+		bytes(2, pb(nil).uint(6, 40001).str(8, `{"tips":"提示"}`)).
+		bytes(2, pb(nil).uint(6, 40001).str(8, `{}`)).
+		bytes(2, pb(nil).uint(6, 40001).str(8, `{ }`).uint(4, 8).uint(17, 12))
+	ch, err := chat(raw, "me")
+	if err != nil || len(ch.Msgs) != 1 || !ch.Msgs[0].Tip || ch.Msgs[0].Text != "提示" || ch.LastIndex != 8 || ch.LastIndexV2 != 12 {
+		t.Fatalf("chat = %+v, %v", ch, err)
+	}
+}

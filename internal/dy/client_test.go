@@ -1417,6 +1417,17 @@ func BenchmarkParseFeed(b *testing.B) {
 	}
 }
 
+// 关注 carries the user's remark for each account, beside its own name (#1350).
+func TestFollowingRemark(t *testing.T) {
+	c, _ := fakeDouyin(func(*http.Request) string {
+		return `{"status_code":0,"followings":[{"sec_uid":"MS4w_a","nickname":"郭庆梓律师","remark_name":"听八卦"},{"sec_uid":"MS4w_b","nickname":"乙","remark_name":""}]}`
+	})
+	us, err := c.Following("MS4w_me")()
+	if err != nil || len(us) != 2 || us[0].Name != "郭庆梓律师" || us[0].Remark != "听八卦" || us[1].Remark != "" {
+		t.Fatalf("Following = %+v, %v", us, err)
+	}
+}
+
 // Followers goes by the min_time each page answers, past a first page that
 // comes back empty with more to come, as Douyin's did on 2026-12-02, and
 // stops when there is no more or the cursor stops moving.
