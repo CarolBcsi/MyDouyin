@@ -449,7 +449,9 @@ func TestFQProgressSyncIncrementalUploadDedupCooldownAndClose(t *testing.T) {
 
 	a.switchMode(modeFanqie)
 	a.fqOpenChapter(fq.BuiltinSourceID, bookID, ch1ID, 1)
-	waitFQ(t, a, tt, func() bool { return a.fq.reader.chapter != nil && a.fq.reader.itemID == ch1ID && !a.fq.progressSync.fetching }, "open ch1")
+	waitFQ(t, a, tt, func() bool {
+		return a.fq.reader.chapter != nil && a.fq.reader.itemID == ch1ID && !a.fq.progressSync.fetching
+	}, "open ch1")
 	tt.Frame()
 
 	// 1. Leaving reader (fqPop) uploads ch1 progress; repeated checkpoint at same spot deduplicates.
@@ -515,7 +517,9 @@ func TestFQProgressSyncIncrementalUploadDedupCooldownAndClose(t *testing.T) {
 	f2.shelfSync.lastAttemptAt = clock
 	a2.switchMode(modeFanqie)
 	a2.fqOpenChapter(fq.BuiltinSourceID, bookID, ch3ID, 3)
-	waitFQ(t, a2, tt2, func() bool { return a2.fq.reader.chapter != nil && a2.fq.reader.itemID == ch3ID && !a2.fq.progressSync.fetching }, "open ch3 in app2")
+	waitFQ(t, a2, tt2, func() bool {
+		return a2.fq.reader.chapter != nil && a2.fq.reader.itemID == ch3ID && !a2.fq.progressSync.fetching
+	}, "open ch3 in app2")
 	beforeClose := countUploads()
 	a2.fqClose()
 	if countUploads() != beforeClose+1 || lastUploaded() != ch3ID {
