@@ -1727,6 +1727,8 @@ function buildHlsUrl(
       raw = subPath && rel.startsWith(subPath + "/") ? `${conn.origin}${rel}` : `${conn.serverUrl}${rel}`;
     }
     const u = new URL(raw);
+    // Another host's address is used as it is, without this server's token.
+    if (u.origin !== conn.origin) return raw;
     if (!u.searchParams.get("api_key")) u.searchParams.set("api_key", token);
     if (audioStreamIndex !== undefined) u.searchParams.set("AudioStreamIndex", String(audioStreamIndex));
     if (maxBitrate > 0) u.searchParams.set("MaxStreamingBitrate", String(maxBitrate));

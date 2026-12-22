@@ -20,6 +20,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/MoeForge/moejs/webapi"
 	"github.com/andybalholm/brotli"
@@ -509,7 +510,7 @@ func newPluginNetHost(m Manifest, cfg RuntimeConfig, onAuthState func(bool)) (*p
 	}
 	h.mediaClient = &http.Client{
 		Transport:     pluginMediaRoundTripper{host: h},
-		CheckRedirect: h.checkRedirect,
+		CheckRedirect: h.checkMediaRedirect,
 	}
 	return h, nil
 }
@@ -831,13 +832,74 @@ type pluginMediaRoundTripper struct {
 func (rt pluginMediaRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	if rt.host.manifest.Network.AllowConfiguredOrigins {
 		if err := rt.host.allowRequest(req); err != nil {
-			if req != nil && req.Body != nil {
-				req.Body.Close()
+			if rt.host.allowPublicMedia(req) != nil {
+				if req != nil && req.Body != nil {
+					req.Body.Close()
+				}
+				return nil, err
 			}
-			return nil, err
+			req = publicMediaRequest(req)
 		}
 	}
 	return rt.host.roundTrip(req)
+}
+
+// publicMediaHostKey carries the host of a publicMediaRequest to
+// safeDialContext, which then dials only its public addresses.
+type publicMediaHostKey struct{}
+
+// publicMediaHeaders are all that a publicMediaRequest keeps.
+var publicMediaHeaders = []string{
+	"Accept", "Accept-Encoding", "Accept-Language", "If-Modified-Since",
+	"If-None-Match", "If-Range", "Range", "User-Agent",
+}
+
+// allowPublicMedia lets the media client, and not the plugin's own fetch, reach
+// an origin the user did not configure: a media server sends its streams to a
+// CDN by redirect or in an HLS playlist (#1362). The server names the target,
+// so it must be on the public internet.
+func (h *pluginNetHost) allowPublicMedia(req *http.Request) error {
+	if req == nil || req.URL == nil {
+		return fmt.Errorf("plugin %s: missing request url", h.manifest.ID)
+	}
+	if _, err := normalizeOriginURL(req.URL); err != nil {
+		return fmt.Errorf("plugin %s: %w", h.manifest.ID, err)
+	}
+	host := req.URL.Hostname()
+	// The transport dials an international name in its ASCII form, which
+	// safeDialContext would not know as this host.
+	if IsLANOrTailscaleHost(host) || strings.ContainsFunc(host, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return fmt.Errorf("plugin %s: %q is not a public media host", h.manifest.ID, host)
+	}
+	if _, err := netip.ParseAddr(host); err == nil {
+		return nil
+	}
+	addrs, err := h.lookupHostIPs(req.Context(), host)
+	if err != nil {
+		return nil // as in checkHostNotBlocked, left to the proxy or safeDialContext
+	}
+	if len(publicAddrs(addrs)) == 0 || slices.ContainsFunc(addrs, IsMetadataOrBlockedAddr) {
+		return fmt.Errorf("plugin %s: %q has no public address", h.manifest.ID, host)
+	}
+	return nil
+}
+
+func publicAddrs(addrs []netip.Addr) []netip.Addr {
+	return slices.DeleteFunc(slices.Clone(addrs), func(a netip.Addr) bool { return IsLANOrTailscaleHost(a.String()) })
+}
+
+// publicMediaRequest is req without what is meant for the media server alone:
+// its token headers, and the Referer a redirect adds, whose URL has the token.
+func publicMediaRequest(req *http.Request) *http.Request {
+	out := req.Clone(context.WithValue(req.Context(), publicMediaHostKey{}, req.URL.Hostname()))
+	out.Host = ""
+	out.Header = http.Header{}
+	for _, k := range publicMediaHeaders {
+		if v := req.Header.Values(k); len(v) > 0 {
+			out.Header[k] = slices.Clone(v)
+		}
+	}
+	return out
 }
 
 func (h *pluginNetHost) snapshotConfig() (baseURL, proxyURL, baseHost string, direct bool) {
@@ -861,6 +923,14 @@ func (h *pluginNetHost) checkRedirect(req *http.Request, via []*http.Request) er
 		return h.allowRequest(req)
 	}
 	return nil
+}
+
+func (h *pluginNetHost) checkMediaRedirect(req *http.Request, via []*http.Request) error {
+	err := h.checkRedirect(req, via)
+	if err != nil && len(via) < 10 && h.allowPublicMedia(req) == nil {
+		return nil
+	}
+	return err
 }
 
 func (h *pluginNetHost) lookupHostIPs(ctx context.Context, host string) ([]netip.Addr, error) {
@@ -940,6 +1010,12 @@ func (h *pluginNetHost) safeDialContext(ctx context.Context, network, addr strin
 	addrs, err := h.resolveAllowedAddrs(ctx, host)
 	if err != nil {
 		return nil, err
+	}
+	// Not the proxy's own host, which may well be on the LAN.
+	if media, ok := ctx.Value(publicMediaHostKey{}).(string); ok && strings.EqualFold(media, host) {
+		if addrs = publicAddrs(addrs); len(addrs) == 0 {
+			return nil, fmt.Errorf("plugin %s: %q has no public address", h.manifest.ID, host)
+		}
 	}
 	dialer := &net.Dialer{
 		Timeout:   15 * time.Second,
