@@ -428,7 +428,10 @@ class PhoneLongPlayerTest {
         switch.performClick()
         compose.runMain { assertFalse("off in the player is off, whatever 设置 says", vm.playback.shouldKeepAliveOnSuspend()) }
 
+        // Each starts from the opposite in the player, so the wait ends only once the core's answer applied.
+        compose.runMain { vm.playback.backgroundVideoAudio = true }
         setting(false)
+        compose.runMain { vm.playback.backgroundVideoAudio = false }
         setting(true)
         compose.runMain { assertTrue("switching it in 设置 again decides again", vm.playback.shouldKeepAliveOnSuspend()) }
     }
