@@ -1745,11 +1745,11 @@ func (a *app) topBar(c *ui.Context, p *page) {
 			} else { // a root, which the dock names: the mark, where 引力场 has it
 				a.brandSwitcher(c)
 				// What the dock's 推荐 does pressed again, in sight (#147).
-				if p == a.feed || p == a.ttFeed {
+				if a.isFeed(p) || p == a.ttFeed {
 					if refreshIconButton(c.Key("feed-refresh"), 16, pal.muted, "刷新推荐").Tooltip(tl("刷新推荐")).Clicked() {
 						a.refresh(p)
 					}
-					if p == a.feed {
+					if a.isFeed(p) {
 						a.feedViewToggle(c)
 					}
 				} else if p.restart != nil { // 精选, 关注, 直播 and the other lists, as 推荐 (#1010)
@@ -7658,6 +7658,7 @@ var (
 	iconLogout         = strokeIcon(`<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>`)
 	iconGridDense      = strokeIcon(`<rect x="3.5" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="16" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="3.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="16" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="3.5" y="16" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="16" width="4.5" height="4.5" rx="1"/><rect x="16" y="16" width="4.5" height="4.5" rx="1"/>`)
 	iconGrid           = strokeIcon(`<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>`)
+	iconAppFeed        = strokeIcon(`<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 9v5.5l4.2-2.75z"/><path d="M11 18.5h2"/>`)
 	iconSpark          = strokeIcon(`<path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><path d="m6 6 2.5 2.5"/><path d="m15.5 15.5 2.5 2.5"/><path d="m6 18 2.5-2.5"/><path d="m15.5 8.5 2.5-2.5"/>`)
 	iconBack           = strokeIcon(`<path d="m15 18-6-6 6-6"/>`)
 	iconBackToTop      = strokeIcon(`<path d="M5 5h14"/><path d="M12 19V9"/><path d="m7 14 5-5 5 5"/>`)

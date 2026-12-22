@@ -63,6 +63,9 @@ type Client struct {
 	liveTTWIDMu  sync.Mutex
 	liveTTWID    string
 	liveTTWIDExp time.Time
+
+	appFeedMu sync.Mutex
+	appFeed   *appFeed // the App's recommendations (appfeed.go), built on first use
 }
 
 const replyPageCooldown = 10 * time.Minute
@@ -1220,6 +1223,8 @@ func matchQualityClass(w, h int) (qualityClass, bool) {
 // of at least 540p; dash gears have no audio. 2K and up accept muxed H.265 mp4
 // when no H.264 gear exists for that resolution and hevc says this machine
 // decodes it: without a decoder Windows fails it with 0xc00d5212 (#127).
+// The App's gears are H.265 throughout, with play_addr its one H.264 stream:
+// there every definition takes H.265, and play_addr is its own definition.
 func playURL(top addr, gears []struct {
 	Name   string `json:"gear_name"`
 	H265   int    `json:"is_h265"`
@@ -1239,6 +1244,10 @@ func playURL(top addr, gears []struct {
 			return cand.Size > 0
 		}
 		return cand.Size > 0 && cand.Size < have.Size
+	}
+	onlyHEVC := len(gears) > 0
+	for _, g := range gears {
+		onlyHEVC = onlyHEVC && g.H265 != 0
 	}
 	bestSize := int64(0)
 	h264ByClass := map[string]addr{}
@@ -1262,7 +1271,7 @@ func playURL(top addr, gears []struct {
 			if have, exists := h264ByClass[cl.name]; !exists || smaller(g.Addr, have) {
 				h264ByClass[cl.name] = g.Addr
 			}
-		} else if hevc && cl.allowH265 && g.Format == "mp4" {
+		} else if hevc && (cl.allowH265 || onlyHEVC) && g.Format == "mp4" {
 			if have, exists := h265ByClass[cl.name]; !exists || smaller(g.Addr, have) {
 				h265ByClass[cl.name] = g.Addr
 			}
@@ -1270,6 +1279,9 @@ func playURL(top addr, gears []struct {
 	}
 	if bestSize == 0 {
 		best = top
+		if cl, ok := matchQualityClass(top.W, top.H); ok && onlyHEVC && find(top) != "" {
+			h264ByClass[cl.name] = top
+		}
 	}
 	for _, cl := range qualityClasses {
 		if a, ok := h264ByClass[cl.name]; ok {

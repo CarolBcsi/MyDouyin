@@ -28,6 +28,7 @@ require (
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/hajimehoshi/go-mp3 v0.3.4 // indirect
 	github.com/klauspost/compress v1.18.6 // indirect
+	github.com/margbug01/opendy v0.0.0-00010101000000-000000000000
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.digitalxero.dev/rpm v0.3.4 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
@@ -45,3 +46,5 @@ tool github.com/egoist/mygo/cmd/mygo
 replace github.com/beilunyang/openhongguo => github.com/margbug01/openhongguo v0.4.2-0.20261203031615-37a904767800
 
 replace github.com/egoist/mygo => github.com/margbug01/mygo v0.11.2-0.20261221064102-db4998298c8c
+
+replace github.com/margbug01/opendy => ./opendy

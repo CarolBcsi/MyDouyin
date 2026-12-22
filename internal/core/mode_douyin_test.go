@@ -1734,7 +1734,7 @@ func TestDouyinHiddenChannelsAndHotSearch(t *testing.T) {
 		}
 		return out
 	}
-	all := []string{"recommend", "picks", "follow", "follow_live", "live", "history", "mine"}
+	all := []string{"recommend", "app", "picks", "follow", "follow_live", "live", "history", "mine"}
 	if got := ids(); !slices.Equal(got, all) {
 		t.Fatalf("default channels = %v, want %v", got, all)
 	}
@@ -1746,7 +1746,7 @@ func TestDouyinHiddenChannelsAndHotSearch(t *testing.T) {
 	if !slices.Equal(reopened.HiddenDouyinChannels, []string{"picks", "live"}) || !reopened.HideDouyinHot {
 		t.Fatalf("reopened hidden=%v hot=%v", reopened.HiddenDouyinChannels, reopened.HideDouyinHot)
 	}
-	if got, want := ids(), []string{"recommend", "follow", "follow_live", "history", "mine"}; !slices.Equal(got, want) {
+	if got, want := ids(), []string{"recommend", "app", "follow", "follow_live", "history", "mine"}; !slices.Equal(got, want) {
 		t.Fatalf("channels with picks and live hidden = %v, want %v", got, want)
 	}
 	if hot, err := m.Hot(t.Context()); err != nil || hot != nil {
@@ -1755,7 +1755,7 @@ func TestDouyinHiddenChannelsAndHotSearch(t *testing.T) {
 
 	for _, patch := range []string{
 		`{"hiddenDouyinChannels":["bogus"]}`,
-		`{"hiddenDouyinChannels":["recommend","picks","follow","follow_live","live","history","mine"]}`,
+		`{"hiddenDouyinChannels":["recommend","app","picks","follow","follow_live","live","history","mine"]}`,
 	} {
 		if _, _, err := m.e.settings.Patch([]byte(patch)); err == nil {
 			t.Fatalf("Patch %s saved", patch)

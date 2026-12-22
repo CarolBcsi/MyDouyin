@@ -148,6 +148,7 @@ type shortTabSession struct {
 	sheet       *sheet
 	picks       *page
 	feed        *page
+	appFeed     *page
 	home        *page
 	orbitPicks  *page
 	follow      *page

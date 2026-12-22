@@ -70,6 +70,7 @@ var enTextCore = map[string]string{
 	"直播搜索：%s":             "Live search: %s",
 	"搜索：%s":               "Search: %s",
 	"推荐":                  "For You",
+	"App 推荐":              "App For You",
 	"朋友":                  "Friends",
 	"短剧":                  "Dramas",
 	"验证通过，已%s%s":          "Verified. %s%s done",

@@ -1283,7 +1283,12 @@ class AppViewModel internal constructor(
     fun updateDouyinRecommendHidesLive(on: Boolean) {
         douyinRecommendHidesLive = on
         modePreferences.edit().putBoolean(PREF_DOUYIN_RECOMMEND_HIDES_LIVE, on).apply()
-        val key = feedKey(Mode.DOUYIN, "recommend")
+        refilterDouyinRecommend()
+    }
+
+    /** Applies the filters just changed to what 推荐 and App 推荐 loaded, fetching on where nothing is left. */
+    private fun refilterDouyinRecommend() = DOUYIN_RECOMMEND_CHANNELS.forEach { channel ->
+        val key = feedKey(Mode.DOUYIN, channel)
         filteredRun.remove(key)
         feeds[key]?.load?.valueOrNull?.let { fetchPastFilteredPage(key, it.items) }
     }
@@ -1319,17 +1324,15 @@ class AppViewModel internal constructor(
     internal fun updateDouyinRecommendOrient(orient: DouyinRecommendOrient) {
         douyinRecommendOrient = orient
         modePreferences.edit().putString(PREF_DOUYIN_RECOMMEND_ORIENT, orient.key).apply()
-        val key = feedKey(Mode.DOUYIN, "recommend")
-        filteredRun.remove(key)
-        feeds[key]?.load?.valueOrNull?.let { fetchPastFilteredPage(key, it.items) }
+        refilterDouyinRecommend()
     }
 
     /**
-     * What feed [key] shows of [cards]: Douyin 推荐 without its live rooms while 推荐过滤直播 is on (#989),
+     * What feed [key] shows of [cards]: Douyin 推荐 and App 推荐 without its live rooms while 推荐过滤直播 is on (#989),
      * and without the videos of the shape 推荐画幅 leaves out (#1101).
      */
     internal fun shownCards(key: String?, cards: List<MediaCard>): List<MediaCard> {
-        if (key != feedKey(Mode.DOUYIN, "recommend")) return cards
+        if (DOUYIN_RECOMMEND_CHANNELS.none { key == feedKey(Mode.DOUYIN, it) }) return cards
         val orient = douyinRecommendOrient
         if (!douyinRecommendHidesLive && orient == DouyinRecommendOrient.ALL) return cards
         return cards.filterNot { (douyinRecommendHidesLive && it.isLive) || orient.rejects(it) }
@@ -1355,9 +1358,9 @@ class AppViewModel internal constructor(
         Mode.fromId(m)?.let { loadMore(it, ch) }
     }
 
-    /** True when [channelId] of the current mode is Douyin 推荐 shown as a grid (#936). */
+    /** True when [channelId] of the current mode is Douyin 推荐 or App 推荐 shown as a grid (#936). */
     internal fun showsDouyinRecommendGrid(channelId: String?): Boolean =
-        douyinRecommendGrid && mode == Mode.DOUYIN && channelId == "recommend"
+        douyinRecommendGrid && mode == Mode.DOUYIN && channelId in DOUYIN_RECOMMEND_CHANNELS
 
     var themeMode by mutableStateOf(loadThemeMode(modePreferences, isTv))
         private set
@@ -1591,7 +1594,7 @@ class AppViewModel internal constructor(
     private var liveAutoDowngradeCount = 0
     private var liveFreshReconnectAttempted = false
     private var resolveJob: Job? = null
-    private val douyinRecommendations = listOf("recommend", "picks").associateBy { feedKey(Mode.DOUYIN, it) }
+    private val douyinRecommendations = (DOUYIN_RECOMMEND_CHANNELS + "picks").associateBy { feedKey(Mode.DOUYIN, it) }
     private val pendingDislikes = mutableSetOf<String>()
     private val prefetched = LinkedHashMap<String, PlaySession>()
     private val prefetchInFlight = mutableMapOf<String, Deferred<PlaySession>>()
@@ -7192,6 +7195,9 @@ internal fun planMemoryTrim(level: Int): MemoryTrimPlan = when {
         evictInactiveChannels = false,
     )
 }
+
+/** Douyin's 推荐 and App 推荐: the same filters, grid, refresh and 不感兴趣 apply to both. */
+internal val DOUYIN_RECOMMEND_CHANNELS = listOf("recommend", "app")
 
 internal fun feedKeysToEvict(
     keys: Set<String>,

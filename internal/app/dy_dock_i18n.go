@@ -8,6 +8,7 @@ func init() {
 	enText["围绕搜索框的视频封面星环"] = "Orbiting video covers around the search bar"
 	enText["分类精选视频网格"] = "Categorized featured video grid"
 	enText["个性化推荐视频流"] = "Personalized recommended video feed"
+	enText["抖音 App 端个性化推荐，视频与图文混排"] = "Douyin App personalized feed, videos and photo posts mixed"
 	enText["已关注账号的最新动态"] = "Latest posts from followed accounts"
 	enText["朋友分享与互动视频"] = "Videos from friends"
 	enText["正在直播的关注与热门直播间"] = "Followed and popular live streams"
