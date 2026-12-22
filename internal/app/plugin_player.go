@@ -3758,6 +3758,9 @@ func (a *app) pluginSubtitleMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) 
 				for i, tr := range pl.subTracks {
 					idx := i
 					track := tr
+					if len(pl.mkvSubTracks) > 0 && pluginEmbeddedHasTrack(pl.mkvSubTracks, track) {
+						continue
+					}
 					lbl := pluginFirstNonEmpty(track.Label, track.Lang, fmt.Sprintf("字幕 %d", idx+1))
 					on := !a.aiSub.on && pl.embedSubNum == 0 && idx == pl.subIdx
 					row := ui.ButtonBase(c.Key(fmt.Sprintf("%s-sub-ext:%d:%s", prefix, idx, track.ID))).
