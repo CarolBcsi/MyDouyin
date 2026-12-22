@@ -106,3 +106,29 @@ func TestAndroidSessionVault(t *testing.T) {
 		t.Fatal("login not restored")
 	}
 }
+
+// A backup of the desktop fits the phone, and the other way round: they count
+// the danmaku size in other units and name Bilibili differently.
+func TestSettingsBackupIsTheDesktops(t *testing.T) {
+	c := startCore(t, Config{})
+	in := `{"format":"mydouyin-settings","version":1,"platform":"windows/amd64","settings":{"danmakuSize":22.5,"hiddenModes":["bilibili","live"]}}`
+	if st := call(t, c, "POST", "/api/v1/backup/settings/import", map[string]string{"data": in}, nil); st != 200 {
+		t.Fatalf("import: %d", st)
+	}
+	if s := c.env.settings.Get(); s.DanmakuSize != 1.25 || !reflect.DeepEqual(s.HiddenModes, []Mode{ModeBili, ModeLive}) {
+		t.Fatalf("imported danmakuSize %v, hiddenModes %v; want 1.25, bili and live", s.DanmakuSize, s.HiddenModes)
+	}
+	var data string
+	if st := call(t, c, "POST", "/api/v1/backup/settings/export", map[string]string{"theme": "dark"}, &data); st != 200 {
+		t.Fatalf("export: %d", st)
+	}
+	var file struct {
+		Settings struct {
+			DanmakuSize float64
+			HiddenModes []string
+		}
+	}
+	if err := json.Unmarshal([]byte(data), &file); err != nil || file.Settings.DanmakuSize != 22.5 || !reflect.DeepEqual(file.Settings.HiddenModes, []string{"bilibili", "live"}) {
+		t.Fatalf("exported %+v, %v; want what the desktop had", file.Settings, err)
+	}
+}

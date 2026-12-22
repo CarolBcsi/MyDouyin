@@ -24,16 +24,48 @@ type settingsBackup struct {
 	Settings   map[string]any `json:"settings"`
 }
 
+// The desktop reads and writes these files too, and means other things by two of
+// the settings: danmakuSize is its font size, where 18 is this one's 1, and
+// Bilibili in hiddenModes is "bilibili".
+const (
+	desktopDanmakuSize = 18
+	desktopBili        = "bilibili"
+)
+
+func desktopModes(modes []Mode) []Mode {
+	out := append([]Mode{}, modes...)
+	for i, m := range out {
+		if m == ModeBili {
+			out[i] = desktopBili
+		}
+	}
+	return out
+}
+
+// fromDesktop turns the values of a file into this device's.
+func fromDesktop(settings map[string]any) {
+	if size, ok := settings["danmakuSize"].(float64); ok {
+		settings["danmakuSize"] = size / desktopDanmakuSize
+	}
+	if modes, ok := settings["hiddenModes"].([]any); ok {
+		for i, m := range modes {
+			if m == desktopBili {
+				modes[i] = ModeBili
+			}
+		}
+	}
+}
+
 // This list also limits imports. Network configuration (including passwords in URLs),
 // device capabilities and any future credentials stay on the device.
 func portableSettings(s Settings) map[string]any {
 	return map[string]any{
 		"theme": s.Theme, "defaultSpeed": s.DefaultSpeed, "defaultMode": s.DefaultMode,
-		"hiddenModes": append([]Mode{}, s.HiddenModes...), "newModesDisabled": s.NewModesDisabled,
+		"hiddenModes": desktopModes(s.HiddenModes), "newModesDisabled": s.NewModesDisabled,
 		"hiddenDouyinChannels": append([]string{}, s.HiddenDouyinChannels...), "hiddenDouyinPickTabs": append([]int{}, s.HiddenDouyinPickTabs...),
 		"hideDouyinHot": s.HideDouyinHot, "hideTvboxDisk": s.HideTVBoxDisk,
 		"skipLive": s.SkipLive, "autoNext": s.AutoNext, "skipIntroOutro": s.SkipIntroOutro,
-		"danmaku": s.Danmaku, "danmakuDensity": s.DanmakuDensity, "danmakuSize": s.DanmakuSize,
+		"danmaku": s.Danmaku, "danmakuDensity": s.DanmakuDensity, "danmakuSize": s.DanmakuSize * desktopDanmakuSize,
 		"danmakuOpacity": s.DanmakuOpacity, "danmakuArea": s.DanmakuArea, "danmakuLines": s.DanmakuLines,
 		"danmakuBlock": append([]string{}, s.DanmakuBlock...), "subtitles": s.Subtitles,
 		"subtitleBilingual": s.SubtitleBilingual, "subtitleSize": s.SubtitleSize, "oledBlack": s.OLEDBlack,
@@ -86,6 +118,7 @@ func (c *Core) restoreSettingsFile(data []byte) (Settings, error) {
 	if theme, ok := file.Settings["theme"]; ok && theme != "dark" && theme != "light" && theme != "system" {
 		return Settings{}, errBadRequest("未知主题")
 	}
+	fromDesktop(file.Settings)
 	patch, err := json.Marshal(file.Settings)
 	if err != nil {
 		return Settings{}, err
