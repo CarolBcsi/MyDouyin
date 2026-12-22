@@ -648,24 +648,25 @@ func TestWaterfallPressedAgainRefreshes(t *testing.T) {
 		}
 		return n
 	}
+	wheel := func(dy float32) {
+		env.tt.Scroll(minWinW/2, minWinH/2, 0, dy)
+		env.tt.Advance(time.Second)
+		env.tt.Frame()
+	}
 	ch, _ := p.waterfallChannel()
 	for i, press := range []func(){
 		func() { env.a.pluginWaterfallSelect(p, ch.ID) }, // the dock's 发现
 		func() {
-			if p.wf.scroll.Y < 200 {
-				t.Fatalf("the feed does not scroll: at %v", p.wf.scroll.Y)
-			}
-			p.wf.scroll.Y -= 60 // scrolled up a little, the tabs come back (#1302)
-			env.tt.Frame()
-			env.tt.Frame()
+			wheel(-80) // scrolled up a little, the tabs come back (#1302)
 			if err := env.tt.Click("推荐"); err != nil {
 				t.Fatal(err)
 			}
 		},
 	} {
-		p.wf.scroll.Y = 500
-		env.tt.Frame()
-		env.tt.Frame()
+		wheel(500)
+		if p.wf.scroll.Y < 200 {
+			t.Fatalf("the feed does not scroll: at %v", p.wf.scroll.Y)
+		}
 		press()
 		env.wait(t, "refreshed", func() bool { return firstPages() == i+2 && env.tt.HasText("home笔记0") })
 		if p.wf.scroll.Y != 0 {
