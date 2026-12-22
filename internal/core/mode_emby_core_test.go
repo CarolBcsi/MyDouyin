@@ -870,3 +870,40 @@ Dialogue: 0,0:00:03.00,0:00:04.00,{\p1}
 		t.Fatalf("empty ASS = %q", empty)
 	}
 }
+
+// A 继续观看 card is one episode, listed with its whole series: detail and play
+// start at that episode, whatever season it is in (#1358).
+func TestEmbyEpisodeCardStartsAtItsEpisode(t *testing.T) {
+	mediaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "video.mp4", time.Time{}, strings.NewReader("FAKE-MP4-BYTES"))
+	}))
+	t.Cleanup(mediaSrv.Close)
+	c := startCore(t, Config{})
+	fake := &fakeEmbyInstance{
+		detailCard: plugin.CatalogCard{ID: "s2e2", Title: "三体", ContentKind: plugin.ContentKindEpisode},
+		episodes: []plugin.EpisodeItem{
+			{ID: "s1e1", Token: "s1e1", Number: 1, Track: "第 1 季", DurationSec: 2700, PositionSec: 900},
+			{ID: "s1e2", Token: "s1e2", Number: 2, Track: "第 1 季", DurationSec: 2700},
+			{ID: "s2e1", Token: "s2e1", Number: 1, Track: "第 2 季", DurationSec: 2700},
+			{ID: "s2e2", Token: "s2e2", Number: 2, Track: "第 2 季", DurationSec: 2700, PositionSec: 420},
+		},
+		resolved: plugin.ResolvedStream{StreamURL: mediaSrv.URL + "/v.mp4", URLKind: "mp4"},
+	}
+	registerFakeEmby(t, c, embyTestManifest(), fake)
+
+	var det Detail
+	if st := call(t, c, http.MethodGet, "/api/v1/modes/emby_test/detail?id=s2e2", nil, &det); st != http.StatusOK {
+		t.Fatalf("detail status = %d", st)
+	}
+	if len(det.Routes) != 2 || det.ResumeRouteID != det.Routes[1].ID || det.ResumeEpisodeIndex != 1 || det.ResumePositionSec != 420 {
+		t.Fatalf("detail resume = route %q ep %d pos %d of %d routes, want the second season's ep 1 at 420",
+			det.ResumeRouteID, det.ResumeEpisodeIndex, det.ResumePositionSec, len(det.Routes))
+	}
+	var sess PlaySession
+	if st := call(t, c, http.MethodPost, "/api/v1/play", PlayRequest{Source: "emby_test", ID: "s2e2"}, &sess); st != http.StatusOK {
+		t.Fatalf("play status = %d", st)
+	}
+	if sess.CurrentEpisodeIndex != 3 {
+		t.Fatalf("played episode index = %d, want 3", sess.CurrentEpisodeIndex)
+	}
+}

@@ -1097,6 +1097,12 @@ func (p *pluginMode) loadBundle(ctx context.Context, variantID string) (pluginWo
 	return bundle, nil
 }
 
+// pluginCardEpisode is the index in eps of the episode the card id itself stands
+// for (plugin.ContentKindEpisode), or -1 when id is a whole work's.
+func pluginCardEpisode(eps []plugin.EpisodeItem, id string) int {
+	return slices.IndexFunc(eps, func(e plugin.EpisodeItem) bool { return id != "" && e.ID == id })
+}
+
 func pluginEpisodes(items []plugin.EpisodeItem) []Episode {
 	out := make([]Episode, 0, len(items))
 	for i, ep := range items {
@@ -1271,7 +1277,8 @@ func (p *pluginMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 	if len(routes) > 0 {
 		resumeRoute = routes[0].ID
 	}
-	resumeEpIdx := 0
+	cardEp := pluginCardEpisode(bundle.Episodes, det.Card.ID)
+	resumeEpIdx := max(cardEp, 0)
 	resumePos := 0
 	if hStore := p.hist(); hStore != nil {
 		if h, ok := hStore.Get(det.Card.ID); ok {
@@ -1290,6 +1297,9 @@ func (p *pluginMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 	}
 	if resumePos == 0 {
 		for i, ep := range bundle.Episodes {
+			if cardEp >= 0 && i != resumeEpIdx {
+				continue
+			}
 			if ep.PositionSec > 0 && !ep.Watched {
 				if pos := resumeSec(int(ep.PositionSec), int(ep.DurationSec)); pos > 0 {
 					resumeEpIdx = i
@@ -1301,6 +1311,15 @@ func (p *pluginMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 		if resumePos == 0 && det.Card.PositionSec > 0 && !det.Card.Watched {
 			if pos := resumeSec(int(det.Card.PositionSec), int(det.Card.DurationSec)); pos > 0 {
 				resumePos = pos
+			}
+		}
+	}
+	if len(p.manifest().Routes) == 0 && len(routes) > 1 && resumeEpIdx < len(eps) {
+		// Routes are seasons here, each counting its episodes from 0.
+		for _, rt := range routes {
+			if i := slices.IndexFunc(rt.Episodes, func(e Episode) bool { return e.ID == eps[resumeEpIdx].ID }); i >= 0 {
+				resumeRoute, resumeEpIdx = rt.ID, i
+				break
 			}
 		}
 	}
@@ -2274,6 +2293,8 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 			}); i >= 0 {
 				idx = i
 			}
+		} else if req.EpisodeIndex == 0 {
+			idx = max(pluginCardEpisode(bundle.Episodes, variantID), 0)
 		}
 		idx = min(max(idx, 0), len(bundle.Episodes)-1)
 		chosen := bundle.Episodes[idx]
