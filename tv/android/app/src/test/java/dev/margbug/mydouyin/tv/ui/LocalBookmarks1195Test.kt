@@ -1,0 +1,120 @@
+package dev.margbug.mydouyin.tv.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.margbug.mydouyin.tv.core.CoreJson
+import dev.margbug.mydouyin.tv.core.MediaCard
+import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.PlayRequest
+import dev.margbug.mydouyin.tv.core.PlaySession
+import dev.margbug.mydouyin.tv.remote.KeyInput
+import dev.margbug.mydouyin.tv.remote.RemoteKey
+import dev.margbug.mydouyin.tv.remote.UiIntent
+import kotlinx.serialization.encodeToString
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w390dp-h844dp-port-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LocalBookmarks1195Test {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val core = PhoneTestCore(compose)
+    private val film = MediaCard(Mode.TVBOX, "film", "海边的夏天", author = "港湾影院")
+    private val clip = MediaCard(Mode.BILI, "BV1", "城市里的小鸟", author = "自然笔记")
+    @Volatile private var cards = listOf(film, clip)
+
+    @After fun stop() = core.stop()
+
+    private fun ready(): AppViewModel {
+        core.start()
+        core.route = { req, body ->
+            val url = req.requestUrl!!
+            when (url.encodedPath) {
+                "/api/v1/hub/bookmarks" -> {
+                    if (req.method == "DELETE") cards = cards.filterNot { it.id == url.queryParameter("id") }
+                    if (req.method == "PUT") cards = cards + CoreJson.decodeFromString(MediaCard.serializer(), body)
+                    PhoneTestCore.json(CoreJson.encodeToString(cards))
+                }
+                "/api/v1/hub/history" -> PhoneTestCore.json("""{"items":[${CoreJson.encodeToString(clip)}]}""")
+                else -> null
+            }
+        }
+        return core.readyVm(Mode.BILI)
+    }
+
+    private fun open(tv: Boolean): AppViewModel {
+        val vm = ready()
+        compose.runMain {
+            if (tv) vm.chooseThemeMode(dev.margbug.mydouyin.tv.ui.theme.AppThemeMode.DARK)
+            vm.showPage(Page.HISTORY)
+            vm.intent(UiIntent.EnterContent)
+        }
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides tv) { AppRoot(vm) } }
+        core.await { vm.history is Load.Ready }
+        val entry = compose.onNodeWithText("本地收藏")
+        if (tv) entry.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            .performKeyInput { pressKey(Key.DirectionCenter) } else entry.performClick()
+        core.await { compose.onAllNodesWithText(film.title).fetchSemanticsNodes().isNotEmpty() }
+        compose.saveUiCapture(if (tv) "bookmarks-tv" else "bookmarks-phone")
+        return vm
+    }
+
+    @Test fun phoneFiltersAndRemovesFromLibrary() {
+        val vm = open(false)
+        compose.onNode(hasText(vm.modeInfo(Mode.BILI).label) and isSelectable()).performClick()
+        compose.onNodeWithText(film.title).assertDoesNotExist()
+        compose.onNodeWithText(clip.title).performTouchInput { longClick() }
+        compose.onNodeWithText("取消本地收藏").performClick()
+        core.await { cards == listOf(film) && !vm.bookmarked(clip) }
+        compose.onNodeWithText("返回片库").performClick()
+        compose.onNodeWithText(clip.title).performTouchInput { longClick() }
+        compose.onNodeWithText("加入本地收藏").performClick()
+        core.await { cards == listOf(film, clip) && vm.bookmarked(clip) }
+    }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvTogglesPlayingLiveChannelWithoutPlatformCollect() {
+        val vm = ready()
+        val session = PlaySession("live", Mode.TVBOX, "channel", "新闻", isLive = true, streamUrl = core.server.url("/live").toString())
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides true) { AppRoot(vm) } }
+        try {
+            compose.runMain {
+                vm.intent(UiIntent.PlayLong(live = true))
+                vm.playback.applyOpenedState(session, PlayRequest(Mode.TVBOX, session.id), startAtSec = 0)
+                vm.onKey(KeyInput(RemoteKey.MENU))
+            }
+            fun press(label: String) {
+                compose.onNodeWithText(label).requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+            }
+            press("互动")
+            press("加入本地收藏")
+            core.await { cards.any { it.id == session.id && it.isLive } && vm.bookmarked(cards.last()) }
+            press("取消本地收藏")
+            core.await { cards == listOf(film, clip) }
+        } finally {
+            compose.runMain { vm.playback.close() }
+        }
+    }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvOpensFilmWithRemote() {
+        val vm = open(true)
+        compose.onNode(hasText(vm.modeInfo(Mode.TVBOX).label) and hasAnySibling(hasText("全部"))).requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNodeWithText(clip.title).assertDoesNotExist()
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        core.await { (vm.focusedTarget as? FocusedTarget.Card)?.card?.id == film.id }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        core.await { core.paths().any { it.endsWith("/tvbox/detail") } }
+    }
+}

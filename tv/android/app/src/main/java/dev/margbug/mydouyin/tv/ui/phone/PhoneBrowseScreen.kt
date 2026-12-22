@@ -756,6 +756,7 @@ internal enum class PhoneCardAction(val icon: ImageVector, val destructive: Bool
     PLAY(PhoneIcons.Play),
     DETAIL(PhoneIcons.More),
     COLLECT(PhoneIcons.Star),
+    BOOKMARK(PhoneIcons.Star),
     CREATOR(PhoneIcons.User),
     COVER(PhoneIcons.Download),
     DISLIKE(PhoneIcons.EyeOff),
@@ -775,6 +776,7 @@ internal fun phoneCardActionsFor(
     if (!card.isUserCard && !card.isDynamicPostCard && !reservation) add(PhoneCardAction.PLAY)
     if (cardSupportsDetailMenu(card) && !reservation) add(PhoneCardAction.DETAIL)
     if (!card.isUserCard && (!card.isDynamicPostCard || card.isPhotoNote) && !card.isLive && !reservation) add(PhoneCardAction.COLLECT)
+    if (!card.isUserCard && !reservation) add(PhoneCardAction.BOOKMARK)
     if (cardSupportsCreatorMenu(card)) add(PhoneCardAction.CREATOR)
     if (card.cover.isNotBlank()) add(PhoneCardAction.COVER)
     if (canDislike && card.source == Mode.DOUYIN && openActionFor(card) == OpenAction.SHORT_FEED) add(PhoneCardAction.DISLIKE)
@@ -794,6 +796,7 @@ internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, coll
         else -> "立即播放"
     }
     PhoneCardAction.DETAIL -> "查看详情"
+    PhoneCardAction.BOOKMARK -> if (collected) "取消本地收藏" else "加入本地收藏"
     PhoneCardAction.COLLECT -> when (card.source) {
         Mode.FANQIE -> if (collected) "移出书架" else "加入书架"
         Mode.HONGGUO, Mode.RENREN, Mode.TVBOX, Mode.DONGPIAN -> if (collected) "取消追剧" else "加入追剧"
@@ -837,9 +840,10 @@ internal fun PhoneCardActionSheet(vm: AppViewModel, target: CardMenuTarget, onDi
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     val color = if (action.destructive) tokens.danger else tokens.textPrimary
-                    val icon = if (action == PhoneCardAction.COLLECT && collected) PhoneIcons.StarFilled else action.icon
+                    val saved = if (action == PhoneCardAction.BOOKMARK) vm.bookmarked(card) else collected
+                    val icon = if ((action == PhoneCardAction.COLLECT || action == PhoneCardAction.BOOKMARK) && saved) PhoneIcons.StarFilled else action.icon
                     PhoneIcon(icon, null, Modifier.size(18.dp), tint = color)
-                    PhoneText(phoneCardActionLabel(action, card, collected), style = PhoneTypography.body, color = color, maxLines = 1)
+                    PhoneText(phoneCardActionLabel(action, card, saved), style = PhoneTypography.body, color = color, maxLines = 1)
                 }
             }
         }
@@ -852,6 +856,7 @@ private fun runCardAction(vm: AppViewModel, action: PhoneCardAction, target: Car
         PhoneCardAction.PLAY -> vm.playCardImmediately(card, target.list, target.feedKey)
         PhoneCardAction.DETAIL -> vm.openDetail(card)
         PhoneCardAction.COLLECT -> vm.toggleCollectCard(card)
+        PhoneCardAction.BOOKMARK -> vm.toggleBookmark(card)
         PhoneCardAction.CREATOR -> vm.openCreator(card)
         PhoneCardAction.COVER -> vm.downloadCover(vm.coverUrl(card))
         PhoneCardAction.DISLIKE -> vm.dislikeDouyinVideo(card)

@@ -386,6 +386,14 @@ class CoreClient(
     fun downloadFileUrl(id: String): String =
         v1("downloads", id, "file").addQueryParameter("token", endpoint.token).build().toString()
 
+    suspend fun localBookmarks(): List<MediaCard> = get(v1("hub", "bookmarks"))
+
+    suspend fun setLocalBookmark(card: MediaCard, saved: Boolean) {
+        val url = v1("hub", "bookmarks")
+        if (saved) send<Unit>("PUT", url, json(card))
+        else send<Unit>("DELETE", url.addQueryParameter("source", card.source.id).addQueryParameter("id", card.id))
+    }
+
     // --- hub history ---
 
     /** The newest [limit] records, as many as the core's own default (#1116), of [mode] alone when given (#1117). */

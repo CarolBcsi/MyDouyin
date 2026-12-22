@@ -219,6 +219,7 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
         if (vm.downloads.items.isEmpty()) vm.downloads.refresh()
     }
 
+    if (vm.showingBookmarks) return PhoneBookmarks(vm)
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(
             Modifier.fillMaxWidth().background(tokens.canvas).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
@@ -234,6 +235,8 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(tokens.positive))
                     PhoneText("七端同步", style = PhoneTypography.meta.copy(fontWeight = FontWeight.Medium), color = tokens.textSecondary, maxLines = 1)
                 }
+                Spacer(Modifier.weight(1f))
+                if (vm.historyPicks == null) PhoneChip("本地收藏", false, { vm.showBookmarks(true) })
             }
             PhoneSearchBar(query, { query = it }, placeholder = "搜索片库：片名、作者、来源", modifier = Modifier.fillMaxWidth())
             if (trimmed.isEmpty()) {
@@ -529,6 +532,42 @@ private fun LibraryHistoryList(
         }
         historyRows(vm, cards, onLong)
     }
+}
+
+@Composable
+private fun PhoneBookmarks(vm: AppViewModel) {
+    var filter by remember { mutableStateOf<Mode?>(null) }
+    var menu by remember { mutableStateOf<CardMenuTarget?>(null) }
+    BackHandler(enabled = menu == null) { vm.showBookmarks(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PhoneChip("返回片库", false, { vm.showBookmarks(false) })
+            PhoneText("本地收藏", style = PhoneTypography.sectionTitle)
+        }
+        when (val load = vm.bookmarks) {
+            Load.Loading -> StatusMessage("加载中…")
+            is Load.Failed -> ErrorPane(vm, load.error, retry = vm::refreshBookmarks)
+            is Load.Ready -> {
+                val sources = load.value.map { it.source }.distinct()
+                val selected = filter?.takeIf { it in sources }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PhoneChip("全部", selected == null, { filter = null })
+                    sources.forEach { m -> PhoneChip(vm.modeInfo(m).label, selected == m, { filter = m }) }
+                }
+                val cards = load.value.filter { selected == null || it.source == selected }
+                LibraryList(phoneListBottomPadding()) {
+                    item { PhoneText("仅保存在本机 · 长按取消收藏", Modifier.padding(horizontal = 16.dp), style = PhoneTypography.meta) }
+                    if (cards.isEmpty()) item { LibraryEmpty("还没有本地收藏", "长按卡片，选择「加入本地收藏」") }
+                    itemsIndexed(cards, key = { _, c -> collectKey(c) }) { _, card ->
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            LibraryHistoryRow(vm, card, { vm.openBookmark(card) }, { menu = CardMenuTarget(card, cards, "bookmarks") })
+                        }
+                    }
+                }
+            }
+        }
+    }
+    menu?.let { PhoneCardActionSheet(vm, it) { menu = null } }
 }
 
 @Composable

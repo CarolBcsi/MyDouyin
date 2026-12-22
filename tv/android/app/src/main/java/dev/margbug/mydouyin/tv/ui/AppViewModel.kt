@@ -1723,6 +1723,7 @@ class AppViewModel internal constructor(
                     modesJob.join()
                     selectMode(startupMode(settings.defaultMode, modes, hiddenModes))
                     core = CoreUi.Ready
+                    refreshBookmarks()
                     launch { c.events(onConnected = { viewModelScope.launch { refreshCompanion() } }).collect(::onEvent) }
                     refreshHistory()
                     syncHongguoCloud(force = true)
@@ -1869,6 +1870,7 @@ class AppViewModel internal constructor(
 
     /** Back inside a pane with its own depth (disk folders, the pairing pad, the T9 letter picker, single-mode search, 批量删除) steps back there first. */
     private fun backInsidePage(): Boolean = when {
+        page == Page.HISTORY && showingBookmarks -> { showBookmarks(false); true }
         page == Page.HISTORY && historyPicks != null -> { endHistoryPicks(); true }
         page == Page.COMPANION && pairing != null -> { cancelPairing(); true }
         page == Page.COMPANION && companionManualOpen -> { closeCompanionManual(); true }
@@ -2244,6 +2246,7 @@ class AppViewModel internal constructor(
             focusedTarget = FocusedTarget.ContentOther
         }
         page = p
+        showingBookmarks = false
         historyPicks = null
         when (p) {
             Page.HISTORY -> refreshHistory()
@@ -2525,6 +2528,61 @@ class AppViewModel internal constructor(
         } else if (mode == Mode.FANQIE && page == Page.FEED && (channelId == "shelf" || channelId == "recent")) {
             channelId?.let { ensureFeed(Mode.FANQIE, it) }
         }
+    }
+
+    var showingBookmarks by mutableStateOf(false)
+        private set
+    var bookmarks by mutableStateOf<Load<List<MediaCard>>>(Load.Loading)
+        private set
+    private var bookmarkJob: Job? = null
+
+    fun showBookmarks(show: Boolean) {
+        showingBookmarks = show
+        if (show) refreshBookmarks()
+    }
+
+    fun refreshBookmarks() {
+        val c = client ?: return
+        bookmarkJob?.cancel()
+        bookmarkJob = viewModelScope.launch {
+            val result = runCatching { c.localBookmarks() }
+            ensureActive()
+            bookmarks = result.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
+        }
+    }
+
+    fun bookmarked(card: MediaCard) = bookmarks.valueOrNull.orEmpty().any { it.source == card.source && it.id == card.id }
+
+    fun bookmarkLabel(card: MediaCard) = if (bookmarked(card)) "取消本地收藏" else "加入本地收藏"
+
+    fun toggleBookmark(card: MediaCard) {
+        val c = client ?: return
+        val save = !bookmarked(card)
+        viewModelScope.launch {
+            runCatching { c.setLocalBookmark(card, save) }.onSuccess {
+                if (card.source.id == "radio") {
+                    invalidateRadioLibrary()
+                    playback.session?.takeIf { it.source == card.source && it.id == card.id }?.let {
+                        playback.updateActions(it.actions.copy(collected = save))
+                    }
+                }
+                refreshBookmarks()
+                showToast(if (save) "已加入本地收藏" else "已取消本地收藏")
+            }.onFailure(::showError)
+        }
+    }
+
+    fun togglePlayerBookmark() {
+        val card = currentPlayerCard() ?: return showToast("暂无可收藏的内容")
+        val session = playback.session ?: return
+        toggleBookmark(card.copy(episode = if (session.isLive) 0 else session.currentEpisodeIndex + 1, isLive = session.isLive))
+    }
+
+    fun openBookmark(card: MediaCard) {
+        if (card.extra["unavailable"]?.jsonPrimitive?.booleanOrNull == true) {
+            return showToast("无法打开，请先安装或启用来源 ${card.source.id}")
+        }
+        openCard(card)
     }
 
     private fun invalidateRadioLibrary() {
@@ -4372,7 +4430,10 @@ class AppViewModel internal constructor(
                         invalidateMode(Mode.LIVE)
                         if (mode == Mode.LIVE) loadChannels(Mode.LIVE)
                     }
-                    if (s.source.id == "radio" && action == InteractAction.COLLECT) invalidateRadioLibrary()
+                    if (s.source.id == "radio" && action == InteractAction.COLLECT) {
+                        invalidateRadioLibrary()
+                        refreshBookmarks()
+                    }
                     if (s.source == Mode.XIMALAYA && action == InteractAction.COLLECT) {
                         invalidateMode(Mode.XIMALAYA)
                     }

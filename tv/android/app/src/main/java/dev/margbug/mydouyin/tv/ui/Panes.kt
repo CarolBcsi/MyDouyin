@@ -981,10 +981,16 @@ fun HistoryPane(vm: AppViewModel) {
     }
     val isTv = LocalIsTv.current
     val picks = vm.historyPicks
+    val local = vm.showingBookmarks
+    val records = if (local) vm.bookmarks else vm.history
+    var filter by remember(local) { mutableStateOf<Mode?>(null) }
+    val sources = if (local) records.valueOrNull.orEmpty().map { it.source }.distinct() else emptyList()
+    val selected = filter?.takeIf { it in sources }
     Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("继续观看 · 七端同步", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
-            val shown = vm.history.valueOrNull.orEmpty()
+            Text(if (local) "本地收藏" else "继续观看 · 七端同步", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
+            if (picks == null) PillButton(if (local) "返回继续观看" else "本地收藏", { vm.showBookmarks(!local) })
+            val shown = if (local) emptyList() else vm.history.valueOrNull.orEmpty()
             // One button both enters and leaves 批量删除, so the focus on it stays put (#887).
             if (shown.isNotEmpty() || picks != null) {
                 PillButton(if (picks == null) "批量删除" else "完成", { if (picks == null) vm.startHistoryPicks() else vm.endHistoryPicks() })
@@ -997,17 +1003,24 @@ fun HistoryPane(vm: AppViewModel) {
             if (picks != null) {
                 HistoryPickActions(vm, picks, shown)
             } else if (isTv) {
-                KeyHint("长按 OK", "删除记录")
+                KeyHint("长按 OK", if (local) "取消本地收藏" else "删除记录")
             } else {
                 Text("长按删除", style = MaterialTheme.typography.labelSmall, color = TvColors.textDim)
             }
         }
-        when (val h = vm.history) {
+        if (sources.isNotEmpty()) LazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { PillButton("全部", { filter = null }, selected = selected == null) }
+            itemsIndexed(sources) { _, source ->
+                PillButton(vm.modeInfo(source).label, { filter = source }, selected = selected == source)
+            }
+        }
+        when (val h = records) {
             Load.Loading -> StatusMessage("加载中…")
-            is Load.Failed -> ErrorPane(vm, h.error, retry = vm::refreshHistory)
+            is Load.Failed -> ErrorPane(vm, h.error, retry = if (local) vm::refreshBookmarks else vm::refreshHistory)
             is Load.Ready -> if (h.value.isEmpty()) {
-                StatusMessage(if (vm.settings.incognito) INCOGNITO_HISTORY_NOTE else "还没有观看记录")
+                StatusMessage(if (local) "长按卡片或在播放时加入本地收藏" else if (vm.settings.incognito) INCOGNITO_HISTORY_NOTE else "还没有观看记录")
             } else {
+                val cards = if (selected == null) h.value else h.value.filter { it.source == selected }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val columns = if (isTv) 4 else tabletColumns(maxWidth - 12.dp, cardWidth(Aspect.LANDSCAPE), 16.dp)
                     CompositionLocalProvider(LocalBringIntoViewSpec provides PivotSpec(0.4f)) {
@@ -1018,15 +1031,15 @@ fun HistoryPane(vm: AppViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
-                            itemsIndexed(h.value, key = { i, c -> "${c.source.id}:${c.id}:$i" }) { i, card ->
-                                val focusKey = "history/${card.source.id}/${card.id}/$i"
+                            itemsIndexed(cards, key = { i, c -> "${c.source.id}:${c.id}:$i" }) { i, card ->
+                                val focusKey = if (local) "bookmarks/${collectKey(card)}" else "history/${card.source.id}/${card.id}/$i"
                                 MediaCardView(
                                     card.copy(badge = card.badge.ifEmpty { vm.modeInfo(card.source).label }),
                                     Aspect.LANDSCAPE,
                                     width = null,
-                                    onClick = { if (picks != null) vm.toggleHistoryPick(card) else vm.openCard(card) },
-                                    onLongClick = { if (picks != null) vm.toggleHistoryPick(card) else vm.openCardMenu(card, focusKey, h.value, null) },
-                                    onFocused = { vm.onCardFocused(card, focusKey, h.value, null) },
+                                    onClick = { if (local) vm.openBookmark(card) else if (picks != null) vm.toggleHistoryPick(card) else vm.openCard(card) },
+                                    onLongClick = { if (picks != null) vm.toggleHistoryPick(card) else vm.openCardMenu(card, focusKey, cards, null) },
+                                    onFocused = { vm.onCardFocused(card, focusKey, cards, null) },
                                     restoreFocus = vm.restoreFocusKey == focusKey || (i == 0 && vm.restoreFocusKey == FOCUS_FIRST),
                                     onRestored = { vm.restoreFocusKey = null },
                                     picked = picks?.let { vm.historyPickKey(card) in it },

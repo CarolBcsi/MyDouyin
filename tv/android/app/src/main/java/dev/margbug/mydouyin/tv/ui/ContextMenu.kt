@@ -406,10 +406,16 @@ internal fun buildContextMenu(vm: AppViewModel, returnTo: RemoteState, historyPi
                     },
                 )
             }
+            if (!card.isUserCard && !card.reservationOnly()) {
+                add(ContextMenuAction("local_bookmark", vm.bookmarkLabel(card), if (vm.bookmarked(card)) Glyph.Star else Glyph.StarOutline) {
+                    vm.closeModal()
+                    vm.toggleBookmark(card)
+                })
+            }
             val inHongguoRecent = card.source == Mode.HONGGUO &&
                 focusedCard.feedKey == vm.feedKey(Mode.HONGGUO, "track") &&
                 vm.feeds[focusedCard.feedKey]?.filter?.get("track") == "recent"
-            if ((focusedCard.fromPage == Page.HISTORY || inHongguoRecent) && returnTo == RemoteState.BrowseContent) {
+            if ((focusedCard.fromPage == Page.HISTORY && !vm.showingBookmarks || inHongguoRecent) && returnTo == RemoteState.BrowseContent) {
                 add(
                     ContextMenuAction(
                         id = "remove_history",
