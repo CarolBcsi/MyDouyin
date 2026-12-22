@@ -349,7 +349,7 @@ func openSourceReaderFile(path string, opts StreamOptions) (*Live, error) {
 	if sound != nil {
 		sound.onClose = func() { releaseSourceFile(path) }
 		live.split = &splitAudio{mp4: sound, p: newAudioPlayer(sound, &live.boost)}
-		live.split.p.SetPreservesPitch(true)
+		live.split.p.SetPreservesPitch(splitPreservesPitch(live.speed, live.speed))
 		vp.SetVolume(live.volumeLocked()) // live is not shared yet
 	}
 	return live, nil

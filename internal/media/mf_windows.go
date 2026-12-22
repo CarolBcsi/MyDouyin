@@ -743,7 +743,7 @@ func (l *Live) SetSpeed(speed float64) {
 		l.split.onSpeedChange(speed)
 		l.split.pacedDiag = false
 		if l.split.p != nil {
-			l.split.setSpeed(speed)
+			l.split.setSpeed(speed, speed)
 		}
 	}
 	// A paused player takes the speed when it plays: the preloaded ones

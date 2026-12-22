@@ -320,3 +320,147 @@ func TestSplitSyncForwardCatchupAndNearEnd(t *testing.T) {
 		t.Fatalf("nearVideoEnd ahead decision = %+v, want play@1.5", dec)
 	}
 }
+
+// #1085: Steady nominal-1x playback with a continuous clock or frame-centered
+// video timestamps (24–60fps) stays pinned at exact 1.0x with zero speed
+// nudges; floored staircase timestamps center without WSOLA and then stay
+// pinned at exact 1.0x.
+func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
+	const tick = time.Second / 60
+	base := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+
+	for _, tc := range []struct {
+		name     string
+		frameDur time.Duration
+	}{
+		{"continuous", 0},
+		{"24fps", time.Second / 24},
+		{"25fps", time.Second / 25},
+		{"30fps", time.Second / 30},
+		{"60fps", time.Second / 60},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var s splitSync
+			var audio float64
+			playing := false
+			for elapsed := time.Duration(0); elapsed <= 10*time.Second; elapsed += tick {
+				now := base.Add(elapsed)
+				if playing {
+					audio += tick.Seconds()
+				}
+				v := elapsed
+				if tc.frameDur > 0 {
+					v = ((elapsed + tc.frameDur/2) / tc.frameDur) * tc.frameDur
+				}
+				a := (time.Duration(audio*float64(time.Second)) / (10 * time.Millisecond)) * (10 * time.Millisecond)
+				s.observe(v, 1.0, now)
+				dec := s.decide(v, a, 1.0, playing, playing, false)
+				if dec.action != splitActionPlay {
+					t.Fatalf("at %v: action = %v, want play", elapsed, dec.action)
+				}
+				if dec.speed != 1.0 {
+					t.Fatalf("at %v (v=%v a=%v d=%v): speed = %.6f, want exact 1.0", elapsed, v, a, v-a, dec.speed)
+				}
+				if splitPreservesPitch(1.0, dec.speed) {
+					t.Fatalf("at %v: splitPreservesPitch(1.0, %.6f) = true, want false", elapsed, dec.speed)
+				}
+				playing = true
+			}
+		})
+	}
+
+	// Edge-aligned floored 24fps staircase: may center once without WSOLA,
+	// then must stay pinned at exact 1.0x for the remainder of playback.
+	t.Run("24fps_floored_centers_then_pins", func(t *testing.T) {
+		const frameDur = time.Second / 24
+		var s splitSync
+		audio := 0.0
+		audioSpeed := 1.0
+		playing := false
+		for elapsed := time.Duration(0); elapsed <= 10*time.Second; elapsed += tick {
+			now := base.Add(elapsed)
+			if playing {
+				audio += tick.Seconds() * audioSpeed
+			}
+			v := (elapsed / frameDur) * frameDur
+			a := (time.Duration(audio*float64(time.Second)) / (10 * time.Millisecond)) * (10 * time.Millisecond)
+			s.observe(v, 1.0, now)
+			dec := s.decide(v, a, 1.0, playing, playing, false)
+			if dec.action != splitActionPlay {
+				t.Fatalf("at %v: action = %v, want play", elapsed, dec.action)
+			}
+			if splitPreservesPitch(1.0, dec.speed) {
+				t.Fatalf("at %v: splitPreservesPitch(1.0, %.6f) = true", elapsed, dec.speed)
+			}
+			if elapsed >= 4*time.Second && dec.speed != 1.0 {
+				t.Fatalf("at %v: speed = %.6f after centering, want exact 1.0", elapsed, dec.speed)
+			}
+			audioSpeed = dec.speed
+			playing = true
+		}
+	})
+}
+
+// #1085: A startup offset (v=66.7ms, a=0) nudges audio cleanly back into
+// lip-sync without enabling WSOLA, snaps to exact 1.0x once inside
+// splitNudgeExit, and remains pinned at 1.0x thereafter.
+func TestSplitSyncHysteresisConvergesAndSnapsToTarget(t *testing.T) {
+	const tick = time.Second / 60
+	const frameDur = time.Second / 30
+	base := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+
+	var s splitSync
+	audio := 0.0
+	audioSpeed := 1.0
+	playing := false
+	pinnedAt := time.Duration(-1)
+
+	for elapsed := time.Duration(0); elapsed <= 10*time.Second; elapsed += tick {
+		now := base.Add(elapsed)
+		if playing {
+			audio += tick.Seconds() * audioSpeed
+		}
+		v := 2*frameDur + (elapsed/frameDur)*frameDur
+		a := (time.Duration(audio*float64(time.Second)) / (10 * time.Millisecond)) * (10 * time.Millisecond)
+		s.observe(v, 1.0, now)
+		dec := s.decide(v, a, 1.0, playing, playing, false)
+		if dec.action != splitActionPlay {
+			t.Fatalf("at %v: action = %v, want play", elapsed, dec.action)
+		}
+		if splitPreservesPitch(1.0, dec.speed) {
+			t.Fatalf("at %v: splitPreservesPitch(1.0, %.6f) = true during normal catch-up", elapsed, dec.speed)
+		}
+		audioSpeed = dec.speed
+		playing = true
+		if pinnedAt < 0 && elapsed > 0 && dec.speed == 1.0 {
+			pinnedAt = elapsed
+		} else if pinnedAt >= 0 && dec.speed != 1.0 {
+			t.Fatalf("at %v (after snapping at %v): speed drifted off 1.0 to %.6f (v=%v a=%v)", elapsed, pinnedAt, dec.speed, v, a)
+		}
+	}
+	if pinnedAt < 0 || pinnedAt > 6*time.Second {
+		t.Fatalf("pinnedAt = %v, want convergence to exact 1.0x within 6s", pinnedAt)
+	}
+}
+
+func TestSplitPreservesPitchOnlyWhenNeeded(t *testing.T) {
+	cases := []struct {
+		target, actual float64
+		want           bool
+	}{
+		{1.0, 1.0, false},
+		{1.0, 1.033, false},
+		{1.0, 1.08, false},
+		{1.0, 0.92, false},
+		{1.0, 0.85, true}, // slow-video adaptive pacing below normal nudge range
+		{1.25, 1.25, true},
+		{1.5, 1.5, true},
+		{2.0, 2.0, true},
+		{0.75, 0.75, true},
+	}
+	for _, tc := range cases {
+		if got := splitPreservesPitch(tc.target, tc.actual); got != tc.want {
+			t.Errorf("splitPreservesPitch(%.3f, %.3f) = %v, want %v", tc.target, tc.actual, got, tc.want)
+		}
+	}
+}

@@ -1,6 +1,9 @@
 package media
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 const (
 	splitStall     = 200 * time.Millisecond // the picture stands this long: it waits
@@ -8,6 +11,11 @@ const (
 	splitTailMax   = 3 * time.Second        // upper bound for draining trailing audio after video ends (#398)
 	splitResync    = 400 * time.Millisecond // drift threshold to seek forward or hold ahead audio
 	splitMaxNudge  = 0.08                   // normal ±8% speed nudge around the video's pace
+	// splitNudgeEnter and splitNudgeExit keep steady playback pinned to the
+	// target speed across frame-step and audio-buffer jitter while keeping
+	// picture-sound drift within lip-sync tolerance (#1060, #1085).
+	splitNudgeEnter = 30 * time.Millisecond
+	splitNudgeExit  = 8 * time.Millisecond
 	// splitMaxSlowNudge gives extra slowdown headroom when audio leads a video
 	// running slower than the requested speed, so lip-sync converges smoothly
 	// without seeking backward over already-heard dialogue (#507).
@@ -49,6 +57,7 @@ type splitSync struct {
 	vRate        float64
 	hasVRate     bool
 	targetSpeed  float64
+	nudging      bool // actively pulling drift back inside splitNudgeExit
 }
 
 // resetAfterWake resets clock tracking after exiting parked/unseen mode while
@@ -76,6 +85,7 @@ func (s *splitSync) onSeek() {
 func (s *splitSync) resetPace() {
 	s.rateAnchorAt = time.Time{}
 	s.hasVRate, s.vRate = false, 0
+	s.nudging = false
 }
 
 // onSpeedChange resets video pace estimation when the requested playback speed
@@ -111,6 +121,7 @@ func (s *splitSync) observe(v time.Duration, targetSpeed float64, now time.Time)
 		s.lastV, s.lastVAt = v, now
 		s.needResync = true
 		s.waitingVideo = false
+		s.nudging = false
 		s.hasVRate, s.vRate = false, 0
 		s.rateAnchorV, s.rateAnchorAt = v, now
 		return
@@ -164,15 +175,43 @@ func (s *splitSync) effectiveRate(targetSpeed float64) (float64, bool) {
 	return targetSpeed, false
 }
 
+// splitPreservesPitch reports whether split audio should run mygo/audio's WSOLA
+// time-stretcher at actual speed for a user-requested target speed. At nominal
+// 1x playback, normal ±splitMaxNudge clock-sync nudges stay in the resampler
+// so WSOLA overlap-add crossfades do not smear drum attacks or cancel stereo
+// highs (#1085); explicit speed changes and slow-video pacing beyond normal
+// nudge range still preserve pitch.
+func splitPreservesPitch(targetSpeed, actualSpeed float64) bool {
+	if targetSpeed <= 0 {
+		targetSpeed = 1
+	}
+	if math.Abs(targetSpeed-1) > 0.002 {
+		return true
+	}
+	return actualSpeed > 0 && math.Abs(actualSpeed-1) > splitMaxNudge+1e-6
+}
+
 func (s *splitSync) audioSpeed(targetSpeed float64, d time.Duration) float64 {
 	if targetSpeed <= 0 {
 		return 1
 	}
 	base := targetSpeed
 	minNudge := -splitMaxNudge
-	if rate, slower := s.effectiveRate(targetSpeed); slower {
+	if rate, slower := s.effectiveRate(targetSpeed); slower && (s.nudging || d < -splitNudgeExit) {
 		base = rate
 		minNudge = -splitMaxSlowNudge
+	} else {
+		if s.nudging {
+			if d >= -splitNudgeExit && d <= splitNudgeExit {
+				s.nudging = false
+				return targetSpeed
+			}
+		} else {
+			if d >= -splitNudgeEnter && d <= splitNudgeEnter {
+				return targetSpeed
+			}
+			s.nudging = true
+		}
 	}
 	nudge := min(max(d.Seconds()*0.5, minNudge), splitMaxNudge)
 	r := base * (1 + nudge)
@@ -185,57 +224,66 @@ func (s *splitSync) audioSpeed(targetSpeed float64, d time.Duration) float64 {
 // advancing (sounds), and whether the stream is near its end.
 func (s *splitSync) decide(v, a time.Duration, targetSpeed float64, playing, sounds, nearVideoEnd bool) splitSyncDecision {
 	d := v - a
-	speed := s.audioSpeed(targetSpeed, d)
 
 	if !playing {
 		if s.waitingVideo && !s.needResync {
 			if nearVideoEnd {
 				s.waitingVideo = false
+				s.nudging = false
 				return splitSyncDecision{action: splitActionPlay, speed: targetSpeed}
 			}
 			if d > splitResync {
 				s.waitingVideo = false
+				s.nudging = false
 				return splitSyncDecision{action: splitActionSeek, speed: targetSpeed}
 			}
 			if d >= -splitLeadResume {
 				s.waitingVideo = false
-				return splitSyncDecision{action: splitActionPlay, speed: speed}
+				return splitSyncDecision{action: splitActionPlay, speed: s.audioSpeed(targetSpeed, d)}
 			}
+			s.nudging = false
 			return splitSyncDecision{action: splitActionPause}
 		}
 		if s.needResync {
 			s.needResync = false
 			if d > splitResync || d < -splitResync {
+				s.nudging = false
 				return splitSyncDecision{action: splitActionSeek, speed: targetSpeed}
 			}
-			return splitSyncDecision{action: splitActionPlay, speed: speed}
+			return splitSyncDecision{action: splitActionPlay, speed: s.audioSpeed(targetSpeed, d)}
 		}
 		if d > splitResync {
+			s.nudging = false
 			return splitSyncDecision{action: splitActionSeek, speed: targetSpeed}
 		}
 		if d < -splitResync && !nearVideoEnd {
 			s.waitingVideo = true
+			s.nudging = false
 			return splitSyncDecision{action: splitActionPause}
 		}
-		return splitSyncDecision{action: splitActionPlay, speed: speed}
+		return splitSyncDecision{action: splitActionPlay, speed: s.audioSpeed(targetSpeed, d)}
 	}
 
 	if s.needResync {
 		s.needResync = false
 		if d > splitResync || d < -splitResync {
+			s.nudging = false
 			return splitSyncDecision{action: splitActionSeek, speed: targetSpeed}
 		}
-		return splitSyncDecision{action: splitActionPlay, speed: speed}
+		return splitSyncDecision{action: splitActionPlay, speed: s.audioSpeed(targetSpeed, d)}
 	}
 	if nearVideoEnd && d < 0 {
+		s.nudging = false
 		return splitSyncDecision{action: splitActionPlay, speed: targetSpeed}
 	}
 	if d > splitResync && sounds {
+		s.nudging = false
 		return splitSyncDecision{action: splitActionSeek, speed: targetSpeed}
 	}
 	if d < -splitResync {
 		s.waitingVideo = true
+		s.nudging = false
 		return splitSyncDecision{action: splitActionPause}
 	}
-	return splitSyncDecision{action: splitActionPlay, speed: speed}
+	return splitSyncDecision{action: splitActionPlay, speed: s.audioSpeed(targetSpeed, d)}
 }

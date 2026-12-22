@@ -136,7 +136,7 @@ func (s *splitAudio) enterParkedLocked(l *Live, now time.Time) {
 	s.parked = true
 	s.wakeUntil = time.Time{}
 	s.attachEnd(l)
-	s.setSpeed(l.speed)
+	s.setSpeed(l.speed, l.speed)
 	if !s.p.Playing() && !s.parkedEnded {
 		atEnd := (s.mp4 != nil && s.mp4.ended.Load()) || (s.p.Duration() > 0 && s.p.Position() >= s.p.Duration()-splitResync)
 		switch {
@@ -196,7 +196,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 	if s.p == nil {
 		s.dec = &splitDecoder{split: s.split, base: s.base}
 		s.p = newAudioPlayer(s.dec, &l.boost)
-		s.p.SetPreservesPitch(true)
+		s.p.SetPreservesPitch(splitPreservesPitch(l.speed, l.speed))
 		s.p.SetVolume(l.splitVolumeLocked())
 		s.speed = 0
 	}
@@ -214,7 +214,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 			if d := v - s.p.Position(); d >= -splitResync && d <= splitResync {
 				s.wakeUntil = time.Time{}
 			} else {
-				s.setSpeed(l.speed)
+				s.setSpeed(l.speed, l.speed)
 				return
 			}
 		} else {
@@ -256,7 +256,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		if a := s.p.Position(); a != s.lastA {
 			s.lastA, s.lastAAt = a, now
 		}
-		s.setSpeed(l.speed)
+		s.setSpeed(l.speed, l.speed)
 		return
 	}
 	s.tailSince = time.Time{}
@@ -275,7 +275,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 				if a := s.p.Position(); a != s.lastA {
 					s.lastA, s.lastAAt = a, now
 				}
-				s.setSpeed(l.speed)
+				s.setSpeed(l.speed, l.speed)
 			}
 			return
 		}
@@ -306,7 +306,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		if sought {
 			s.seek(v, now)
 		}
-		s.setSpeed(dec.speed)
+		s.setSpeed(dec.speed, l.speed)
 		s.p.Play()
 		s.playAt = now
 		s.resumed.resume(now, v, s.p.Position(), l.speed, sought)
@@ -324,9 +324,9 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		s.playAt = time.Time{}
 	case splitActionSeek:
 		s.seek(v, now)
-		s.setSpeed(dec.speed)
+		s.setSpeed(dec.speed, l.speed)
 	default:
-		s.setSpeed(dec.speed)
+		s.setSpeed(dec.speed, l.speed)
 	}
 }
 
@@ -366,7 +366,7 @@ func (s *splitAudio) waitForSound(v time.Duration, now time.Time, nearEnd bool, 
 	wait := active && stood > splitStall && gap >= -splitLeadResume
 	if wait && !s.waitingAudio {
 		s.resetPace()
-		s.setSpeed(speed)
+		s.setSpeed(speed, speed)
 	} else if !wait && s.waitingAudio {
 		s.lastV, s.lastVAt = v, now
 	}
@@ -384,8 +384,11 @@ func (s *splitAudio) seek(v time.Duration, now time.Time) {
 	s.lastA, s.lastAAt = s.p.Position(), time.Time{}
 }
 
-func (s *splitAudio) setSpeed(r float64) {
-	if d := r - s.speed; d > 0.002 || d < -0.002 {
+func (s *splitAudio) setSpeed(r, target float64) {
+	if want := splitPreservesPitch(target, r); s.p.PreservesPitch() != want {
+		s.p.SetPreservesPitch(want)
+	}
+	if d := r - s.speed; d > 0.002 || d < -0.002 || (r == target && s.speed != r) {
 		s.p.SetSpeed(r)
 		s.speed = r
 	}
@@ -457,7 +460,7 @@ func openDASHSplit(original, base string, release func(), opts StreamOptions, p 
 	}
 	l := newLive(vp, release, true, opts)
 	l.split = &splitAudio{split: p, dec: dec, p: newAudioPlayer(dec, &l.boost), native: original}
-	l.split.p.SetPreservesPitch(true)
+	l.split.p.SetPreservesPitch(splitPreservesPitch(l.speed, l.speed))
 	l.split.attachEnd(l)
 	video.OnUnseen(vp, func() { l.onVideoUnseen(vp) })
 	vp.SetVolume(l.volumeLocked()) // l is not shared yet

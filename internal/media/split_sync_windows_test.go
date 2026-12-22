@@ -154,3 +154,62 @@ func TestWindowsLiveRatePendingAppliedOnReady(t *testing.T) {
 		t.Fatalf("vp.Rate() = %v, want 2.0", got)
 	}
 }
+
+// #1085: At 1.0x playback, splitAudio keeps WSOLA pitch preservation off during
+// normal clock-sync nudges, snaps back to exact 1.0x (even from within 0.2%),
+// and re-enables pitch preservation when the user switches to 2.0x.
+func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
+	l, _ := reenteringLive(t)
+	l.paused = false
+	l.loop = false
+	l.speed = 1.0
+
+	ap := audio.NewPlayer(&silentPCMDecoder{frames: int64(sampleRate) * 30})
+	ap.SetVolume(0)
+	ap.SetPreservesPitch(splitPreservesPitch(l.speed, l.speed))
+
+	l.split = &splitAudio{
+		split: fakeSplitSource{dur: 30 * time.Second},
+		p:     ap,
+	}
+	l.split.attachEnd(l)
+
+	base := time.Now()
+	l.mu.Lock()
+	// Startup offset v=66.7ms, a=0 triggers a catch-up nudge without WSOLA.
+	l.split.syncVideoLocked(l, 67*time.Millisecond, 30*time.Second, false, false, base)
+	if ap.PreservesPitch() {
+		l.mu.Unlock()
+		t.Fatal("PreservesPitch = true during 1.0x startup nudge, want false")
+	}
+	if l.split.speed <= 1.0 || l.split.speed > 1.08 {
+		got := l.split.speed
+		l.mu.Unlock()
+		t.Fatalf("startup nudge speed = %.4f, want in (1.0, 1.08]", got)
+	}
+
+	// Simulate an audio speed stuck within 0.2% of 1.0; snapping to target must
+	// still push exact 1.0 to the player.
+	l.split.speed = 1.0015
+	l.split.setSpeed(1.0, 1.0)
+	if l.split.speed != 1.0 || ap.PreservesPitch() {
+		gotSpeed, gotPitch := l.split.speed, ap.PreservesPitch()
+		l.mu.Unlock()
+		t.Fatalf("after snap: speed=%.4f preservesPitch=%v, want 1.0/false", gotSpeed, gotPitch)
+	}
+
+	// Explicit 2x enables WSOLA; returning to 1x disables it again.
+	l.split.setSpeed(2.0, 2.0)
+	if !ap.PreservesPitch() || l.split.speed != 2.0 {
+		gotSpeed, gotPitch := l.split.speed, ap.PreservesPitch()
+		l.mu.Unlock()
+		t.Fatalf("at 2.0x: speed=%.4f preservesPitch=%v, want 2.0/true", gotSpeed, gotPitch)
+	}
+	l.split.setSpeed(1.0, 1.0)
+	if ap.PreservesPitch() || l.split.speed != 1.0 {
+		gotSpeed, gotPitch := l.split.speed, ap.PreservesPitch()
+		l.mu.Unlock()
+		t.Fatalf("back at 1.0x: speed=%.4f preservesPitch=%v, want 1.0/false", gotSpeed, gotPitch)
+	}
+	l.mu.Unlock()
+}
