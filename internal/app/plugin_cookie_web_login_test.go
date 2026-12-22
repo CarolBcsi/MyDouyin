@@ -34,6 +34,7 @@ type fakeCookieWebPlugin struct {
 	guestChannels   []plugin.ChannelSpec
 	signedInChans   []plugin.ChannelSpec
 	requireTwitterK bool
+	authGate        chan struct{} // when set, AuthStatus answers what it found once this closes
 }
 
 func newTwitterCookieWebManifest() plugin.Manifest {
@@ -65,7 +66,18 @@ func newTwitterCookieWebManifest() plugin.Manifest {
 	}
 }
 
-func (f *fakeCookieWebPlugin) AuthStatus(context.Context) (plugin.AuthInfo, error) {
+func (f *fakeCookieWebPlugin) AuthStatus(ctx context.Context) (plugin.AuthInfo, error) {
+	f.mu.Lock()
+	gate := f.authGate
+	f.mu.Unlock()
+	info, err := f.authStatus()
+	if gate != nil {
+		<-gate
+	}
+	return info, err
+}
+
+func (f *fakeCookieWebPlugin) authStatus() (plugin.AuthInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.authStatusCalls++
@@ -721,6 +733,49 @@ func TestPluginClipboardAutoSenseAndWaterfallReloadOnSignInAndSignOut(t *testing
 	env.wait(t, "logged out and guest waterfall reloaded", func() bool {
 		return !p.authInfo.SignedIn && !p.logoutBusy && env.tt.HasText("Guest public post")
 	})
+}
+
+// A check of the sign-in still on its way as 退出登录 is pressed found the
+// account signed in: its answer, come late, does not sign it in again.
+func TestPluginSignOutOutlastsAnEarlierCheck(t *testing.T) {
+	env := newPluginTestEnv(t)
+	fake := &fakeCookieWebPlugin{signedIn: true, nickname: "@elonmusk"}
+	registerFakeCookieWebTwitter(t, env.a, fake)
+	env.a.switchMode(pluginMode("twitter"))
+	p := env.a.activePlugin()
+	idle := func() bool {
+		for _, l := range p.wf.lists {
+			if l.loading {
+				return false
+			}
+		}
+		return !p.wf.chansBusy && len(p.wf.lists) > 0
+	}
+	env.wait(t, "signed in", func() bool { return p.authInfo.SignedIn && !p.authLoading && idle() })
+
+	gate := make(chan struct{})
+	checks := func(gate chan struct{}) int {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		fake.authGate = gate
+		return fake.authStatusCalls
+	}
+	before := checks(gate)
+	env.a.pluginRefreshAuthFor(p)
+	env.wait(t, "the check to reach the site", func() bool { return checks(gate) == before+1 })
+	checks(nil)
+
+	env.a.pluginLogoutFor(p)
+	env.wait(t, "signed out", func() bool { return !p.logoutBusy && idle() })
+	close(gate)
+	(<-env.a.posted)() // the answer held back, unless the fresh check's comes first
+	if p.authInfo.SignedIn {
+		t.Fatalf("signed out, then shown as %s again", p.authInfo.Nickname)
+	}
+	env.wait(t, "a fresh check", func() bool { return checks(nil) == before+2 && !p.authLoading })
+	if p.authInfo.SignedIn {
+		t.Fatal("signed in again after the fresh check")
+	}
 }
 
 func TestPluginCookieFileImportNetscape(t *testing.T) {
