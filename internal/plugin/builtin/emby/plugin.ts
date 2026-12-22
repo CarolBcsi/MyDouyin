@@ -1336,7 +1336,15 @@ export async function detail(itemId: string) {
     poster_url: primaryPosterUrl(conn, rel),
   }));
 
-  const totalCount = item.RecursiveItemCount || item.ChildCount || 0;
+  let totalCount = item.RecursiveItemCount || item.ChildCount || 0;
+  if (item.Type === "Episode" && item.SeriesId) {
+    const series = await embyRequest<EmbyItem>(conn, `/Users/${encodeURIComponent(conn.userId)}/Items/${encodeURIComponent(item.SeriesId)}`, {
+      query: { Fields: DEFAULT_ITEM_FIELDS },
+    }).catch(() => null);
+    if (series) {
+      totalCount = series.RecursiveItemCount || series.ChildCount || totalCount;
+    }
+  }
   let episodeProgressText = "";
   if (item.Type === "Series" && totalCount > 0) {
     episodeProgressText = `共 ${totalCount} 集`;
@@ -1387,7 +1395,7 @@ function formatSingleMovieTitle(item: EmbyItem): string {
 export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
   const conn = getActiveConn();
   if (!conn) return [];
-  const id = (itemId || "").trim();
+  let id = (itemId || "").trim();
   if (!id) return [];
 
   let item = getCachedItemSummary(id);
@@ -1396,6 +1404,17 @@ export async function allEpisodes(itemId: string): Promise<EpisodeItem[]> {
       query: { Fields: DEFAULT_ITEM_FIELDS },
     });
     cacheItemSummary(item);
+  }
+
+  if (item.Type === "Episode" && item.SeriesId) {
+    const series = await embyRequest<EmbyItem>(conn, `/Users/${encodeURIComponent(conn.userId)}/Items/${encodeURIComponent(item.SeriesId)}`, {
+      query: { Fields: DEFAULT_ITEM_FIELDS },
+    }).catch(() => null);
+    if (series && series.Type === "Series") {
+      item = series;
+      id = series.Id;
+      cacheItemSummary(item);
+    }
   }
 
   if (item.Type === "Series") {
