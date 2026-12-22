@@ -9,7 +9,9 @@ import dev.margbug.mydouyin.tv.core.DownloadItem
 import dev.margbug.mydouyin.tv.core.DownloadRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class DownloadPhase(val label: String) {
     ACTIVE("正在下载"),
@@ -79,11 +81,14 @@ internal class DownloadsStore(
      */
     fun enqueue(requests: List<DownloadRequest>) {
         val c = client() ?: return notify("离线下载暂不可用")
-        val fresh = requests.filter { r ->
-            items.none { it.source == r.source && it.id == r.id && it.episodeIndex == r.episodeIndex && it.phase != DownloadPhase.FAILED }
-        }
-        if (fresh.isEmpty()) return notify(if (requests.size == 1) "已在离线下载中" else "所选剧集已在离线下载中")
         scope.launch {
+            val snapshot = items
+            val fresh = withContext(Dispatchers.Default) {
+                val held = snapshot.asSequence().filter { it.phase != DownloadPhase.FAILED }
+                    .mapTo(hashSetOf()) { Triple(it.source, it.id, it.episodeIndex) }
+                requests.filter { held.add(Triple(it.source, it.id, it.episodeIndex)) }
+            }
+            if (fresh.isEmpty()) return@launch notify(if (requests.size == 1) "已在离线下载中" else "所选剧集已在离线下载中")
             var added = 0
             for (request in fresh) {
                 try {

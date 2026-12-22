@@ -105,6 +105,19 @@ internal fun PhoneLongPickerSheet(vm: AppViewModel, session: PlaySession, initia
         return
     }
     var tab by remember { mutableStateOf(initialTab.takeIf { it in tabs } ?: tabs.first()) }
+    val route = session.routes.firstOrNull { it.active }
+    val routeId = route?.id ?: vm.playback.request?.routeId.orEmpty()
+    val episodes = route?.episodes.orEmpty().ifEmpty { session.episodes }
+    val canBatch = session.source.supportsBatchDownload() && !session.isLive && session.sessionId.isNotEmpty() && episodes.size > 1
+    var batchOpen by remember(session.sessionId, routeId) { mutableStateOf(false) }
+    if (batchOpen && canBatch) {
+        val request = episodeDownloadRequest(session, null, null).copy(
+            routeId = routeId,
+            quality = session.qualities.firstOrNull { it.active }?.id.orEmpty(),
+        )
+        EpisodeDownloadSheet(vm.downloads, request, episodes, onDismiss)
+        return
+    }
     PhoneBottomSheet(onDismiss = onDismiss, detent = 0.65f) {
         val close: () -> Unit = { dismiss() }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -144,7 +157,8 @@ internal fun PhoneLongPickerSheet(vm: AppViewModel, session: PlaySession, initia
                 }
                 LongPickerTab.EPISODES -> {
                     val parts = biliPartsPicker(session)
-                    EpisodeGrid(parts.episodes, parts.currentIndex) { ep ->
+                    val onBatch: (() -> Unit)? = if (canBatch) { { batchOpen = true } } else null
+                    EpisodeGrid(parts.episodes, parts.currentIndex, onBatch) { ep ->
                         if (ep.index != parts.episodes.getOrNull(parts.currentIndex)?.index) {
                             if (parts.routeId == null) vm.playEpisode(ep.index) else vm.playRouteEpisode(parts.routeId, ep)
                         }
@@ -246,7 +260,7 @@ private fun PickerSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun EpisodeGrid(episodes: List<Episode>, current: Int, onPick: (Episode) -> Unit) {
+private fun EpisodeGrid(episodes: List<Episode>, current: Int, onBatch: (() -> Unit)?, onPick: (Episode) -> Unit) {
     val currentPos = episodes.indexOfFirst { it.index == current }.coerceAtLeast(0)
     var range by remember(episodes.size) { mutableIntStateOf(currentPos / EPISODE_RANGE_SIZE) }
     var descending by remember { mutableStateOf(false) }
@@ -257,6 +271,7 @@ private fun EpisodeGrid(episodes: List<Episode>, current: Int, onPick: (Episode)
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             PhoneText("共 ${episodes.size} 集", style = PhoneTypography.caption, color = MyDouyinColors.current.textSecondary)
             Spacer(Modifier.weight(1f))
+            if (onBatch != null) PhoneChip("多选下载", false, onBatch, Modifier.padding(end = 8.dp))
             PhoneChip(if (descending) "倒序" else "正序", false, { descending = !descending })
         }
         if (ranges.size > 1) {

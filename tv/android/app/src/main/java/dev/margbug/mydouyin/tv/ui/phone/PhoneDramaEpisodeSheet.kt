@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +77,7 @@ internal fun PhoneDramaEpisodeSheet(
     title: String,
     episodes: List<Episode>,
     currentIndex: Int,
-    onPick: (Int) -> Unit,
+    onPick: ((Int) -> Unit)? = null,
     onDismiss: () -> Unit,
     batch: EpisodeBatch? = null,
 ) {
@@ -86,8 +87,12 @@ internal fun PhoneDramaEpisodeSheet(
     val currentPos = episodes.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
     var range by remember(episodes.size) { mutableIntStateOf((currentPos / EPISODE_RANGE_SIZE).coerceIn(0, (ranges.size - 1).coerceAtLeast(0))) }
     var descending by remember { mutableStateOf(false) }
-    var selection by remember { mutableStateOf<EpisodeSelection?>(null) }
+    val downloadOnly = onPick == null && batch != null
+    var selection by remember { mutableStateOf(if (downloadOnly) EpisodeSelection() else null) }
     val saved = batch?.saved.orEmpty()
+    LaunchedEffect(saved) {
+        selection = selection?.let { it.copy(picked = it.picked - saved.keys) }
+    }
     val grid = episodeGridSpec(LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
     PhoneBottomSheet(onDismiss = onDismiss, detent = 0.68f, containerColor = overVideoSheetColor()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -111,7 +116,7 @@ internal fun PhoneDramaEpisodeSheet(
             if (batch != null) {
                 val selecting = selection != null
                 SheetPill(if (selecting) "完成" else "多选", if (selecting) "退出多选" else "多选下载", active = selecting, Modifier.padding(start = 6.dp)) {
-                    selection = if (selecting) null else EpisodeSelection()
+                    if (downloadOnly) this@PhoneBottomSheet.dismiss() else selection = if (selecting) null else EpisodeSelection()
                 }
             }
         }
@@ -194,7 +199,7 @@ internal fun PhoneDramaEpisodeSheet(
                             },
                         ) {
                             if (sel != null) selection = sel.tap(ep.index, episodes, saved)
-                            else dismiss { if (!playing) onPick(ep.index) }
+                            else dismiss { if (!playing) onPick?.invoke(ep.index) }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -223,18 +228,20 @@ internal fun PhoneDramaEpisodeSheet(
             }
         }
         selection?.let { sel ->
-            val count = sel.picked.size
+            val chosen = sel.ordered(episodes).filterNot { it.index in saved }
+            val count = chosen.size
+            val enabled = count > 0 && batch?.loading == false
             PhoneText(
                 "下载所选 ($count)",
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(CircleShape)
-                    .background(if (count > 0) accent else tokens.well)
-                    .clickable(role = Role.Button, enabled = count > 0) {
-                        batch?.onDownload(sel.ordered(episodes))
-                        selection = null
+                    .background(if (enabled) accent else tokens.well)
+                    .clickable(role = Role.Button, enabled = enabled) {
+                        batch?.onDownload(chosen)
+                        if (downloadOnly) dismiss() else selection = null
                     }
                     .padding(vertical = 11.dp),
                 style = PhoneTypography.label.copy(fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
-                color = if (count > 0) Color.White else tokens.textTertiary,
+                color = if (enabled) Color.White else tokens.textTertiary,
             )
         }
         Spacer(Modifier.size(4.dp))

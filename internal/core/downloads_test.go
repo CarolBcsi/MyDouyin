@@ -77,6 +77,27 @@ func addDownload(t *testing.T, c *Core) DownloadItem {
 	return it
 }
 
+func TestDownloadTVBoxShorterFallback(t *testing.T) {
+	cdn := fakeCDN(t)
+	c := startCore(t, Config{})
+	c.modes[ModeTVBox] = &lazyMode{a: &stubLiveAdapter{
+		playFn: func(_ context.Context, _ *PlayScope, req PlayRequest) (PlaySession, error) {
+			// A fallback route can retain the requested index but point at its last available episode.
+			return PlaySession{StreamURL: cdn.URL + "/ok/movie.mp4", CurrentEpisodeIndex: req.EpisodeIndex, Episodes: []Episode{{Index: 0}}}, nil
+		},
+	}}
+	for index, want := range []string{DownloadCompleted, DownloadFailed} {
+		var job DownloadItem
+		req := DownloadRequest{Source: ModeTVBox, ID: "cms::42", RouteID: "route-1", EpisodeIndex: index}
+		if code := call(t, c, "POST", "/api/v1/downloads", req, &job); code != http.StatusOK {
+			t.Fatalf("add HTTP %d", code)
+		}
+		if got := waitOffline(t, c, job.JobID); got.Status != want {
+			t.Fatalf("episode index %d: got %+v, want %s", index, got, want)
+		}
+	}
+}
+
 func TestDownloadProgressiveFileAndDelete(t *testing.T) {
 	cdn := fakeCDN(t)
 	c, _ := startStreamCore(t, t.TempDir(), cdn.URL+"/ok/movie.mp4")

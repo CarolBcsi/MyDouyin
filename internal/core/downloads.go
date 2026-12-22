@@ -363,6 +363,10 @@ func (d *downloads) run(ctx context.Context, j *dlJob) (dlResult, error) {
 	if s.IsLive || scope.isLive() {
 		return dlResult{}, errBadRequest("直播不支持离线下载")
 	}
+	// TVBox can resolve a shorter fallback route to its last episode while retaining the requested index.
+	if r.Source == ModeTVBox && len(s.Episodes) > 0 && s.CurrentEpisodeIndex >= len(s.Episodes) {
+		return dlResult{}, errBadRequest("备用线路没有这一集，请切换线路后重试")
+	}
 	if s.StreamURL == "" {
 		return dlResult{}, ErrUpstream(errors.New("没有可下载的地址"))
 	}

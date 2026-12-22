@@ -417,6 +417,8 @@ internal fun PhoneDetailScreen(
     val yearArea = listOf(baseDet?.year.orEmpty(), baseDet?.area.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
     val commentLabel = if (book) "书评" else "剧评"
     val canDownload = !activeCard.isLive && source != Mode.LIVE && source != Mode.FANQIE && !comic
+    val canBatch = canDownload && !upcoming && source.supportsBatchDownload() && episodes.size > 1
+    var batchOpen by remember(activeCard.id, route?.id) { mutableStateOf(false) }
 
     val theme = detailMoodTheme(ArtworkMood.of("${source.id}/${activeCard.id}"))
     val canvas by animateColorAsState(theme.canvas, tween(340), label = "detailCanvas")
@@ -492,10 +494,9 @@ internal fun PhoneDetailScreen(
         sharePlainText(context, "$title · $studio")
     }
 
-    fun download() {
-        val client = vm.client ?: return vm.showToast("下载失败：核心尚未就绪", ToastLevel.ERROR)
+    fun currentDownload(): DownloadRequest {
         val ep = resumeEp ?: episodes.firstOrNull()
-        val request = DownloadRequest(
+        return DownloadRequest(
             source = activeCard.source,
             id = activeCard.id,
             title = activeCard.title,
@@ -507,6 +508,11 @@ internal fun PhoneDetailScreen(
             episodeIndex = ep?.index ?: 0,
             episodeId = ep?.id.orEmpty(),
         )
+    }
+
+    fun download() {
+        val client = vm.client ?: return vm.showToast("下载失败：核心尚未就绪", ToastLevel.ERROR)
+        val request = currentDownload()
         scope.launch {
             runCatching { client.enqueueDownload(request) }
                 .onSuccess { vm.showToast("已加入离线下载") }
@@ -698,6 +704,7 @@ internal fun PhoneDetailScreen(
                             ) {
                                 DetailSectionHeader("${if (book) "目录" else "选集"} · 共 ${episodes.size} $unit")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (canBatch) PhoneChip("多选下载", false, { batchOpen = true })
                                     if (source == Mode.FANQIE) {
                                         PhoneChip(label = "刷新", selected = false, onClick = { vm.refreshDetail() })
                                     }
@@ -801,12 +808,16 @@ internal fun PhoneDetailScreen(
                 onMore = { moreOpen = true },
             )
 
+            if (batchOpen && canBatch) {
+                EpisodeDownloadSheet(vm.downloads, currentDownload(), episodes) { batchOpen = false }
+            }
             if (moreOpen) {
                 val rows = buildList {
                     if (baseDet?.canCollect == true) add(MoreRow(if (baseDet.collected) PhoneIcons.StarFilled else PhoneIcons.Star, collectLabel, toggleCollect))
                     if (followLabel != null) add(MoreRow(if (baseDet?.followed == true) PhoneIcons.HeartFilled else PhoneIcons.Heart, "$followLabel · $studio", toggleFollow))
                     add(MoreRow(PhoneIcons.Comment, "查看$commentLabel", ::openComments))
                     if (canDownload && activeDet != null) add(MoreRow(PhoneIcons.Download, "离线下载", ::download))
+                    if (canBatch) add(MoreRow(PhoneIcons.ListIcon, "多选下载") { batchOpen = true })
                     if (activeCard.cover.isNotBlank()) add(MoreRow(PhoneIcons.Grid, "保存封面") { vm.downloadCover(vm.coverUrl(activeCard)) })
                     if (novel != null) add(MoreRow(PhoneIcons.BookOpen, "阅读原著小说") { vm.openReader(novel) })
                     add(MoreRow(PhoneIcons.Share, "分享给好友", ::share))

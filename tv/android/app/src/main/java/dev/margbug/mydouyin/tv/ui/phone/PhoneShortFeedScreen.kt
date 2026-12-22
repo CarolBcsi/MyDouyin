@@ -1347,11 +1347,7 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
             onPick = { if (host.embedded) vm.openDramaBinge(it) else vm.playEpisode(it) },
             onDismiss = host.closeSheet,
             batch = if (session.isLive || vm.client == null) null else {
-                // What is saved already is known before anything is ticked (#1068).
-                LaunchedEffect(Unit) { vm.downloads.refresh() }
-                EpisodeBatch(episodeSaveStates(vm.downloads.items, session.source, card?.id ?: session.id)) { picked ->
-                    vm.downloads.enqueue(picked.map { episodeDownloadRequest(session, card, it) })
-                }
+                episodeBatch(vm.downloads, episodeDownloadRequest(session, card, null))
             },
         )
         return

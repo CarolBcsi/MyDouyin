@@ -1,5 +1,8 @@
 package dev.margbug.mydouyin.tv.ui.phone
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import dev.margbug.mydouyin.tv.core.DownloadItem
 import dev.margbug.mydouyin.tv.core.DownloadRequest
 import dev.margbug.mydouyin.tv.core.Episode
@@ -71,8 +74,34 @@ internal data class EpisodeSelection(
 /** The episode sheet's 多选 download: what is saved already, and where the ticked episodes go. */
 internal class EpisodeBatch(
     val saved: Map<Int, EpisodeSaveState>,
+    val loading: Boolean = false,
     val onDownload: (List<Episode>) -> Unit,
 )
+
+internal fun Mode.supportsBatchDownload() = this == Mode.TVBOX || this == Mode.HONGGUO
+
+@Composable
+internal fun episodeBatch(store: DownloadsStore, request: DownloadRequest): EpisodeBatch {
+    LaunchedEffect(store, request.source, request.id) { store.refresh() }
+    return EpisodeBatch(episodeSaveStates(store.items, request.source, request.id), store.loading) { picked ->
+        store.enqueue(picked.map { ep ->
+            request.copy(episodeIndex = ep.index, episodeId = ep.id, subtitle = ep.title.ifBlank { "第 ${ep.index + 1} 集" })
+        })
+    }
+}
+
+@Composable
+internal fun EpisodeDownloadSheet(store: DownloadsStore, request: DownloadRequest, episodes: List<Episode>, onDismiss: () -> Unit) {
+    key(request.source, request.id, request.routeId) {
+        PhoneDramaEpisodeSheet(
+            title = request.title,
+            episodes = episodes,
+            currentIndex = request.episodeIndex,
+            onDismiss = onDismiss,
+            batch = episodeBatch(store, request),
+        )
+    }
+}
 
 /** One episode of the drama [session] plays, as the offline queue takes it; [card] is the card it was opened from. */
 internal fun episodeDownloadRequest(session: PlaySession, card: MediaCard?, episode: Episode?): DownloadRequest = DownloadRequest(
