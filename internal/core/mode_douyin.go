@@ -119,7 +119,7 @@ type dyMode struct {
 	pages     *cursorPages[dy.Video]
 	userPages *cursorPages[dy.User]
 	mixPages  *cursorPages[dy.CollectedMix]
-	mixes     *adaptCache[Detail]
+	mixes     *adaptCache[dyMix]
 	notes     *cursorPages[dy.Comment]
 	videos    *videoCache
 	users     *userCache
@@ -163,7 +163,7 @@ func newDYMode(e *env) (adapter, error) {
 		pages:     newCursorPages[dy.Video](),
 		userPages: newCursorPages[dy.User](),
 		mixPages:  newCursorPages[dy.CollectedMix](),
-		mixes:     newAdaptCache[Detail](8),
+		mixes:     newAdaptCache[dyMix](8),
 		notes:     newCursorPages[dy.Comment](),
 		videos:    newVideoCache(),
 		users:     newUserCache(),
@@ -319,6 +319,9 @@ func dyPicksTab(tabs []dy.Tab, raw string) int {
 func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	if secUID, ok := strings.CutPrefix(q.Channel, "author:"); ok {
 		return m.authorFeed(ctx, strings.TrimSpace(secUID), q.Cursor)
+	}
+	if id, ok := strings.CutPrefix(q.Channel, "mix:"); ok {
+		return m.mixFeed(ctx, id)
 	}
 	if q.Channel == "mine" {
 		return m.mineFeed(ctx, q)
@@ -1070,9 +1073,31 @@ func (m *dyMode) mixCard(mix dy.CollectedMix) MediaCard {
 		TotalEpisodes: max(mix.Total, mix.Updated), Extra: map[string]any{}}
 }
 
+// dyMix is a series read whole: its detail, and its playable episodes as the
+// cards a feed has, in the same order.
+type dyMix struct {
+	detail Detail
+	cards  []MediaCard
+}
+
 func (m *dyMode) mixDetail(ctx context.Context, id string) (Detail, error) {
+	mix, err := m.mix(ctx, id)
+	return mix.detail, err
+}
+
+// mixFeed is the feed channel mix:<id> (#1389): the whole series in one page,
+// each card's number in extra["mixEpisode"].
+func (m *dyMode) mixFeed(ctx context.Context, id string) (FeedPage, error) {
+	mix, err := m.mix(ctx, id)
+	if err != nil {
+		return FeedPage{}, err
+	}
+	return FeedPage{Items: mix.cards}, nil
+}
+
+func (m *dyMode) mix(ctx context.Context, id string) (dyMix, error) {
 	if id == "" {
-		return Detail{}, errBadRequest("缺少合集 ID")
+		return dyMix{}, errBadRequest("缺少合集 ID")
 	}
 	if d, ok := m.mixes.get(id); ok {
 		return d, nil
@@ -1081,13 +1106,14 @@ func (m *dyMode) mixDetail(ctx context.Context, id string) (Detail, error) {
 	var card MediaCard
 	var eps []Episode
 	seen := map[string]bool{}
+	cards := map[string]MediaCard{}
 	for {
 		if err := ctx.Err(); err != nil {
-			return Detail{}, err
+			return dyMix{}, err
 		}
 		vs, err := next()
 		if err != nil {
-			return Detail{}, dyErr(err)
+			return dyMix{}, dyErr(err)
 		}
 		if len(vs) == 0 {
 			break
@@ -1110,19 +1136,28 @@ func (m *dyMode) mixDetail(ctx context.Context, id string) (Detail, error) {
 				Index: number, ID: v.ID, Ref: ref, Title: fmt.Sprintf("第%d集", number),
 				DurationSec: int(v.Duration.Seconds()), Extra: map[string]any{},
 			})
+			if !v.IsAlbum() { // Play has nothing for a 图文
+				c := shortCard(m.e, ModeDouyin, v)
+				c.Extra["mixEpisode"] = number
+				cards[v.ID] = c
+			}
 		}
 	}
 	if len(eps) == 0 {
-		return Detail{}, errNotFound("合集内没有可播放的视频")
+		return dyMix{}, errNotFound("合集内没有可播放的视频")
 	}
 	// The player indexes the available episodes from zero, even when a number is missing.
 	slices.SortStableFunc(eps, func(a, b Episode) int { return cmp.Compare(a.Index, b.Index) })
+	mix := dyMix{cards: make([]MediaCard, 0, len(cards))}
 	for i := range eps {
 		eps[i].Index = i
+		if c, ok := cards[eps[i].ID]; ok {
+			mix.cards = append(mix.cards, c)
+		}
 	}
-	d := collectionDetail(card, eps)
-	m.mixes.put(id, d)
-	return d, nil
+	mix.detail = collectionDetail(card, eps)
+	m.mixes.put(id, mix)
+	return mix, nil
 }
 
 func (m *dyMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) {

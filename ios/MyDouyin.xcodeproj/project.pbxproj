@@ -13,6 +13,7 @@
 		0D1D5AAC1C5DC884DEB5B30C /* MediaDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E93A335161075E76A9AA8B4 /* MediaDetailViewController.swift */; };
 		186D404F3CC3C2AD9139A3C0 /* FanqieRefreshParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9AA13946CEF1E2F111DBD73 /* FanqieRefreshParityTests.swift */; };
 		1D220FBC54F3CFF6616C829A /* CoreEventStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8072097D5DDD0120FDD6FC48 /* CoreEventStream.swift */; };
+		1DD91C8C929ED39DC29949A9 /* MixEpisodesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE828A75BDAC5BF6F067DECB /* MixEpisodesViewController.swift */; };
 		1EDE070CB32857E79DEEFC70 /* SettingsSubpages.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A13861A76AA35A5D92B84C /* SettingsSubpages.swift */; };
 		1F4AE3D5E65D908919F2ADE7 /* ImagePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AB47796B0E12CFECD26C8B8 /* ImagePipeline.swift */; };
 		20070E181411F946F971EB02 /* AppStore+PluginDeck.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE46540AF20803C146F84FE /* AppStore+PluginDeck.swift */; };
@@ -93,6 +94,7 @@
 		E9470E50B2F1943AF3BA5A46 /* StartupAndHongguoPillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FCCDFAE86781592262D5BC6 /* StartupAndHongguoPillTests.swift */; };
 		EBD32DA0AD97AE1A184084B1 /* ShortFeedViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F038C2CCA3921980999755 /* ShortFeedViewController.swift */; };
 		EF82801820B177CF0ABBEF7E /* MainShellController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 037B2773C41AB722ADF5ED25 /* MainShellController.swift */; };
+		F589ECBC488FF58112491CCF /* DouyinMix1389Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A00F5086AC3E9FD64F5557 /* DouyinMix1389Tests.swift */; };
 		F6BCAF54E0E89645C5D98907 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4299BEF4C8E70E89F50A9C2C /* AppStore.swift */; };
 		FBD91842C5CFF86C6FDB58DD /* PlaybackEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51889208F75BD4B17A613925 /* PlaybackEngineTests.swift */; };
 		FC2FE18B0C64C02C64E5BCAC /* FeedPlayerPool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0759B29B8DAB56DA0020D2AE /* FeedPlayerPool.swift */; };
@@ -175,6 +177,7 @@
 		BCEC8F6D0FF980413DE56067 /* BackupTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupTransfer.swift; sourceTree = "<group>"; };
 		BDC053F009EA1F37AF527B40 /* NovelReaderViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NovelReaderViewController.swift; sourceTree = "<group>"; };
 		BF81A004C6FD65A059210C14 /* SearchUserRowCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchUserRowCell.swift; sourceTree = "<group>"; };
+		C0A00F5086AC3E9FD64F5557 /* DouyinMix1389Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinMix1389Tests.swift; sourceTree = "<group>"; };
 		C3D05EEA41181510A48E162E /* PortraitPlayerCollapseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitPlayerCollapseTests.swift; sourceTree = "<group>"; };
 		C47ADA0C96F284701D33CA8A /* FeatureContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureContractTests.swift; sourceTree = "<group>"; };
 		C5484FC7A33DB3609F82CD2D /* BrowseViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseViewController.swift; sourceTree = "<group>"; };
@@ -189,6 +192,7 @@
 		D82BB3B1F2569140B03E86AD /* CoreContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreContractTests.swift; sourceTree = "<group>"; };
 		D95578F88BA32B668363B14E /* ComicReaderViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicReaderViewController.swift; sourceTree = "<group>"; };
 		DA47A3982FF6C231D796A0C0 /* MobileChromeSeparationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileChromeSeparationTests.swift; sourceTree = "<group>"; };
+		DE828A75BDAC5BF6F067DECB /* MixEpisodesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MixEpisodesViewController.swift; sourceTree = "<group>"; };
 		E2BC62894E97B34C992963A3 /* IOS15Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOS15Compat.swift; sourceTree = "<group>"; };
 		E3B4F2B6912A553DA8CDE04A /* MockMediaRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockMediaRepository.swift; sourceTree = "<group>"; };
 		E6B430D3BDBCFC3A0EAA4BA8 /* PluginMarketViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginMarketViewController.swift; sourceTree = "<group>"; };
@@ -368,6 +372,7 @@
 				F1E0039D55FB9BA5938DB64A /* DouyinVerifyController.swift */,
 				0759B29B8DAB56DA0020D2AE /* FeedPlayerPool.swift */,
 				CFBCE2F59325F28791B89CEE /* LongPlayerViewController.swift */,
+				DE828A75BDAC5BF6F067DECB /* MixEpisodesViewController.swift */,
 				38F038C2CCA3921980999755 /* ShortFeedViewController.swift */,
 			);
 			path = Players;
@@ -451,6 +456,7 @@
 				D82BB3B1F2569140B03E86AD /* CoreContractTests.swift */,
 				F33242221B9B6F92F9D12519 /* CreatorProfileNavigationTests.swift */,
 				3AD5E596B9954678F6B53A54 /* DouyinCommentReplies1325Tests.swift */,
+				C0A00F5086AC3E9FD64F5557 /* DouyinMix1389Tests.swift */,
 				223945BF19259F021B956D6A /* DouyinShareSheetTests.swift */,
 				FAF43E295C07EE85898BD7CF /* FanqieAudioPlayerTests.swift */,
 				F9AA13946CEF1E2F111DBD73 /* FanqieRefreshParityTests.swift */,
@@ -586,6 +592,7 @@
 				FE7C922E5A56F7D4C00535CB /* CoreContractTests.swift in Sources */,
 				03A9E6790DE306829535F081 /* CreatorProfileNavigationTests.swift in Sources */,
 				7ABE9B1C9D1EFC1C6D7DA93C /* DouyinCommentReplies1325Tests.swift in Sources */,
+				F589ECBC488FF58112491CCF /* DouyinMix1389Tests.swift in Sources */,
 				31F3676F7351D593A3EB410C /* DouyinShareSheetTests.swift in Sources */,
 				221FF3191D1972845DF6FFD3 /* FanqieAudioPlayerTests.swift in Sources */,
 				186D404F3CC3C2AD9139A3C0 /* FanqieRefreshParityTests.swift in Sources */,
@@ -651,6 +658,7 @@
 				A9A8A93AC3D960FAFC8045FF /* MediaCardCells.swift in Sources */,
 				0D1D5AAC1C5DC884DEB5B30C /* MediaDetailViewController.swift in Sources */,
 				603C5149E08C7987F374B1A3 /* MiniAudioBarView.swift in Sources */,
+				1DD91C8C929ED39DC29949A9 /* MixEpisodesViewController.swift in Sources */,
 				B6BB16D46580DD9B84D25401 /* MockMediaRepository.swift in Sources */,
 				CE80394D8726D4F9D5BFB1AF /* ModeDeckSheetController.swift in Sources */,
 				E44DC623BB075AED909C3788 /* ModeIcon.swift in Sources */,

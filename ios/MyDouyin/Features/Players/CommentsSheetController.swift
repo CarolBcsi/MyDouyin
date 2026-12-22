@@ -34,6 +34,17 @@ final class CommentsSheetController: UIViewController {
     private let store: AppStore
     private let episode: EpisodeItem?
     private let supportsEpisodeTab: Bool
+    private let mix: DouyinMix?
+    private let onPickEpisode: ([MediaCard], Int) -> Void
+    /// The 合集 tab, loaded when first opened; it covers the comments while `showsMix`.
+    private lazy var mixController: MixEpisodesViewController? = mix.map { mix in
+        MixEpisodesViewController(mix: mix, store: store) { [weak self] episodes, index in
+            guard let self else { return }
+            let pick = self.onPickEpisode
+            self.dismiss(animated: true) { pick(episodes, index) }
+        }
+    }
+    private var showsMix = false
 
     private var activeScope: CommentScope
     private var scopes: [CommentScope: ScopeState] = [
@@ -109,10 +120,15 @@ final class CommentsSheetController: UIViewController {
 
     // MARK: - Init
 
-    init(card: MediaCard, store: AppStore, episode: EpisodeItem? = nil, defaultToEpisode: Bool = false) {
+    init(
+        card: MediaCard, store: AppStore, episode: EpisodeItem? = nil, defaultToEpisode: Bool = false,
+        mix: DouyinMix? = nil, onPickEpisode: @escaping ([MediaCard], Int) -> Void = { _, _ in }
+    ) {
         self.card = card
         self.store = store
         self.episode = episode
+        self.mix = mix
+        self.onPickEpisode = onPickEpisode
         let hasEpisode = card.source == .hongguo && episode != nil && !(episode?.id.isEmpty ?? true)
         self.supportsEpisodeTab = hasEpisode
         self.activeScope = (hasEpisode && defaultToEpisode) ? .episode : .series
@@ -222,6 +238,7 @@ final class CommentsSheetController: UIViewController {
         // Main compact comment tab row:
         // Single tab: "评论 2072" (Douyin / Bili / etc.)
         // Dual tab (Hongguo with active episode): "剧评 1080   第12集 326" with animated underline
+        // Dual tab (Douyin video in a 合集): "评论 2072   合集"
         primaryTabButton.contentHorizontalAlignment = .leading
         primaryTabButton.contentEdgeInsets = UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 4)
         primaryTabButton.translatesAutoresizingMaskIntoConstraints = false
@@ -229,7 +246,7 @@ final class CommentsSheetController: UIViewController {
 
         secondaryTabButton.contentHorizontalAlignment = .leading
         secondaryTabButton.contentEdgeInsets = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
-        secondaryTabButton.isHidden = !supportsEpisodeTab
+        secondaryTabButton.isHidden = !supportsEpisodeTab && mix == nil
         secondaryTabButton.translatesAutoresizingMaskIntoConstraints = false
         secondaryTabButton.addTarget(self, action: #selector(didTapSecondaryTab), for: .touchUpInside)
 
@@ -1027,8 +1044,9 @@ final class CommentsSheetController: UIViewController {
 
     private func refreshHeaderTabs(animated: Bool) {
         let primaryLabel = supportsEpisodeTab ? "剧评" : "评论"
+        let primarySelected = activeScope == .series && !showsMix
         primaryTabButton.setAttributedTitle(
-            tabTitle(primaryLabel, countText: countText(for: .series), selected: activeScope == .series),
+            tabTitle(primaryLabel, countText: countText(for: .series), selected: primarySelected),
             for: .normal
         )
 
@@ -1038,10 +1056,13 @@ final class CommentsSheetController: UIViewController {
                 tabTitle(epLabel, countText: countText(for: .episode), selected: activeScope == .episode),
                 for: .normal
             )
+        } else if mix != nil {
+            secondaryTabButton.setAttributedTitle(tabTitle("合集", countText: "", selected: showsMix), for: .normal)
         }
 
-        underlineCenterXToPrimary.isActive = activeScope == .series
-        underlineCenterXToSecondary.isActive = activeScope == .episode
+        // Off before on: both at once would conflict.
+        (primarySelected ? underlineCenterXToSecondary : underlineCenterXToPrimary)?.isActive = false
+        (primarySelected ? underlineCenterXToPrimary : underlineCenterXToSecondary)?.isActive = true
         if animated {
             UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut]) {
                 self.tabBarRow.layoutIfNeeded()
@@ -1066,6 +1087,27 @@ final class CommentsSheetController: UIViewController {
         }
     }
 
+    private func setShowsMix(_ shows: Bool) {
+        guard shows != showsMix, let mixController else { return }
+        showsMix = shows
+        if shows, mixController.parent == nil {
+            addChild(mixController)
+            mixController.view.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(mixController.view)
+            NSLayoutConstraint.activate([
+                mixController.view.topAnchor.constraint(equalTo: headerContainer.bottomAnchor),
+                mixController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                mixController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                mixController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            ])
+            mixController.didMove(toParent: self)
+        }
+        dismissComposerKeyboard()
+        mixController.view.isHidden = !shows
+        for commentView in [tableView, footerBackdrop, footerContainer, sortButton] { commentView.isHidden = shows }
+        refreshHeaderTabs(animated: true)
+    }
+
     // MARK: - Actions
 
     @objc private func didTapClose() {
@@ -1073,10 +1115,12 @@ final class CommentsSheetController: UIViewController {
     }
 
     @objc private func didTapPrimaryTab() {
+        setShowsMix(false)
         selectScope(.series)
     }
 
     @objc private func didTapSecondaryTab() {
+        setShowsMix(true)
         guard supportsEpisodeTab else { return }
         selectScope(.episode)
     }

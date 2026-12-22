@@ -39,6 +39,8 @@ enum ChannelKind: String, Hashable, Sendable {
 enum SwipeFeedKind: Sendable {
     case shortVideo
     case dramaRecommend
+    /// A 抖音 合集, one short video per episode; 自动连播 goes on to the next (#1389).
+    case mix(DouyinMix)
     /// Without a `detail` the player opens at once on the card and loads its episodes (#1148);
     /// without a `startEpisode` it starts where the series was left off.
     case dramaBinge(card: MediaCard, detail: MediaDetailData?, startEpisode: Int?)

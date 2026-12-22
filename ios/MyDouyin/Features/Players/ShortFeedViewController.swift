@@ -327,7 +327,7 @@ final class ShortFeedViewController: UIViewController {
         switch kind {
         case .shortVideo: added = fresh.map { .shortVideo($0) }
         case .dramaRecommend: added = fresh.map { .dramaRecommend($0) }
-        case .dramaBinge: return
+        case .dramaBinge, .mix: return
         }
         guard !added.isEmpty else { return }
         let start = pages.count
@@ -552,7 +552,7 @@ final class ShortFeedViewController: UIViewController {
 
     private func configureData(items: [MediaCard], kind: SwipeFeedKind, startIndex: Int) {
         switch kind {
-        case .shortVideo:
+        case .shortVideo, .mix:
             let sourceItems = items.isEmpty
                 ? store.repository.feed(mode: .douyin, channelId: "recommend", filterChip: nil).gridItems
                 : items
@@ -840,8 +840,12 @@ final class ShortFeedViewController: UIViewController {
             centerModePill.isHidden = false
             centerBingePill.isHidden = true
             ModeIcon.apply(card.source, to: centerModeIconView)
-            let suffix = card.source == .tiktok ? "For You" : "推荐"
-            centerModeTitleLabel.text = "\(card.source.label) · \(suffix)"
+            if case .mix(let mix) = kind {
+                centerModeTitleLabel.text = "\(mix.name) · \(card.mixEpisodeLabel)"
+            } else {
+                let suffix = card.source == .tiktok ? "For You" : "推荐"
+                centerModeTitleLabel.text = "\(card.source.label) · \(suffix)"
+            }
 
         case .dramaRecommend(let card):
             centerModePill.isHidden = false
@@ -1450,6 +1454,10 @@ final class ShortFeedViewController: UIViewController {
                 return
             }
         }
+        if case .mix = kind, store.settings.autoplayNext, currentIndex + 1 < pages.count {
+            scrollToPage(currentIndex + 1, animated: UIApplication.shared.applicationState == .active)
+            return
+        }
         if isListening, pages.indices.contains(currentIndex), case .shortVideo = pages[currentIndex], currentIndex + 1 < pages.count {
             scrollToPage(currentIndex + 1, animated: UIApplication.shared.applicationState == .active)
             return
@@ -1457,6 +1465,16 @@ final class ShortFeedViewController: UIViewController {
         // Short videos and the drama recommend feed loop like the apps they come from.
         pool.activeEngine?.seek(to: 0, exact: true)
         pool.activeEngine?.play()
+    }
+
+    /// Moves within the 合集 playing here; from any other feed it opens over it, so 返回 finds that feed where it was.
+    private func playEpisode(at index: Int, of episodes: [MediaCard], in mix: DouyinMix) {
+        if case .mix(let playing) = kind, playing.id == mix.id,
+           let page = pages.firstIndex(where: { $0.card.id == episodes[index].id }) {
+            scrollToPage(page, animated: false)
+        } else {
+            router.openShortFeed(items: episodes, startIndex: index, kind: .mix(mix), from: self)
+        }
     }
 
     private func switchBingeSeason(card: MediaCard, detail: MediaDetailData?, episodeIndex: Int) {
@@ -2339,7 +2357,14 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 }
                 self.router.openComments(for: card, episode: activeEp, defaultToEpisode: false, from: self)
             case .shortVideo:
-                self.router.openComments(for: card, from: self)
+                guard let session = self.pool.activeEngine?.state.session, session.card.id == card.id,
+                      let mix = DouyinMix(session: session) else {
+                    self.router.openComments(for: card, from: self)
+                    return
+                }
+                self.router.openComments(for: card, mix: mix, onPick: { [weak self] episodes, index in
+                    self?.playEpisode(at: index, of: episodes, in: mix)
+                }, from: self)
             }
         }
         cell.onShare = { [weak self] anchorView in

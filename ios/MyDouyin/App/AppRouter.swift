@@ -12,7 +12,7 @@ protocol AppRouting: AnyObject {
     func openDetail(for card: MediaCard, from presenter: UIViewController)
     /// A plugin creator's page also needs the card's `authorToken`.
     func openCreator(authorId: String, name: String, source: ModeID, authorToken: String, from presenter: UIViewController)
-    func openShortFeed(items: [MediaCard], startIndex: Int, from presenter: UIViewController)
+    func openShortFeed(items: [MediaCard], startIndex: Int, kind: SwipeFeedKind, from presenter: UIViewController)
     /// Opens the drama player at once; without a `detail` it loads the episodes itself (#1148).
     /// `episodeIndex` nil starts at the episode the series was left off at.
     func openDramaBinge(card: MediaCard, detail: MediaDetailData?, episodeIndex: Int?, from presenter: UIViewController)
@@ -25,6 +25,8 @@ protocol AppRouting: AnyObject {
     /// Plays a finished download with no network: audio in the audio player, else the long player.
     func openOfflineDownload(_ item: CoreDownloadItem, from presenter: UIViewController)
     func openComments(for card: MediaCard, episode: EpisodeItem?, defaultToEpisode: Bool, from presenter: UIViewController)
+    /// The comments of a video in `mix`, with the 合集 tab; `onPick` gets its episodes and the one tapped.
+    func openComments(for card: MediaCard, mix: DouyinMix, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController)
     func openCompanion(from presenter: UIViewController)
     /// The accounts & proxy page; with a mode, its login methods open right away.
     func openAccounts(highlighting mode: ModeID?, from presenter: UIViewController)
@@ -37,6 +39,10 @@ protocol AppRouting: AnyObject {
 }
 
 extension AppRouting {
+    func openShortFeed(items: [MediaCard], startIndex: Int, from presenter: UIViewController) {
+        openShortFeed(items: items, startIndex: startIndex, kind: .shortVideo, from: presenter)
+    }
+
     func openCreator(authorId: String, name: String, source: ModeID, from presenter: UIViewController) {
         openCreator(authorId: authorId, name: name, source: source, authorToken: "", from: presenter)
     }
@@ -149,11 +155,11 @@ final class AppRouter: AppRouting {
         }
     }
 
-    func openShortFeed(items: [MediaCard], startIndex: Int, from presenter: UIViewController) {
+    func openShortFeed(items: [MediaCard], startIndex: Int, kind: SwipeFeedKind, from presenter: UIViewController) {
         let vc = ShortFeedViewController(
             items: items,
             startIndex: startIndex,
-            kind: .shortVideo,
+            kind: kind,
             embedded: false,
             store: store,
             router: self
@@ -240,12 +246,19 @@ final class AppRouter: AppRouting {
         defaultToEpisode: Bool = false,
         from presenter: UIViewController
     ) {
-        let vc = CommentsSheetController(
+        presentComments(CommentsSheetController(
             card: card,
             store: store,
             episode: episode,
             defaultToEpisode: defaultToEpisode
-        )
+        ), from: presenter)
+    }
+
+    func openComments(for card: MediaCard, mix: DouyinMix, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController) {
+        presentComments(CommentsSheetController(card: card, store: store, mix: mix, onPickEpisode: onPick), from: presenter)
+    }
+
+    private func presentComments(_ vc: CommentsSheetController, from presenter: UIViewController) {
         if let sheet = vc.sheetPresentationController {
             sheet.applyCompatCustomDetent(identifier: "commentsSheet", fraction: 0.70)
             sheet.prefersGrabberVisible = false

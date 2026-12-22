@@ -546,7 +546,7 @@ func newTestDYMode(t *testing.T, api dyAPI, signedIn bool) *dyMode {
 	return &dyMode{
 		e:        &env{profileDir: dir, apiBase: "http://127.0.0.1:43210", token: "tok", settings: settings},
 		mixPages: newCursorPages[dy.CollectedMix](),
-		mixes:    newAdaptCache[Detail](8),
+		mixes:    newAdaptCache[dyMix](8),
 		testAPI:  api,
 		pages:    newCursorPages[dy.Video](),
 		notes:    newCursorPages[dy.Comment](),

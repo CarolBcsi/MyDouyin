@@ -72,6 +72,24 @@ func TestDouyinMineCollectionPlayback(t *testing.T) {
 	}
 }
 
+// The iOS comment panel lists a video's 合集 and plays on from any of it (#1389):
+// the feed channel is the whole series in order, each card numbered.
+func TestDouyinMixFeed(t *testing.T) {
+	c := startCore(t, Config{})
+	c.modes[ModeDouyin].a = newTestDYMode(t, &mixAPI{cdn: fakeCDN(t).URL}, true)
+	var p FeedPage
+	if code := call(t, c, "GET", "/api/v1/modes/douyin/feed?channel=mix%3A2", nil, &p); code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+	var got []string
+	for _, it := range p.Items {
+		got = append(got, fmt.Sprint(it.ID, " ", it.Extra["mixEpisode"], " ", it.Title))
+	}
+	if want := []string{"21 1 片段1", "22 2 片段2", "23 3 片段3"}; !slices.Equal(got, want) || p.HasMore {
+		t.Fatalf("got %q, more %v, want %q", got, p.HasMore, want)
+	}
+}
+
 type collectionBili struct{ fakeBili }
 
 func (*collectionBili) LoggedIn() bool { return true }
