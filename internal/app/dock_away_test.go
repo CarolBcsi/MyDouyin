@@ -32,12 +32,13 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 		t.Fatalf("off: the dock at %+v", r)
 	}
 
-	for _, label := range []string{"设置", "外观与窗口", "仅播放"} {
+	for _, label := range []string{"设置", "外观与窗口"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatalf("%s: %v; %q", label, err, tt.Texts())
 		}
 		tt.Frame()
 	}
+	clickScrolled(t, tt, "仅播放")
 	a.settingsOpen = false
 	settle()
 	shot(t, tt, "dock-away.png")
@@ -95,9 +96,7 @@ func TestDockAwayBrowse(t *testing.T) {
 	}
 	a.openSettings(settingsLook)
 	settle()
-	if err := tt.Click("始终"); err != nil {
-		t.Fatal(err)
-	}
+	clickScrolled(t, tt, "始终")
 	a.settingsOpen = false
 	tt.Move(600, 400)
 	settle()
@@ -151,6 +150,7 @@ func TestDockAwayBrowse(t *testing.T) {
 	}
 	a.openSettings(settingsLook)
 	settle()
+	clickScrolled(t, tt, "始终") // the choice it has, for the row to scroll into view
 	row, ok := tt.Find("自动隐藏侧栏选择")
 	if !ok {
 		t.Fatal("missing sidebar setting")
