@@ -138,7 +138,8 @@ class HongguoPlaybackSettings1019Test {
         await { !vm.settings.danmakuEnabled }
         danmakuSwitch("已关闭")
         gone(hasText("适中"))
-        assertTrue("the switch is the core's own danmaku setting", core.requests.any { it.first.method == "PUT" && it.first.requestUrl!!.encodedPath == "/api/v1/settings" })
+        // The switch is the core's own danmaku setting. It turns before the request goes out.
+        await { core.requests.any { it.first.method == "PUT" && it.first.requestUrl!!.encodedPath == "/api/v1/settings" } }
 
         danmakuSwitch().performClick()
         await { vm.settings.danmakuEnabled }
