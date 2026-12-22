@@ -412,7 +412,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         setupBottomTabVeil()
         setupFloatingBrowseHeader()
         setupImmersiveSwipeChrome()
-        refreshSidebarRevealButton()
+        refreshShellButtons()
         reloadForActiveMode(scrollToTop: false)
 
         observeUserInterfaceStyleChange { vc in
@@ -737,7 +737,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             browseRightActionsStack.centerYAnchor.constraint(equalTo: browseTopRow.centerYAnchor),
 
             // One row, as on the swipe feed: mode, its tabs, then the actions.
-            channelCollectionView.leadingAnchor.constraint(equalTo: browseModePill.trailingAnchor, constant: 8),
+            channelCollectionView.leadingAnchor.constraint(equalTo: browseLeadingStack.trailingAnchor, constant: 8),
             channelCollectionView.trailingAnchor.constraint(equalTo: browseRightActionsStack.leadingAnchor, constant: -4),
             channelCollectionView.topAnchor.constraint(equalTo: browseTopRow.topAnchor),
             channelCollectionView.bottomAnchor.constraint(equalTo: browseTopRow.bottomAnchor),
@@ -936,8 +936,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         immersiveSearchButton.layer.shadowRadius = 3
         immersiveSearchButton.layer.shadowOffset = CGSize(width: 0, height: 1)
         immersiveSearchButton.addTarget(self, action: #selector(didTapSearch), for: .touchUpInside)
-        immersiveSearchButton.translatesAutoresizingMaskIntoConstraints = false
-        immersiveTopBar.addSubview(immersiveSearchButton)
+        immersiveSearchButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        immersiveSearchButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+
+        let immersiveTrailingStack = UIStackView(arrangedSubviews: [immersiveSearchButton])
+        immersiveTrailingStack.translatesAutoresizingMaskIntoConstraints = false
+        immersiveTopBar.addSubview(immersiveTrailingStack)
 
         NSLayoutConstraint.activate([
             immersiveContainerView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -958,13 +962,11 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             immersiveLeadingStack.leadingAnchor.constraint(equalTo: immersiveTopBar.leadingAnchor),
             immersiveLeadingStack.centerYAnchor.constraint(equalTo: immersiveTopBar.centerYAnchor),
 
-            immersiveSearchButton.trailingAnchor.constraint(equalTo: immersiveTopBar.trailingAnchor),
-            immersiveSearchButton.centerYAnchor.constraint(equalTo: immersiveTopBar.centerYAnchor),
-            immersiveSearchButton.widthAnchor.constraint(equalToConstant: 44),
-            immersiveSearchButton.heightAnchor.constraint(equalToConstant: 44),
+            immersiveTrailingStack.trailingAnchor.constraint(equalTo: immersiveTopBar.trailingAnchor),
+            immersiveTrailingStack.centerYAnchor.constraint(equalTo: immersiveTopBar.centerYAnchor),
 
-            immersiveChannelCollectionView.leadingAnchor.constraint(equalTo: immersiveModePill.trailingAnchor, constant: 8),
-            immersiveChannelCollectionView.trailingAnchor.constraint(equalTo: immersiveSearchButton.leadingAnchor, constant: -4),
+            immersiveChannelCollectionView.leadingAnchor.constraint(equalTo: immersiveLeadingStack.trailingAnchor, constant: 8),
+            immersiveChannelCollectionView.trailingAnchor.constraint(equalTo: immersiveTrailingStack.leadingAnchor, constant: -4),
             immersiveChannelCollectionView.topAnchor.constraint(equalTo: immersiveTopBar.topAnchor),
             immersiveChannelCollectionView.bottomAnchor.constraint(equalTo: immersiveTopBar.bottomAnchor),
         ])
@@ -2275,12 +2277,17 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     // MARK: - Actions & Observers
 
-    /// Shows the reveal button while the shell's sidebar is folded away, in both top rows.
-    func refreshSidebarRevealButton() {
+    /// The top row's buttons for the shell's layout: the folded sidebar's way back, and the mode
+    /// pill and search only where no bottom tab bar offers them (#1342).
+    func refreshShellButtons() {
         guard isViewLoaded else { return }
         let show = mainShell?.showsSidebarRevealButton == true
         browseSidebarButton.isHidden = !show
         immersiveSidebarButton.isHidden = !show
+        let hasTabBar = mainShell?.hasBottomTabBar == true
+        for button in [browseModePill, browseSearchButton, immersiveModePill, immersiveSearchButton] {
+            button.isHidden = hasTabBar
+        }
     }
 
     @objc private func didTapShowSidebar() {

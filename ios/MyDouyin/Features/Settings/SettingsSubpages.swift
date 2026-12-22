@@ -828,7 +828,7 @@ final class AccountAndProxyViewController: UIViewController {
         var title: String {
             switch self {
             case .network: return "海外代理与网络"
-            case .douyin: return "抖音"
+            case .douyin: return "抖音顶部栏目"
             case .accounts: return "平台账号状态"
             }
         }
@@ -910,6 +910,10 @@ final class AccountAndProxyViewController: UIViewController {
             name: .myDouyinCoreDidRecover,
             object: store
         )
+        Task { [weak self] in
+            await self?.store.loadDouyinChannelCatalog()
+            self?.tableView.reloadData()
+        }
     }
 
     @objc private func handleSettingsDidChange() {
@@ -1054,7 +1058,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
             }
             return "代理配置仅作用于海外平台，国内平台始终直连以保证低延迟。"
         case .douyin:
-            return nil
+            return "关闭的栏目不在抖音顶部显示，至少保留一个。"
         case .accounts:
             return "账号凭证仅保存在本机钥匙串或通过局域网客厅伴侣加密同步。"
         }
@@ -1064,7 +1068,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
         guard let sec = Section(rawValue: section) else { return 0 }
         switch sec {
         case .network: return NetworkRow.allCases.count
-        case .douyin: return 1
+        case .douyin: return store.douyinChannelCatalog.count
         case .accounts: return accountModes.count
         }
     }
@@ -1155,18 +1159,24 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
             }
 
         case .douyin:
+            let channel = store.douyinChannelCatalog[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
             cell.configure(
-                symbol: "eye.slash",
+                symbol: "rectangle.topthird.inset.filled",
                 badgeColor: Theme.accent(for: .douyin),
-                title: "隐藏「精选」栏目",
-                subtitle: "抖音顶部频道不再显示精选",
-                isOn: store.settings.hideDouyinPicks
+                title: channel.title,
+                subtitle: nil,
+                isOn: !store.settings.hiddenDouyinChannels.contains(channel.id)
             ) { [weak self] isOn in
                 guard let self else { return }
                 self.suppressNextReload = true
-                self.store.settings.hideDouyinPicks = isOn
+                let changed = self.store.setDouyinChannel(channel.id, visible: isOn)
                 self.suppressNextReload = false
+                if !changed {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                    ToastPresenter.show("至少保留一个抖音栏目", in: self)
+                    self.tableView.reloadData()
+                }
             }
             return cell
 

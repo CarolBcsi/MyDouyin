@@ -163,6 +163,11 @@ final class CoreClient: Sendable {
         try await (get(["modes", mode.rawValue, "channels"]) as CoreChannelsResponse).channels
     }
 
+    /// The mode's tabs, hidden ones too; only 抖音 lists them.
+    func allChannels(mode: ModeID) async throws -> [CoreChannelTab] {
+        try await (get(["modes", mode.rawValue, "channels"]) as CoreChannelsResponse).all
+    }
+
     func feed(mode: ModeID, channel: String, cursor: String = "", filter: [String: String] = [:]) async throws -> CoreFeedPage {
         try await get(["modes", mode.rawValue, "feed"], query: [
             "channel": channel, "cursor": cursor, "filter": Self.encodeFilter(filter),

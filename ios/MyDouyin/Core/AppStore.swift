@@ -142,6 +142,8 @@ final class AppStore {
     /// The core's download jobs, newest first as the core lists them; `download.updated` keeps them current.
     private(set) var downloads: [CoreDownloadItem] = []
     private(set) var hiddenLiveChannels: Set<String> = []
+    /// 抖音's top tabs, hidden ones too, for 设置 to show or hide; the core's list once loaded.
+    private(set) var douyinChannelCatalog = AppStore.builtinSeedChannels(for: .douyin)
     private var channelsByMode: [ModeID: [ChannelTab]] = [:]
     private var cachedChannelsByMode: [ModeID: [ChannelTab]] = [:]
     private var feedSnapshotCache: [String: PagedFeedResult] = [:]
@@ -704,7 +706,11 @@ final class AppStore {
             let saved = try await coreClient.saveSettings(wanted)
             applyCoreSettings(saved)
             if saved.hiddenDouyinChannels != base.hiddenDouyinChannels {
-                _ = try? await loadChannels(for: .douyin)
+                let tabs = (try? await loadChannels(for: .douyin)) ?? []
+                if let first = tabs.first, let selected = selectedChannelByMode[.douyin],
+                   !tabs.contains(where: { $0.id == selected }) {
+                    selectedChannelByMode[.douyin] = first.id
+                }
                 NotificationCenter.default.post(name: .myDouyinSettingsDidChange, object: self)
             }
             // MyTV's tabs follow 显示网盘页; one left on 网盘 falls back to the first tab (#1152).
@@ -822,6 +828,22 @@ final class AppStore {
         return raw.first.map { [$0] } ?? []
     }
 
+    /// Refreshes `douyinChannelCatalog` from the core.
+    func loadDouyinChannelCatalog() async {
+        guard let coreClient, let all = try? await coreClient.allChannels(mode: .douyin), !all.isEmpty else { return }
+        douyinChannelCatalog = all.map { CoreMediaRepository.channelTab($0, mode: .douyin) }
+    }
+
+    /// Shows or hides one of 抖音's top tabs (#1342). False, changing nothing, for the last one shown.
+    @discardableResult
+    func setDouyinChannel(_ channelId: String, visible: Bool) -> Bool {
+        var hidden = settings.hiddenDouyinChannels.filter { $0 != channelId }
+        if !visible { hidden.append(channelId) }
+        guard douyinChannelCatalog.contains(where: { !hidden.contains($0.id) }) else { return false }
+        settings.hiddenDouyinChannels = hidden
+        return true
+    }
+
     /// Every MyLive tab returned by the core/repository before local hiding.
     func allLiveChannels() -> [ChannelTab] {
         if let cached = channelsByMode[.live] { return cached }
@@ -874,6 +896,7 @@ final class AppStore {
         case .douyin:
             return [
                 ChannelTab(id: "recommend", title: "推荐", kind: .shortFeed),
+                ChannelTab(id: "app", title: "App 推荐", kind: .shortFeed),
                 ChannelTab(id: "picks", title: "精选", kind: .grid),
                 ChannelTab(id: "follow", title: "关注", kind: .grid),
                 ChannelTab(id: "follow_live", title: "关注直播", kind: .live),

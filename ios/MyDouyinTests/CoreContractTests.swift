@@ -551,6 +551,50 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(CoreMediaRepository.appSettings(from: written, local: edited), edited, "app → core → app keeps every field")
     }
 
+    /// 设置 hides 抖音's top tabs one by one through the core's hiddenDouyinChannels (#1342).
+    @MainActor
+    func testHidingTheOpenDouyinChannelMovesToTheFirstOneShown() async throws {
+        let suite = "CoreContractTests.douyinChannels.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func route(hidden: [String]) throws {
+            let all = [("recommend", "推荐"), ("app", "App 推荐"), ("follow", "关注")]
+            func wire(_ tabs: [(String, String)]) -> [[String: String]] {
+                tabs.map { ["id": $0.0, "title": $0.1, "kind": $0.0 == "follow" ? "grid" : "short_feed"] }
+            }
+            let body: [String: Any] = ["channels": wire(all.filter { !hidden.contains($0.0) }), "all": wire(all)]
+            MockURLProtocol.route("/api/v1/modes/douyin/channels", 200, try JSONSerialization.data(withJSONObject: body))
+            var settings = try CoreJSON.decoder().decode(CoreSettings.self, from: Data("{}".utf8))
+            settings.hiddenDouyinChannels = hidden
+            MockURLProtocol.route("/api/v1/settings", 200, try CoreJSON.encoder().encode(settings))
+        }
+        MockURLProtocol.reset()
+        try route(hidden: [])
+        let client = try makeClient()
+        let store = AppStore(repository: MockMediaRepository.shared, defaults: defaults)
+        store.attachCore(state: .stopped, client: client, repository: CoreMediaRepository(client: client))
+        await store.refreshAll()
+        await store.loadDouyinChannelCatalog()
+        _ = try await store.loadChannels(for: .douyin)
+        XCTAssertEqual(store.douyinChannelCatalog.map(\.title), ["推荐", "App 推荐", "关注"])
+        store.setLaunchChannel("follow", for: .douyin)
+        store.selectChannel("recommend", for: .douyin)
+
+        XCTAssertTrue(store.setDouyinChannel("recommend", visible: false))
+        try route(hidden: ["recommend"])
+        try await store.saveSettingsToCore()
+        let put = try XCTUnwrap(MockURLProtocol.captured(path: "/api/v1/settings").last { $0.request.httpMethod == "PUT" })
+        XCTAssertEqual(try CoreJSON.decoder().decode(CoreSettings.self, from: put.body).hiddenDouyinChannels, ["recommend"])
+        XCTAssertEqual(store.channels(for: .douyin).map(\.id), ["app", "follow"])
+        XCTAssertEqual(store.activeChannelId(for: .douyin), "app", "the first one still shown, not the launch tab")
+
+        XCTAssertTrue(store.setDouyinChannel("app", visible: false))
+        XCTAssertFalse(store.setDouyinChannel("follow", visible: false), "one always stays")
+        XCTAssertEqual(store.settings.hiddenDouyinChannels, ["recommend", "app"])
+        XCTAssertTrue(store.setDouyinChannel("recommend", visible: true))
+        XCTAssertEqual(store.settings.hiddenDouyinChannels, ["app"])
+    }
+
     // MARK: - Runtime and bridge
 
     func testRuntimeWithoutCoreReportsUnavailableAndTakesExternalEndpoint() async throws {

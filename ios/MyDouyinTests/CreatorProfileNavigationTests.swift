@@ -15,12 +15,12 @@ final class CreatorProfileNavigationTests: XCTestCase {
         let browseVC = try XCTUnwrap(nav.topViewController as? BrowseViewController)
         let shortFeedVC = try XCTUnwrap(browseVC.children.compactMap { $0 as? ShortFeedViewController }.first)
         let feedCollectionView = try XCTUnwrap(firstCollectionView(in: shortFeedVC.view))
-        let searchButton = try XCTUnwrap(visibleControl(labeled: "搜索", in: browseVC.view))
+        let channelBar = browseVC.immersiveChannelBar
 
         let baselineSafeTop = browseVC.view.safeAreaInsets.top
         let baselineFeedFrame = shortFeedVC.view.convert(shortFeedVC.view.bounds, to: window)
         let baselineOffset = feedCollectionView.contentOffset
-        let baselineSearchTop = searchButton.convert(searchButton.bounds, to: window).minY
+        let baselineBarTop = channelBar.convert(channelBar.bounds, to: window).minY
 
         XCTAssertTrue(nav.isNavigationBarHidden)
 
@@ -40,17 +40,17 @@ final class CreatorProfileNavigationTests: XCTestCase {
         XCTAssertEqual(shortFeedVC.view.convert(shortFeedVC.view.bounds, to: window).minY, baselineFeedFrame.minY, accuracy: 0.5)
         XCTAssertEqual(shortFeedVC.view.convert(shortFeedVC.view.bounds, to: window).height, baselineFeedFrame.height, accuracy: 0.5)
         XCTAssertEqual(feedCollectionView.contentOffset.y, baselineOffset.y, accuracy: 0.5)
-        XCTAssertEqual(searchButton.convert(searchButton.bounds, to: window).minY, baselineSearchTop, accuracy: 0.5)
+        XCTAssertEqual(channelBar.convert(channelBar.bounds, to: window).minY, baselineBarTop, accuracy: 0.5)
     }
 
     func testNonDouyinCreatorProfileShowsNavBarAndRestoresBrowseOnReturn() throws {
         let (shell, router, window) = makeShell(mode: .bili)
         let nav = shell.activeNavigationController
         let browseVC = try XCTUnwrap(nav.topViewController as? BrowseViewController)
-        let searchButton = try XCTUnwrap(visibleControl(labeled: "搜索", in: browseVC.view))
+        let channelBar = browseVC.browseChannelBar
 
         let baselineSafeTop = browseVC.view.safeAreaInsets.top
-        let baselineSearchTop = searchButton.convert(searchButton.bounds, to: window).minY
+        let baselineBarTop = channelBar.convert(channelBar.bounds, to: window).minY
         XCTAssertTrue(nav.isNavigationBarHidden)
 
         router.openCreator(authorId: "up-42", name: "B站UP主", source: .bili, from: browseVC)
@@ -65,7 +65,7 @@ final class CreatorProfileNavigationTests: XCTestCase {
         XCTAssertTrue(nav.topViewController === browseVC)
         XCTAssertTrue(nav.isNavigationBarHidden)
         XCTAssertEqual(browseVC.view.safeAreaInsets.top, baselineSafeTop, accuracy: 0.5)
-        XCTAssertEqual(searchButton.convert(searchButton.bounds, to: window).minY, baselineSearchTop, accuracy: 0.5)
+        XCTAssertEqual(channelBar.convert(channelBar.bounds, to: window).minY, baselineBarTop, accuracy: 0.5)
     }
 
     func testDouyinCreatorProfileFromSearchKeepsCompactHiddenNavBarOnReturn() throws {

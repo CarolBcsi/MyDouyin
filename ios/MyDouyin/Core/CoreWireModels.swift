@@ -250,6 +250,8 @@ struct CoreChannelTab: Codable, Sendable, Hashable {
 
 struct CoreChannelsResponse: Codable, Sendable, Hashable {
     @Lenient var channels: [CoreChannelTab] = []
+    /// 抖音 only: every tab, hidden ones too.
+    @Lenient var all: [CoreChannelTab] = []
 }
 
 struct CoreFilterOption: Codable, Sendable, Hashable {

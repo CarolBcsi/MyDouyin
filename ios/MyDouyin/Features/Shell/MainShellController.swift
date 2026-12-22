@@ -54,6 +54,9 @@ final class MainShellController: UIViewController {
         isRegularLayout == true && isSidebarCollapsed
     }
 
+    /// The bottom tab bar is there, and with it 发现 (re-tapped, the mode deck) and 搜索.
+    var hasBottomTabBar: Bool { isRegularLayout == false }
+
     private var selectedTab: AppTab = .discover
     private var isRegularLayout: Bool?
     private var discoverWantsImmersiveDarkChrome = false
@@ -318,7 +321,7 @@ final class MainShellController: UIViewController {
             }
             root.navigationItem.leftBarButtonItems = items.isEmpty ? nil : items
         }
-        discoverBrowseController?.refreshSidebarRevealButton()
+        discoverBrowseController?.refreshShellButtons()
     }
 
     /// Switches the root shell chrome (compact Tab Bar / regular left sidebar / status bar)

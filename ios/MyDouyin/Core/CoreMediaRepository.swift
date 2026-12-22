@@ -1155,7 +1155,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.preferredQuality = core.preferredQuality.isEmpty ? automaticQuality : core.preferredQuality
         app.biliAudioTier = biliAudioTiers.first { $0.wire == core.biliAudioQuality }?.label ?? biliAudioTiers[0].label
         app.skipLiveInShortFeed = core.skipLive
-        app.hideDouyinPicks = core.hiddenDouyinChannels.contains("picks")
+        app.hiddenDouyinChannels = core.hiddenDouyinChannels
         app.tiktokRegion = core.tiktokRegion
         app.overseasProxyURL = core.proxyUrl
         app.tvboxUseProxy = core.tvboxUseProxy
@@ -1193,8 +1193,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
             core.biliAudioQuality = tier.wire
         }
         core.skipLive = app.skipLiveInShortFeed
-        core.hiddenDouyinChannels.removeAll { $0 == "picks" }
-        if app.hideDouyinPicks { core.hiddenDouyinChannels.append("picks") }
+        core.hiddenDouyinChannels = app.hiddenDouyinChannels
         core.tiktokRegion = app.tiktokRegion
         core.proxyUrl = app.overseasProxyURL
         core.tvboxUseProxy = app.tvboxUseProxy
