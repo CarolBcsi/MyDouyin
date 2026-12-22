@@ -508,7 +508,8 @@ func (a *app) openDMNotice(id string) bool {
 }
 
 func (a *app) openDMTarget(target string) {
-	a.sheet, a.notes = nil, nil
+	a.coverSheet()
+	a.notes = nil
 	d := a.dms
 	if d == nil || d.account != a.me.ID && a.me.ID != "" {
 		d = &dms{open: -1, loading: true, account: a.me.ID}

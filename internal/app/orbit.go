@@ -1016,7 +1016,7 @@ func (a *app) topRight(c *ui.Context) {
 				ui.Box(c.Key("dm-wrap")).Children(func() {
 					if iconButton(c.Key("dm"), iconChat, 16, onOff(a.dms != nil, pal.strong, pal.muted), onOff(a.dms != nil, "收起私信", "私信")).Clicked() {
 						if a.dms != nil {
-							a.dms = nil
+							a.closeInbox()
 						} else {
 							a.openDMs()
 						}
@@ -1026,7 +1026,7 @@ func (a *app) topRight(c *ui.Context) {
 				ui.Box(c.Key("bell-wrap")).Children(func() {
 					if iconButton(c.Key("bell"), iconBell, 16, onOff(a.notes != nil, pal.strong, pal.muted), onOff(a.notes != nil, "收起通知", "通知")).Clicked() {
 						if a.notes != nil {
-							a.notes = nil
+							a.closeInbox()
 						} else {
 							a.openNotes()
 						}

@@ -1679,6 +1679,9 @@ func (a *app) activateBrowserTab(id uint64) {
 		cur.lastActiveAt = now
 		if cur.kind == browserTabMode {
 			a.browserCaptureStage(cur)
+			if a.notes != nil || a.dms != nil { // which stay behind, the comments under them kept
+				a.closeInbox()
+			}
 			a.browserCaptureCurrentIntoTab(cur)
 			if a.browser.autoPip && a.browserModeSupportsPip(cur.mode) && a.browserTabPlaying(cur) {
 				a.setPip(true)

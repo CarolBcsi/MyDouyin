@@ -7009,7 +7009,7 @@ func (a *app) notePanel(c *ui.Context, n *notes) {
 		ui.Row(c).Padding(10, 8, 6, 16).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("通知")).FontSize(14).FontWeight(600).TextColor(pal.text).Grow(1)
 			if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭通知").Clicked() {
-				a.notes = nil
+				a.closeInbox()
 			}
 		})
 		ui.Row(c.Key("note-tabs")).Padding(0, 16, 6, 16).Gap(14).AlignItems(ui.Center).Children(func() {
@@ -7141,7 +7141,7 @@ func (a *app) dmPanel(c *ui.Context, d *dms) {
 			}
 			ui.Text(c, tl(title)).FontSize(14).FontWeight(600).TextColor(pal.text).Grow(1).SingleLine().Shrink(1).MinWidth(0).Margin(0, 8)
 			if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭私信").Clicked() {
-				a.dms = nil
+				a.closeInbox()
 			}
 		})
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() { // the list, above the note at the foot
