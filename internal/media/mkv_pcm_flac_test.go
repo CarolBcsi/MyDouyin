@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -48,6 +50,17 @@ func TestMKVPCMRemuxPlansAndBuildsDFLA(t *testing.T) {
 					t.Fatalf("切换 AAC 失败，音轨 %+v，错误 %v", sel.audio, err)
 				}
 			}
+		}
+		unsupported := encodeTestEBML(ebmlIDContentCompression, encodeTestEBML(ebmlIDContentCompAlgo, []byte{2}))
+		enc = encodeTestEBML(ebmlIDContentEncodings, encodeTestEBML(ebmlIDContentEncoding, unsupported))
+		pcm = makePCMTrack("A_PCM/INT/LIT", 48000, 2, 24, enc)
+		tracks := parseMKVTracks(bytes.Join([][]byte{videoTrk, pcm, aac}, nil))
+		sel, err := planMKVTracks(tracks, 2)
+		if err != nil || sel.audio == nil || sel.audio.number != 3 || len(sel.audioTracks) != 1 {
+			t.Fatalf("无法解压时应选用 AAC，音轨 %+v，错误 %v", sel.audio, err)
+		}
+		if _, err := planMKVTracks(tracks[:2], 0); !errors.Is(err, ErrNeedsExternalPlayer) {
+			t.Fatalf("仅有无法解压的 PCM 时应回退，实际 %v", err)
 		}
 	})
 
@@ -157,7 +170,7 @@ func TestMKVPCMBlockTimeline(t *testing.T) {
 			a := bytes.Repeat([]byte{0x20}, 1920)
 			b := bytes.Repeat([]byte{0x50}, 1920)
 			cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, a), testMKVSimpleBlock(2, tc.secondMS, true, b))
-			data, err := p.remuxClustersToFMP4(cluster, 1)
+			data, err := p.remuxClustersToFMP4(t.Context(), cluster, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -171,7 +184,7 @@ func TestMKVPCMBlockTimeline(t *testing.T) {
 			}
 			want := append(a, bytes.Repeat([]byte{0x80}, max(0, int(tc.wantSamples)-3840))...)
 			want = append(want, b[max(0, 3840-int(tc.wantSamples)):]...)
-			ref, err := p.remuxClustersToFMP4(testPCMCluster(testMKVSimpleBlock(2, 0, true, want)), 1)
+			ref, err := p.remuxClustersToFMP4(t.Context(), testPCMCluster(testMKVSimpleBlock(2, 0, true, want)), 1)
 			if err != nil || !bytes.Equal(data, ref) {
 				t.Errorf("输出与参考 8 位 PCM 不符，错误 %v", err)
 			}
@@ -181,47 +194,65 @@ func TestMKVPCMBlockTimeline(t *testing.T) {
 
 func TestMKVPCMSegmentOrder(t *testing.T) {
 	t.Parallel()
-	p := testPCMPlan()
 	first := bytes.Repeat([]byte{1, 2}, 4800)
 	second := bytes.Repeat([]byte{3, 4}, 3402)
-	left := testPCMCluster(testMKVSimpleBlock(2, 0, true, first))
-	right := testPCMCluster(testMKVSimpleBlock(2, 100, true, second))
-	p.head = append(left, right...)
-	p.segments = []mkvSegment{
-		{end: int64(len(left)), duration: 0.1},
-		{start: int64(len(left)), end: int64(len(p.head)), startSec: 0.1, duration: 0.071},
-	}
-	meta := &InitTrackMeta{TrackID: 2, Timescale: 48000}
-	read := func(i int) []fMP4Sample {
-		t.Helper()
-		seg, err := p.remuxSegment(t.Context(), i)
-		if err != nil {
-			t.Fatal(err)
-		}
-		audio, err := ParseMoofSegment(seg, meta)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return audio
-	}
-	tail := read(1)
-	head := read(0)
-	if len(head) != 2 || len(tail) != 1 || tail[0].Dur != 10 {
-		t.Fatalf("前片 %d 帧，后片 %d 帧，应为两个完整块和一个 10 采样尾块", len(head), len(tail))
-	}
-	whole := testPCMCluster(testMKVSimpleBlock(2, 0, true, append(first, second...)))
-	ref, err := testPCMPlan().remuxClustersToFMP4(whole, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := ParseMoofSegment(ref, meta)
-	if err != nil || len(want) != 3 {
-		t.Fatalf("参考分片解析失败 %v", err)
-	}
-	for i, s := range append(head, tail...) {
-		if s.PTS != int64(i*flacPCMBlockSamples) || s.Dur != want[i].Dur || len(s.Data) < 5 || int(s.Data[4]) != i || !bytes.Equal(s.Data, want[i].Data) {
-			t.Errorf("跨片 FLAC 帧 %d 的时间戳、帧头或采样内容不符，PTS %d，时长 %d", i, s.PTS, s.Dur)
-		}
+	for _, tc := range []struct {
+		name string
+		gap  bool
+	}{
+		{"跨片后余 10 个采样", false},
+		{"整片缺少音频", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPCMPlan()
+			add := func(cluster []byte) {
+				start := int64(len(p.head))
+				p.head = append(p.head, cluster...)
+				p.segments = append(p.segments, mkvSegment{
+					start: start, end: int64(len(p.head)),
+					startSec: float64(len(p.segments)) / 10, duration: 0.1,
+				})
+			}
+			add(testPCMCluster(testMKVSimpleBlock(2, 0, true, first)))
+			var silence []byte
+			if tc.gap {
+				add(testPCMCluster())
+				silence = make([]byte, len(first))
+			}
+			add(testPCMCluster(testMKVSimpleBlock(2, int16(len(p.segments)*100), true, second)))
+			meta := &InitTrackMeta{TrackID: 2, Timescale: 48000}
+			parts := make([][]byte, len(p.segments))
+			for i := len(parts) - 1; i >= 0; i-- {
+				seg, err := p.remuxSegment(t.Context(), i)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parts[i] = seg
+			}
+			got, err := ParseMoofSegment(bytes.Join(parts, nil), meta)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pcm := bytes.Join([][]byte{first, silence, second}, nil)
+			whole := testPCMCluster(testMKVSimpleBlock(2, 0, true, pcm))
+			ref, err := testPCMPlan().remuxClustersToFMP4(t.Context(), whole, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := ParseMoofSegment(ref, meta)
+			if err != nil || len(got) != len(want) || len(got) == 0 {
+				t.Fatalf("音频帧数 %d，应为 %d，错误 %v", len(got), len(want), err)
+			}
+			for i, s := range got {
+				dur := min(flacPCMBlockSamples, len(pcm)/2-i*flacPCMBlockSamples)
+				if s.PTS != int64(i*flacPCMBlockSamples) || int(s.Dur) != dur {
+					t.Errorf("第 %d 帧 PTS %d，时长 %d，应为 %d", i, s.PTS, s.Dur, dur)
+				}
+				if len(s.Data) < 5 || int(s.Data[4]) != i || !bytes.Equal(s.Data, want[i].Data) {
+					t.Errorf("跨片 FLAC 帧 %d 的帧号或采样内容不符", i)
+				}
+			}
+		})
 	}
 }
 
@@ -239,12 +270,18 @@ func TestMKVPCMZlib(t *testing.T) {
 	p := testPCMPlan()
 	remux := func(block []byte) ([]byte, error) {
 		cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, block))
-		return p.remuxClustersToFMP4(cluster, 1)
+		return p.remuxClustersToFMP4(t.Context(), cluster, 1)
 	}
 	want, err := remux(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.audio.stripPrefix = raw[:3]
+	stripped, err := remux(raw[3:])
+	if err != nil || !bytes.Equal(stripped, want) {
+		t.Fatalf("补回音频块前缀后的内容不符，错误 %v", err)
+	}
+	p.audio.stripPrefix = nil
 	p.audio.zlibCompressed = true
 	got, err := remux(compressed.Bytes())
 	if err != nil || !bytes.Equal(got, want) {
@@ -254,7 +291,7 @@ func TestMKVPCMZlib(t *testing.T) {
 		t.Error("损坏的压缩音频块被当成 PCM 接受")
 	}
 	laced := append([]byte{0x82, 0, 0, 0x84, 1}, bytes.Repeat(compressed.Bytes(), 2)...)
-	got, err = p.remuxClustersToFMP4(testPCMCluster(encodeTestEBML(ebmlIDSimpleBlock, laced)), 1)
+	got, err = p.remuxClustersToFMP4(t.Context(), testPCMCluster(encodeTestEBML(ebmlIDSimpleBlock, laced)), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,6 +303,93 @@ func TestMKVPCMZlib(t *testing.T) {
 	if _, err := remux(raw[1:]); err == nil {
 		t.Error("不完整的 PCM 采样应当报错")
 	}
+}
+
+func TestMKVPCMLimits(t *testing.T) {
+	t.Parallel()
+	p := testPCMPlan()
+	p.audio.zlibCompressed = true
+	var compressed bytes.Buffer
+	zw := zlib.NewWriter(&compressed)
+	if _, err := zw.Write(make([]byte, mkvMaxPCMBlockBytes+2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, compressed.Bytes()))
+	if _, err := p.remuxClustersToFMP4(t.Context(), cluster, 1); err == nil {
+		t.Error("超限的压缩帧应当报错")
+	}
+	p.audio.zlibCompressed = false
+	p.timestampScale = 1_000_000_000
+	cluster = testPCMCluster(testMKVSimpleBlock(2, 0, true, []byte{0, 0}), testMKVSimpleBlock(2, 32000, true, []byte{0, 0}))
+	if _, err := p.remuxClustersToFMP4(t.Context(), cluster, 1); err == nil {
+		t.Error("异常时间戳触发了超限的静音填充")
+	}
+}
+
+func TestMKVPCMConcurrentSeek(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := testPCMPlan()
+		cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, []byte{0, 0}))
+		size := int64(len(cluster))
+		p.segments = []mkvSegment{{end: size}, {start: size, end: 2 * size}}
+		p.source = "https://example.invalid/pcm.mkv"
+		release := make(chan struct{})
+		var requests int
+		p.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			requests++
+			<-release
+			return &http.Response{StatusCode: http.StatusPartialContent, Body: io.NopCloser(bytes.NewReader(cluster)), Request: r}, nil
+		})}
+		read := func(ctx context.Context, i int) <-chan error {
+			done := make(chan error, 1)
+			go func() {
+				_, err := p.remuxSegment(ctx, i)
+				done <- err
+			}()
+			return done
+		}
+		ctx, abandon := context.WithCancel(t.Context())
+		first := read(ctx, 1)
+		synctest.Wait()
+		same := read(t.Context(), 1)
+		ctx, cancel := context.WithCancel(t.Context())
+		other := read(ctx, 0)
+		synctest.Wait()
+		abandon()
+		if err := <-first; !errors.Is(err, context.Canceled) {
+			t.Errorf("取消同片请求返回 %v", err)
+		}
+		cancel()
+		if err := <-other; !errors.Is(err, context.Canceled) {
+			t.Errorf("取消排队分片返回 %v", err)
+		}
+		close(release)
+		if err := <-same; err != nil || requests != 1 {
+			t.Fatalf("应只下载一次，实际 %d 次，错误 %v", requests, err)
+		}
+		stopped := make(chan struct{})
+		p.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			close(stopped)
+			return nil, r.Context().Err()
+		})
+		ctx, cancel = context.WithCancel(t.Context())
+		last := read(ctx, 0)
+		synctest.Wait()
+		cancel()
+		if err := <-last; !errors.Is(err, context.Canceled) {
+			t.Errorf("取消最后一个请求返回 %v", err)
+		}
+		synctest.Wait()
+		select {
+		case <-stopped:
+		default:
+			t.Error("最后一个请求取消后仍在下载")
+		}
+	})
 }
 
 func TestMKVPCMVerbatimFLACBitExactRoundTrip(t *testing.T) {
@@ -294,8 +418,8 @@ func TestMKVPCMVerbatimFLACBitExactRoundTrip(t *testing.T) {
 			fmp4Path := filepath.Join(dir, "out.mp4")
 
 			cmd := exec.Command(ffmpeg, "-y", "-v", "error",
-				"-f", "lavfi", "-i", "testsrc2=size=160x120:rate=24:duration=2",
-				"-f", "lavfi", "-i", "sine=frequency=440:sample_rate="+tc.rate+":duration=2",
+				"-f", "lavfi", "-i", "testsrc2=size=160x120:rate=24:duration=7",
+				"-f", "lavfi", "-i", "sine=frequency=440:sample_rate="+tc.rate+":duration=7",
 				"-ac", tc.channels,
 				"-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "24",
 				"-c:a", tc.ffCodec,
@@ -331,16 +455,19 @@ func TestMKVPCMVerbatimFLACBitExactRoundTrip(t *testing.T) {
 				t.Fatalf("master playlist must omit fLaC from HLS CODECS for AVFoundation:\n%s", master)
 			}
 
-			var combined bytes.Buffer
-			combined.Write(plan.initMP4)
-			for i := range plan.segments {
+			if len(plan.segments) < 2 {
+				t.Fatal("预期至少两个分片")
+			}
+			segments := make([][]byte, len(plan.segments)+1)
+			segments[0] = plan.initMP4
+			for i := len(plan.segments) - 1; i >= 0; i-- {
 				seg, err := plan.remuxSegment(context.Background(), i)
 				if err != nil {
 					t.Fatalf("remuxSegment(%d): %v", i, err)
 				}
-				combined.Write(seg)
+				segments[i+1] = seg
 			}
-			if err := os.WriteFile(fmp4Path, combined.Bytes(), 0o600); err != nil {
+			if err := os.WriteFile(fmp4Path, bytes.Join(segments, nil), 0o600); err != nil {
 				t.Fatal(err)
 			}
 

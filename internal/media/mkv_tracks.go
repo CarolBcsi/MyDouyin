@@ -74,8 +74,6 @@ func mkvCodecDisplayName(mp4Codec string) string {
 		return "AC-3"
 	case "ec-3":
 		return "E-AC-3"
-	case "fLaC":
-		return "FLAC"
 	default:
 		return strings.ToUpper(mp4Codec)
 	}
