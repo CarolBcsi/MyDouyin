@@ -70,7 +70,7 @@ func TestDyPasteParseCookiesFormats(t *testing.T) {
 
 func waitDyPasteCondition(t *testing.T, a *app, check func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(giveUp); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		for len(a.posted) > 0 {
 			(<-a.posted)()
 		}

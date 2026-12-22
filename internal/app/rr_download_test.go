@@ -87,7 +87,7 @@ func showRRBar(t *testing.T, tt *ui.Tester) {
 func rrWaitDownload(t *testing.T, a *app, tt *ui.Tester, sid string, cond func(j *dyDownloadJob) bool) *dyDownloadJob {
 	t.Helper()
 	var j *dyDownloadJob
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for {
 		for drained := false; !drained; {
 			select {

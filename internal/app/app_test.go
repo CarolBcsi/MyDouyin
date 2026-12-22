@@ -35,6 +35,11 @@ func stub(title string, n int) *page {
 
 func init() { diskWritesWait = true }
 
+// giveUp is when a wait for an event fails its test. A wait ends as the event
+// comes, so this only has to outlast a slow machine: CI's, or one busy with
+// other work, takes seconds over what is instant alone.
+const giveUp = 30 * time.Second
+
 // withRoots gives a the roots, its first page standing for 推荐, 精选 a grid
 // of n videos, and 引力场, the 默认首页 unless the settings pick another.
 func withRoots(a *app) *app {
@@ -2411,7 +2416,7 @@ func TestVideoFeedbackMenuAndSkip(t *testing.T) {
 // second has passed.
 func waitFor(t *testing.T, a *app, tt *ui.Tester, ok func() bool) {
 	t.Helper()
-	for range 100 {
+	for deadline := time.Now().Add(giveUp); time.Now().Before(deadline); {
 		select {
 		case fn := <-a.posted:
 			fn()

@@ -337,7 +337,7 @@ func (s *stubYTService) WaaGenerateIT(context.Context, string, string) (string, 
 
 func waitYTPost(t *testing.T, a *app, tt *ui.Tester, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
 		for {
 			select {

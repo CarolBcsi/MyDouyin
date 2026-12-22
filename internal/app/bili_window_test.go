@@ -25,7 +25,7 @@ func newBiliWinTester(bw *biliWindow, width, height int) *ui.Tester {
 
 func waitMultiWin(t *testing.T, a *app, testers []*ui.Tester, desc string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for {
 		for {
 			select {

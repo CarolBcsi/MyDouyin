@@ -339,7 +339,7 @@ func TestHGLoginDialogCloseCancelsAttempt(t *testing.T) {
 
 func waitForHGQRCancel(t *testing.T, acct *fakeHGAccount) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for {
 		if _, _, cancelled := acct.snapshot(); slices.Contains(cancelled, "attempt-1") {
 			return

@@ -32,7 +32,7 @@ func testNormalVideo(id, desc string) dy.Video {
 
 func waitPosted(t *testing.T, a *app, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
 		if ok() {
 			return

@@ -67,7 +67,7 @@ func awemes(ids ...string) string {
 // drain runs what a's goroutines posted until want is true.
 func drain(t *testing.T, a *app, want func() bool) {
 	t.Helper()
-	for deadline := time.After(5 * time.Second); !want(); {
+	for deadline := time.After(giveUp); !want(); {
 		select {
 		case fn := <-a.posted:
 			fn()

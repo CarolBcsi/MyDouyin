@@ -476,7 +476,7 @@ func newRRTestApp(t *testing.T, svc rr.Service, openFn func(ctx context.Context,
 
 func waitRRPost(t *testing.T, a *app, tt *ui.Tester, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
 		for {
 			select {

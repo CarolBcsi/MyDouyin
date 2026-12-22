@@ -1709,6 +1709,7 @@ func TestHGPlayerListEpisodesErrorDoesNotLoopLoading(t *testing.T) {
 	// Pump frames: before the fix, hgEnsurePlayerResumed ignores listErr and
 	// re-fires hgFetchPlayerEpisodes on every frame after the first failure,
 	// keeping "正在加载剧集列表…" stuck on screen.
+	waitUntil(t, a, tt, "the list to fail", func() bool { return a.hg.player.listErr.Kind != hg.ErrKindNone })
 	deadline := time.Now().Add(150 * time.Millisecond)
 	for time.Now().Before(deadline) {
 		select {

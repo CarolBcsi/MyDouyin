@@ -770,7 +770,7 @@ func newPluginTestEnv(t *testing.T) *pluginTestEnv {
 
 func (e *pluginTestEnv) wait(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
 		e.tt.Frame()
 		if cond() {
@@ -1533,9 +1533,11 @@ export async function browseCatalog(_q: { query?: string }) { return { cards: []
 
 func waitPluginCond(t *testing.T, a *app, tt *ui.Tester, desc string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
-		drainPosted(t, a.posted)
+		for len(a.posted) > 0 {
+			(<-a.posted)()
+		}
 		tt.Frame()
 		if cond() {
 			return

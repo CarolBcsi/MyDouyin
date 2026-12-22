@@ -69,7 +69,7 @@ func newFQTestApp(t *testing.T, srv *httptest.Server) (*app, *ui.Tester) {
 
 func waitFQ(t *testing.T, a *app, tt *ui.Tester, cond func() bool, desc string) {
 	t.Helper()
-	deadline := time.After(3 * time.Second)
+	deadline := time.After(giveUp)
 	for !cond() {
 		select {
 		case fn := <-a.posted:

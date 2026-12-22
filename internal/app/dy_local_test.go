@@ -543,7 +543,7 @@ func TestLocalCardsShowAPictureOfTheirVideo(t *testing.T) {
 
 func waitUntilFiles(t *testing.T, dir string, n int) {
 	t.Helper()
-	for range 200 {
+	for deadline := time.Now().Add(giveUp); time.Now().Before(deadline); {
 		if files, _ := filepath.Glob(filepath.Join(dir, "*.img")); len(files) == n {
 			return
 		}

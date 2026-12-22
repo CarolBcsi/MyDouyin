@@ -288,7 +288,7 @@ func newHGTestApp(t *testing.T, svc hg.Service) (*app, *ui.Tester) {
 
 func waitUntil(t *testing.T, a *app, tt *ui.Tester, desc string, cond func() bool) {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(giveUp)
 	for !cond() {
 		select {
 		case fn := <-a.posted:

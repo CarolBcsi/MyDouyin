@@ -42,6 +42,15 @@ func (p *fakeCommentPages) asked() int {
 	return p.calls
 }
 
+// askedBy is asked, once it is n or more: a page is asked for off the UI
+// thread, a moment after the frame that wants it.
+func (p *fakeCommentPages) askedBy(n int) int {
+	for deadline := time.Now().Add(giveUp); p.asked() < n && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	return p.asked()
+}
+
 func otherComments(n int) ([]dy.Comment, error) {
 	return []dy.Comment{{ID: fmt.Sprint("p", n), Text: fmt.Sprint("别的 ", n)}}, nil
 }
@@ -122,7 +131,7 @@ func TestCommentAutoLoadRestsAndStopsAtCap1048(t *testing.T) {
 	}
 	tt.Frame()
 	for page := 1; page <= 5; page++ {
-		if p.asked() != page {
+		if p.askedBy(page) != page {
 			t.Fatalf("page %d: asked %d", page, p.asked())
 		}
 		landPage(t, a, tt)
@@ -135,7 +144,7 @@ func TestCommentAutoLoadRestsAndStopsAtCap1048(t *testing.T) {
 		// Not before the rest of 2 s; by its most, with the jitter.
 		tt.Advance(1900 * time.Millisecond)
 		tt.Frame()
-		if p.asked() != page {
+		if p.askedBy(page) != page {
 			t.Fatalf("page %d: asked the next %v early", page, p.asked())
 		}
 		tt.Advance(500 * time.Millisecond)
@@ -146,7 +155,7 @@ func TestCommentAutoLoadRestsAndStopsAtCap1048(t *testing.T) {
 	}
 	tt.Advance(10 * time.Second)
 	tt.Frame()
-	if p.asked() != 5 || p.mostBusy != 1 || len(sh.items) != 45 {
+	if p.askedBy(5) != 5 || p.mostBusy != 1 || len(sh.items) != 45 {
 		t.Fatalf("after the cap: asked %d, most at once %d, items %d", p.asked(), p.mostBusy, len(sh.items))
 	}
 
@@ -162,7 +171,7 @@ func TestCommentAutoLoadRestsAndStopsAtCap1048(t *testing.T) {
 	landPage(t, a, tt)
 	tt.Advance(5 * time.Second)
 	tt.Frame()
-	if p.asked() != 7 || !offered(tt, "已自动加载 2 页，已暂停") {
+	if p.askedBy(7) != 7 || !offered(tt, "已自动加载 2 页，已暂停") {
 		t.Fatalf("1 s, 2 pages: asked %d, %q", p.asked(), tt.Texts())
 	}
 }
@@ -190,7 +199,7 @@ func TestCommentAutoLoadPausesAtMatch1048(t *testing.T) {
 	}
 	tt.Advance(10 * time.Second)
 	tt.Frame()
-	if p.asked() != 2 {
+	if p.askedBy(2) != 2 {
 		t.Fatalf("asked %d after the match", p.asked())
 	}
 
@@ -203,7 +212,7 @@ func TestCommentAutoLoadPausesAtMatch1048(t *testing.T) {
 	landPage(t, a, tt)
 	tt.Advance(2500 * time.Millisecond)
 	tt.Frame()
-	if p.asked() != 4 {
+	if p.askedBy(4) != 4 {
 		t.Fatalf("找到匹配后自动暂停 off: asked %d", p.asked())
 	}
 }
@@ -223,7 +232,7 @@ func TestCommentAutoLoadStopsAtOnce1048(t *testing.T) {
 		}
 		tt.Frame()
 		landPage(t, a, tt)
-		if sh.findBar.auto == nil || p.asked() != 1 {
+		if sh.findBar.auto == nil || p.askedBy(1) != 1 {
 			t.Fatalf("not running: asked %d", p.asked())
 		}
 		return a, tt, sh, p
@@ -234,7 +243,7 @@ func TestCommentAutoLoadStopsAtOnce1048(t *testing.T) {
 			tt.Advance(3 * time.Second)
 			tt.Frame()
 		}
-		if p.asked() != want {
+		if p.askedBy(want) != want {
 			t.Fatalf("asked %d, want %d", p.asked(), want)
 		}
 	}
@@ -328,7 +337,7 @@ func TestCommentFindTabFocus1048(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if p.asked() != 1 {
+	if p.askedBy(1) != 1 {
 		t.Fatalf("Tab, Enter: asked %d", p.asked())
 	}
 	landPage(t, a, tt)
@@ -467,7 +476,7 @@ func TestCommentAutoLoadOffStopsRun1048(t *testing.T) {
 	tt.Frame()
 	tt.Advance(3 * time.Second)
 	tt.Frame()
-	if sh.findBar.auto != nil || p.asked() != 1 {
+	if sh.findBar.auto != nil || p.askedBy(1) != 1 {
 		t.Fatalf("自动加载 off: running %v, asked %d", sh.findBar.auto != nil, p.asked())
 	}
 }
@@ -490,7 +499,7 @@ func TestCommentAutoLoadPausesAtNewPageMatch1048(t *testing.T) {
 	}
 	tt.Advance(5 * time.Second)
 	tt.Frame()
-	if p.asked() != 1 {
+	if p.askedBy(1) != 1 {
 		t.Fatalf("asked %d after the match", p.asked())
 	}
 }

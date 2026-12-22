@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -267,11 +268,14 @@ func TestWaterfallNotePageAndInteract(t *testing.T) {
 		}
 	}
 	env.wait(t, "pressed", func() bool {
-		return env.tt.HasText("已关注") && env.tt.HasText("4802") && env.tt.HasText("333")
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		return len(fake.acts) >= 3 && env.tt.HasText("已关注") && env.tt.HasText("4802") && env.tt.HasText("333")
 	})
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
-	if got := fmt.Sprint(fake.acts); got != "[n1/follow/true n1/like/true n1/collect/true]" {
+	slices.Sort(fake.acts) // each is sent on its own, in no set order
+	if got := fmt.Sprint(fake.acts); got != "[n1/collect/true n1/follow/true n1/like/true]" {
 		t.Fatalf("interactions = %s", got)
 	}
 }

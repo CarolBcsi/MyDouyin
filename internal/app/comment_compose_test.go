@@ -37,7 +37,7 @@ func drainPosted(t *testing.T, ch chan func()) {
 	select {
 	case fn := <-ch:
 		fn()
-	case <-time.After(2 * time.Second):
+	case <-time.After(giveUp):
 		t.Fatal("timed out waiting for async UI callback")
 	}
 }

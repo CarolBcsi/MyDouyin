@@ -183,7 +183,7 @@ func TestHGDiscoverStaleCacheKeptOnRefreshError(t *testing.T) {
 
 func waitCoverFile(t testing.TB, path string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(giveUp)
 	for time.Now().Before(deadline) {
 		if _, err := os.Stat(path); err == nil {
 			return
