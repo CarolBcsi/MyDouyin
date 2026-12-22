@@ -275,6 +275,21 @@ final class UnifiedPluginTests: XCTestCase {
         XCTAssertEqual(collections.last?.channelId, "mine")
     }
 
+    /// #1366: a `mine` page also lists what was watched; only what was collected belongs in the library.
+    func testLibraryShelvesLeaveOutWhatWasOnlyWatched() throws {
+        func ids(_ tab: LibraryViewController.LibraryTab, _ mode: ModeID, _ shelfIds: [String]) throws -> [String] {
+            let shelf = try XCTUnwrap(LibraryViewController.remoteShelves(for: tab, plugins: []) { _ in [] }.first { $0.mode == mode })
+            let shelves = shelfIds.map { id in
+                MediaShelf(id: id, title: id, subtitle: "", aspect: .landscape, items: [card(mode, id: id, aspect: .landscape)])
+            }
+            return shelf.cards(in: FeedSnapshot(mode: mode, channelId: "mine", hero: nil, filterChips: [], shelves: shelves, gridItems: [])).map(\.id)
+        }
+        XCTAssertEqual(try ids(.collections, .bili, ["history", "later", "fav", "collections"]), ["fav", "collections"])
+        XCTAssertEqual(try ids(.collections, .bili, ["history"]), [])
+        XCTAssertEqual(try ids(.collections, .renren, ["favorites", "history"]), ["favorites"])
+        XCTAssertEqual(try ids(.bookshelf, .ximalaya, ["subs", "history"]), ["subs"])
+    }
+
     func testAccountsListEveryPluginThatSignsIn() {
         let accountModes = ModeRegistry.shared.allModes.filter(\.supportsAccount)
         XCTAssertTrue(accountModes.contains(weread))
@@ -286,9 +301,9 @@ final class UnifiedPluginTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func card(_ source: ModeID, aspect: MediaAspect, live: Bool = false, extra: [String: JSONValue] = [:]) -> MediaCard {
+    private func card(_ source: ModeID, id: String = "w1", aspect: MediaAspect, live: Bool = false, extra: [String: JSONValue] = [:]) -> MediaCard {
         MediaCard(
-            id: "w1", source: source, title: "作品", subtitle: "", author: "作者", authorId: "u1", aspect: aspect,
+            id: id, source: source, title: "作品", subtitle: "", author: "作者", authorId: "u1", aspect: aspect,
             badge: "", categoryTag: "", score: "", durationSec: 0, progressSec: 0, episode: 0, totalEpisodes: 0,
             isLive: live, isVertical: false, viewerCountText: "", likeCountText: "", commentCountText: "",
             publishedText: "", artworkMood: .inkPorcelain, artworkMonogram: "作", coverURL: nil, extra: extra

@@ -92,21 +92,30 @@ internal enum class PhoneLibraryTab(val label: String) {
     DOWNLOADS("离线下载"),
 }
 
-/** One platform shelf a library tab gathers from the core's `mine`-style channel (iOS `RemoteShelf`). */
-internal data class LibraryShelfSpec(val mode: Mode, val channel: String, val title: String, val style: PhoneCardStyle)
+/**
+ * One platform shelf a library tab gathers from the core's `mine`-style channel (iOS `RemoteShelf`). [shelfIds] are
+ * the channel's shelves it takes: a `mine` page also lists what was watched, which was not collected (#1366).
+ */
+internal data class LibraryShelfSpec(
+    val mode: Mode,
+    val channel: String,
+    val title: String,
+    val style: PhoneCardStyle,
+    val shelfIds: Set<String> = emptySet(),
+)
 
 internal enum class LibraryShelfGroup(val shelves: List<LibraryShelfSpec>) {
     COLLECTIONS(
         listOf(
             LibraryShelfSpec(Mode.HONGGUO, "track", "红果 · 我的追剧", PhoneCardStyle.DRAMA_POSTER),
-            LibraryShelfSpec(Mode.BILI, "mine", "B 站 · 我的收藏", PhoneCardStyle.LANDSCAPE),
-            LibraryShelfSpec(Mode.RENREN, "mine", "人人视频 · 追剧", PhoneCardStyle.DRAMA_POSTER),
+            LibraryShelfSpec(Mode.BILI, "mine", "B 站 · 我的收藏", PhoneCardStyle.LANDSCAPE, setOf("fav", "collections")),
+            LibraryShelfSpec(Mode.RENREN, "mine", "人人视频 · 追剧", PhoneCardStyle.DRAMA_POSTER, setOf("favorites")),
         ),
     ),
     BOOKSHELF(
         listOf(
             LibraryShelfSpec(Mode.FANQIE, "shelf", "番茄小说 · 云书架", PhoneCardStyle.BOOK_ROW),
-            LibraryShelfSpec(Mode.XIMALAYA, "mine", "喜马拉雅 · 订阅", PhoneCardStyle.AUDIO_ROW),
+            LibraryShelfSpec(Mode.XIMALAYA, "mine", "喜马拉雅 · 订阅", PhoneCardStyle.AUDIO_ROW, setOf("subs")),
         ),
     ),
 }
@@ -121,7 +130,7 @@ internal sealed interface LibraryShelfResult {
 internal suspend fun fetchLibraryShelf(client: CoreClient, spec: LibraryShelfSpec, label: String): LibraryShelfResult = try {
     val page = client.feed(spec.mode, spec.channel)
     val seen = HashSet<String>()
-    LibraryShelfResult.Ready((page.items + page.shelves.flatMap { it.items }).filter { seen.add(it.id) })
+    LibraryShelfResult.Ready((page.items + page.shelves.filter { it.id in spec.shelfIds }.flatMap { it.items }).filter { seen.add(it.id) })
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {

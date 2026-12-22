@@ -410,6 +410,15 @@ final class LibraryViewController: UIViewController {
         let channelId: String
         let title: String
         let style: Style
+        /// The channel's shelves this one takes, all when nil: a `mine` page also lists what was watched,
+        /// which was not collected (#1366).
+        var shelfIds: Set<String>?
+
+        func cards(in snapshot: FeedSnapshot) -> [MediaCard] {
+            let shelves = snapshot.shelves.filter { shelfIds?.contains($0.id) ?? true }
+            var seen = Set<String>()
+            return (snapshot.gridItems + shelves.flatMap(\.items)).filter { seen.insert($0.id).inserted }
+        }
     }
 
     /// A plugin's own shelf: the first of these channels it has.
@@ -438,12 +447,12 @@ final class LibraryViewController: UIViewController {
     private static let builtinShelves: [LibraryTab: [RemoteShelf]] = [
         .collections: [
             RemoteShelf(mode: .hongguo, channelId: "track", title: "红果 · 我的追剧", style: .poster),
-            RemoteShelf(mode: .bili, channelId: "mine", title: "B 站 · 我的收藏", style: .landscape),
-            RemoteShelf(mode: .renren, channelId: "mine", title: "人人视频 · 追剧", style: .poster),
+            RemoteShelf(mode: .bili, channelId: "mine", title: "B 站 · 我的收藏", style: .landscape, shelfIds: ["fav", "collections"]),
+            RemoteShelf(mode: .renren, channelId: "mine", title: "人人视频 · 追剧", style: .poster, shelfIds: ["favorites"]),
         ],
         .bookshelf: [
             RemoteShelf(mode: .fanqie, channelId: "shelf", title: "番茄小说 · 云书架", style: .books),
-            RemoteShelf(mode: .ximalaya, channelId: "mine", title: "喜马拉雅 · 订阅", style: .audio),
+            RemoteShelf(mode: .ximalaya, channelId: "mine", title: "喜马拉雅 · 订阅", style: .audio, shelfIds: ["subs"]),
         ],
     ]
 
@@ -579,9 +588,7 @@ final class LibraryViewController: UIViewController {
     private static func fetch(_ shelf: RemoteShelf, store: AppStore) async -> ShelfResult {
         do {
             let page = try await store.media().feed(mode: shelf.mode, channelId: shelf.channelId, cursor: "", filter: [:])
-            var seen = Set<String>()
-            let items = (page.snapshot.gridItems + page.snapshot.shelves.flatMap(\.items)).filter { seen.insert($0.id).inserted }
-            return ShelfResult(items: items)
+            return ShelfResult(items: shelf.cards(in: page.snapshot))
         } catch {
             if case .server(_, let detail)? = error as? CoreClientError, detail.action == .login {
                 return ShelfResult(hint: LibraryHint(mode: shelf.mode, message: "\(shelf.mode.label) 未登录，登录后显示\(shelf.title.components(separatedBy: " · ").last ?? "收藏")", action: .login))
