@@ -180,9 +180,8 @@ func TestStreamProxyHeadersRangeAndCancel(t *testing.T) {
 // then waits for good, measured on Windows 11, 2026-11-28) ends, so the
 // player asks again from where it got to and gets the rest.
 func TestStreamProxyEndsAStalledStreamSoThePlayerAsksAgain(t *testing.T) {
-	old := upstreamIdle
-	upstreamIdle = 200 * time.Millisecond
-	t.Cleanup(func() { upstreamIdle = old })
+	old := upstreamIdle.Swap(int64(200 * time.Millisecond))
+	t.Cleanup(func() { upstreamIdle.Store(old) })
 
 	payload := bytes.Repeat([]byte("0123456789abcdef"), 64<<10) // 1 MiB
 	const stallAt = 600 << 10
