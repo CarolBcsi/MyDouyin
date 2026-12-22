@@ -39,6 +39,7 @@ func TestAuthorWorksOpenedBrowsesTheAuthor(t *testing.T) {
 					select {
 					case fn := <-a.posted:
 						fn()
+						tt.Frame() // as the window redraws after a post
 					default:
 						tt.Advance(16 * time.Millisecond)
 					}

@@ -195,6 +195,8 @@ func TestBoostRateBilibiliHoldAndRelease(t *testing.T) {
 	if bp == nil {
 		t.Fatal("expected active biliPlayer")
 	}
+	// The stream opens after the page: a player set before would be replaced.
+	waitUntil(t, a, tt, "video ready", func() bool { return bp.pl.vp != nil && !bp.loading })
 	vp := &fakeHGVideoPlayer{dur: time.Minute}
 	bp.pl.vp = vp
 
