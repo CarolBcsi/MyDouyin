@@ -367,6 +367,7 @@ func (a *app) browserWrapContent(c *ui.Context, inner func()) {
 
 		a.browserTabHoverPreviewOverlay(c)
 		a.browserTabSwitcherOverlay(c)
+		a.browserQuickPanelOverlay(c)
 		a.browserGroupRenameOverlay(c)
 	})
 
@@ -1464,8 +1465,8 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 			// Immediate Chrome '+' circular button hugging the rightmost tab
 			plus := ui.ButtonBase(c.Key("browser-new-tab")).Size(28, 28).Radius(14).Center().
 				Margin(0, 2, 0, 6).Shrink(0).FocusRing(false).
-				Label(tl("新建标签页")).Tooltip(tl("新建标签页"))
-			if plus.Hovered() {
+				Label(tl("新建标签页")).Tooltip(tl("新建标签页，右键快速打开频道"))
+			if plus.Hovered() || a.browser.quick.open {
 				plus.Background(cs.btnHover)
 			}
 			plus.Children(func() {
@@ -1473,6 +1474,9 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 			})
 			if plus.Clicked() {
 				a.openNewBrowserTab()
+			}
+			if plus.RightClicked() {
+				a.openBrowserQuickPanel(plus.Bounds())
 			}
 		})
 		ui.Box(c.Key("browser-top-drag")).Width(browserTopDragGapW).FillHeight().Shrink(0)
@@ -1672,8 +1676,8 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 
 		newBtn := ui.ButtonBase(c.Key("browser-side-new")).Row().FillWidth().Height(34).
 			Padding(0, 10).Gap(7).Radius(10).AlignItems(ui.Center).
-			FocusRing(false).Label(tl("新建标签页"))
-		newBtn.Background(onOff(newBtn.Hovered(), pal.pillHoverBg, pal.bg)).Border(1, pal.hairline)
+			FocusRing(false).Label(tl("新建标签页")).Tooltip(tl("新建标签页，右键快速打开频道"))
+		newBtn.Background(onOff(newBtn.Hovered() || a.browser.quick.open, pal.pillHoverBg, pal.bg)).Border(1, pal.hairline)
 		newBtn.Children(func() {
 			ui.Icon(c, iconPlus).Size(14, 14).TextColor(pal.accent).Shrink(0)
 			ui.Text(c, tl("新建标签页 / 搜索")).FontSize(12.5).TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
@@ -1683,6 +1687,9 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 		})
 		if newBtn.Clicked() {
 			a.openNewBrowserTab()
+		}
+		if newBtn.RightClicked() {
+			a.openBrowserQuickPanel(newBtn.Bounds())
 		}
 
 		ui.Scroll(c.Key("browser-side-list")).Grow(1).MinHeight(0).Children(func() {

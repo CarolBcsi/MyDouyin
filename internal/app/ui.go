@@ -512,7 +512,7 @@ func (a *app) view(c *ui.Context) {
 	xmInputFocused := a.mode == modeXimalaya && a.xm != nil && a.xm.inputFocused(c)
 	pluginInputFocused := a.mode.isPlugin() && a.activePlugin() != nil && a.activePlugin().inputFocused(c)
 	collectFolderInput := a.collectFolders != nil && a.collectFolders.open && a.collectFolders.newOpen
-	modalOpen := a.quitConfirmOpen || a.settingsOpen || a.upd.dialogOpen || a.loginOpen || a.webview2ModalOpen() || a.group.open || a.cmShare != nil && a.isShortVideo() || a.relations.open || a.picViewer.open || a.dyPreview.open || giftOpen || a.hgModalOpen() || a.biliModalOpen() || a.ytModalOpen() || a.rrModalOpen() || a.tvModalOpen() || a.fqModalOpen() || a.liveModalOpen() || a.xmModalOpen() || a.pluginModalOpen() || a.hubUI.open || a.dl.open || a.lv.modalOpen() && a.isShortVideo() || a.browser.switcherOpen
+	modalOpen := a.quitConfirmOpen || a.settingsOpen || a.upd.dialogOpen || a.loginOpen || a.webview2ModalOpen() || a.group.open || a.cmShare != nil && a.isShortVideo() || a.relations.open || a.picViewer.open || a.dyPreview.open || giftOpen || a.hgModalOpen() || a.biliModalOpen() || a.ytModalOpen() || a.rrModalOpen() || a.tvModalOpen() || a.fqModalOpen() || a.liveModalOpen() || a.xmModalOpen() || a.pluginModalOpen() || a.hubUI.open || a.dl.open || a.lv.modalOpen() && a.isShortVideo() || a.browser.switcherOpen || a.browser.quick.open
 	pageSearch := c.Focused(a.searchBox) || hgSearchFocused || biliSearchFocused || ytSearchFocused ||
 		rrInputFocused && c.Focused(a.rr.searchBox) || tvInputFocused && c.Focused(a.tv.searchBox) ||
 		a.mode == modeFanqie && fqInputFocused && c.Focused(a.fq.searchBox) || mlInputFocused && c.Focused(a.ml.searchBox) ||

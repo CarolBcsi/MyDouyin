@@ -22,6 +22,7 @@ func newQuickPluginApp(t *testing.T, settings string) *app {
 	a := newBrowserChromeTestApp()
 	stubOfflineServices(a)
 	a.loadSettings(file)
+	a.openHubLog()
 	t.Cleanup(a.settingsSave.cancel)
 	installQuickPlugin(t, a, "comic")
 	installQuickPlugin(t, a, "zhihu")

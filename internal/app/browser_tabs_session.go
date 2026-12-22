@@ -1574,6 +1574,7 @@ func (a *app) browserTeardownToClassic() {
 	a.browser.closed = nil
 	a.browser.groups = nil
 	a.browser.activeID = 0
+	a.browser.quick = browserQuickPanel{}
 	a.browser.sharedBili = nil
 	a.browser.sharedYT = nil
 	a.browser.sharedHG = nil

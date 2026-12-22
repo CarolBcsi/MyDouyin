@@ -73,6 +73,7 @@ func (a *app) resumeMainMode(next appMode, returning bool) {
 		a.reopeningPaused = !playing
 	}
 	a.enterMode(next)
+	a.countChannelUse(next)
 	a.reopeningPaused = false
 
 	var m modeMemory
