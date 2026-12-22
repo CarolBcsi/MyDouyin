@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"image"
 	"io/fs"
 	"log"
 	mrand "math/rand/v2"
@@ -24,6 +26,7 @@ import (
 	"time"
 
 	"douyin/internal/dy"
+	"douyin/internal/media"
 	"douyin/internal/tiktok"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -166,10 +169,12 @@ type localVideos struct {
 	counted *slot // whose play was counted last: another plays before it counts again
 	picking bool  // the folder dialog is open
 	files   localFileServer
+	covers  *images // the cards' pictures, by localCoverKey
 
-	trash    func(path string) error // to the system's trash; nil for mygo.Shell.TrashItem
-	confirm  *slot                   // the video asked to go to the trash, until confirmed
-	trashing bool                    // a file on its way there
+	frame    func(path string, edge int) ([]byte, error) // a picture of a video; nil for media.FileThumbnail
+	trash    func(path string) error                     // to the system's trash; nil for mygo.Shell.TrashItem
+	confirm  *slot                                       // the video asked to go to the trash, until confirmed
+	trashing bool                                        // a file on its way there
 
 	catOpen    bool      // the rail's 分类 menu
 	catName    string    // the new category typed there
@@ -194,6 +199,13 @@ func (a *app) loadLocalVideos() {
 				l.store = localStore{}
 			}
 		}
+	}
+	l.covers = newImages(l.cover, a.post)
+	l.covers.slots = make(chan struct{}, 2) // the rest wait for a later frame, where they still show
+	l.covers.releasePixels = true
+	l.covers.keep, l.covers.budget = 96, 56<<20 // as 推荐's grid
+	if a.cacheDir != "" {
+		l.covers.cacheDir, l.covers.cacheKeep = filepath.Join(a.cacheDir, "local-covers"), localCoverFiles
 	}
 	p := &page{title: "本地", grid: true, covers: portraitCovers}
 	p.restart = a.localPager
@@ -688,7 +700,47 @@ func (a *app) localGrid(c *ui.Context, p *page) {
 	}).Grow(1).Padding(4, 0, 0, 0)
 }
 
-// localCardTints color a card by its folder: a file has no cover to show.
+// localCoverFiles is how many cards' pictures stay on disk, some 50 KB each.
+const localCoverFiles = 1000
+
+// localCoverKey names the picture of v's file as it is now: a changed file
+// has another.
+func localCoverKey(v dy.Video) string {
+	return fmt.Sprintf("%s|%d|%d", v.ID, v.Size, v.Created.UnixNano())
+}
+
+// cover is the picture of the video at path: the one saved beside it under
+// its name, as downloads save their covers, else one the system makes of it.
+func (l *localVideos) cover(path string) ([]byte, error) {
+	for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp"} {
+		side := videoSidecarBase(path) + ext
+		if info, err := os.Stat(side); err != nil || !info.Mode().IsRegular() || info.Size() > 16<<20 {
+			continue
+		}
+		if raw, err := os.ReadFile(side); err == nil {
+			if _, _, err := image.DecodeConfig(bytes.NewReader(raw)); err == nil {
+				return raw, nil
+			}
+		}
+	}
+	if l.frame != nil {
+		return l.frame(path, coverEdge)
+	}
+	return media.FileThumbnail(path, coverEdge)
+}
+
+// localCover is the picture of v's card, nil while it has none. Only a card
+// on screen asks, and none is made while a video plays in a window beside:
+// it would share its decoder.
+func (a *app) localCover(v dy.Video) *ui.Bitmap {
+	im, key := a.lv.covers, localCoverKey(v)
+	if a.awake != nil && (im == nil || im.m[key] == nil) {
+		return nil
+	}
+	return im.getKeyed(key, localVideoPath(v), coverEdge)
+}
+
+// localCardTints color a card by its folder, under its cover.
 var localCardTints = [...][2]ui.Color{
 	{ui.Hex("#3a4a6b"), ui.Hex("#1d2538")},
 	{ui.Hex("#5b3a6b"), ui.Hex("#2b1d38")},
@@ -704,7 +756,7 @@ func localTint(dir string) [2]ui.Color {
 	return localCardTints[h.Sum32()%uint32(len(localCardTints))]
 }
 
-// localCard is a video of 本地's grid: its name over its folder's color,
+// localCard is a video of 本地's grid: its cover, else its folder's color,
 // how often it played, and whether it is liked or saved. A click flicks
 // through the list from it.
 func (a *app) localCard(c *ui.Context, p *page, i int, s *slot) ui.Element {
@@ -715,11 +767,14 @@ func (a *app) localCard(c *ui.Context, p *page, i int, s *slot) ui.Element {
 	b.Children(func() {
 		tint := localTint(filepath.Dir(path))
 		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(10).Clip().Gradient(tint[0], tint[1], 160).Children(func() {
+			if bmp := a.localCover(s.v); bmp != nil {
+				ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Transition(coverFadeFor(bmp))
+			}
 			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Children(func() {
 				ui.Icon(c, iconPlay).Size(30, 30).TextColor(white).Opacity(onOff[float32](b.Hovered(), 0.95, 0.6))
 			})
 			ui.Text(c, tl(strings.ToUpper(strings.TrimPrefix(filepath.Ext(path), ".")))).Absolute().Top(8).Left(10).
-				FontSize(11).FontWeight(700).TextColor(ui.RGBA(255, 255, 255, 0.7))
+				FontSize(11).FontWeight(700).TextColor(ui.RGBA(255, 255, 255, 0.7)).TextShadow(0, 1, 2, ui.RGBA(0, 0, 0, 0.4))
 			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(18, 10, 7, 10).Gap(6).AlignItems(ui.Center).
 				Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.55), 180).Children(func() {
 				ui.Text(c, tl(fmt.Sprintf("播放 %d 次", st.Plays))).FontSize(12).FontWeight(500).TextColor(white).Grow(1)

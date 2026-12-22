@@ -29,6 +29,7 @@ type images struct {
 	soft          chan struct{}
 	decoding      chan struct{} // full-size source images being decoded at once
 	cacheDir      string        // optional bounded disk cache of scaled cover bytes
+	cacheKeep     int           // files kept there; 0 for coverCacheMaxFiles
 	frame         int
 	bytes         int
 	releasePixels bool        // true on GPU windows: drop CPU pixels after GPU upload
@@ -340,7 +341,7 @@ func (im *images) load(key, url string, p *picture, maxEdge int, motion, across 
 		}
 	})
 	if err == nil {
-		queueCoverWrite(cacheDir, key, maxEdge, encoded)
+		queueCoverWrite(cacheDir, key, maxEdge, encoded, cmp.Or(im.cacheKeep, coverCacheMaxFiles))
 	}
 }
 

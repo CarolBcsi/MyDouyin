@@ -204,13 +204,13 @@ var coverWrites = sync.OnceValue(func() chan func() {
 	return q
 })
 
-func queueCoverWrite(dir, url string, maxEdge int, data []byte) {
+func queueCoverWrite(dir, url string, maxEdge int, data []byte, keep int) {
 	if dir == "" || maxEdge > coverEdge || len(data) == 0 || cap(data) > maxQueuedCoverBytes {
 		return
 	}
 	// This cache is optional. Under load the next visit can refill skipped entries.
 	select {
-	case coverWrites() <- func() { writeCoverCache(dir, url, maxEdge, data) }:
+	case coverWrites() <- func() { writeCoverCache(dir, url, maxEdge, data, keep) }:
 	default:
 	}
 }
@@ -231,7 +231,7 @@ func readCoverCache(dir, url string, maxEdge int) []byte {
 	return b
 }
 
-func writeCoverCache(dir, url string, maxEdge int, data []byte) {
+func writeCoverCache(dir, url string, maxEdge int, data []byte, keep int) {
 	if dir == "" || url == "" || len(data) == 0 {
 		return
 	}
@@ -248,7 +248,7 @@ func writeCoverCache(dir, url string, maxEdge int, data []byte) {
 		return
 	}
 	if coverCacheWrites.Add(1)%coverCachePruneStep == 0 {
-		pruneCoverCache(dir, coverCacheMaxFiles)
+		pruneCoverCache(dir, keep)
 	}
 }
 

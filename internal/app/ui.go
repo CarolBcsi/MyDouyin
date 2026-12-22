@@ -491,6 +491,7 @@ func (a *app) view(c *ui.Context) {
 	defer a.fqSweepImages()
 	defer a.img.sweep()
 	defer a.photos.sweep()
+	defer a.lv.covers.sweep()
 	defer a.saveSettings()
 
 	liveInputFocused := a.isShortVideo() && a.liveChat != nil && c.Focused(a.liveChat.input)
