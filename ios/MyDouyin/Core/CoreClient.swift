@@ -559,6 +559,21 @@ final class CoreClient: Sendable {
         try await send("POST", ["douyin", "share"], body: request, timeout: 110)
     }
 
+    func dmInbox(refresh: Bool = false) async throws -> CoreDMInbox {
+        try await get(["douyin", "dms"], query: refresh ? ["refresh": "1"] : [:])
+    }
+
+    /// Conversation `id`'s messages; reading them marks it read.
+    func dmThread(id: String, refresh: Bool = false) async throws -> CoreDMThread {
+        try await get(["douyin", "dms", id], query: refresh ? ["refresh": "1"] : [:])
+    }
+
+    /// Sends `text` once, through the site's own page as a share goes, and answers with the
+    /// conversation holding it.
+    func sendDM(id: String, text: String) async throws -> CoreDMThread {
+        try await send("POST", ["douyin", "dms", id], body: ["text": text], timeout: 110)
+    }
+
     // MARK: - Accounts
 
     func authStatus() async throws -> CoreAuthStatus {

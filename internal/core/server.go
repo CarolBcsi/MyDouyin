@@ -149,6 +149,7 @@ func (c *Core) routes() http.Handler {
 	mode("POST /api/v1/hongguo/backup", c.hgImportBackup)
 	mode("GET /api/v1/douyin/dms", c.dyDMInbox)
 	mode("GET /api/v1/douyin/dms/{id}", c.dyDMThread)
+	mode("POST /api/v1/douyin/dms/{id}", c.dyDMSend)
 	mode("GET /api/v1/douyin/share/friends", c.dyShareFriends)
 	mode("POST /api/v1/douyin/share", c.dyShareToFriend)
 	mux.HandleFunc("GET /api/v1/douyin/dms/video/{id}", c.dyDMVideo)

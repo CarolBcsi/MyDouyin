@@ -28,6 +28,7 @@ protocol AppRouting: AnyObject {
     /// The comments of a video in `mix`, with the 合集 tab; `onPick` gets its episodes and the one tapped.
     func openComments(for card: MediaCard, mix: DouyinMix, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController)
     func openCompanion(from presenter: UIViewController)
+    func openDouyinDMs(from presenter: UIViewController)
     /// The accounts & proxy page; with a mode, its login methods open right away.
     func openAccounts(highlighting mode: ModeID?, from presenter: UIViewController)
     func switchToSearchTab()
@@ -271,6 +272,16 @@ final class AppRouter: AppRouting {
 
     func openCompanion(from presenter: UIViewController) {
         let vc = CompanionViewController(store: store)
+        if let nav = presenter.navigationController {
+            nav.pushViewController(vc, animated: true)
+        } else {
+            presentModalNavigation(root: vc, from: presenter)
+        }
+    }
+
+    func openDouyinDMs(from presenter: UIViewController) {
+        let vc = DouyinDMInboxViewController(store: store, router: self)
+        vc.hidesBottomBarWhenPushed = true
         if let nav = presenter.navigationController {
             nav.pushViewController(vc, animated: true)
         } else {

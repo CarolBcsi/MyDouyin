@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,8 +19,9 @@ import (
 	"douyin/internal/media"
 )
 
-// 抖音私信 for the phone, read only (#703): the conversations and the
-// messages the inbox holds of each, as desktop's 私信 panel reads them.
+// 抖音私信 for the phone (#703): the conversations and the messages the inbox
+// holds of each, as desktop's 私信 panel reads them, and a text sent to one
+// (#1386).
 
 const dmVideoPrefix = "dmvideo:"
 
@@ -41,7 +43,8 @@ type DMConversation struct {
 
 // DMMessage is one message. Kind is text, tip (Douyin's own note), sticker
 // (Image), share (Share, the work or playable direct video it opens) or
-// picture (Text only when no playable video URL is available).
+// picture (Image, whole with &full=1; Text only for a video with no playable
+// URL).
 type DMMessage struct {
 	Kind         string     `json:"kind"`
 	Mine         bool       `json:"mine,omitempty"`
@@ -51,6 +54,11 @@ type DMMessage struct {
 	Image        string     `json:"image,omitempty"`
 	Share        *MediaCard `json:"share,omitempty"`
 	At           int64      `json:"at"` // Unix ms
+}
+
+// DMSendRequest is the body of POST /api/v1/douyin/dms/{id}.
+type DMSendRequest struct {
+	Text string `json:"text"`
 }
 
 type DMInbox struct {
@@ -191,25 +199,66 @@ func (m *dyMode) DMInbox(refresh bool) (DMInbox, error) {
 func (m *dyMode) DMThread(id string, refresh bool) (DMThread, error) {
 	m.dm.mu.Lock()
 	defer m.dm.mu.Unlock()
-	chats, err := m.dmChats(refresh)
+	ch, err := m.dmChat(id, refresh)
 	if err != nil {
 		return DMThread{}, err
 	}
-	for _, ch := range chats {
-		if ch.ID != id {
-			continue
-		}
-		if m.dm.read == nil {
-			m.dm.read = map[string]time.Time{}
-		}
-		m.dm.read[id] = m.now()
-		out := DMThread{Conversation: m.dmConversation(ch), Messages: make([]DMMessage, 0, len(ch.Msgs))}
-		for _, msg := range ch.Msgs {
-			out.Messages = append(out.Messages, m.dmMessage(ch, msg))
-		}
-		return out, nil
+	return m.dmThread(*ch), nil
+}
+
+// dmChat is conversation id in the inbox. The caller holds m.dm.mu.
+func (m *dyMode) dmChat(id string, refresh bool) (*dy.Chat, error) {
+	chats, err := m.dmChats(refresh)
+	if err != nil {
+		return nil, err
 	}
-	return DMThread{}, &Error{Status: http.StatusNotFound, Code: "not_found", Message: "这个私信会话已不在收件箱里", Action: ActionRetry}
+	for i := range chats {
+		if chats[i].ID == id {
+			return &chats[i], nil
+		}
+	}
+	return nil, &Error{Status: http.StatusNotFound, Code: "not_found", Message: "这个私信会话已不在收件箱里", Action: ActionRetry}
+}
+
+// dmThread is ch as opened, now read. The caller holds m.dm.mu.
+func (m *dyMode) dmThread(ch dy.Chat) DMThread {
+	if m.dm.read == nil {
+		m.dm.read = map[string]time.Time{}
+	}
+	m.dm.read[ch.ID] = m.now()
+	out := DMThread{Conversation: m.dmConversation(ch), Messages: make([]DMMessage, 0, len(ch.Msgs))}
+	for _, msg := range ch.Msgs {
+		out.Messages = append(out.Messages, m.dmMessage(ch, msg))
+	}
+	return out
+}
+
+// DMSend sends text to conversation id, once, and answers with the
+// conversation holding it.
+func (m *dyMode) DMSend(id, text string) (DMThread, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return DMThread{}, errBadRequest("请输入私信内容")
+	}
+	m.dm.mu.Lock()
+	found, err := m.dmChat(id, false)
+	if err != nil {
+		m.dm.mu.Unlock()
+		return DMThread{}, err
+	}
+	ch := *found
+	m.dm.mu.Unlock()
+	msg, err := m.api().SendDirectMessage(ch, text) // up to 40 s: the inbox stays readable
+	if err != nil {
+		return DMThread{}, dyErr(err)
+	}
+	m.dm.mu.Lock()
+	defer m.dm.mu.Unlock()
+	if found, err := m.dmChat(id, false); err == nil {
+		found.Msgs = append(slices.Clip(found.Msgs), msg)
+		ch = *found
+	}
+	return m.dmThread(ch), nil
 }
 
 func (m *dyMode) dmPictureURL(pic *dy.DMPicture) string {
@@ -270,7 +319,7 @@ func (m *dyMode) dmMessage(ch dy.Chat, msg dy.Message) DMMessage {
 		if msg.Picture.Video {
 			out.Text = cmp.Or(out.Text, "[视频]")
 		} else {
-			out.Text = cmp.Or(out.Text, "[图片]")
+			out.Text, out.Image = cmp.Or(out.Text, "[图片]"), m.dmPictureURL(msg.Picture)
 		}
 	case msg.Share.ID != "":
 		sh := msg.Share
@@ -405,6 +454,18 @@ func (c *Core) dyDMThread(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return m.DMThread(r.PathValue("id"), r.URL.Query().Get("refresh") == "1")
+}
+
+func (c *Core) dyDMSend(r *http.Request) (any, error) {
+	m, err := c.douyin()
+	if err != nil {
+		return nil, err
+	}
+	var req DMSendRequest
+	if err := decodeBody(r, &req); err != nil {
+		return nil, err
+	}
+	return m.DMSend(r.PathValue("id"), req.Text)
 }
 
 func shareeCacheKey(id string, group bool) string {

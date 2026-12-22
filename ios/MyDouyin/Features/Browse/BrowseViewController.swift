@@ -308,6 +308,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private let browseRightActionsStack = UIStackView()
     private let browseQuickActionButton = FloatingHeaderActionButton()
     private let browseSearchButton = FloatingHeaderActionButton()
+    private let browseDMButton = FloatingHeaderActionButton()
     private var channelCollectionView: UICollectionView!
 
     private var collectionView: UICollectionView!
@@ -330,6 +331,18 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private let immersiveSidebarButton = UIButton(type: .system)
     private var immersiveChannelCollectionView: UICollectionView!
     private let immersiveSearchButton = UIButton(type: .system)
+    private let immersiveDMButton = UIButton(type: .system)
+    private let dmBadges = [DMUnreadBadge(), DMUnreadBadge()]
+    /// 抖音 private messages that came since the inbox was last looked at.
+    private var dmUnread = 0 {
+        didSet {
+            guard dmUnread != oldValue else { return }
+            dmBadges.forEach { $0.count = dmUnread }
+            for button in [browseDMButton, immersiveDMButton] { button.accessibilityLabel = DMTabView.label(unread: dmUnread) }
+            for strip in [channelCollectionView, immersiveChannelCollectionView] { visibleDMTab(in: strip)?.unread = dmUnread }
+        }
+    }
+    private var dmUnreadTask: Task<Void, Never>?
 
     static let channelTabDoubleTapInterval: TimeInterval = 0.40
 
@@ -456,6 +469,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         )
         NotificationCenter.default.addObserver(
             self,
+            selector: #selector(refreshDMUnread),
+            name: .myDouyinWillEnterForeground,
+            object: store
+        )
+        NotificationCenter.default.addObserver(
+            self,
             selector: #selector(handleHongguoDidSync),
             name: .myDouyinHongguoDidSync,
             object: store
@@ -501,6 +520,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         syncPresentationChrome(animated: false)
         updateCollectionViewInsets()
         refreshBottomOverlayInset()
+        refreshDMUnread()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -676,11 +696,14 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
         browseSearchButton.configure(symbolName: "magnifyingglass", title: nil)
         browseSearchButton.accessibilityLabel = "搜索"
+        browseDMButton.configure(symbolName: "ellipsis.message", title: nil)
+        setupDMButton(browseDMButton, badge: dmBadges[0], badgeOffset: 0)
 
         browseRightActionsStack.axis = .horizontal
         browseRightActionsStack.alignment = .center
         browseRightActionsStack.spacing = 8
         browseRightActionsStack.addArrangedSubview(browseQuickActionButton)
+        browseRightActionsStack.addArrangedSubview(browseDMButton)
         browseRightActionsStack.addArrangedSubview(browseSearchButton)
         browseRightActionsStack.setContentHuggingPriority(.required, for: .horizontal)
         browseRightActionsStack.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -698,6 +721,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         channelCollectionView.dataSource = self
         channelCollectionView.delegate = self
         channelCollectionView.register(ChannelTabCell.self, forCellWithReuseIdentifier: ChannelTabCell.reuseId)
+        DMTabView.register(in: channelCollectionView)
         channelCollectionView.translatesAutoresizingMaskIntoConstraints = false
         browseHeaderView.addSubview(channelCollectionView)
 
@@ -817,6 +841,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         browseSidebarButton.updateOverlayProgress(clamped)
         browseQuickActionButton.updateOverlayProgress(clamped)
         browseSearchButton.updateOverlayProgress(clamped)
+        browseDMButton.updateOverlayProgress(clamped)
+        visibleDMTab(in: channelCollectionView)?.updateOverlayProgress(clamped)
         refreshControl.tintColor = (hasCinematicHero && clamped < 0.5) ? .white : Theme.textSecondary
 
         for cell in channelCollectionView.visibleCells {
@@ -924,22 +950,26 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         immersiveChannelCollectionView.dataSource = self
         immersiveChannelCollectionView.delegate = self
         immersiveChannelCollectionView.register(ChannelTabCell.self, forCellWithReuseIdentifier: ChannelTabCell.reuseId)
+        DMTabView.register(in: immersiveChannelCollectionView)
         immersiveChannelCollectionView.translatesAutoresizingMaskIntoConstraints = false
         immersiveTopBar.addSubview(immersiveChannelCollectionView)
 
         let searchCfg = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-        immersiveSearchButton.setImage(UIImage(systemName: "magnifyingglass", withConfiguration: searchCfg), for: .normal)
-        immersiveSearchButton.tintColor = .white
+        for (button, symbol) in [(immersiveSearchButton, "magnifyingglass"), (immersiveDMButton, "ellipsis.message")] {
+            button.setImage(UIImage(systemName: symbol, withConfiguration: searchCfg), for: .normal)
+            button.tintColor = .white
+            button.layer.shadowColor = UIColor.black.cgColor
+            button.layer.shadowOpacity = 0.45
+            button.layer.shadowRadius = 3
+            button.layer.shadowOffset = CGSize(width: 0, height: 1)
+            button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        }
         immersiveSearchButton.accessibilityLabel = "搜索"
-        immersiveSearchButton.layer.shadowColor = UIColor.black.cgColor
-        immersiveSearchButton.layer.shadowOpacity = 0.45
-        immersiveSearchButton.layer.shadowRadius = 3
-        immersiveSearchButton.layer.shadowOffset = CGSize(width: 0, height: 1)
         immersiveSearchButton.addTarget(self, action: #selector(didTapSearch), for: .touchUpInside)
-        immersiveSearchButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
-        immersiveSearchButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        setupDMButton(immersiveDMButton, badge: dmBadges[1], badgeOffset: 6)
 
-        let immersiveTrailingStack = UIStackView(arrangedSubviews: [immersiveSearchButton])
+        let immersiveTrailingStack = UIStackView(arrangedSubviews: [immersiveDMButton, immersiveSearchButton])
         immersiveTrailingStack.translatesAutoresizingMaskIntoConstraints = false
         immersiveTopBar.addSubview(immersiveTrailingStack)
 
@@ -1397,6 +1427,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         browseModePill.configure(mode: mode)
         immersiveModePill.configure(mode: mode)
         updateBrowseHeaderActions()
+        refreshShellButtons()
+        refreshDMUnread()
 
         channels = store.channels(for: mode)
         channelsError = nil
@@ -2278,7 +2310,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     // MARK: - Actions & Observers
 
     /// The top row's buttons for the shell's layout: the folded sidebar's way back, and the mode
-    /// pill and search only where no bottom tab bar offers them (#1342).
+    /// pill and search only where no bottom tab bar offers them (#1342). 抖音's 私信 is a button
+    /// beside search there, and with a tab bar a tab that scrolls with the others (#1386).
     func refreshShellButtons() {
         guard isViewLoaded else { return }
         let show = mainShell?.showsSidebarRevealButton == true
@@ -2287,6 +2320,49 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         let hasTabBar = mainShell?.hasBottomTabBar == true
         for button in [browseModePill, browseSearchButton, immersiveModePill, immersiveSearchButton] {
             button.isHidden = hasTabBar
+        }
+        for button in [browseDMButton, immersiveDMButton] {
+            button.isHidden = hasTabBar || !offersDMs
+        }
+        for strip in [channelCollectionView, immersiveChannelCollectionView] {
+            strip?.collectionViewLayout.invalidateLayout()
+        }
+    }
+
+    private var offersDMs: Bool { store.activeMode == .douyin && !store.usesMockData }
+
+    private func setupDMButton(_ button: UIControl, badge: DMUnreadBadge, badgeOffset: CGFloat) {
+        button.accessibilityLabel = DMTabView.label(unread: 0)
+        button.addTarget(self, action: #selector(didTapDMs), for: .touchUpInside)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        button.addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.centerXAnchor.constraint(equalTo: button.trailingAnchor, constant: -4 - badgeOffset),
+            badge.centerYAnchor.constraint(equalTo: button.topAnchor, constant: 4 + badgeOffset),
+        ])
+    }
+
+    @objc private func didTapDMs() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        router.openDouyinDMs(from: self)
+    }
+
+    private func visibleDMTab(in strip: UICollectionView?) -> DMTabView? {
+        strip?.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader).first as? DMTabView
+    }
+
+    /// One read of the inbox when 抖音 comes on screen: opened, returned to, or signed in. The core
+    /// answers from its last read for 30 s; only the 私信 pages keep reading.
+    @objc private func refreshDMUnread() {
+        guard isViewVisible, offersDMs else { return }
+        dmUnreadTask?.cancel()
+        guard store.modeStatuses[.douyin]?.signedIn == true, let client = store.coreClient else {
+            dmUnread = 0
+            return
+        }
+        dmUnreadTask = Task { [weak self] in
+            guard let inbox = try? await client.dmInbox(), !Task.isCancelled else { return }
+            self?.dmUnread = inbox.conversations.reduce(0) { $0 + $1.unread }
         }
     }
 
@@ -3169,6 +3245,17 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
         viewForSupplementaryElementOfKind kind: String,
         at indexPath: IndexPath
     ) -> UICollectionReusableView {
+        if collectionView === channelCollectionView || collectionView === immersiveChannelCollectionView {
+            let tab = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: DMTabView.reuseId, for: indexPath)
+            if let tab = tab as? DMTabView {
+                tab.configure(
+                    unread: dmUnread,
+                    style: collectionView === immersiveChannelCollectionView
+                        ? .immersive : .browseAdaptive(overlayProgress: hasCinematicHero ? headerSolidProgress : 1.0)
+                ) { [weak self] in self?.didTapDMs() }
+            }
+            return tab
+        }
         guard collectionView === self.collectionView,
               kind == UICollectionView.elementKindSectionHeader,
               let header = collectionView.dequeueReusableSupplementaryView(
@@ -3336,6 +3423,17 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
         return CGSize(width: width + 10, height: 44)
     }
 
+    /// 私信, ahead of the channels where the row has no buttons.
+    func collectionView(
+        _ collectionView: UICollectionView,
+        layout collectionViewLayout: UICollectionViewLayout,
+        referenceSizeForHeaderInSection section: Int
+    ) -> CGSize {
+        guard collectionView === channelCollectionView || collectionView === immersiveChannelCollectionView,
+              offersDMs, mainShell?.hasBottomTabBar == true else { return .zero }
+        return CGSize(width: DMTabView.width, height: 44)
+    }
+
     func collectionView(
         _ collectionView: UICollectionView,
         layout collectionViewLayout: UICollectionViewLayout,
@@ -3485,6 +3583,65 @@ private extension UIColor {
 }
 
 // MARK: - Clean Text-Underline Channel Tab Cell (Browse Hero-Adaptive & Immersive Overlay)
+
+@MainActor
+private final class DMTabView: UICollectionReusableView {
+    static let reuseId = "DMTabView"
+    static let width: CGFloat = 54
+
+    private let tab = ChannelTabCell()
+    private let badge = DMUnreadBadge()
+    private let button = UIButton(type: .custom)
+    private var onTap: (() -> Void)?
+
+    static func register(in strip: UICollectionView) {
+        strip.register(self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: reuseId)
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        tab.isUserInteractionEnabled = false
+        tab.accessibilityElementsHidden = true
+        button.addAction(UIAction { [weak self] _ in self?.onTap?() }, for: .touchUpInside)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        for subview in [tab, badge, button] { addSubview(subview) }
+        NSLayoutConstraint.activate([
+            badge.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 42),
+            badge.centerYAnchor.constraint(equalTo: topAnchor, constant: 9),
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        tab.frame = CGRect(x: 2, y: 0, width: 40, height: bounds.height)
+        button.frame = bounds
+    }
+
+    var unread = 0 {
+        didSet {
+            badge.count = unread
+            button.accessibilityLabel = Self.label(unread: unread)
+        }
+    }
+
+    static func label(unread: Int) -> String {
+        unread > 0 ? "私信，\(unread) 条未读" : "私信"
+    }
+
+    func configure(unread: Int, style: ChannelTabCell.Style, onTap: @escaping () -> Void) {
+        tab.configure(title: "私信", selected: false, accent: Theme.accent(for: .douyin), style: style)
+        self.unread = unread
+        self.onTap = onTap
+    }
+
+    func updateOverlayProgress(_ progress: CGFloat) {
+        tab.updateOverlayProgress(progress)
+    }
+}
 
 @MainActor
 private final class ChannelTabCell: UICollectionViewCell {

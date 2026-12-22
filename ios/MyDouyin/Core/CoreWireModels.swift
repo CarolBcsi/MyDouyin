@@ -1397,6 +1397,42 @@ struct CoreDouyinShareResult: Codable, Sendable, Hashable {
     @Lenient var message: String = ""
 }
 
+// MARK: - Douyin 私信 (internal/core/mode_douyin_dm.go)
+
+struct CoreDMConversation: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var name: String = ""
+    @Lenient var avatar: String = ""
+    @Lenient var group: Bool = false
+    @Lenient var lastText: String = ""
+    /// Unix ms, 0 with no message.
+    @Lenient var lastAt: Int64 = 0
+    @Lenient var unread: Int = 0
+}
+
+struct CoreDMInbox: Codable, Sendable, Hashable {
+    @Lenient var conversations: [CoreDMConversation] = []
+}
+
+struct CoreDMMessage: Codable, Sendable, Hashable {
+    /// "text", "tip", "sticker", "share" or "picture".
+    @Lenient var kind: String = ""
+    @Lenient var mine: Bool = false
+    @Lenient var sender: String = ""
+    @Lenient var senderAvatar: String = ""
+    @Lenient var text: String = ""
+    @Lenient var image: String = ""
+    var share: CoreMediaCard?
+    /// Unix ms.
+    @Lenient var at: Int64 = 0
+}
+
+/// A conversation's messages, oldest first.
+struct CoreDMThread: Codable, Sendable, Hashable {
+    var conversation: CoreDMConversation
+    @Lenient var messages: [CoreDMMessage] = []
+}
+
 // MARK: - Coding
 
 enum CoreJSON {
