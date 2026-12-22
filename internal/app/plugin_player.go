@@ -198,6 +198,7 @@ type pluginPlayer struct {
 	mkvSubTracks    []media.SubtitleTrack
 	embedSubNum     uint64
 	embedSubAuto    bool
+	subPicked       bool // the user picked the subtitle shown, in this episode
 	audioTracks     []plugin.AudioTrack
 	activeAudioID   string
 
@@ -3758,9 +3759,6 @@ func (a *app) pluginSubtitleMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) 
 				for i, tr := range pl.subTracks {
 					idx := i
 					track := tr
-					if len(pl.mkvSubTracks) > 0 && pluginEmbeddedHasTrack(pl.mkvSubTracks, track) {
-						continue
-					}
 					lbl := pluginFirstNonEmpty(track.Label, track.Lang, fmt.Sprintf("字幕 %d", idx+1))
 					on := !a.aiSub.on && pl.embedSubNum == 0 && idx == pl.subIdx
 					row := ui.ButtonBase(c.Key(fmt.Sprintf("%s-sub-ext:%d:%s", prefix, idx, track.ID))).
@@ -3776,6 +3774,7 @@ func (a *app) pluginSubtitleMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) 
 					if row.Clicked() {
 						pl.subtitleOpen = false
 						a.preferNativeSubtitles(key)
+						pl.subPicked = true
 						a.pluginLoadSubtitleTrack(p, pl, idx)
 					}
 				}
@@ -3806,6 +3805,7 @@ func (a *app) pluginSubtitleMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) 
 					if row.Clicked() {
 						pl.subtitleOpen = false
 						a.preferNativeSubtitles(key)
+						pl.subPicked = true
 						if pl.embedSubNum != sub.TrackNum {
 							a.pluginSelectEmbeddedSubtitle(pl, sub.TrackNum)
 						}

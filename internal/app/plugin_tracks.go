@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"golang.org/x/text/language"
 
 	"douyin/internal/media"
 	"douyin/internal/plugin"
@@ -168,6 +169,7 @@ func (pl *pluginPlayer) resetTrackState() {
 	pl.mkvSubTracks = nil
 	pl.embedSubNum = 0
 	pl.embedSubAuto = false
+	pl.subPicked = false
 	pl.audioTracks = nil
 	pl.activeAudioID = ""
 	pl.previewSpec = nil
@@ -243,98 +245,144 @@ func pluginSubtitleMatchesLang(tr plugin.SubtitleTrack, preferredLang string) bo
 	}
 }
 
-func pluginNormSubtitleLang(lang, label string) string {
-	raw := strings.TrimSpace(lang)
-	if raw == "" {
-		return ""
-	}
-	low := strings.ToLower(raw)
-	// Emby uses ISO 639-2 (ger/fre/chi); normalize those to the 639-1 forms
-	// NormalizeSubtitleLang understands.
-	switch {
-	case low == "ger" || low == "deu":
-		low = "de"
-	case low == "fre" || low == "fra":
-		low = "fr"
-	case low == "chi" || low == "zho" || low == "chs":
-		low = "zh-hans"
-	case low == "cht":
-		low = "zh-hant"
-	case low == "eng":
-		low = "en"
-	case low == "jpn":
-		low = "ja"
-	case low == "kor":
-		low = "ko"
-	}
-	norm, _ := tiktok.NormalizeSubtitleLang(low)
-	if norm != "" {
-		return strings.ToLower(norm)
-	}
-	return strings.ToLower(raw)
+// pluginIsEmby reports MyEmby, whose own 默认字幕语言 picks the subtitle: it
+// marks that track Default, or none where the user wants none (#1363). For any
+// other plugin pluginPickInitialSubtitle picks.
+func pluginIsEmby(p *pluginApp) bool {
+	return p != nil && p.id == "emby"
 }
 
-func pluginEmbeddedTrackMatches(s media.SubtitleTrack, tr plugin.SubtitleTrack) bool {
-	plLabel := strings.ToLower(strings.TrimSpace(tr.Label))
-	emLabel := strings.ToLower(strings.TrimSpace(s.Label))
-	if plLabel != "" {
-		first := strings.FieldsFunc(plLabel, func(r rune) bool { return r == ' ' || r == '·' || r == '（' || r == '(' })
-		if len(first) > 0 && strings.Contains(emLabel, first[0]) {
-			return true
+// pluginSubtitleLang is a track's language as its tag has it, "" if unknown,
+// and for Chinese its script, Hans or Hant, where the tag or text tells.
+func pluginSubtitleLang(tag, text string) (base, script string) {
+	low := strings.ToLower(strings.TrimSpace(tag))
+	switch low {
+	case "chs", "sc":
+		return "zh", "Hans"
+	case "cht", "tc":
+		return "zh", "Hant"
+	case "cmn":
+		low = "zh"
+	}
+	if t, err := language.Parse(low); err == nil && t != language.Und {
+		b, _ := t.Base()
+		base = b.String()
+		if sc, _ := t.Script(); base == "zh" && strings.Contains(low, "-") {
+			return base, sc.String()
 		}
 	}
-	plLang := pluginNormSubtitleLang(tr.Lang, tr.Label)
-	emLang := pluginNormSubtitleLang(s.Language, s.Name+" "+s.Label)
-	if plLang != "" && emLang != "" {
-		if plLang == emLang {
-			return true
-		}
-		// zh-hans / zh-hant share the zh base; match if both Chinese.
-		if strings.HasPrefix(plLang, "zh") && strings.HasPrefix(emLang, "zh") {
-			return true
-		}
+	if base != "zh" {
+		return base, ""
 	}
-	combined := strings.ToLower(s.Language + " " + s.Name + " " + s.Label)
-	if strings.Contains(plLabel, "中") || strings.Contains(plLang, "zh") || strings.Contains(plLang, "chi") {
-		return strings.Contains(combined, "中") || strings.Contains(combined, "zh") || strings.Contains(combined, "chi")
+	text = strings.ToLower(text)
+	has := func(s string) bool { return strings.Contains(text, s) }
+	switch hans, hant := has("简") || has("chs") || has("simplified"), has("繁") || has("cht") || has("traditional"); {
+	case hans && !hant:
+		script = "Hans"
+	case hant && !hans:
+		script = "Hant"
 	}
-	return false
+	return base, script
 }
 
+// pluginFindEmbeddedSubtitle is the embedded track that stands in for tr: one
+// of its language, rather with its name, script and forced flag, 0 where there
+// is none. A track of no known language goes by its name alone.
 func pluginFindEmbeddedSubtitle(subs []media.SubtitleTrack, tr plugin.SubtitleTrack) uint64 {
+	base, script := pluginSubtitleLang(tr.Lang, tr.Label)
+	best, pick := -1, uint64(0)
 	for _, s := range subs {
-		if pluginEmbeddedTrackMatches(s, tr) {
-			return s.TrackNum
+		sBase, sScript := pluginSubtitleLang(s.Language, s.Name+" "+s.Label)
+		name := strings.ToLower(strings.TrimSpace(s.Name))
+		named := name != "" && strings.Contains(strings.ToLower(tr.Label), name)
+		if sBase != base || base == "" && !named || script != "" && sScript != "" && script != sScript {
+			continue
+		}
+		score := 0
+		if named {
+			score += 4
+		}
+		if script == sScript {
+			score += 2
+		}
+		if s.Forced == tr.Forced {
+			score++
+		}
+		if score > best {
+			best, pick = score, s.TrackNum
 		}
 	}
-	return 0
+	return pick
 }
 
-func pluginEmbeddedHasTrack(subs []media.SubtitleTrack, tr plugin.SubtitleTrack) bool {
-	return pluginFindEmbeddedSubtitle(subs, tr) != 0
+// pluginFallBackToEmbedded shows the embedded track of the same language in
+// place of an Emby server track that loaded empty, as those of a .strm file
+// do (#1363). The server track stays the one chosen, so a line without
+// embedded tracks and back finds it again.
+func pluginFallBackToEmbedded(p *pluginApp, pl *pluginPlayer) {
+	if !pluginIsEmby(p) || pl.embedSubNum != 0 || pl.subIdx < 0 || pl.subIdx >= len(pl.subTracks) || pl.subLoading || len(pl.subCues) > 0 {
+		return
+	}
+	tr := pl.subTracks[pl.subIdx]
+	if pl.subLoadedURL == "" || pl.subLoadedURL != strings.TrimSpace(tr.URL) {
+		return // it failed to load: it may not be empty
+	}
+	pl.embedSubNum = pluginFindEmbeddedSubtitle(pl.mkvSubTracks, tr)
 }
 
 func pluginPickInitialSubtitle(tracks []plugin.SubtitleTrack, preferredLang string) int {
 	if len(tracks) == 0 {
 		return -1
 	}
-	// The plugin already scored tracks against its own 默认字幕语言 setting and
-	// marked the winner Default; trust that first instead of overriding it with
-	// the host-wide language preference. If nothing was marked (off or no track
-	// in that language), leave subtitles off rather than choosing another
-	// language.
+	langDef := -1
+	langFirst := -1
+	defIdx := -1
 	for i, tr := range tracks {
-		if tr.Default && strings.TrimSpace(tr.URL) != "" {
-			return i
+		if strings.TrimSpace(tr.URL) == "" {
+			continue
+		}
+		if tr.Default && defIdx < 0 {
+			defIdx = i
+		}
+		if preferredLang != "" && pluginSubtitleMatchesLang(tr, preferredLang) {
+			if langFirst < 0 {
+				langFirst = i
+			}
+			if tr.Default && langDef < 0 {
+				langDef = i
+			}
 		}
 	}
-	return -1
+	switch {
+	case langDef >= 0:
+		return langDef
+	case langFirst >= 0:
+		return langFirst
+	case defIdx >= 0:
+		return defIdx
+	default:
+		return -1
+	}
+}
+
+// pickedSubtitle is where tracks has the server track the user picked, -1
+// where they picked none or it is gone.
+func (pl *pluginPlayer) pickedSubtitle(tracks []plugin.SubtitleTrack) int {
+	if !pl.subPicked || pl.subIdx < 0 || pl.subIdx >= len(pl.subTracks) {
+		return -1
+	}
+	cur := pl.subTracks[pl.subIdx]
+	return slices.IndexFunc(tracks, func(tr plugin.SubtitleTrack) bool {
+		return tr.ID == cur.ID && tr.Label == cur.Label && tr.Lang == cur.Lang
+	})
 }
 
 func (a *app) pluginInitStreamTracks(p *pluginApp, pl *pluginPlayer, stream plugin.ResolvedStream) {
 	if pl == nil {
 		return
 	}
+	// The same episode opened again, as on another line, keeps what the user picked.
+	picked, kept := pl.pickedSubtitle(stream.Subtitles), pl.subPicked && pl.embedSubNum != 0
 	pl.subTracks = slices.Clone(stream.Subtitles)
 	pl.subIdx = -1
 	pl.subCues = nil
@@ -369,8 +417,17 @@ func (a *app) pluginInitStreamTracks(p *pluginApp, pl *pluginPlayer, stream plug
 		pl.activeAudioID = ""
 	}
 
-	if !pl.subOff && !a.subtitlesOff && !a.aiSub.on && len(pl.subTracks) > 0 {
-		if idx := pluginPickInitialSubtitle(pl.subTracks, a.preferredSubtitleLang()); idx >= 0 {
+	switch {
+	case pl.subOff:
+	case picked >= 0:
+		a.pluginLoadSubtitleTrack(p, pl, picked)
+	case kept:
+	case !a.subtitlesOff && !a.aiSub.on:
+		idx := pluginPickInitialSubtitle(pl.subTracks, a.preferredSubtitleLang())
+		if pluginIsEmby(p) {
+			idx = slices.IndexFunc(pl.subTracks, func(tr plugin.SubtitleTrack) bool { return tr.Default && strings.TrimSpace(tr.URL) != "" })
+		}
+		if idx >= 0 {
 			a.pluginLoadSubtitleTrack(p, pl, idx)
 		}
 	}
@@ -394,22 +451,10 @@ func (a *app) pluginSyncMKVTracks(p *pluginApp, pl *pluginPlayer) {
 	if pl.embedSubNum != 0 && !slices.ContainsFunc(subs, func(s media.SubtitleTrack) bool { return s.TrackNum == pl.embedSubNum }) {
 		pl.embedSubNum = 0
 	}
-	if len(subs) > 0 && pl.subIdx >= 0 && !pl.subLoading && len(pl.subCues) == 0 && !pl.subOff && !a.subtitlesOff && !a.aiSub.on {
-		var cur plugin.SubtitleTrack
-		if pl.subIdx < len(pl.subTracks) {
-			cur = pl.subTracks[pl.subIdx]
-		}
-		a.pluginLoadSubtitleTrack(nil, pl, -1)
-		if pick := pluginFindEmbeddedSubtitle(subs, cur); pick != 0 {
-			pl.embedSubNum = pick
-			pl.embedSubAuto = true
-		}
-		return
-	}
-	// Only auto-pick an embedded track when the plugin provided no subtitle
-	// tracks at all. When it did (and none matched the default language), the
-	// user's 默认字幕语言 means subtitles should stay off.
-	if len(subs) > 0 && len(pl.subTracks) == 0 && pl.subIdx < 0 && !pl.subOff && !a.subtitlesOff && !a.aiSub.on && !pl.embedSubAuto {
+	pluginFallBackToEmbedded(p, pl)
+	// Tracks listed with none picked: the user's 默认字幕语言 has none among them.
+	left := pluginIsEmby(p) && len(pl.subTracks) > 0
+	if len(subs) > 0 && !left && pl.subIdx < 0 && !pl.subOff && !a.subtitlesOff && !a.aiSub.on && !pl.embedSubAuto {
 		pl.embedSubAuto = true
 		if pick := tvPickEmbeddedSubtitle(subs); pick != 0 {
 			pl.embedSubNum = pick
@@ -510,14 +555,7 @@ func (a *app) pluginLoadSubtitleTrack(p *pluginApp, pl *pluginPlayer, idx int) {
 			if err == nil {
 				pl.subLoadedURL = rawURL
 				pl.subCues = cues
-				// Emby servers backed by .strm remote files can return an empty
-				// WEBVTT for embedded subtitles. Fall back to the same language
-				// track already decoded from the local MKV.
-				if len(cues) == 0 && len(pl.mkvSubTracks) > 0 {
-					if pick := pluginFindEmbeddedSubtitle(pl.mkvSubTracks, tr); pick != 0 {
-						a.pluginSelectEmbeddedSubtitle(pl, pick)
-					}
-				}
+				pluginFallBackToEmbedded(p, pl)
 			}
 		})
 	}()
