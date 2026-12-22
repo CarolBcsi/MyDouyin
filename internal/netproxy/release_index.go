@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -173,9 +174,9 @@ func Race[T any](ctx context.Context, n int, stagger time.Duration, try func(ctx
 // indexCache is the newest index read so far, asked for again after
 // releaseIndexTTL. Once there is one, it stays in use while none can be read.
 type indexCache struct {
-	key   string // OpenReleaseIndex's pub
-	mu    sync.Mutex
-	x     *ReleaseIndex
+	key   string                       // OpenReleaseIndex's pub
+	x     atomic.Pointer[ReleaseIndex] // read without waiting for a fetch
+	mu    sync.Mutex                   // held while one is fetched
 	until time.Time
 }
 
@@ -193,7 +194,7 @@ func (m *releaseMirror) releaseIndex(ctx context.Context) *ReleaseIndex {
 	defer c.mu.Unlock()
 	now := m.now()
 	if now.Before(c.until) {
-		return c.x
+		return c.x.Load()
 	}
 	budget := releaseIndexBudget
 	if deadline, ok := ctx.Deadline(); ok {
@@ -206,13 +207,13 @@ func (m *releaseMirror) releaseIndex(ctx context.Context) *ReleaseIndex {
 		if ctx.Err() == nil {
 			c.until = now.Add(releaseIndexRetry)
 		}
-		return c.x
+		return c.x.Load()
 	}
 	c.until = now.Add(releaseIndexTTL)
-	if c.x == nil || x.Serial > c.x.Serial {
-		c.x = &x
+	if old := c.x.Load(); old == nil || x.Serial > old.Serial {
+		c.x.Store(&x)
 	}
-	return c.x
+	return c.x.Load()
 }
 
 func (m *releaseMirror) fetchIndex(ctx context.Context) (ReleaseIndex, error) {

@@ -82,6 +82,7 @@ var releaseMirrors = []struct {
 	{"companion-latest.json", "margbug01/MyDouyin", "", true},
 	{"update-", "margbug01/MyDouyin", "", false},
 	{"mydouyin-", "margbug01/MyDouyin", "", false},
+	{"mydouyin_", "margbug01/MyDouyin", "", false}, // .deb
 	{"SHA256SUMS", "margbug01/MyDouyin", "", false}, // the TV's legacy update check (#304)
 	{"tvbox-engine", "margbug01/xiugou-tv", "", false},
 }
@@ -713,6 +714,34 @@ func ReleaseSource() string {
 		return *p
 	}
 	return ""
+}
+
+// MirrorURL is an address of a release file to open outside the app: at the
+// source the user chose, else at the first mirror, for whom GitHub fails.
+func MirrorURL(name string) string {
+	f, ok := releaseFileOf(&url.URL{Scheme: "https", Host: releaseHost, Path: releasePath + name})
+	if !ok {
+		return ReleasePage
+	}
+	link := ""
+	for _, c := range releaseCandidates(f, sharedIndex.x.Load(), "") {
+		if c.url.Host == ReleaseSource() {
+			return c.url.String()
+		}
+		if link == "" && c.isGitHubProxy {
+			link = c.url.String()
+		}
+	}
+	return link
+}
+
+// ReleaseURL is raw, with the release host of versions up to 0.3.32, which is
+// gone, replaced.
+func ReleaseURL(raw string) string {
+	if rest, ok := strings.CutPrefix(raw, "https://"+legacyReleaseHost+releasePath); ok {
+		return "https://" + releaseHost + releasePath + rest
+	}
+	return raw
 }
 
 // ReleasePage is where a user downloads the app by hand.

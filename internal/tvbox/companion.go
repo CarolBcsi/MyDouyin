@@ -1272,7 +1272,7 @@ func (c *Client) officialEngine(ctx context.Context) (enginePackage, error) {
 // CompanionDownloadURL returns the same package URL used by one-click install.
 func (c *Client) CompanionDownloadURL(ctx context.Context) (string, error) {
 	p, err := c.officialEngine(ctx)
-	return p.URL, err
+	return netproxy.ReleaseURL(p.URL), err
 }
 
 // CompanionLatestVersion returns the latest official engine release version
