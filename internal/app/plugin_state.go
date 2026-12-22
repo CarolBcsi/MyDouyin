@@ -679,6 +679,7 @@ type pluginApp struct {
 
 	authChecked bool
 	authLoading bool
+	authGen     int // counts the sign-ins and sign-outs: a check asked before one lands nowhere
 	authInfo    plugin.AuthInfo
 	webSession  *mygo.Session
 	webLogin    *pluginWebLogin
@@ -2088,18 +2089,25 @@ func (a *app) pluginCancelAISearchFor(p *pluginApp) {
 	p.ai.loading = false
 }
 
+// authTurned drops the check of the sign-in on its way, as the user signs in
+// or out: it saw the account before, and would put it back.
+func (p *pluginApp) authTurned() {
+	p.authGen++
+	p.authLoading = false
+}
+
 func (a *app) pluginRefreshAuthFor(p *pluginApp) {
 	if p == nil || p.inst == nil || p.authLoading || !p.hasCap(plugin.CapCookieAuth) {
 		return
 	}
 	p.authLoading = true
-	inst := p.inst
+	inst, gen := p.inst, p.authGen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		info, err := inst.AuthStatus(ctx)
 		cancel()
 		a.post(func() {
-			if !a.pluginAlive(p) {
+			if !a.pluginAlive(p) || p.authGen != gen {
 				return
 			}
 			p.authLoading = false
@@ -2433,6 +2441,7 @@ func (a *app) pluginImportCookieFor(p *pluginApp, raw string) {
 				return
 			}
 			p.cookieDraft = ""
+			p.authTurned()
 			p.authChecked = true
 			if statusErr == nil {
 				p.authInfo = info
@@ -2517,6 +2526,7 @@ func (a *app) pluginLogoutFor(p *pluginApp) {
 				p.authErr = err.Error()
 				return
 			}
+			p.authTurned()
 			p.authInfo = plugin.AuthInfo{}
 			p.authChecked = true
 			p.authOpen = false

@@ -712,7 +712,7 @@ func (a *app) pluginSignedIn(p *pluginApp, account string) {
 	} else {
 		a.toast = "已登录" + label
 	}
-	p.authLoading = false
+	p.authTurned()
 	a.pluginRefreshAuthFor(p)
 	a.pluginReloadAfterAuth(p)
 }

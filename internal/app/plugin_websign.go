@@ -477,7 +477,7 @@ func (a *app) pluginCompleteWebSign(p *pluginApp, info plugin.AuthInfo) {
 	a.pluginStopWebSign(p)
 	p.authOpen = false
 	p.authChecked = true
-	p.authLoading = false
+	p.authTurned()
 	p.authInfo = info
 	p.authErr = ""
 	account := pluginFirstNonEmpty(info.Nickname, info.UserID)

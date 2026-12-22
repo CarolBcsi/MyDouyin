@@ -540,6 +540,7 @@ func (a *app) pluginCompleteCookieWebSignIn(p *pluginApp, info plugin.AuthInfo) 
 	p.closeCookieWebLogin()
 	p.cookieWeb.relogin = false
 	p.cookieWeb.initialized = false
+	p.authTurned()
 	p.authInfo = info
 	p.authChecked = true
 	p.authOpen = false
