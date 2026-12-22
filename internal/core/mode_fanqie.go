@@ -59,6 +59,7 @@ func newFanqieMode(e *env) (adapter, error) {
 	}
 	cfg := fq.DefaultConfig(dir)
 	cfg.DirectoryTTL = fqDirectoryTTL
+	cfg.Paused = func() bool { return e.hub.Paused() }
 	if dir != "" {
 		cfg.Secrets = fq.NewFileSecretStore(filepath.Join(dir, "fanqie-session.json"))
 	}
@@ -1079,7 +1080,7 @@ func (f *fanqieMode) ChapterWithRefresh(ctx context.Context, bookID, itemID stri
 }
 
 // SaveProgress records the chapter and paragraph the reader is on, which
-// also puts the book in 最近在读.
+// also puts the book in 最近在读, but in 无痕模式.
 func (f *fanqieMode) SaveProgress(ctx context.Context, p ReadProgress) error {
 	if p.BookID == "" || p.ItemID == "" {
 		return errBadRequest("缺少 bookId 或 itemId")

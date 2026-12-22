@@ -880,11 +880,16 @@ func (a *app) fqRecentView(c *ui.Context, f *fqApp) {
 	winW := a.fqListW(c)
 	inset := fqPageInset(winW)
 
+	recent := f.recent
+	if a.incognito {
+		recent = nil // hidden, not deleted (#1151)
+	}
+
 	ui.Row(c.Key("fq-recent-hdr")).Padding(10, inset+barGutter, 10, inset).Gap(10).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, tl("阅读历史")).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
-		if len(f.recent) > 0 {
+		if len(recent) > 0 {
 			ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).Background(pal.hover).Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("%d 本", len(f.recent)))).FontSize(11.5).FontWeight(600).TextColor(pal.muted).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("%d 本", len(recent)))).FontSize(11.5).FontWeight(600).TextColor(pal.muted).SingleLine()
 			})
 		}
 		ui.Spacer(c)
@@ -893,13 +898,14 @@ func (a *app) fqRecentView(c *ui.Context, f *fqApp) {
 		}
 	})
 
-	if len(f.recent) == 0 {
+	if len(recent) == 0 {
 		ui.Column(c.Key("fq-recent-empty")).Grow(1).Center().Gap(12).Padding(32).Children(func() {
 			ui.Box(c).Size(60, 60).Radius(18).Center().Background(pal.hover).Children(func() {
 				ui.Icon(c, iconHistory).Size(26, 26).TextColor(pal.muted)
 			})
-			ui.Text(c, tl("还没有阅读记录")).FontSize(15.5).FontWeight(600).TextColor(pal.strong)
-			ui.Text(c, tl("读过的小说与章节进度会保存在本地")).FontSize(12.5).TextColor(pal.muted)
+			ui.Text(c, tl(onOff(a.incognito, "无痕模式已开启", "还没有阅读记录"))).FontSize(15.5).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl(onOff(a.incognito, "不再记录阅读进度，已有记录暂时隐藏，在设置 → 观看记录里关闭后恢复显示。",
+				"读过的小说与章节进度会保存在本地"))).FontSize(12.5).TextColor(pal.muted)
 			if ui.Button(c.Key("fq-recent-mall"), tl("逛逛书城")).Clicked() {
 				a.fqSelectRoot(fqRootMall)
 			}
@@ -908,7 +914,6 @@ func (a *app) fqRecentView(c *ui.Context, f *fqApp) {
 	}
 
 	now := time.Now()
-	recent := f.recent
 	f.recentList.KeepOffset = true
 	f.recentList.Key = func(i int) any {
 		it := recent[i]

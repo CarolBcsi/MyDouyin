@@ -554,8 +554,20 @@ func (a *app) fqProgressUploadCurrent(f *fqApp, rd *fqReaderState) {
 		// progress), but not before layout restored the saved position,
 		// which it would clobber.
 		if rd.chapter != nil && !rd.chapter.Locked && rd.pendingPara < 0 && rd.pendingRestoreRatio < 0 {
-			a.pluginUploadReadProgress(rd.sourceID, rd.bookID, rd.itemID, rd.currentParagraphIndex())
-			f.progressSync.idleDirty = false
+			st := &f.progressSync
+			st.idleDirty = false
+			at := fqUploadedProgress{itemID: rd.itemID, order: rd.order, paraIdx: rd.currentParagraphIndex(), ratio: rd.currentScrollRatio()}
+			if a.incognito {
+				// Kept from the site, now and when the mode goes off with
+				// the book still open here.
+				st.recordUploaded(rd.bookID, at)
+				return
+			}
+			if kept, ok := st.lastUploaded[rd.bookID]; ok && !fqProgressChangedEnough(kept, at) {
+				return
+			}
+			delete(st.lastUploaded, rd.bookID)
+			a.pluginUploadReadProgress(rd.sourceID, rd.bookID, rd.itemID, at.paraIdx)
 		}
 		return
 	}

@@ -1088,7 +1088,8 @@ func (a *app) pluginHomeView(c *ui.Context, p *pluginApp) {
 		}
 
 		if reader {
-			if sec := pluginReadingSection(p.hist.List(), p.homeSections, p.readSync.cards); len(sec.Cards) > 0 {
+			// 无痕模式 hides it with the other records (#1151).
+			if sec := pluginReadingSection(p.hist.List(), p.homeSections, p.readSync.cards); len(sec.Cards) > 0 && !a.incognito {
 				a.pluginTiles(c, p, prefix+"-home-reading", sec, innerW)
 			}
 		} else if entries := p.hist.List(); len(entries) > 0 {

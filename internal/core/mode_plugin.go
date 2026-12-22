@@ -230,6 +230,7 @@ type pluginMode struct {
 	mu           sync.Mutex
 	activePlays  map[string]pluginPlayMeta
 	playSessions map[string]*pluginPlaySession
+	private      map[string]ReadProgress // where books were read to in 无痕模式, by book
 }
 
 func newPluginMode(e *env, reg *plugin.Registry, id string) (adapter, error) {
@@ -3520,9 +3521,19 @@ func (p *pluginMode) Chapter(ctx context.Context, bookID, itemID string) (ReadCh
 	if _, epID := decodePluginEpisodeID(itemID); epID != "" {
 		itemID = epID
 	}
+	place, private := p.privatePlace(bookID)
+	if private && itemID == "" {
+		itemID = place.ItemID
+	}
 	cc, err := r.ReadChapter(ctx, bookID, itemID)
 	if err != nil {
 		return ReadChapter{}, err
+	}
+	if private { // not the site's record, which the reading has moved on from
+		cc.Paragraph = 0
+		if place.ItemID == cc.ItemID && place.Paragraph < len(cc.Paragraphs) {
+			cc.Paragraph = max(0, place.Paragraph)
+		}
 	}
 	// The clients here draw no picture inside the text (U+FFFC, a rare
 	// character set as an image), which would show as a box; a picture
@@ -3548,11 +3559,35 @@ func (p *pluginMode) Chapter(ctx context.Context, bookID, itemID string) (ReadCh
 	}, nil
 }
 
-// SaveProgress uploads the reading position through the plugin hook.
+// privatePlace is where bookID was read to in this 无痕模式, if it was.
+func (p *pluginMode) privatePlace(bookID string) (ReadProgress, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.e.hub.Paused() {
+		p.private = nil
+	}
+	rp, ok := p.private[bookID]
+	return rp, ok
+}
+
+// SaveProgress uploads the reading position through the plugin hook. In
+// 无痕模式 the site hears nothing and the place is only remembered here (#1151).
 func (p *pluginMode) SaveProgress(ctx context.Context, rp ReadProgress) error {
 	r, err := p.chapterReader()
 	if err != nil {
 		return err
+	}
+	if p.e.hub.Paused() {
+		if _, epID := decodePluginEpisodeID(rp.ItemID); epID != "" {
+			rp.ItemID = epID
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.private == nil {
+			p.private = map[string]ReadProgress{}
+		}
+		p.private[rp.BookID] = rp
+		return nil
 	}
 	return r.SaveChapterProgress(ctx, plugin.ChapterProgress{
 		BookID: rp.BookID, ItemID: rp.ItemID, Paragraph: rp.Paragraph, Offset: rp.Offset,

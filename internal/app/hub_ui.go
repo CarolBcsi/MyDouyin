@@ -45,6 +45,13 @@ func (a *app) openHubLog() {
 // applyIncognito pauses or resumes the log as 无痕模式 was just switched,
 // and has the open 观看记录 read it again (#1151).
 func (a *app) applyIncognito() {
+	// What the open book was read to just now goes by the mode it was read in.
+	if f := a.fq; f != nil && a.hub.Paused() != a.incognito &&
+		(!a.incognito || f.reader.dirtyProgress || f.progressSync.idleDirty) {
+		a.incognito = !a.incognito
+		a.fqReaderCheckpoint()
+		a.incognito = !a.incognito
+	}
 	a.hub.SetPaused(a.incognito)
 	a.hubRev++
 	a.hubUI.items = a.hub.Visible(a.hubUI.items)

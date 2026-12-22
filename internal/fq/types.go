@@ -117,6 +117,10 @@ type Config struct {
 	// in-memory store when nil.
 	Secrets SecretStore
 
+	// Paused reports 无痕模式 (#1151). While it is on, reading keeps its place
+	// in memory only: the shelf file and the cloud hear nothing of it.
+	Paused func() bool
+
 	// Sidecar configures an optional external HTTP chapter resolver.
 	Sidecar SidecarConfig
 

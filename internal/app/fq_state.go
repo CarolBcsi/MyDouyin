@@ -2076,7 +2076,15 @@ func (a *app) fqRemoveFromShelf(sourceID, bookID string) {
 		return
 	}
 	srcID := fqNormSource(sourceID)
-	prev, hadPrev := f.svc.GetShelfItem(srcID, bookID)
+	// The shelf's own entry, put back when the cloud refuses, not where the
+	// book was read to in 无痕模式.
+	var prev fq.ShelfItem
+	shelf := f.svc.ListShelf()
+	i := slices.IndexFunc(shelf, func(it fq.ShelfItem) bool { return it.BookID == bookID && fqNormSource(it.SourceID) == srcID })
+	hadPrev := i >= 0
+	if hadPrev {
+		prev = shelf[i]
+	}
 	if err := f.svc.RemoveFromShelf(srcID, bookID); err != nil {
 		a.toast = "移出书架失败：" + err.Error()
 		return

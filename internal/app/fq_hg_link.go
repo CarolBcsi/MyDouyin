@@ -46,6 +46,9 @@ func fqHubDecodeID(id string) (sourceID, bookID string) {
 }
 
 func (a *app) fqRecordHubProgress(entry fq.ShelfItem) {
+	if a.incognito {
+		return
+	}
 	if fq.IsExternalSource(entry.SourceID) {
 		// A reader plugin's book: its history is the plugin's, and opening
 		// it goes back through the plugin (pluginHubOpen).

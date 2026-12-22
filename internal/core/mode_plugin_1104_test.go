@@ -16,6 +16,7 @@ import (
 type tocReader struct {
 	fakeDongpianInstance
 	asked []string
+	saved []plugin.ChapterProgress // the site's record of the book
 }
 
 func (f *tocReader) Detail(_ context.Context, id string) (plugin.WorkDetail, error) {
@@ -36,8 +37,12 @@ func (f *tocReader) ReadChapter(_ context.Context, bookID, itemID string) (plugi
 	if itemID != "101" && itemID != "102" {
 		return plugin.ChapterContent{}, errors.New("目录里没有这一章")
 	}
+	para := 0
+	if n := len(f.saved); n > 0 && f.saved[n-1].ItemID == itemID {
+		para = f.saved[n-1].Paragraph
+	}
 	return plugin.ChapterContent{
-		BookID: bookID, ItemID: itemID, Title: "第二章", Index: 1, Total: 2, PrevID: "101",
+		BookID: bookID, ItemID: itemID, Title: "第二章", Index: 1, Total: 2, PrevID: "101", Paragraph: para,
 		Paragraphs: []string{"", "生￼字", "最后一段"},
 		Images: []plugin.ChapterImage{
 			{Index: 0, URL: "https://res.weread.qq.com/page1.jpg", Ratio: 1.5},
@@ -46,7 +51,10 @@ func (f *tocReader) ReadChapter(_ context.Context, bookID, itemID string) (plugi
 	}, nil
 }
 
-func (f *tocReader) SaveChapterProgress(context.Context, plugin.ChapterProgress) error { return nil }
+func (f *tocReader) SaveChapterProgress(_ context.Context, p plugin.ChapterProgress) error {
+	f.saved = append(f.saved, p)
+	return nil
+}
 
 func TestReaderPluginTocJumpAndChapterPictures(t *testing.T) {
 	c := startCore(t, Config{EnableRemoteWeb: true})

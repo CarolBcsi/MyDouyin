@@ -46,6 +46,11 @@ type Store struct {
 	bookmarks             map[string]Bookmark
 	videoFavs             map[string]CloudVideoFavorite
 	recovered             string // where load moved a corrupt shelf file aside
+
+	// private is where books were read to in 无痕模式 (paused), never saved:
+	// GetShelfItem answers with it, no list does, and it goes with the mode.
+	paused  func() bool
+	private map[string]ShelfItem
 }
 
 // NewStore opens or initializes a Store under dir (memory-only if dir == "").
@@ -959,6 +964,9 @@ func (s *Store) ApplyCloudProgress(bookID string, raw CloudProgress) (ShelfItem,
 	next.UpdatedAt = now
 	cpCopy := cp
 	next.CloudProgress = &cpCopy
+	if s.keepPrivate(key, next) {
+		return cloneShelfItem(next), nil
+	}
 
 	s.items[key] = next
 	if err := s.saveLocked(); err != nil {
@@ -970,6 +978,22 @@ func (s *Store) ApplyCloudProgress(bookID string, raw CloudProgress) (ShelfItem,
 		return ShelfItem{}, err
 	}
 	return cloneShelfItem(next), nil
+}
+
+func (s *Store) incognito() bool { return s.paused != nil && s.paused() }
+
+// keepPrivate holds a new reading position in memory in 无痕模式; out of it,
+// it forgets the ones held. The caller holds s.mu.
+func (s *Store) keepPrivate(key string, it ShelfItem) bool {
+	if !s.incognito() {
+		s.private = nil
+		return false
+	}
+	if s.private == nil {
+		s.private = make(map[string]ShelfItem)
+	}
+	s.private[key] = cloneShelfItem(it)
+	return true
 }
 
 // SetProgress updates a book's reading position and recent-read timestamp.
@@ -1020,6 +1044,9 @@ func (s *Store) SetProgress(item ShelfItem) (ShelfItem, error) {
 		merged.CloudProgress = cloneCloudProgress(existing.CloudProgress)
 	}
 	merged.UpdatedAt = now
+	if s.keepPrivate(key, merged) {
+		return cloneShelfItem(merged), nil
+	}
 
 	s.items[key] = cloneShelfItem(merged)
 	if err := s.saveLocked(); err != nil {
@@ -1077,11 +1104,20 @@ func mergeShelfMetadata(base, patch ShelfItem) ShelfItem {
 	return out
 }
 
-// GetShelfItem returns the stored entry for a book, if any.
+// GetShelfItem returns the stored entry for a book, if any, at the place it
+// was read to in this 无痕模式.
 func (s *Store) GetShelfItem(sourceID, bookID string) (ShelfItem, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	it, ok := s.items[shelfBookKey(sourceID, bookID)]
+	key := shelfBookKey(sourceID, bookID)
+	it, ok := s.items[key]
+	if at, reading := s.private[key]; reading && s.incognito() {
+		at.InShelf, at.AddedAt = it.InShelf, it.AddedAt
+		if ok {
+			at.CloudProgress = it.CloudProgress
+		}
+		it, ok = at, true
+	}
 	if !ok {
 		return ShelfItem{}, false
 	}
