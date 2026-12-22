@@ -5259,6 +5259,7 @@ class AppViewModel internal constructor(
 
     private fun applySavedSettings(prev: TvSettings, saved: TvSettings) {
         settings = saved
+        if (prev.backgroundPlayback != saved.backgroundPlayback) playback.followBackgroundSetting()
         if (prev.incognito != saved.incognito) {
             refreshHongguoHistory()
             reloadHistoryFeeds()

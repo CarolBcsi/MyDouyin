@@ -2,6 +2,7 @@ package dev.margbug.mydouyin.tv.player
 
 import dev.margbug.mydouyin.tv.ui.awaitMain
 import dev.margbug.mydouyin.tv.ui.runMain
+import android.Manifest
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,7 +10,10 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -61,6 +65,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,8 +76,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowPowerManager
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -102,6 +109,7 @@ class PhoneLongPlayerTest {
                         MockResponse().addHeader("Connection", "close").setBody(CoreJson.encodeToString(CommentPage(listOf(Comment("c-$mode", author = "观众", text = "评论-$mode")))))
                     }
                     path.endsWith("/detail") -> MockResponse().addHeader("Connection", "close").setBody(CoreJson.encodeToString(detailFor(path.removePrefix("/api/v1/modes/").substringBefore('/'))))
+                    path == "/loading.mp4" -> MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
                     else -> MockResponse().addHeader("Connection", "close").setResponseCode(404)
                 }
             }
@@ -390,6 +398,39 @@ class PhoneLongPlayerTest {
         vm.playback.backgroundVideoAudio = false
         vm.playback.suspend()
         assertTrue("without it a video frees its decoder as before", vm.playback.player == null)
+    }
+
+    /** #758: 播放设置's 后台听视频 shows 设置's 后台播放, and either switch decides what happens off screen. */
+    @Test fun backgroundVideoAudioFollowsTheSettingUntilSwitchedInThePlayer() {
+        fun setting(on: Boolean) {
+            compose.runMain { vm.updateSettings { it.copy(backgroundPlayback = on) } }
+            // The core's answer applies the change.
+            waitFor { vm.playback.backgroundVideoAudio == on }
+        }
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.WAKE_LOCK)
+        setting(true)
+        open(session(Mode.BILI, "BVbg"))
+        render()
+        compose.onNodeWithContentDescription("更多").performClick()
+        val switches = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        // 自动连播 comes first; 后台听视频 is the sheet's last switch.
+        val switch = switches.onLast()
+        compose.onNodeWithText("后台听视频").assertExists()
+
+        compose.runMain {
+            vm.playback.open(session(Mode.BILI, "BVbg").copy(streamUrl = server.url("/loading.mp4").toString(), streamType = "mp4"), PlayRequest(Mode.BILI, "BVbg"))
+            vm.playback.suspend()
+            assertTrue("the sound goes on with the screen off", vm.playback.player != null)
+        }
+        waitFor { ShadowPowerManager.getLatestWakeLock()?.isHeld == true } // or the CPU sleeps and the sound stops
+        compose.runMain { vm.playback.resume() }
+        // The switch asks for the opposite of what it shows: it showed on.
+        switch.performClick()
+        compose.runMain { assertFalse("off in the player is off, whatever 设置 says", vm.playback.shouldKeepAliveOnSuspend()) }
+
+        setting(false)
+        setting(true)
+        compose.runMain { assertTrue("switching it in 设置 again decides again", vm.playback.shouldKeepAliveOnSuspend()) }
     }
 
     @Test fun stageGeometryAndSwipesMatchIos() {

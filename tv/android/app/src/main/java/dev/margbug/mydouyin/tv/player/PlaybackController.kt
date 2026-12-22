@@ -216,16 +216,22 @@ class PlaybackController(
     private val liveEchoes = ArrayDeque<String>()
     /**
      * 后台听视频: the phone player keeps a video's sound playing after the app leaves the screen.
+     * It follows 设置's 后台播放 (#752) until the player's own switch says otherwise (#758).
      * Only the phone sets it; TV keeps tearing down its hardware decoders on onStop.
      */
     var backgroundVideoAudio: Boolean
-        get() = backgroundVideoAudioState
-        set(on) {
-            backgroundVideoAudioState = on
-            // The CPU and Wi-Fi must stay awake to keep streaming with the screen off.
-            session?.let { s -> player?.setWakeMode(wakeModeFor(s)) }
-        }
-    private var backgroundVideoAudioState by mutableStateOf(false)
+        get() = backgroundVideoOverride ?: settings().backgroundPlayback
+        set(on) = overrideBackgroundVideo(on)
+    private var backgroundVideoOverride by mutableStateOf<Boolean?>(null)
+
+    /** 后台播放 was switched in 设置: the player's own switch goes back to following it. */
+    fun followBackgroundSetting() = overrideBackgroundVideo(null)
+
+    private fun overrideBackgroundVideo(on: Boolean?) {
+        backgroundVideoOverride = on
+        // The CPU and Wi-Fi must stay awake to keep streaming with the screen off.
+        session?.let { s -> player?.setWakeMode(wakeModeFor(s)) }
+    }
     private var appliedBlockRules: List<String>? = null
     private var resumeAtMs = 0L
     private var resumePlaying = true
@@ -780,14 +786,14 @@ class PlaybackController(
 
     /**
      * Pure-audio Ximalaya uses no hardware video decoder, so it stays alive across onStop (#463);
-     * a video does too when 后台播放 (#752) is on while playing or while the phone's
-     * [backgroundVideoAudio] toggle is active.
+     * a video does too while [backgroundVideoAudio] is on: playing, or paused as well when the
+     * player's own switch turned it on.
      */
     internal fun shouldKeepAliveOnSuspend(): Boolean {
         val p = player ?: return false
         val s = session ?: return false
         if (error != null || pausedForSleep) return false
-        return s.source == Mode.XIMALAYA || backgroundVideoAudio || (settings().backgroundPlayback && p.playWhenReady)
+        return s.source == Mode.XIMALAYA || backgroundVideoOverride == true || (backgroundVideoAudio && p.playWhenReady)
     }
 
     /** A video playing on with the app off screen decodes no frames and keeps the network awake (#752). */
@@ -797,7 +803,7 @@ class PlaybackController(
         if ((C.TRACK_TYPE_VIDEO in params.disabledTrackTypes) != soundOnly) {
             p.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, soundOnly).build()
         }
-        p.setWakeMode(if (s.source == Mode.XIMALAYA || soundOnly || backgroundVideoAudio) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
+        p.setWakeMode(wakeModeFor(s))
     }
 
     private fun wakeModeFor(s: PlaySession) =
