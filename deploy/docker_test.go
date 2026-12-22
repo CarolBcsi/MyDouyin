@@ -76,6 +76,20 @@ func readRepoFile(t *testing.T, rel string) string {
 	return string(b)
 }
 
+// go mod download reads the modules go.mod replaces with a directory here, so
+// an image has to copy them first.
+func TestDockerfilesCopyLocalModules(t *testing.T) {
+	local := regexp.MustCompile(`=> \./(\S+)`).FindAllStringSubmatch(readRepoFile(t, "../go.mod"), -1)
+	for _, file := range []string{"../Dockerfile", "../Dockerfile.web"} {
+		before, _, _ := strings.Cut(readRepoFile(t, file), "RUN go mod download")
+		for _, m := range local {
+			if !strings.Contains(before, "COPY "+m[1]+"/ ./"+m[1]+"/") {
+				t.Errorf("%s does not copy %s before go mod download", file, m[1])
+			}
+		}
+	}
+}
+
 func TestDockerfileInvariants(t *testing.T) {
 	goMod := readRepoFile(t, filepath.Join("..", "go.mod"))
 	goVerMatch := regexp.MustCompile(`(?m)^go\s+(\d+\.\d+)`).FindStringSubmatch(goMod)

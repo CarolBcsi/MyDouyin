@@ -11,6 +11,7 @@ tv
 docs
 ref
 testdata
+opendy/signer
 /douyin
 *.dmg
 *.exe

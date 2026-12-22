@@ -128,6 +128,7 @@ class DouyinRecommendOrient1101Test {
         val vm = open(DouyinRecommendOrient.LANDSCAPE)
         compose.runMain {
             assertEquals(listOf("w0", "w2"), vm.shownCards("douyin/recommend", recommend.getValue("").items).map { it.id })
+            assertEquals("App 推荐 as 推荐", listOf("w0", "w2"), vm.shownCards("douyin/app", recommend.getValue("").items).map { it.id })
             vm.updateDouyinRecommendOrient(DouyinRecommendOrient.ALL)
             assertEquals(4, vm.shownCards("douyin/recommend", recommend.getValue("").items).size)
             assertEquals("another tab is untouched", 4, vm.shownCards("douyin/picks", recommend.getValue("").items).size)

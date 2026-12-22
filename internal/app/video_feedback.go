@@ -41,7 +41,7 @@ func (a *app) videoRecommended(s *slot) bool {
 
 func (a *app) canMarkNotInterested(s *slot) bool {
 	return a.mode == modeDouyin && s != nil && s.v.ID != "" && s.v.Live == nil &&
-		a.markNotInterested != nil && a.cur() == a.feed
+		a.markNotInterested != nil && a.isFeed(a.cur())
 }
 
 func (a *app) canRecommend(s *slot) bool {

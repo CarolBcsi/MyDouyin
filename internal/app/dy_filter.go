@@ -194,9 +194,14 @@ func (f dyFilter) reject(v dy.Video) string {
 	return ""
 }
 
-// inFeed reports whether p is 推荐 or plays over it.
+// isFeed reports whether p is 推荐 or App 推荐, which follow the same rules.
+func (a *app) isFeed(p *page) bool {
+	return p != nil && (p == a.feed || p == a.appFeed)
+}
+
+// inFeed reports whether p is one of them or plays over it.
 func (a *app) inFeed(p *page) bool {
-	return p != nil && a.feed != nil && (p == a.feed || p.from == a.feed)
+	return p != nil && (a.isFeed(p) || a.isFeed(p.from))
 }
 
 // inPicks reports whether p is 精选, one of its tabs or 引力场's, or plays over one.

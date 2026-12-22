@@ -250,6 +250,7 @@ func dyErr(err error) error {
 
 var dyChannels = []ChannelTab{
 	{ID: "recommend", Title: "推荐", Kind: "short_feed"},
+	{ID: "app", Title: "App 推荐", Kind: "short_feed"},
 	{ID: "picks", Title: "精选", Kind: "grid"},
 	{ID: "follow", Title: "关注", Kind: "grid"},
 	{ID: "follow_live", Title: "关注直播", Kind: "live"},
@@ -340,6 +341,8 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	switch q.Channel {
 	case "", "recommend":
 		start = func() dy.Pager[dy.Video] { return m.api().Feed }
+	case "app":
+		start = m.c.AppRecommend
 	case "picks":
 		tabs := dy.VisibleTabs(m.settings().HiddenDouyinPickTabs)
 		tabID := dyPicksTab(tabs, q.Filter.Get("tab"))
@@ -375,7 +378,7 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 			vs[i].AuthorFollow = max(vs[i].AuthorFollow, 1)
 		}
 	}
-	recommended := q.Channel == "" || q.Channel == "recommend" || q.Channel == "picks"
+	recommended := q.Channel == "" || q.Channel == "recommend" || q.Channel == "app" || q.Channel == "picks"
 	items := shortCards(m.e, ModeDouyin, m.videos, vs, recommended && m.e.settings.Get().SkipLive)
 	if recommended {
 		m.mu.Lock()

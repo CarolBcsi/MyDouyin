@@ -13,6 +13,7 @@ const (
 	dyDockHome      = "home"
 	dyDockPicks     = "picks"
 	dyDockFeed      = "feed"
+	dyDockApp       = "app"
 	dyDockFollow    = "follow"
 	dyDockFriends   = "friends"
 	dyDockLive      = "live"
@@ -49,6 +50,7 @@ var dyDockCatalog = newDockCatalog([]dockSpec{
 	{id: dyDockHome, label: "引力场", note: "围绕搜索框的视频封面星环", icon: iconOrbit, group: dyDockGroupExplore, isPage: true},
 	{id: dyDockPicks, label: "精选", note: "分类精选视频网格", icon: iconCompass, group: dyDockGroupExplore, isPage: true},
 	{id: dyDockFeed, label: "推荐", note: "个性化推荐视频流", icon: iconSpark, group: dyDockGroupExplore, isPage: true},
+	{id: dyDockApp, label: "App 推荐", note: "抖音 App 端个性化推荐，视频与图文混排", icon: iconAppFeed, group: dyDockGroupExplore, isPage: true},
 	{id: dyDockFollow, label: "关注", note: "已关注账号的最新动态", icon: iconFollow, group: dyDockGroupSocial, isPage: true},
 	{id: dyDockFriends, label: "朋友", note: "朋友分享与互动视频", icon: iconFriends, group: dyDockGroupSocial, isPage: true},
 	{id: dyDockLive, label: "直播", note: "正在直播的关注与热门直播间", icon: iconLive, group: dyDockGroupMedia, isPage: true},
@@ -277,6 +279,8 @@ func (a *app) dyDockPage(id string) *page {
 		return a.picks
 	case dyDockFeed:
 		return a.feed
+	case dyDockApp:
+		return a.appFeed
 	case dyDockFollow:
 		return a.follow
 	case dyDockFriends:

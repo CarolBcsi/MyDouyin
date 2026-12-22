@@ -83,6 +83,7 @@ import dev.margbug.mydouyin.tv.ui.LocalTouchLayout
 import dev.margbug.mydouyin.tv.ui.Page
 import dev.margbug.mydouyin.tv.ui.StatusMessage
 import dev.margbug.mydouyin.tv.ui.TouchLayout
+import dev.margbug.mydouyin.tv.ui.DOUYIN_RECOMMEND_CHANNELS
 import dev.margbug.mydouyin.tv.ui.canShowDouyinDislike
 import dev.margbug.mydouyin.tv.ui.cardSupportsCreatorMenu
 import dev.margbug.mydouyin.tv.ui.cardSupportsDetailMenu
@@ -709,7 +710,7 @@ internal fun TabletChannelStrip(vm: AppViewModel) {
 /** Douyin 推荐's switch between the single-video swipe feed and the grid of videos (#936), in its top bar. */
 @Composable
 internal fun DouyinRecommendViewToggle(vm: AppViewModel) {
-    if (vm.mode != Mode.DOUYIN || vm.channelId != "recommend") return
+    if (vm.mode != Mode.DOUYIN || vm.channelId !in DOUYIN_RECOMMEND_CHANNELS) return
     val tokens = MyDouyinColors.current
     val grid = vm.douyinRecommendGrid
     PhoneIconButton(

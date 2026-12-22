@@ -11,6 +11,7 @@ ENV GOPROXY=${GOPROXY}
 WORKDIR /src
 
 COPY go.mod go.sum ./
+COPY opendy/ ./opendy/
 RUN go mod download
 
 COPY . .

@@ -657,7 +657,7 @@ private fun GridFeed(
                             mode == Mode.HONGGUO && tab.id == "track" && state.filter["track"] == "recent" -> ({
                                 vm.openCardMenu(card, focusKey, items, key)
                             })
-                            mode == Mode.DOUYIN && (tab.id == "recommend" || tab.id == "picks") &&
+                            mode == Mode.DOUYIN && (tab.id in DOUYIN_RECOMMEND_CHANNELS || tab.id == "picks") &&
                                 !card.isLive && !card.isCollection -> ({
                                 vm.openCardMenu(card, focusKey, items, key)
                             })

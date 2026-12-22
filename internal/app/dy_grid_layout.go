@@ -175,10 +175,12 @@ func (a *app) eachDouyinFeedPage(fn func(p *page)) {
 		fn(p)
 	}
 	visit(a.feed)
+	visit(a.appFeed)
 	for _, list := range [][]*browserTab{a.browser.tabs, a.browser.closed} {
 		for _, t := range list {
 			if t != nil && t.mode == modeDouyin && t.short != nil {
 				visit(t.short.feed)
+				visit(t.short.appFeed)
 			}
 		}
 	}
@@ -238,7 +240,7 @@ const feedRatioPicks = "picks"
 // picksLayout reports whether p's grid is laid out as 精选's: 精选, and
 // 推荐 与精选一致.
 func (a *app) picksLayout(p *page) bool {
-	return p == a.picks || p == a.feed && a.feedRatio == feedRatioPicks
+	return p == a.picks || a.isFeed(p) && a.feedRatio == feedRatioPicks
 }
 
 func feedCardShape(value string) coverShape {
@@ -303,7 +305,7 @@ func (a *app) setFeedCardRatio(value string) {
 // video's own proportions, which crop to a wide card better than an upright
 // cover does.
 func (a *app) cardCover(p *page, v dy.Video) string {
-	if p == a.feed && p.covers != portraitCovers {
+	if a.isFeed(p) && p.covers != portraitCovers {
 		return cmp.Or(v.WideCover, v.Poster, v.Cover)
 	}
 	return v.Cover
@@ -365,7 +367,7 @@ func (a *app) gridLayoutRows(s *settingsUI) {
 // canDislikeCard reports whether p's card for s offers 不感兴趣: 推荐's
 // covers', and 精选's in every category (#1035).
 func (a *app) canDislikeCard(p *page, s *slot) bool {
-	return (p == a.feed || p == a.picks) && !p.plays() && a.mode == modeDouyin && s.v.ID != "" && s.v.Live == nil && a.markNotInterested != nil
+	return (a.isFeed(p) || p == a.picks) && !p.plays() && a.mode == modeDouyin && s.v.ID != "" && s.v.Live == nil && a.markNotInterested != nil
 }
 
 // dislikeButton is 不感兴趣 at the top right of a 推荐 or 精选 card the pointer is on.
