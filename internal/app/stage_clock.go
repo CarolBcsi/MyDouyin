@@ -188,6 +188,9 @@ func (a *app) drawStageClock(c *ui.Context, full bool, controls float32) {
 	now := c.Now().In(a.stageClockLocation())
 	c.After(stageClockNextTick(now, a.stageClockSeconds))
 	text := stageClockFormat(now, a.stageClockDate, a.stageClockHideYear, a.stageClockSeconds)
+	if a.stageClockFixed {
+		controls = 0
+	}
 	pill := ui.Row(c.Key("stage-clock")).Absolute().Top(stageClockTop+(stageClockTopUnder-stageClockTop)*min(max(controls, 0), 1)).
 		PaddingY(4).PaddingX(10).Radius(100).Background(ui.RGBA(0, 0, 0, 0.42)).Border(1, white.Alpha(0.12)).
 		PassThrough().AccessHidden(true).ZIndex(19)
@@ -228,10 +231,13 @@ func (a *app) stageClockRows(s *settingsUI) {
 	if a.stageClock == stageClockOff {
 		return
 	}
-	s.row("时间显示位置", "控制栏显示时自动下移，避开返回键与窗口按钮", func() {
+	s.row("时间显示位置", "", func() {
 		s.seg("stageClockLeft", "时间显示位置选择", onOff(a.stageClockLeft, "左上角", "右上角"), []string{"右上角", "左上角"}, func(v string) {
 			a.stageClockLeft = v == "左上角"
 		})
+	})
+	s.row("固定时间位置", "控制栏显示时保持在顶角，关闭后自动下移避开按钮", func() {
+		ui.Switch(s.c.Key("stageClockFixed"), &a.stageClockFixed).Label(tl("固定时间位置开关"))
 	})
 	s.row("精确到秒", "显示时:分:秒；关闭时每分钟刷新以降低空闲开销", func() {
 		ui.Switch(s.c.Key("stageClockSeconds"), &a.stageClockSeconds).Label(tl("精确到秒开关"))

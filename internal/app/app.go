@@ -592,6 +592,7 @@ type app struct {
 	ytTheater       bool    // MyYouTube opens videos in 剧场, as its 剧场 button last left it (#130)
 	volume          float64 // 0 to 1
 	muted           bool
+	muteOnStartup   bool
 	globalMute      bool // 全局静音 (#981): every player silent, its own volume and mute kept for after
 	clear           bool // 清屏: the video alone, without its text, rail or bullet comments
 	clearDanmaku    bool // 清屏时保留弹幕: Douyin's bullet comments keep flying in 清屏 (#902)
@@ -772,10 +773,11 @@ type app struct {
 	stageWheel              stageWheel // 播放画面鼠标滚轮 over 抖音's and TikTok's picture (#972)
 	stageClock              stageClock // 播放画面时间显示 (#1077)
 	stageClockLeft          bool       // its 时间显示位置 is 左上角
-	stageClockSeconds       bool       // 精确到秒 (#1177)
-	stageClockDate          bool       // 显示日期 (#1177)
-	stageClockHideYear      bool       // 隐藏年份 (#1177)
-	stageClockTZ            string     // 地区 / 时区 (#1177); default Asia/Shanghai
+	stageClockFixed         bool
+	stageClockSeconds       bool   // 精确到秒 (#1177)
+	stageClockDate          bool   // 显示日期 (#1177)
+	stageClockHideYear      bool   // 隐藏年份 (#1177)
+	stageClockTZ            string // 地区 / 时区 (#1177); default Asia/Shanghai
 
 	stageHUD stageHUD // Stage HUD (controls, caption, rail, cursor) auto-hide state (ui.go).
 
@@ -894,61 +896,61 @@ type app struct {
 	mouseSideNavigationConfigured bool         // whether settings supplied the side-button value
 	gesture                       mouseGesture // the right button's press as it is drawn
 
-	mode                appMode
-	browser             browserWorkspace
-	classicForward      []browserTabForwardEntry // 经典单窗口的前进历史 (#1180)
-	modeMemory          map[appMode]modeMemory
-	reopeningPaused     bool
-	brandMenuOpen       bool
-	brandMenuDown       bool
-	brandMenuHover      [modeGroupCount]bool
-	quitConfirmOpen     bool
-	brandHoverAt        time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
-	groupLast           [modeGroupCount]appMode // last active mode remembered per mode group
-	groupLastSet        [modeGroupCount]bool
-	modes               modeLayout // their order and the ones hidden from the lists (#197)
-	dyDock              dockLayout
-	biliSidebar         dockLayout
-	edge                modeDock      // the mode switcher out of the window's left edge
-	edgeModesOpen       bool          // the other modes listed beside a dock at the edge over a video (#890)
-	dockOff             bool          // 边缘浮窗 off: the left edge brings no dock out
-	dragTrack           modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
-	hg                  *hgApp
-	bili                *biliApp
-	biliCDN             biliCDNSettings
-	biliAudioQuality    string
-	pgcQuery            bili.PGCIndexQuery
-	pgcFilterOpen       bool
-	yt                  *ytApp
-	ytWeb               ytWeb
-	rr                  *rrApp
-	tv                  *tvApp
-	fq                  *fqApp
-	ml                  *liveApp
-	xm                  *xmApp
-	activePluginID      string
-	pluginReg           *plugin.Registry
-	plugins             map[string]*pluginApp
-	pluginLogos         map[string]cachedPluginLogo
-	pluginDevDirs       []string
-	pluginDevCancel     context.CancelFunc
-	pluginDevInterval   time.Duration
+	mode                  appMode
+	browser               browserWorkspace
+	classicForward        []browserTabForwardEntry // 经典单窗口的前进历史 (#1180)
+	modeMemory            map[appMode]modeMemory
+	reopeningPaused       bool
+	brandMenuOpen         bool
+	brandMenuDown         bool
+	brandMenuHover        [modeGroupCount]bool
+	quitConfirmOpen       bool
+	brandHoverAt          time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
+	groupLast             [modeGroupCount]appMode // last active mode remembered per mode group
+	groupLastSet          [modeGroupCount]bool
+	modes                 modeLayout // their order and the ones hidden from the lists (#197)
+	dyDock                dockLayout
+	biliSidebar           dockLayout
+	edge                  modeDock      // the mode switcher out of the window's left edge
+	edgeModesOpen         bool          // the other modes listed beside a dock at the edge over a video (#890)
+	dockOff               bool          // 边缘浮窗 off: the left edge brings no dock out
+	dragTrack             modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
+	hg                    *hgApp
+	bili                  *biliApp
+	biliCDN               biliCDNSettings
+	biliAudioQuality      string
+	pgcQuery              bili.PGCIndexQuery
+	pgcFilterOpen         bool
+	yt                    *ytApp
+	ytWeb                 ytWeb
+	rr                    *rrApp
+	tv                    *tvApp
+	fq                    *fqApp
+	ml                    *liveApp
+	xm                    *xmApp
+	activePluginID        string
+	pluginReg             *plugin.Registry
+	plugins               map[string]*pluginApp
+	pluginLogos           map[string]cachedPluginLogo
+	pluginDevDirs         []string
+	pluginDevCancel       context.CancelFunc
+	pluginDevInterval     time.Duration
 	pluginMarketURLs      []string
 	pluginAutoUpdate      bool
 	pluginInputPrefs      map[string]pluginInputPrefs
 	pluginThemes          map[string]string
 	appliedThemeSource    mygo.ThemeSource
 	appliedThemeSourceSet bool
-	pluginMarketItems   []plugin.MarketItem
-	pluginMarketSeeded  bool
-	pluginMarketLoading bool
-	pluginMarketFilter  string
-	pluginMarketDraft   string
-	pluginMarketURLBox  ui.Handle
-	pluginURLPulling    bool
-	pluginInstalling    map[string]bool
-	pluginVerifying     map[string]bool
-	guestSigner         guestLiveSigner
+	pluginMarketItems     []plugin.MarketItem
+	pluginMarketSeeded    bool
+	pluginMarketLoading   bool
+	pluginMarketFilter    string
+	pluginMarketDraft     string
+	pluginMarketURLBox    ui.Handle
+	pluginURLPulling      bool
+	pluginInstalling      map[string]bool
+	pluginVerifying       map[string]bool
+	guestSigner           guestLiveSigner
 
 	// MyTikTok's state (platform.go, tt_web.go).
 	tt                   *tiktok.Client
@@ -1027,6 +1029,7 @@ type app struct {
 	fqCommentScalePct    int    // 评论字号, one of fqCommentScales; 0 is 100 (#946)
 	fqLineHeightPct      int    // default 175 (130..240 -> 1.30..2.40)
 	fqPageWidth          int    // default 760 (520..1200)
+	comicWheelZoom       bool   // 漫画滚轮缩放 (#1361)
 	comicWebtoonWidthPct int    // 条漫阅读宽度百分比 (35..100, default 65) (#1300)
 	fqPaperTheme         string // "", "follow", "paper", "sepia", "green", "night"
 	fqReaderFont         string

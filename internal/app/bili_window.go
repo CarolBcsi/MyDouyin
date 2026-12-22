@@ -967,7 +967,7 @@ func (bw *biliWindow) ensureOSWindow() {
 	w.OnBlur(func() {
 		bw.awayOff = true
 		a.syncFollowAway()
-		a.windowBlurred()
+		a.checkWindowBlur(bw)
 	})
 	w.OnFocus(func() {
 		bw.recordFocus()
@@ -1011,6 +1011,16 @@ func (bw *biliWindow) restored() {
 	bw.awayMin = false
 	bw.comeBack()
 	bw.app.syncFollowAway()
+}
+
+// Unlike leaving the app, switching windows does not arm automatic resume.
+func (a *app) pauseBackgroundBiliWindows() {
+	for _, bw := range a.bili.windows {
+		bp := bw.player
+		if bw.awayOff && !bw.awayMin && !bw.closed && bp != nil && !bp.paused && !bp.finished && bp.pl.vp != nil {
+			a.biliTogglePlayFor(bp)
+		}
+	}
 }
 
 // autoPause pauses the window's video for comeBack to play on, if it plays

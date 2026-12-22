@@ -27,6 +27,40 @@ func mutePage(n int) (*page, []*fakeMusic) {
 	return p, music
 }
 
+func TestMuteOnStartup(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "settings.json")
+	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
+	a.loadSettings(file)
+	a.setVolume(0.7, false)
+	tt := newTester(a)
+	a.openSettings(settingsWatch)
+	tt.Frame()
+	tvClickScrolled(t, a, tt, "启动时静音开关")
+	tt.Frame()
+	shot(t, tt, "startup-mute.png")
+	if a.loudness() != 0.7 {
+		t.Fatal("enabling the preference muted the current session")
+	}
+	flushTestSettings(t, a)
+	for range 2 {
+		p, music := mutePage(2)
+		next := withRoots(&app{pages: []*page{p}})
+		next.loadSettings(file)
+		if !next.globalMute || next.volume != 0.7 || next.muted || music[0].volume() != 0 {
+			t.Fatalf("startup: global %v volume %g muted %v music %g", next.globalMute, next.volume, next.muted, music[0].volume())
+		}
+		next.toggleGlobalMute()
+		player := newTester(next)
+		player.Frame()
+		player.Key(0, ui.KeyS)
+		player.Frame()
+		if p.idx != 1 || music[1].volume() != 0.7 {
+			t.Fatalf("after unmuting: video %d volume %g", p.idx, music[1].volume())
+		}
+		flushTestSettings(t, next)
+	}
+}
+
 // #981: 应用静音's key silences every mode's player, the volumes kept, and
 // they stay silent through a change of video; pressed again, each has its
 // sound back, a pane muted before still muted.
