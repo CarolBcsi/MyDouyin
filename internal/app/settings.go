@@ -243,6 +243,7 @@ type settings struct {
 	FQCommentScale       int    `json:"fqCommentScale,omitempty"` // 评论字号 in percent (#946); 0 is 100
 	FQLineHeight         int    `json:"fqLineHeight,omitempty"`   // line-height percent 130..240 (1.30..2.40); 0 for default 175
 	FQPageWidth          int    `json:"fqPageWidth,omitempty"`
+	ComicWheelZoom       bool   `json:"comicWheelZoom,omitempty"`       // 漫画滚轮缩放 (#1361)
 	ComicWebtoonWidthPct int    `json:"comicWebtoonWidthPct,omitempty"` // 条漫阅读宽度百分比 (35..100); 0 for default 65 (#1300)
 	FQPaperTheme         string `json:"fqPaperTheme,omitempty"`         // "", "follow", "paper", "sepia", "green", "night"
 	FQReaderFont         string `json:"fqReaderFont,omitempty"`
@@ -516,6 +517,7 @@ func (s settings) equal(other settings) bool {
 		normalizeFQCommentScale(s.FQCommentScale) == normalizeFQCommentScale(other.FQCommentScale) &&
 		clampFQLineHeightPct(s.FQLineHeight) == clampFQLineHeightPct(other.FQLineHeight) &&
 		clampFQPageWidth(s.FQPageWidth) == clampFQPageWidth(other.FQPageWidth) &&
+		s.ComicWheelZoom == other.ComicWheelZoom &&
 		clampComicWebtoonWidthPct(s.ComicWebtoonWidthPct) == clampComicWebtoonWidthPct(other.ComicWebtoonWidthPct) &&
 		normalizeFQPaperTheme(s.FQPaperTheme) == normalizeFQPaperTheme(other.FQPaperTheme) &&
 		s.FQReaderFont == other.FQReaderFont && s.FQPageAnimation == other.FQPageAnimation &&
@@ -1073,6 +1075,7 @@ func (a *app) loadSettings(file string) {
 	a.fqCommentScalePct = normalizeFQCommentScale(s.FQCommentScale)
 	a.fqLineHeightPct = clampFQLineHeightPct(s.FQLineHeight)
 	a.fqPageWidth = clampFQPageWidth(s.FQPageWidth)
+	a.comicWheelZoom = s.ComicWheelZoom && a.browser.wheelKey != browserWheelCtrl
 	a.comicWebtoonWidthPct = clampComicWebtoonWidthPct(s.ComicWebtoonWidthPct)
 	a.fqPaperTheme = normalizeFQPaperTheme(s.FQPaperTheme)
 	a.fqReaderFont = fqChoiceValue(fqReaderFonts, s.FQReaderFont)
@@ -1383,6 +1386,7 @@ func (a *app) current() settings {
 		FQCommentScale:         onOff(normalizeFQCommentScale(a.fqCommentScalePct) == 100, 0, normalizeFQCommentScale(a.fqCommentScalePct)),
 		FQLineHeight:           onOff(fqLine == fqDefaultLineHeightPct, 0, fqLine),
 		FQPageWidth:            onOff(fqWidth == fqDefaultPageWidth, 0, fqWidth),
+		ComicWheelZoom:         a.comicWheelZoom,
 		ComicWebtoonWidthPct:   onOff(comicWebtoonWidth == comicWebtoonWidthDefaultPct, 0, comicWebtoonWidth),
 		FQPaperTheme:           onOff(fqTheme == fqDefaultPaperTheme, "", fqTheme),
 		FQReaderFont:           a.fqReaderFont,
@@ -3382,6 +3386,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 			}
 		})
 		a.wheelZoomRows(s)
+		a.comicWheelZoomRow(s)
 		fontDesc := "优化文字显示清晰度，支持选择常用字体或输入系统已安装的自定义字体"
 		if res := a.resolveCurrentUIFont(); res.missing {
 			fontDesc = "未安装所选字体，暂用系统字体。安装后重启应用即可使用"

@@ -259,6 +259,7 @@ type pluginComicReaderState struct {
 	scroll         ui.ScrollState
 	tocScroll      ui.ScrollState
 	pageHeights    []float32
+	zoom           comicZoom
 	lastColW       float32
 	jumpToPage     int // >= 0: apply scroll Y once heights are known
 
@@ -1259,6 +1260,57 @@ func comicDualSpreadIndices(pageIdx, total int, dir comicReadDir) (leftIdx, righ
 	return first, second
 }
 
+func (a *app) comicWheelZoomRow(s *settingsUI) {
+	conflict := a.browser.wheelKey == browserWheelCtrl
+	note := onOff(conflict, "请先将滚轮切换标签页改为 Alt、Shift 或关闭", "在漫画画布上缩放，放大后拖动查看，Ctrl + 0 还原。macOS 也可用 ⌘")
+	s.row("Ctrl + 滚轮缩放漫画", note, func() {
+		on := a.comicWheelZoom
+		if ui.Switch(s.c.Key("comicWheelZoom"), &on).Label(tl("漫画滚轮缩放开关")).Changed() && !conflict {
+			a.comicWheelZoom = on
+		}
+	})
+}
+
+type comicZoom struct {
+	pagePct int
+	pan     ui.Point
+	wheel   float32
+	until   time.Time
+}
+
+func (a *app) comicZoomInput(r *pluginComicReaderState, mode comicReadMode, w, h float32) func(ui.InputEvent) bool {
+	return func(ev ui.InputEvent) bool {
+		if ev.Kind != ui.InputScroll || !browserWheelCtrl.held(ev.Mods) {
+			return false
+		}
+		if ev.Momentum || ev.DY == 0 {
+			return true
+		}
+		z := &r.zoom
+		dy := ev.DY
+		if ev.Precise {
+			z.wheel += dy
+			if math.Abs(float64(z.wheel)) < wheelZoomNotch {
+				return true
+			}
+			dy, z.wheel = z.wheel, 0
+		}
+		d := onOff(dy < 0, 1, -1)
+		if mode == comicReadWebtoon {
+			a.setComicWebtoonWidthPct(a.comicWebtoonWidthPctValue() + d*comicWebtoonWidthStepPct)
+		} else {
+			old := max(100, z.pagePct)
+			z.pagePct = min(400, max(100, old+d*25))
+			// Keep the point under the pointer in place as the spread grows.
+			ratio := float32(z.pagePct) / float32(old)
+			z.pan.X = ratio*z.pan.X + (1-ratio)*(ev.X-w/2)
+			z.pan.Y = ratio*z.pan.Y + (1-ratio)*(ev.Y-h/2)
+		}
+		z.until = ev.Time.Add(wheelZoomBadgeTime)
+		return true
+	}
+}
+
 func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 	if pg == nil || pg.comicReader == nil {
 		return
@@ -1270,6 +1322,12 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 	// Keyboard shortcuts when no modal or text input is focused.
 	if !a.pluginModalOpen() && !a.settingsOpen && !c.FocusTakesText() {
 		mode := p.comic.readMode
+		if a.comicWheelZoom && !r.tocOpen && (c.Shortcut(ui.Ctrl, ui.Key0) || c.Shortcut(ui.Cmd, ui.Key0)) {
+			r.zoom = comicZoom{until: c.Now().Add(wheelZoomBadgeTime)}
+			if mode == comicReadWebtoon {
+				a.setComicWebtoonWidthPct(comicWebtoonWidthDefaultPct)
+			}
+		}
 		if c.Shortcut(0, ui.KeyBracketLeft) && r.chapter.PrevID != "" && !r.loading {
 			a.pluginComicLoadChapter(p, r, r.chapter.PrevID, 0)
 		}
@@ -1319,13 +1377,38 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 				ui.Text(c, tl("本话暂无可显示的图片")).FontSize(14).TextColor(ui.RGBA(255, 255, 255, 0.72))
 			})
 		default:
-			switch p.comic.readMode {
-			case comicReadSingle:
-				a.pluginComicSingleCanvas(c, p, r, prefix, winW, winH)
-			case comicReadDual:
-				a.pluginComicDualCanvas(c, p, r, prefix, winW, winH)
-			default:
-				a.pluginComicWebtoonCanvas(c, p, r, prefix, winW, winH)
+			mode := p.comic.readMode
+			canvas := ui.Box(c.Key(prefix + "-canvas")).Fill().Clip()
+			if !a.comicWheelZoom {
+				r.zoom = comicZoom{}
+			} else if !r.tocOpen {
+				canvas.HandleInput(a.comicZoomInput(r, mode, winW, winH))
+			}
+			canvas.Children(func() {
+				if mode == comicReadWebtoon {
+					a.pluginComicWebtoonCanvas(c, p, r, prefix, winW, winH)
+					return
+				}
+				z := max(1, float32(r.zoom.pagePct)/100)
+				x, y := winW*(z-1)/2, winH*(z-1)/2
+				pan := &r.zoom.pan
+				pan.X, pan.Y = min(x, max(-x, pan.X)), min(y, max(-y, pan.Y))
+				ui.Box(c.Key(prefix+"-spread")).Fill().Scale(z, z).Translate(pan.X, pan.Y).Children(func() {
+					if mode == comicReadDual {
+						a.pluginComicDualCanvas(c, p, r, prefix, winW, winH)
+					} else {
+						a.pluginComicSingleCanvas(c, p, r, prefix, winW, winH)
+					}
+				})
+				a.pluginComicClickZones(c, p, r, prefix+"-zones")
+			})
+			if left := r.zoom.until.Sub(c.Now()); left > 0 {
+				c.After(left)
+				pct := onOff(mode == comicReadWebtoon, a.comicWebtoonWidthPctValue(), max(100, r.zoom.pagePct))
+				ui.Row(c.Key(prefix+"-zoom")).Absolute().Top(68).Right(18).ZIndex(35).Padding(6, 12).Radius(16).
+					Background(ui.RGBA(15, 17, 24, 0.8)).PassThrough().Children(func() {
+					rawText(c, fmt.Sprintf("%d%%", pct)).FontSize(14).TextColor(white).PassThrough()
+				})
 			}
 		}
 
@@ -1503,7 +1586,6 @@ func (a *app) pluginComicSingleCanvas(c *ui.Context, p *pluginApp, r *pluginComi
 	stage := ui.Box(c.Key(prefix+"-single-stage")).Fill().Padding(topPad, 16, 12, 16).Center()
 	stage.Children(func() {
 		a.pluginComicPageFrame(c, p, fmt.Sprintf("%s-single:%d", prefix, idx), pages[idx], winW-32, stageH-12)
-		a.pluginComicClickZones(c, p, r, prefix+"-single-zones")
 	})
 }
 
@@ -1532,7 +1614,6 @@ func (a *app) pluginComicDualCanvas(c *ui.Context, p *pluginApp, r *pluginComicR
 				}
 			})
 		})
-		a.pluginComicClickZones(c, p, r, prefix+"-dual-zones")
 	})
 }
 
@@ -1553,17 +1634,30 @@ func (a *app) pluginComicPageFrame(c *ui.Context, p *pluginApp, key string, pg p
 }
 
 func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicReaderState, keyPrefix string) {
+	clicked := func(btn ui.Element) bool {
+		if r.zoom.pagePct > 100 {
+			if dx, dy, ok := btn.Dragged(); ok && (dx != 0 || dy != 0) {
+				r.zoom.pan.X += dx
+				r.zoom.pan.Y += dy
+				c.Invalidate()
+			}
+			if _, _, dragged := btn.DragEnded(); dragged {
+				return false
+			}
+		}
+		return btn.Clicked()
+	}
 	ui.Row(c.Key(keyPrefix)).Absolute().Top(56).Left(0).Right(0).Bottom(0).Children(func() {
 		leftBtn := ui.ButtonBase(c.Key(keyPrefix + "-left")).Grow(1).FillHeight().FocusRing(false).Label(tl("向左翻页"))
-		if leftBtn.Clicked() {
+		if clicked(leftBtn) {
 			a.pluginComicTurnByArrow(p, r, -1)
 		}
 		midBtn := ui.ButtonBase(c.Key(keyPrefix + "-mid")).Grow(1).FillHeight().FocusRing(false).Label(tl("切换工具栏"))
-		if midBtn.Clicked() {
+		if clicked(midBtn) {
 			r.toolbarVisible = !r.toolbarVisible
 		}
 		rightBtn := ui.ButtonBase(c.Key(keyPrefix + "-right")).Grow(1).FillHeight().FocusRing(false).Label(tl("向右翻页"))
-		if rightBtn.Clicked() {
+		if clicked(rightBtn) {
 			a.pluginComicTurnByArrow(p, r, 1)
 		}
 	})
