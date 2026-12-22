@@ -1261,7 +1261,7 @@ func TestLivePhotoPreloadsNextSlide(t *testing.T) {
 			waitFor(t, a, tt, func() bool { return pl.isClosed(0) })
 
 			o.mu.Lock()
-			gotPreload := o.preloaded[len(o.preloaded)-1]
+			gotPreload := o.preloaded[slices.Index(o.tries, wantURL)] // slide 0's own open may come after it
 			o.mu.Unlock()
 			if gotPreload != assets[0] {
 				t.Fatalf("openLivePhoto got preload %p, want %p", gotPreload, assets[0])

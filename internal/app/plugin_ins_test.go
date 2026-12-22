@@ -47,6 +47,22 @@ func installInsAppPlugin(t *testing.T, a *app, baseURL string) *pluginApp {
 	if p == nil {
 		t.Fatal("ensurePlugin(ins) returned nil")
 	}
+	// A page still loading as the test ends saves the plugin's state once more,
+	// into ProfileDir as it is removed: it ends first.
+	t.Cleanup(func() {
+		loading := func() bool {
+			if p.authLoading || p.wf.chansBusy {
+				return true
+			}
+			for _, l := range p.wf.lists {
+				if l.loading {
+					return true
+				}
+			}
+			return false
+		}
+		drainPostedUntil(t, a, giveUp, func() bool { return !loading() })
+	})
 	return p
 }
 
