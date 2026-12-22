@@ -179,6 +179,7 @@ type settings struct {
 	MiddleClickAction     string        `json:"middleClickAction,omitempty"`     // 播放画面鼠标中键单击, as RightClickAction (#963)
 	StageWheel            string        `json:"stageWheel,omitempty"`            // 播放画面鼠标滚轮: "", "volume", "leftVideo" or "leftVolume" (#972)
 	StageClock            string        `json:"stageClock,omitempty"`            // 播放画面时间显示: "", "fullScreen" or "always" (#1077)
+	StageClockFixed       bool          `json:"stageClockFixed,omitempty"`       // 固定时间位置 (#1365)
 	StageClockLeft        bool          `json:"stageClockLeft,omitempty"`        // the time at the top left, not the top right (#1077)
 	StageClockSeconds     bool          `json:"stageClockSeconds,omitempty"`     // 精确到秒 (#1177)
 	StageClockDate        bool          `json:"stageClockDate,omitempty"`        // 显示日期 (#1177)
@@ -471,6 +472,7 @@ func (s settings) equal(other settings) bool {
 		s.MiddleClickAction == other.MiddleClickAction &&
 		s.StageWheel == other.StageWheel &&
 		s.StageClock == other.StageClock && s.StageClockLeft == other.StageClockLeft &&
+		s.StageClockFixed == other.StageClockFixed &&
 		s.StageClockSeconds == other.StageClockSeconds && s.StageClockDate == other.StageClockDate &&
 		s.StageClockHideYear == other.StageClockHideYear &&
 		parseStageClockTZ(s.StageClockTZ) == parseStageClockTZ(other.StageClockTZ) &&
@@ -1023,6 +1025,7 @@ func (a *app) loadSettings(file string) {
 	a.setRightClick(right)
 	a.middleClick = parsePictureAction(s.MiddleClickAction)
 	a.stageWheel = parseStageWheel(s.StageWheel)
+	a.stageClockFixed = s.StageClockFixed
 	a.stageClock, a.stageClockLeft = parseStageClock(s.StageClock), s.StageClockLeft
 	a.stageClockSeconds, a.stageClockDate, a.stageClockHideYear = s.StageClockSeconds, s.StageClockDate, s.StageClockHideYear
 	a.stageClockTZ = parseStageClockTZ(s.StageClockTZ)
@@ -1325,6 +1328,7 @@ func (a *app) current() settings {
 		StageWheel:            string(a.stageWheel),
 		StageClock:            string(a.stageClock),
 		StageClockLeft:        a.stageClockLeft,
+		StageClockFixed:       a.stageClockFixed,
 		StageClockSeconds:     a.stageClockSeconds,
 		StageClockDate:        a.stageClockDate,
 		StageClockHideYear:    a.stageClockHideYear,

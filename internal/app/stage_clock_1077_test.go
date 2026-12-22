@@ -163,6 +163,12 @@ func TestStageClockSettingsPersist(t *testing.T) {
 	if !a.stageClockLeft {
 		t.Fatal("picked 左上角, still at the right")
 	}
+	tvClickScrolled(t, a, tt, "固定时间位置开关")
+	tt.Frame()
+	tt.Scroll(550, 200, 0, 200)
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	shot(t, tt, "clock-settings.png")
 	flushTestSettings(t, a)
 	raw, err := os.ReadFile(file)
 	var saved settings
@@ -173,6 +179,23 @@ func TestStageClockSettingsPersist(t *testing.T) {
 	next.loadSettings(file)
 	if next.stageClock != stageClockFull || !next.stageClockLeft {
 		t.Fatalf("reloaded %q, left %v", next.stageClock, next.stageClockLeft)
+	}
+	for _, left := range []bool{false, true} {
+		stage, view := clockStage(t, stageClockAlways, left, true)
+		stage.loadSettings(file)
+		stage.stageClockLeft, stage.stageClockTZ = left, stageClockTZLocal
+		view.Frame()
+		idle, ok := clockShown(view)
+		view.Move(550, 380)
+		for range 3 {
+			view.Advance(150 * time.Millisecond)
+			view.Frame()
+		}
+		shown, visible := clockShown(view)
+		if !ok || !visible || shown.Y != idle.Y || shown.Y > stage.pictureBounds.Y+stageClockTop+8 {
+			t.Fatalf("fixed clock left %v: idle %+v, shown %+v", left, idle, shown)
+		}
+		shot(t, view, map[bool]string{false: "clock-fixed-right.png", true: "clock-fixed-left.png"}[left])
 	}
 	if parseStageClock("nonsense") != stageClockOff {
 		t.Fatal("an unknown saved choice is not off")
