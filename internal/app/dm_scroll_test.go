@@ -123,3 +123,35 @@ func TestDMChatWheel(t *testing.T) {
 		t.Fatal("scrolling down near the end did not resume following")
 	}
 }
+
+// A window made taller brings the end into view: what comes next shows too.
+func TestDMChatFollowsAfterResize(t *testing.T) {
+	a, _ := dmTestApp(t)
+	chat := dy.Chat{ID: "chat", ShortID: 1, Peer: dy.User{Name: "Alice"}}
+	for i := range 30 {
+		chat.Msgs = append(chat.Msgs, dy.Message{Text: fmt.Sprintf("message %d", i)})
+	}
+	pollTestDMs(t, a, chat)
+	a.openDMs()
+	drain(t, a, func() bool { return !a.dmFetching })
+	tt := newTester(a)
+	tt.SetSize(1100, 620)
+	tt.Frame()
+	click(t, tt, "Alice")
+	tt.Frame()
+	last, _ := tt.Find("message 29")
+	tt.Scroll(last.X, last.Y-80, 0, -60)
+	tt.Frame()
+	if a.dms.scroll.Y >= a.dms.scroll.MaxY {
+		t.Fatal("chat did not scroll up")
+	}
+	tt.SetSize(1100, 760)
+	tt.Frame()
+	tt.Frame()
+	chat.Msgs = append(chat.Msgs, dy.Message{Text: "incoming"})
+	pollTestDMs(t, a, chat)
+	tt.Frame()
+	if a.dms.scroll.Y != a.dms.scroll.MaxY {
+		t.Fatalf("new message is below the view: %v of %v", a.dms.scroll.Y, a.dms.scroll.MaxY)
+	}
+}

@@ -7287,22 +7287,7 @@ func (a *app) dmReplyInput(c *ui.Context, d *dms, open *dy.Chat) {
 // shared work as its cover, a shared comment with its work's, as Douyin's
 // web page shows them; one clicked plays.
 func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
-	// Setting Y every frame cancels a wheel notch before its first movement.
-	// Reveal the bottom padding instead, so only a layout change needs to scroll.
-	const gap = 10
-	list := ui.Scroll(c.Key("chat:" + ch.ID))
-	type followState struct {
-		lastY  float32
-		pinned bool
-	}
-	s := ui.Local(list, "follow", func() followState { return followState{} })
-	if d.scroll == (ui.ScrollState{}) || d.scroll.Y > s.lastY {
-		s.pinned = d.scroll.Y >= d.scroll.MaxY-3
-	} else if d.scroll.Y < d.scroll.MaxY {
-		s.pinned = false
-	}
-	s.lastY = d.scroll.Y
-	list.TrackScroll(&d.scroll).Grow(1).Padding(8, 14, 0, 14).Gap(gap).Children(func() {
+	chatScroll(c.Key("chat:"+ch.ID), &d.scroll, 8, 10, func() {
 		for i, m := range ch.Msgs {
 			if m.Tip {
 				ui.Text(c.Key(fmt.Sprint(i)), tl(m.Text)).FontSize(11).TextColor(pal.faint).TextAlign(ui.Center).Margin(4, 16)
@@ -7327,10 +7312,6 @@ func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
 			})
 		}
 		a.dmOutgoingBubbles(c, d, ch.ID)
-		end := ui.Box(c.Key("end")).Height(listFade - gap)
-		if s.pinned {
-			end.ScrollIntoView()
-		}
 	})
 	// A poll can replace old messages or refresh signed image URLs.
 	for id, im := range d.pictures {
@@ -7339,6 +7320,37 @@ func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
 		}
 		im.frame++
 	}
+}
+
+// chatScroll is a chat's messages, scrolled by scroll: it opens at the latest
+// and keeps it in view until the user scrolls up, then again once they are
+// back near it.
+func chatScroll(c *ui.Context, scroll *ui.ScrollState, top, gap float32, messages func()) {
+	list := ui.Scroll(c)
+	type followState struct {
+		lastY, lastH float32
+		pinned       bool
+	}
+	atEnd, h := scroll.Y >= scroll.MaxY-3, scroll.Bounds(c).H
+	s := ui.Local(list, "follow", func() followState { return followState{scroll.Y, h, atEnd} })
+	switch {
+	case *scroll == ui.ScrollState{} || scroll.Y > s.lastY:
+		s.pinned = atEnd
+	case scroll.Y < scroll.MaxY:
+		s.pinned = false
+	case scroll.Y < s.lastY && h > s.lastH:
+		s.pinned = true // a taller window brought the end into view; a list grown shorter doesn't count
+	}
+	s.lastY, s.lastH = scroll.Y, h
+	list.TrackScroll(scroll).Grow(1).Padding(top, 14, 0, 14).Gap(gap).Children(func() {
+		messages()
+		// Setting Y every frame cancels a wheel notch before its first movement.
+		// Reveal the bottom padding instead, so only a layout change needs to scroll.
+		end := ui.Box(c.Key("end")).Height(listFade - gap)
+		if s.pinned {
+			end.ScrollIntoView()
+		}
+	})
 }
 
 // chatMessage draws a message on either side of the conversation.
