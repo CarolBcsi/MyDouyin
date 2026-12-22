@@ -92,6 +92,7 @@ type settings struct {
 	BoostRate             float64       `json:"boostRate,omitempty"`          // 长按前进倍速 while → is held (#518)
 	HoldForward           string        `json:"holdForward,omitempty"`        // 长按前进键行为: "" boosts, "seek" keeps seeking (#1045)
 	Muted                 bool          `json:"muted"`
+	MuteOnStartup         bool          `json:"muteOnStartup,omitempty"`
 	AutoUpdate            bool          `json:"autoUpdate"`
 	AutoDownloadUpdate    bool          `json:"autoDownloadUpdate,omitempty"`
 	Theme                 string        `json:"theme,omitempty"` // "", "light", or "dark"
@@ -388,7 +389,7 @@ func (s settings) equal(other settings) bool {
 		normalizeVolumeMax(s.VolumeMax) == normalizeVolumeMax(other.VolumeMax) &&
 		s.SpeedStep == other.SpeedStep &&
 		normalizeBoostRate(s.BoostRate) == normalizeBoostRate(other.BoostRate) &&
-		s.Muted == other.Muted &&
+		s.Muted == other.Muted && s.MuteOnStartup == other.MuteOnStartup &&
 		s.AutoUpdate == other.AutoUpdate &&
 		s.AutoDownloadUpdate == other.AutoDownloadUpdate &&
 		s.Theme == other.Theme &&
@@ -903,6 +904,10 @@ func (a *app) loadSettings(file string) {
 	a.loudnessNorm = s.LoudnessNorm
 	loudnessNormNow.Store(a.loudnessNorm)
 	a.volumeBoost, a.volumeMaxPct = s.VolumeBoost, normalizeVolumeMax(s.VolumeMax)
+	a.muteOnStartup = s.MuteOnStartup
+	if a.settingsFile == "" { // first load only, not a backup restore
+		a.globalMute = a.muteOnStartup
+	}
 	a.setVolume(s.Volume, s.Muted)
 	a.pluginSpeeds = nil
 	for i := range modeCount {
@@ -1229,6 +1234,7 @@ func (a *app) current() settings {
 		SpeedStep:             a.playSpeedStep(),
 		BoostRate:             onOff(boostRate == defaultBoostRate, 0, boostRate),
 		Muted:                 a.muted,
+		MuteOnStartup:         a.muteOnStartup,
 		AutoUpdate:            a.upd.auto,
 		AutoDownloadUpdate:    a.upd.autoDownload,
 		Theme:                 a.orbit.theme,
@@ -3020,6 +3026,9 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 			if ui.Switch(c.Key("dramaAutoLine"), &on).Label(tl("影视剧集自动换线路开关")).Changed() {
 				a.dramaAutoLineOff = !on
 			}
+		})
+		s.row("启动时静音", "每次启动时静音所有播放器，取消静音后恢复各自的音量", func() {
+			ui.Switch(c.Key("muteOnStartup"), &a.muteOnStartup).Label(tl("启动时静音开关"))
 		})
 		s.row("音量均衡", "自动平衡不同视频和直播间的响度差异", func() {
 			on := a.loudnessNorm
