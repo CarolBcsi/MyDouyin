@@ -70,17 +70,46 @@ class DownloadsDramaDelete1145Test {
 
     private fun deletes() = core.requests.filter { it.first.method == "DELETE" }.map { it.first.requestUrl!!.pathSegments.last() }
 
-    @Test fun dramasOfAnySourceGroupWhileSinglesAndActiveJobsStayOut() {
+    @Test fun dramasIncludeActiveJobsButDeleteOnlyFinishedEpisodes() {
         val groups = downloadGroups(items)
         val dramas = groups.filter { it.drama }
-        assertEquals(listOf(listOf("h1", "h2"), listOf("t1", "t2")), dramas.map { g -> g.items.map { it.jobId } })
-        assertEquals(listOf("h3"), groups.first { it.title == "正在下载" }.items.map { it.jobId })
-        assertEquals(listOf("b1"), groups.first { it.title == "已下载" }.items.map { it.jobId })
+        assertEquals(listOf(listOf("h1", "h2", "h3"), listOf("t1", "t2")), dramas.map { g -> g.items.map { it.jobId } })
+        assertEquals("已下载 2 集 · 共 2.0 MB", dramas.first().subtitle)
+        assertEquals("下载中 1 集", dramas.first().pending)
+        assertEquals("b1", groups.single { !it.drama }.items.single().jobId)
 
-        val (title, message) = downloadDeletePrompt(dramas.first().items)
+        val (title, message) = downloadDeletePrompt(dramas.first().items.filter { it.status == "completed" })
         assertEquals("删除整部剧「整剧删除测试剧」？", title)
         assertEquals("已下载的 2 集（共 2.0 MB）会从本机删除，正在下载的集不受影响", message)
         assertEquals("删除「单个视频」？" to "下载的文件会从本机删除", downloadDeletePrompt(listOf(items.last())))
+    }
+
+    @Test fun expansionSurvivesProgressAndTabsAndFiltersShowOnlyMatchingEpisodes() {
+        val vm = core.readyVm(Mode.BILI)
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
+        core.await { vm.channels is Load.Ready }
+        compose.onAllNodesWithText("片库").onFirst().performClick()
+        compose.onNodeWithText("离线下载").performClick()
+        core.await { vm.downloads.items.size == items.size }
+        assertTrue(compose.onAllNodesWithText("第 1 集").fetchSemanticsNodes().isEmpty())
+        fun top(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top
+        compose.onNodeWithText("剧名").performClick()
+        assertTrue(top("单个视频") < top("整剧删除测试剧"))
+        compose.onNodeWithText("占用空间").performClick()
+        assertTrue(top("单个视频") > top("整剧删除测试剧"))
+        compose.onNodeWithText("最近更新").performClick()
+        compose.runMain { vm.downloads.onUpdated(items[2].copy(updatedAt = "2026-12-22")) }
+        compose.onNodeWithText("整剧删除测试剧").performClick()
+        compose.runMain { vm.downloads.onUpdated(items[2].copy(progress = 0.76, updatedAt = "2026-12-22")) }
+        compose.onNodeWithText("76%").assertExists()
+        compose.onNodeWithText("继续观看").performClick()
+        compose.onNodeWithText("离线下载").performClick()
+        compose.onNodeWithText("第 1 集").assertExists()
+        compose.onNodeWithText("正在下载").performClick()
+        compose.onNodeWithText("第 3 集").assertExists()
+        assertTrue(compose.onAllNodesWithText("第 1 集").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("有失败").performClick()
+        compose.onNodeWithText("暂无匹配的下载").assertExists()
     }
 
     @Test fun deletingAWholeDramaAsksFirstThenDeletesItsFinishedEpisodesOnly() {
@@ -103,7 +132,7 @@ class DownloadsDramaDelete1145Test {
         assertEquals("the episode still downloading is left alone", listOf("h1", "h2"), deletes())
         assertEquals(listOf("h3", "t1", "t2", "b1"), vm.downloads.items.map { it.jobId })
         compose.idleMain()
-        assertTrue("no empty group is left", compose.onAllNodesWithText("整剧删除测试剧 · ", substring = true).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("整剧删除测试剧").assertExists()
         assertEquals(1, compose.onAllNodesWithContentDescription(DELETE_DRAMA_LABEL).fetchSemanticsNodes().size)
     }
 }

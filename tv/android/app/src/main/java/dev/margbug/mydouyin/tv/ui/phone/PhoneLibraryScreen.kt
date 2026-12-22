@@ -252,17 +252,8 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
                     }
                     selectedTab == PhoneLibraryTab.HISTORY -> LibraryHistoryTab(vm, bottom, onLong)
                     selectedTab == PhoneLibraryTab.SOURCES -> PhoneSourcesList(vm, inBrowse = false, bottomPadding = bottom)
-                    selectedTab == PhoneLibraryTab.DOWNLOADS -> LibraryList(bottom) {
-                        val groups = downloadGroups(vm.downloads.items)
-                        if (groups.isEmpty()) {
-                            item(key = "downloads-empty") {
-                                LibraryEmpty(
-                                    if (vm.downloads.loading) "正在读取离线下载…" else vm.downloads.error ?: "暂无离线下载",
-                                    "在详情页、播放器或短视频的「下载」里加入，下载完成后没有网络也能在这里播放",
-                                )
-                            }
-                        }
-                        phoneDownloadItems(vm, groups, onExport = { if (!exportDownload(context, it)) vm.showToast("文件已不在本机") }, onDelete = { deleting = it })
+                    selectedTab == PhoneLibraryTab.DOWNLOADS -> PhoneDownloadsTab(vm, bottom, onDelete = { deleting = it }) {
+                        if (!exportDownload(context, it)) vm.showToast("文件已不在本机")
                     }
                     else -> {
                         val group = LibraryShelfGroup.entries.first { it.forTab(selectedTab) }
@@ -280,7 +271,7 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun LibraryList(bottom: Dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+internal fun LibraryList(bottom: Dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = state,
@@ -291,7 +282,7 @@ private fun LibraryList(bottom: Dp, state: LazyListState = rememberLazyListState
 }
 
 @Composable
-private fun LibraryEmpty(title: String, subtitle: String) {
+internal fun LibraryEmpty(title: String, subtitle: String) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -397,7 +388,10 @@ private fun LibrarySearchResults(
         }
         LibraryShelfGroup.entries.forEach { libraryShelfItems(vm, shelves, it, contentWidth, onLong, showEmpty = false, query = query) }
         if (downloads.isNotEmpty()) {
-            phoneDownloadItems(vm, listOf(DownloadGroup("离线下载", "${downloads.size} 个", null, downloads)), onExport, onDelete)
+            item { PhoneText("离线下载 · ${downloads.size} 个", style = PhoneTypography.cardTitleCompact, modifier = Modifier.padding(horizontal = 16.dp)) }
+            downloads.forEach { download ->
+                item("download:${download.jobId}") { DownloadRow(vm, download, onExport, onDelete) }
+            }
         }
         if (history.isEmpty() && downloads.isEmpty() && !shelfHits && !loading) {
             item(key = "q-empty") {

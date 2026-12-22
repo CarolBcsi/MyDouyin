@@ -11,11 +11,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** The three groups of the 离线下载 tab (iOS `CoreDownloadItem.Phase`). */
-internal enum class DownloadPhase(val title: String) {
+internal enum class DownloadPhase(val label: String) {
     ACTIVE("正在下载"),
-    COMPLETED("已下载"),
-    FAILED("失败与已取消"),
+    COMPLETED("已完成"),
+    FAILED("有失败"),
 }
 
 internal val DownloadItem.phase: DownloadPhase
@@ -42,6 +41,7 @@ internal class DownloadsStore(
 ) {
     var items by mutableStateOf<List<DownloadItem>>(emptyList())
         private set
+    var expanded by mutableStateOf(emptySet<String>())
     var loading by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -98,7 +98,25 @@ internal class DownloadsStore(
 
     fun cancel(item: DownloadItem) = run("已取消下载") { c -> onUpdated(c.cancelDownload(item.jobId)) }
 
-    fun retry(item: DownloadItem) = run("已重新开始下载") { c -> onUpdated(c.retryDownload(item.jobId)) }
+    fun retry(targets: List<DownloadItem>) {
+        val c = client() ?: return notify("离线下载暂不可用")
+        scope.launch {
+            var retried = 0
+            var failed = 0
+            for (target in targets) {
+                if (items.none { it.jobId == target.jobId && it.phase == DownloadPhase.FAILED }) continue
+                try {
+                    onUpdated(c.retryDownload(target.jobId))
+                    retried++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed++
+                }
+            }
+            notify("已重试 $retried 集" + if (failed > 0) "，$failed 集失败" else "")
+        }
+    }
 
     /**
      * Deletes [targets], one download or a drama's finished episodes (#1145), each with its files on disk. Each one

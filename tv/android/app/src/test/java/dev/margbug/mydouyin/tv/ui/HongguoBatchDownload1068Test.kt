@@ -22,7 +22,6 @@ import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.remote.RemoteState
-import dev.margbug.mydouyin.tv.ui.phone.DownloadPhase
 import dev.margbug.mydouyin.tv.ui.phone.EpisodeBatch
 import dev.margbug.mydouyin.tv.ui.phone.EpisodeSaveState
 import dev.margbug.mydouyin.tv.ui.phone.EpisodeSelection
@@ -185,12 +184,12 @@ class HongguoBatchDownload1068Test {
         val done = { ep: Int, id: String -> DownloadItem("$id-$ep", Mode.HONGGUO, id, title = if (id == "1068") drama.title else "别的剧", episodeIndex = ep, status = "completed", bytesTotal = 1_048_576) }
         val items = listOf(done(2, "1068"), done(0, "1068"), done(0, "solo"), done(1, "1068"), DownloadItem("q", Mode.HONGGUO, "1068", episodeIndex = 5, status = "queued"))
         val groups = downloadGroups(items)
-        assertEquals(listOf("正在下载", "已下载", drama.title), groups.map { it.title })
-        val group = groups.last()
+        assertEquals(listOf(drama.title, "别的剧"), groups.map { it.title })
+        val group = groups.first()
         assertTrue(group.drama)
-        assertEquals(DownloadPhase.COMPLETED, group.phase)
         assertEquals("已下载 3 集 · 共 3.0 MB", group.subtitle)
-        assertEquals(listOf(0, 1, 2), group.items.map { it.episodeIndex })
+        assertEquals("下载中 1 集", group.pending)
+        assertEquals(listOf(0, 1, 2, 5), group.items.map { it.episodeIndex })
         assertEquals(listOf(0, 1, 2), offlineEpisodes(items, items[0]).map { it.episodeIndex })
 
         val vm = core.readyVm(Mode.HONGGUO).also { vms += it }

@@ -21,6 +21,7 @@ import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.Shelf
 import dev.margbug.mydouyin.tv.ui.phone.DownloadPhase
+import dev.margbug.mydouyin.tv.ui.phone.phase
 import dev.margbug.mydouyin.tv.ui.phone.downloadGroups
 import dev.margbug.mydouyin.tv.ui.phone.upsert
 import kotlinx.serialization.encodeToString
@@ -168,13 +169,13 @@ class PhoneLibraryUiTest {
         val vm = openLibrary()
         compose.onNodeWithText("离线下载").performClick()
         core.await { vm.downloads.items.size == 2 }
-        compose.onNodeWithText("正在下载 · 1 个").assertIsDisplayed()
-        compose.onNodeWithText("已下载 · 1 个 · 共 3.0 MB").assertIsDisplayed()
+        compose.onNodeWithText("40%").assertIsDisplayed()
+        compose.onNodeWithText("已下载 · 3.0 MB").assertIsDisplayed()
 
         // `download.updated` is how the core reports progress and completion.
         val done = CoreEvent.parse("""{"type":"download.updated","payload":{"jobId":"j1","source":"bili","id":"BV1","title":"进行中的视频","status":"completed","bytesTotal":1048576}}""")
         compose.runMain { vm.downloads.onUpdated((done as CoreEvent.DownloadUpdated).download) }
-        compose.onNodeWithText("已下载 · 2 个 · 共 4.0 MB").assertIsDisplayed()
+        compose.onNodeWithText("已下载 · 1.0 MB").assertIsDisplayed()
     }
 
     @Test
@@ -183,7 +184,7 @@ class PhoneLibraryUiTest {
         val b = DownloadItem("b", Mode.BILI, status = "failed")
         val list = listOf(a, b).upsert(a.copy(status = "canceled")).upsert(DownloadItem("c", Mode.BILI, status = "completed"))
         assertEquals(listOf("c", "a", "b"), list.map { it.jobId })
-        assertEquals(listOf(DownloadPhase.COMPLETED, DownloadPhase.FAILED), downloadGroups(list).map { it.phase })
+        assertEquals(listOf(DownloadPhase.COMPLETED, DownloadPhase.FAILED, DownloadPhase.FAILED), downloadGroups(list).map { it.items.single().phase })
     }
 
     @Test

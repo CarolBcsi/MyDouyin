@@ -13,9 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,57 +30,131 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import dev.margbug.mydouyin.tv.core.DownloadItem
+import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.ui.AppViewModel
 import dev.margbug.mydouyin.tv.ui.designsystem.MediaArtworkView
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinColors
-import dev.margbug.mydouyin.tv.ui.designsystem.PhoneHairlineDivider
+import dev.margbug.mydouyin.tv.ui.designsystem.PhoneChip
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcon
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcons
-import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSectionGroup
+import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSegmentedControl
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneTypography
 import dev.margbug.mydouyin.tv.ui.designsystem.modeAccentFor
 import java.io.File
 
-/**
- * One heading of the downloads list: its phase (null for library search results) and the jobs under it.
- * A [drama] group holds one drama's finished episodes in episode order, each row named by its episode (#1068).
- */
-internal data class DownloadGroup(
-    val title: String,
-    val subtitle: String,
-    val phase: DownloadPhase?,
-    val items: List<DownloadItem>,
-    val drama: Boolean = false,
-)
+private enum class DownloadSort(val label: String) { RECENT("最近更新"), SIZE("占用空间"), TITLE("剧名") }
 
-/**
- * 正在下载, 已下载 (with the bytes on disk), 失败与已取消, each only when it has jobs. A drama with two or more
- * finished episodes gets a group of its own under its title, its episodes in order (#1068).
- */
-internal fun downloadGroups(items: List<DownloadItem>): List<DownloadGroup> = DownloadPhase.entries.flatMap { phase ->
-    val group = items.filter { it.phase == phase }
-    if (group.isEmpty()) return@flatMap emptyList()
-    if (phase != DownloadPhase.COMPLETED) return@flatMap listOf(DownloadGroup(phase.title, "${group.size} 个", phase, group))
-    val dramas = group.groupBy { it.source to it.id }.values
-        .filter { episodes -> episodes.distinctBy { it.episodeIndex }.size > 1 }
-        .map { episodes -> episodes.sortedBy { it.episodeIndex } }
-    val inDramas = dramas.flatten().map { it.jobId }.toSet()
-    val singles = group.filterNot { it.jobId in inDramas }
-    buildList {
-        if (singles.isNotEmpty()) add(DownloadGroup(phase.title, "${singles.size} 个 · 共 ${bytesOf(singles)}", phase, singles))
-        dramas.forEach { episodes ->
-            val title = episodes.first().title.ifBlank { "短剧" }
-            add(DownloadGroup(title, "已下载 ${episodes.size} 集 · 共 ${bytesOf(episodes)}", phase, episodes, drama = true))
+internal val DownloadItem.diskBytes: Long
+    get() = if (phase == DownloadPhase.COMPLETED) maxOf(bytesTotal, bytesDone) else bytesDone
+
+internal data class DownloadGroup(val key: String, val items: List<DownloadItem>, val drama: Boolean) {
+    val title = items.first().title.ifBlank { "短剧" }
+    val bytes = items.sumOf { it.diskBytes }
+    val subtitle: String get() = "已下载 ${items.count { it.phase == DownloadPhase.COMPLETED }} 集 · 共 ${formatBytes(bytes)}"
+    val pending: String get() = buildList {
+        val active = items.count { it.phase == DownloadPhase.ACTIVE }
+        val failed = items.count { it.status == "failed" }
+        val canceled = items.count { it.status == "canceled" }
+        if (active > 0) add("下载中 $active 集")
+        if (failed > 0) add("失败 $failed 集")
+        if (canceled > 0) add("已取消 $canceled 集")
+    }.joinToString(" · ")
+}
+
+internal fun downloadGroups(items: List<DownloadItem>): List<DownloadGroup> = buildList {
+    items.groupBy { it.source to it.id }.forEach { (identity, jobs) ->
+        val (source, id) = identity
+        val episodic = id.isNotBlank() && (source == Mode.HONGGUO || jobs.any { it.episodeIndex > 0 } ||
+            (source == Mode.TVBOX && jobs.any { it.subtitle.matches(Regex("第\\s*\\d+\\s*集")) }))
+        if (episodic) {
+            add(DownloadGroup("drama:${source.id}/$id", jobs.sortedBy { it.episodeIndex }, true))
+        } else {
+            jobs.forEach { add(DownloadGroup("video:${it.jobId}", listOf(it), false)) }
         }
     }
 }
 
-private fun bytesOf(items: List<DownloadItem>): String = formatBytes(items.sumOf { maxOf(it.bytesTotal, it.bytesDone) })
+private fun bytesOf(items: List<DownloadItem>): String = formatBytes(items.sumOf { it.diskBytes })
+
+@Composable
+internal fun PhoneDownloadsTab(vm: AppViewModel, bottom: Dp, onDelete: (List<DownloadItem>) -> Unit, onExport: (DownloadItem) -> Unit) {
+    val store = vm.downloads
+    var filter by rememberSaveable { mutableStateOf<DownloadPhase?>(null) }
+    var sort by rememberSaveable { mutableStateOf(DownloadSort.RECENT) }
+    val groups = remember(store.items) { downloadGroups(store.items) }
+    // The core changes updatedAt and bytes with every progress tick. Keep those ticks out of the sort key.
+    val order = remember(sort, store.items.map { it.jobId to it.phase }) {
+        when (sort) {
+            DownloadSort.RECENT -> groups.sortedByDescending { group -> group.items.maxOf { it.updatedAt.ifBlank { it.createdAt } } }
+            DownloadSort.SIZE -> groups.sortedByDescending { it.bytes }
+            DownloadSort.TITLE -> groups.sortedBy { it.title }
+        }.map { it.key }
+    }
+    val byKey = groups.associateBy { it.key }
+    val visible = order.mapNotNull { key ->
+        val group = byKey[key] ?: return@mapNotNull null
+        val rows = group.items.filter { filter == null || it.phase == filter }
+        if (rows.isEmpty()) null else group to rows
+    }
+    LibraryList(bottom) {
+        item("controls") {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhoneSegmentedControl(listOf(null) + DownloadPhase.entries, filter, { it?.label ?: "全部" }, { filter = it }, Modifier.fillMaxWidth())
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DownloadSort.entries.forEach { PhoneChip(it.label, sort == it, { sort = it }) }
+                }
+            }
+        }
+        if (visible.isEmpty()) item("downloads-empty") {
+            if (groups.isEmpty()) {
+                LibraryEmpty(if (store.loading) "正在读取离线下载…" else store.error ?: "暂无离线下载",
+                    "在详情页、播放器或短视频的「下载」里加入，下载完成后没有网络也能在这里播放")
+            } else LibraryEmpty("暂无匹配的下载", "试试其他筛选条件")
+        }
+        visible.forEach { (group, rows) ->
+            val expanded = group.key in store.expanded
+            if (group.drama) item(group.key) {
+                DramaCard(vm, group, expanded, onDelete) {
+                    store.expanded = if (expanded) store.expanded - group.key else store.expanded + group.key
+                }
+            }
+            if (!group.drama || expanded) rows.forEach { row ->
+                item("job:${row.jobId}") { DownloadRow(vm, row, onExport, onDelete, group.drama) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DramaCard(vm: AppViewModel, group: DownloadGroup, expanded: Boolean, onDelete: (List<DownloadItem>) -> Unit, toggle: () -> Unit) {
+    val tokens = MyDouyinColors.current
+    val cover = group.items.firstOrNull { it.cover.isNotBlank() } ?: group.items.first()
+    val completed = group.items.filter { it.phase == DownloadPhase.COMPLETED }
+    val retryable = group.items.filter { it.phase == DownloadPhase.FAILED }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp)).background(tokens.surface)
+            .clickable(role = Role.Button, onClick = toggle).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MediaArtworkView(url = if (cover.cover.isBlank()) "" else vm.imageUrl(cover.cover, cover.source),
+            seed = group.key, title = group.title, modifier = Modifier.size(52.dp, 72.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            PhoneText(group.title, style = PhoneTypography.cardTitleCompact, maxLines = 2)
+            PhoneText(group.subtitle, style = PhoneTypography.meta, color = tokens.textSecondary)
+            val pending = group.pending
+            if (pending.isNotEmpty()) PhoneText(pending, style = PhoneTypography.meta, color = tokens.textSecondary)
+        }
+        if (retryable.isNotEmpty()) RowAction(PhoneIcons.Refresh, "继续下载没下完的集") { vm.downloads.retry(retryable) }
+        if (completed.isNotEmpty()) RowAction(PhoneIcons.Trash, DELETE_DRAMA_LABEL) { onDelete(completed) }
+        PhoneIcon(if (expanded) PhoneIcons.ChevronUp else PhoneIcons.ChevronDown, if (expanded) "收起" else "展开", Modifier.size(16.dp), tint = tokens.textSecondary)
+    }
+}
 
 /**
  * The confirm sheet's title and message for deleting [items]: one download, or a drama group's finished episodes
@@ -107,39 +188,8 @@ internal fun exportDownload(context: Context, item: DownloadItem): Boolean {
     }.isSuccess
 }
 
-/**
- * The 离线下载 tab's rows: [onDelete] asks before deleting one download, or a drama group's episodes all at once from
- * its heading (#1145); [onExport] shares the file.
- */
-internal fun LazyListScope.phoneDownloadItems(
-    vm: AppViewModel,
-    groups: List<DownloadGroup>,
-    onExport: (DownloadItem) -> Unit,
-    onDelete: (List<DownloadItem>) -> Unit,
-) {
-    groups.forEach { group ->
-        val key = group.items.first().takeIf { group.drama }?.let { "downloads:drama:${it.source.id}/${it.id}" } ?: "downloads:${group.title}"
-        item(key = key) {
-            PhoneSectionGroup(
-                title = "${group.title} · ${group.subtitle}",
-                modifier = Modifier.padding(horizontal = 16.dp),
-                trailingHeader = if (group.drama) {
-                    { RowAction(PhoneIcons.Trash, DELETE_DRAMA_LABEL) { onDelete(group.items) } }
-                } else {
-                    null
-                },
-            ) {
-                group.items.forEachIndexed { i, item ->
-                    DownloadRow(vm, item, onExport, onDelete, episodeTitle = group.drama)
-                    if (i < group.items.lastIndex) PhoneHairlineDivider(Modifier.padding(start = 122.dp))
-                }
-            }
-        }
-    }
-}
-
 @Composable
-private fun DownloadRow(
+internal fun DownloadRow(
     vm: AppViewModel,
     item: DownloadItem,
     onExport: (DownloadItem) -> Unit,
@@ -153,16 +203,16 @@ private fun DownloadRow(
         vm.modeInfo(item.source).label,
         if (episodeTitle) item.author else item.subtitle.ifEmpty { item.author },
         item.quality,
-        (maxOf(item.bytesTotal, item.bytesDone)).takeIf { it > 0 }?.let(::formatBytes).orEmpty(),
     ).filter { it.isNotBlank() }.joinToString(" · ")
     Row(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().padding(horizontal = if (episodeTitle) 26.dp else 16.dp)
+            .clip(RoundedCornerShape(12.dp)).background(tokens.surface)
             .clickable(role = Role.Button, enabled = phase == DownloadPhase.COMPLETED) { vm.openDownload(item) }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MediaArtworkView(
+        if (!episodeTitle) MediaArtworkView(
             url = if (item.cover.isBlank()) "" else vm.imageUrl(item.cover, item.source),
             seed = "${item.source.id}/${item.id}",
             title = item.title,
@@ -183,12 +233,12 @@ private fun DownloadRow(
                     )
                 }
                 DownloadPhase.FAILED -> PhoneText(
-                    item.error.ifEmpty { if (item.status == "canceled") "已取消" else "下载失败" },
+                    if (item.status == "canceled") "已取消" else "下载失败" + item.error.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
                     style = PhoneTypography.meta,
                     color = tokens.danger,
                     maxLines = 2,
                 )
-                DownloadPhase.COMPLETED -> Unit
+                DownloadPhase.COMPLETED -> PhoneText("已下载 · ${formatBytes(item.diskBytes)}", style = PhoneTypography.meta, color = tokens.textSecondary)
             }
         }
         when (phase) {
@@ -198,7 +248,7 @@ private fun DownloadRow(
                 RowAction(PhoneIcons.Trash, "删除") { onDelete(listOf(item)) }
             }
             DownloadPhase.FAILED -> {
-                RowAction(PhoneIcons.Refresh, "重试") { vm.downloads.retry(item) }
+                RowAction(PhoneIcons.Refresh, "重试") { vm.downloads.retry(listOf(item)) }
                 RowAction(PhoneIcons.Trash, "删除") { onDelete(listOf(item)) }
             }
         }
