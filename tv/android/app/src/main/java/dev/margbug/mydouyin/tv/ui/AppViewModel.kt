@@ -848,6 +848,8 @@ internal interface BackgroundAudio {
     fun durationMs(): Long
 }
 
+private fun MediaCard.isTwitterVideo() = source.id == "twitter" && extra["playable"]?.jsonPrimitive?.booleanOrNull == true
+
 /** The feed being watched. Its queue grows as more cards load. */
 data class PlaybackQueue(val cards: List<MediaCard>, val index: Int, val feedKey: String?) {
     val current: MediaCard get() = cards[index]
@@ -859,6 +861,7 @@ data class PlaybackQueue(val cards: List<MediaCard>, val index: Int, val feedKey
         val seen = cards.mapTo(HashSet(cards.size)) { "${it.source.id}:${it.id}" }
         val playable = items.filter {
             !it.reservationOnly() && !it.isUserCard && !it.isDynamicPostCard &&
+                (feedKey != "twitter/home" || it.isTwitterVideo()) &&
                 (action != OpenAction.LONG_PLAYER || openActionFor(it) == action) &&
                 seen.add("${it.source.id}:${it.id}")
         }
@@ -2691,7 +2694,8 @@ class AppViewModel internal constructor(
         if (isComicMode(card.source) && !card.isUserCard && !card.isDynamicPostCard) {
             return openDetail(card)
         }
-        val route = if (liveJoinsShortFeed(card, list)) PhoneCardRoute.SHORT_FEED else phoneCardRouteFor(card, modeInfo(card.source))
+        val twitterVideo = feedKey == "twitter/home" && card.isTwitterVideo()
+        val route = if (twitterVideo || liveJoinsShortFeed(card, list)) PhoneCardRoute.SHORT_FEED else phoneCardRouteFor(card, modeInfo(card.source))
         if (route == PhoneCardRoute.SHORT_FEED || route == PhoneCardRoute.LONG_PLAYER || route == PhoneCardRoute.LIVE_PLAYER) {
             parkBackgroundAudio(card.source)
         }
@@ -2706,7 +2710,9 @@ class AppViewModel internal constructor(
                 play(requestFor(card), live = true)
             }
             PhoneCardRoute.SHORT_FEED -> {
-                val cards = list.filterNot { it.reservationOnly() || it.isUserCard || it.isDynamicPostCard }.ifEmpty { listOf(card) }
+                val cards = list.filterNot {
+                    it.reservationOnly() || it.isUserCard || it.isDynamicPostCard || (twitterVideo && !it.isTwitterVideo())
+                }.ifEmpty { listOf(card) }
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
                 intent(UiIntent.PlayShort)
                 playQueuedCard()

@@ -174,6 +174,11 @@ internal fun phoneBrowseSections(
         if (items.isNotEmpty()) result += PhoneBrowseSection.Grid(title, style, items)
     }
 
+    if (mode.id == "twitter" && tab.id == "home") {
+        grid(null, PhoneCardStyle.SHORT_VIDEO)
+        return result
+    }
+
     // A swipe channel shown as cards (before the embedded swipe feed takes it over) is just its cards.
     if (tab.isImmersiveSwipe(mode)) {
         shelves()
@@ -456,7 +461,7 @@ private fun EditorialFeed(vm: AppViewModel, tab: ChannelTab) {
                             mode == Mode.YOUTUBE && section.style == PhoneCardStyle.LANDSCAPE && vm.youtubeList -> 1
                             douyinGrid && section.style == PhoneCardStyle.SHORT_VIDEO -> douyinGridColumns(aspect, contentWidth)
                             // Douyin 推荐's grid keeps title, author, likes and duration legible on a phone (#936).
-                            douyinGrid && contentWidth < CompactTouchWidth -> 2
+                            (douyinGrid || mode.id == "twitter") && contentWidth < CompactTouchWidth -> 2
                             section.style == PhoneCardStyle.SHORT_VIDEO && contentWidth < CompactTouchWidth -> if (vm.shortCoversLarge) 2 else 3
                             else -> phoneGridColumns(section.style, contentWidth)
                         }
