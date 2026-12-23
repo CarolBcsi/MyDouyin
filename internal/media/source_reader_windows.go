@@ -115,11 +115,11 @@ func (l *Live) retryReader(old *ui.VideoPlayer, cause error) bool {
 		l.pendingSeek, l.hasPending = l.seekTarget, true
 	}
 	l.vpReady, l.ratePending = true, false
-	loop, muted, paused, speed := l.loop, l.muted, l.paused, l.speed
+	loop, paused, speed := l.loop, l.paused, l.speed
 	vol := l.volumeLocked()
 	l.mu.Unlock()
 	vp.SetLoop(loop)
-	vp.SetMuted(muted)
+	vp.SetMuted(false)
 	vp.SetVolume(vol)
 	vp.SetRate(speed)
 	if !paused {

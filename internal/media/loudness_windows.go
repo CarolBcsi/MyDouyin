@@ -55,6 +55,11 @@ func (l *Live) volumeLocked() float64 {
 	}
 	l.lastEffVol.Store(math.Float64bits(metered))
 	l.syncMeterLocked()
+	if l.muted {
+		// Not SetMuted: MyGo takes a muted video for a moving background, and
+		// holds it still out of sight or with animations off (#595, #1381).
+		return 0
+	}
 	return engVol
 }
 

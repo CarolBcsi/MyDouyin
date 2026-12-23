@@ -586,12 +586,12 @@ func (l *Live) installRestoredNativeLocked(old *ui.VideoPlayer, s *splitAudio, v
 		closeWindowsPlayerAsync(old)
 		s.close()
 	})
-	loop, muted, paused, speed := l.loop, l.muted, l.paused, l.speed
+	loop, paused, speed := l.loop, l.paused, l.speed
 	vol := l.volumeLocked()
 	l.unlockPinned()
 	defer l.unpin()
 	vp.SetLoop(loop)
-	vp.SetMuted(muted)
+	vp.SetMuted(false)
 	vp.SetVolume(vol)
 	if !paused {
 		vp.SetRate(speed)
