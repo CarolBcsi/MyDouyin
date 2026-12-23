@@ -113,6 +113,45 @@ func TestWindowsMFOpenAndDecodeSilentMP4(t *testing.T) {
 	}
 }
 
+// The decoder's NV12 (#1419) turns into the pixels Media Foundation's own
+// RGB32 has.
+func TestWindowsDecoderColors(t *testing.T) {
+	path, err := filepath.Abs("../../testdata/silent.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := func(rgb bool) *image.RGBA {
+		v, err := f.Video()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer v.Close()
+		runInMTA(func() {
+			if err = v.openLocked(); err == nil && rgb {
+				err = setVideoOutput(v.reader, &mfVideoFormatRGB32)
+				v.nv12 = false
+				v.refreshFormatLocked()
+			}
+		})
+		if err != nil || v.nv12 == rgb {
+			t.Fatalf("RGB32 %v: NV12 %v, %v", rgb, v.nv12, err)
+		}
+		frame, err := v.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return frame.Image.(*image.RGBA)
+	}
+	got, want := first(false), first(true)
+	if got.Bounds() != want.Bounds() || !bytes.Equal(got.Pix, want.Pix) {
+		t.Fatalf("the colors differ, %v and %v", got.Bounds(), want.Bounds())
+	}
+}
+
 func TestWindowsSourceReaderPlaybackSeeksAndCleansUp(t *testing.T) {
 	path, err := filepath.Abs("../../testdata/silent.mp4")
 	if err != nil {

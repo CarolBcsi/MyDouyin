@@ -1198,6 +1198,7 @@ var (
 
 	mfMediaTypeVideo   = mfGUID{0x73646976, 0x0000, 0x0010, [8]byte{0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}}
 	mfMediaTypeAudio   = mfGUID{0x73647561, 0x0000, 0x0010, [8]byte{0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}}
+	mfVideoFormatNV12  = mfGUID{0x3231564e, 0x0000, 0x0010, [8]byte{0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}}
 	mfVideoFormatRGB32 = mfGUID{0x00000016, 0x0000, 0x0010, [8]byte{0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}}
 	mfAudioFormatFloat = mfGUID{0x00000003, 0x0000, 0x0010, [8]byte{0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}}
 )
@@ -1491,6 +1492,7 @@ type VideoDecoder struct {
 	w, h    int // the size of the pictures the reader puts out now
 	rows    int // the rows of each in its buffer, the decoder's padding with them
 	stride  int32
+	nv12    bool // the reader puts out NV12, else RGB32
 	at      time.Duration
 	queued  ui.VideoFrame
 	closed  bool
@@ -1516,18 +1518,15 @@ func (v *VideoDecoder) openLocked() error {
 	mfCall(reader, vtSRSetStreamSelection, mfAllStreams, 0)
 	mfCall(reader, vtSRSetStreamSelection, mfFirstVideoStream, 1)
 
-	var mt uintptr
-	if hr, _, _ := procMFCreateMediaType.Call(uintptr(unsafe.Pointer(&mt))); mfFailed(hr) {
-		mfRelease(&reader)
-		return fmt.Errorf("media: MFCreateMediaType failed (%#x)", uint32(hr))
-	}
-	mfCall(mt, vtAttrSetGUID, uintptr(unsafe.Pointer(&mfMTMajorType)), uintptr(unsafe.Pointer(&mfMediaTypeVideo)))
-	mfCall(mt, vtAttrSetGUID, uintptr(unsafe.Pointer(&mfMTSubtype)), uintptr(unsafe.Pointer(&mfVideoFormatRGB32)))
-	hr := mfCall(reader, vtSRSetCurrentMediaType, mfFirstVideoStream, 0, mt)
-	mfRelease(&mt)
-	if mfFailed(hr) {
-		mfRelease(&reader)
-		return fmt.Errorf("media: set RGB32 output failed (%#x)", uint32(hr))
+	// Media Foundation turns pictures into RGB32 on one core, 21 to 48 of
+	// them a second at 1080p, which held a video under its speed (#1419).
+	// NV12 is what the decoder makes; yuvPicture converts it.
+	v.nv12 = setVideoOutput(reader, &mfVideoFormatNV12) == nil
+	if !v.nv12 {
+		if err := setVideoOutput(reader, &mfVideoFormatRGB32); err != nil {
+			mfRelease(&reader)
+			return err
+		}
 	}
 
 	v.reader = reader
@@ -1538,10 +1537,28 @@ func (v *VideoDecoder) openLocked() error {
 	return nil
 }
 
+func setVideoOutput(reader uintptr, format *mfGUID) error {
+	var mt uintptr
+	if hr, _, _ := procMFCreateMediaType.Call(uintptr(unsafe.Pointer(&mt))); mfFailed(hr) {
+		return fmt.Errorf("media: MFCreateMediaType failed (%#x)", uint32(hr))
+	}
+	defer mfRelease(&mt)
+	mfCall(mt, vtAttrSetGUID, uintptr(unsafe.Pointer(&mfMTMajorType)), uintptr(unsafe.Pointer(&mfMediaTypeVideo)))
+	mfCall(mt, vtAttrSetGUID, uintptr(unsafe.Pointer(&mfMTSubtype)), uintptr(unsafe.Pointer(format)))
+	if hr := mfCall(reader, vtSRSetCurrentMediaType, mfFirstVideoStream, 0, mt); mfFailed(hr) {
+		return fmt.Errorf("media: set video output failed (%#x)", uint32(hr))
+	}
+	return nil
+}
+
 // refreshFormatLocked reads the size and stride of the pictures the reader
 // puts out, which change with the stream's resolution.
 func (v *VideoDecoder) refreshFormatLocked() {
-	v.w, v.h, v.rows, v.stride = v.f.W, v.f.H, v.f.H, int32(v.f.W*4)
+	pixel := 4 // bytes
+	if v.nv12 {
+		pixel = 1
+	}
+	v.w, v.h, v.rows, v.stride = v.f.W, v.f.H, v.f.H, int32(v.f.W*pixel)
 	var cur uintptr
 	if mfFailed(mfCall(v.reader, vtSRGetCurrentMediaType, mfFirstVideoStream, uintptr(unsafe.Pointer(&cur)))) || cur == 0 {
 		return
@@ -1550,7 +1567,7 @@ func (v *VideoDecoder) refreshFormatLocked() {
 	var sz uint64
 	if !mfFailed(mfCall(cur, vtAttrGetUINT64, uintptr(unsafe.Pointer(&mfMTFrameSize)), uintptr(unsafe.Pointer(&sz)))) {
 		if w, h := int(sz>>32), int(uint32(sz)); w > 0 && h > 0 && w <= 8192 && h <= 8192 {
-			v.w, v.h, v.rows, v.stride = w, h, h, int32(w*4)
+			v.w, v.h, v.rows, v.stride = w, h, h, int32(w*pixel)
 		}
 	}
 	// The frame size counts the padding: 640x368 for a 640x360 video. Its
@@ -1728,6 +1745,26 @@ func (v *VideoDecoder) readFrameLocked(target time.Duration) (ui.VideoFrame, tim
 		}
 
 		w, h := v.w, v.h
+		srcBytes := unsafe.Slice((*byte)(mfCPtr(dataPtr)), int(curLen))
+		if v.nv12 {
+			stride := int(v.stride)
+			luma := stride * v.rows
+			if stride < w || len(srcBytes) < luma+stride*((h+1)/2) {
+				mfCall(buf, vtBufUnlock)
+				mfRelease(&buf)
+				return ui.VideoFrame{}, 0, errors.New("media: the decoder gave a short picture")
+			}
+			// As Media Foundation's own RGB32 does, whatever the file is
+			// marked as: the same pixels at every size tried on Windows 11.
+			colors := bt709
+			if h <= 576 {
+				colors = bt601
+			}
+			img := yuvPicture{y: srcBytes, u: srcBytes[luma:], v: srcBytes[luma+1:], strideY: stride, strideC: stride, stepC: 2, w: w, h: h}.rgba(colors)
+			mfCall(buf, vtBufUnlock)
+			mfRelease(&buf)
+			return ui.VideoFrame{Image: img, Duration: dur}, at, nil
+		}
 		img := image.NewRGBA(image.Rect(0, 0, w, h))
 		stride := int(v.stride)
 		absStride := stride
@@ -1737,7 +1774,6 @@ func (v *VideoDecoder) readFrameLocked(target time.Duration) (ui.VideoFrame, tim
 		if absStride < w*4 {
 			absStride = w * 4
 		}
-		srcBytes := unsafe.Slice((*byte)(mfCPtr(dataPtr)), int(curLen))
 		for y := 0; y < h; y++ {
 			srcY := y
 			if stride < 0 { // bottom-up: the buffer's first row is the padded picture's last

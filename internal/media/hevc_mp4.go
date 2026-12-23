@@ -287,32 +287,6 @@ func (d *hevcMP4) nextPicture() (*hevc.Picture, error) {
 
 // BT.709 studio range. image.YCbCr's conversion assumes full-range JPEG.
 func hevcRGBA(p *hevc.Picture) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, p.CropW, p.CropH))
-	clip := func(v int) uint8 { return uint8(max(0, min(255, (v+128)>>8))) }
-	rows := func(start, end int) {
-		for y := start; y < end; y++ {
-			y0 := (y+p.CropY)*p.StrideY + p.CropX
-			c0 := (y + p.CropY) / 2 * p.StrideC
-			row := img.Pix[y*img.Stride:]
-			for x := 0; x < p.CropW; x++ {
-				c := c0 + (x+p.CropX)/2
-				l, u, v := 298*(int(p.Y[y0+x])-16), int(p.Cb[c])-128, int(p.Cr[c])-128
-				row[4*x+3] = 255
-				row[4*x] = clip(l + 459*v)
-				row[4*x+1] = clip(l - 55*u - 136*v)
-				row[4*x+2] = clip(l + 541*u)
-			}
-		}
-	}
-	if p.CropW*p.CropH < 640*480 {
-		rows(0, p.CropH)
-	} else {
-		var wg sync.WaitGroup
-		for i := range 3 {
-			wg.Go(func() { rows(i*p.CropH/4, (i+1)*p.CropH/4) })
-		}
-		rows(3*p.CropH/4, p.CropH)
-		wg.Wait()
-	}
-	return img
+	return yuvPicture{y: p.Y, u: p.Cb, v: p.Cr, strideY: p.StrideY, strideC: p.StrideC, stepC: 1,
+		x0: p.CropX, y0: p.CropY, w: p.CropW, h: p.CropH}.rgba(bt709)
 }
