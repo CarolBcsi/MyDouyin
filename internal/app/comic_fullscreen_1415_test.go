@@ -124,8 +124,8 @@ func nearColor(a, b color.Color) bool {
 }
 
 // #1415: full screen from the toolbar or the key hides the toolbar until the
-// pointer moves and gives the page its room; Escape and closing the reader
-// leave it.
+// pointer is at the top (#1436) and gives the page its room; Escape and
+// closing the reader leave it.
 func TestComic1415FullScreen(t *testing.T) {
 	for _, mode := range []comicReadMode{comicReadWebtoon, comicReadSingle, comicReadDual} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
@@ -151,10 +151,10 @@ func TestComic1415FullScreen(t *testing.T) {
 			if _, ok := tt.Find("目录"); ok {
 				t.Error("the toolbar stayed with the pointer at rest")
 			}
-			tt.Move(660, 520)
+			tt.Move(660, 4)
 			tt.Frame()
 			if _, ok := tt.Find("退出全屏"); !ok {
-				t.Error("moving the pointer did not bring the toolbar back")
+				t.Error("the pointer at the top did not bring the toolbar back")
 			}
 			tt.Key(0, ui.KeyEscape)
 			tt.Frame()

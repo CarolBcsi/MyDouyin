@@ -504,6 +504,13 @@ var keyGroups = []struct {
 	}},
 	{"YouTube", []fixedKey{{refreshKeyName, "刷新首页、订阅、直播等当前列表或搜索结果"}}, nil},
 	{"番茄小说阅读", nil, []keyActionID{actFQPrevChapter, actFQNextChapter, actFQPrevPage, actFQNextPage, actFQTOC, actFQBookmark, actFQTTSToggle, actFQFind, actFQComments, actFQParaBubbles}},
+	{"漫画阅读", []fixedKey{
+		{"F11", "全屏（「播放」里的全屏快捷键也可以）"},
+		{"Backspace", "回到漫画详情页"},
+		{"← / →", "向左 / 向右翻页"},
+		{"[ / ]", "上一话 / 下一话"},
+		{"滚轮", "单页、双页翻页"},
+	}, nil},
 	{"聚合直播", []fixedKey{
 		{"1 / 2 / 3 / 4", "独听对应画面（其他画面静音，再按恢复）"},
 		{"M", "当前选中画面静音 / 恢复声音"},
