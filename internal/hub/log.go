@@ -41,6 +41,7 @@ type Log struct {
 	saveMu   sync.Mutex
 	watched   map[string]Item
 	bookmarks map[string]Item
+	folders   []Folder // of bookmarks, oldest first
 	searches  []Query
 	// cleared is when each source's history was last cleared: what its
 	// site still lists from before then stays hidden.
@@ -73,6 +74,7 @@ type logFile struct {
 	Version   int                  `json:"version"`
 	Watched   []Item               `json:"watched"`
 	Bookmarks []Item               `json:"bookmarks,omitempty"`
+	Folders   []Folder             `json:"folders,omitempty"`
 	Searches  []Query              `json:"searches,omitempty"`
 	Cleared   map[Source]time.Time `json:"cleared,omitempty"`
 	Hidden    map[string]time.Time `json:"hidden,omitempty"`
@@ -123,6 +125,13 @@ func OpenLog(path string) (*Log, error) {
 			continue
 		}
 		l.bookmarks[it.Key()] = it
+	}
+	for _, f := range f.Folders {
+		if f.ID == "" {
+			continue
+		}
+		f.Items = slices.DeleteFunc(f.Items, func(key string) bool { _, ok := l.bookmarks[key]; return !ok })
+		l.folders = append(l.folders, f)
 	}
 	l.searches = f.Searches
 	sort.SliceStable(l.searches, func(i, j int) bool { return l.searches[i].At.After(l.searches[j].At) })
@@ -192,6 +201,10 @@ func (l *Log) recordLocked(it Item, synced bool) bool {
 		}
 	}
 	l.watched[key] = it
+	if bm, ok := l.bookmarks[key]; ok && bm.ContentKind == "" && it.ContentKind != "" {
+		bm.ContentKind = it.ContentKind // bookmarked before the kind was known
+		l.bookmarks[key] = bm
+	}
 	delete(l.hidden, key)
 	delete(l.forgottenAt, key)
 	return true
@@ -573,6 +586,7 @@ func (l *Log) writeWithMode(scheduled bool) error {
 		bookmarks = append(bookmarks, it)
 	}
 	sortBookmarksNewest(bookmarks)
+	folders := cloneFolders(l.folders)
 	searches := append([]Query(nil), l.searches...)
 	cleared := make(map[Source]time.Time, len(l.cleared))
 	for src, t := range l.cleared {
@@ -592,7 +606,7 @@ func (l *Log) writeWithMode(scheduled bool) error {
 		}
 	}
 
-	data, err := json.Marshal(logFile{Version: 1, Watched: items, Bookmarks: bookmarks, Searches: searches, Cleared: cleared, Hidden: hidden})
+	data, err := json.Marshal(logFile{Version: 1, Watched: items, Bookmarks: bookmarks, Folders: folders, Searches: searches, Cleared: cleared, Hidden: hidden})
 	if err != nil {
 		return err
 	}

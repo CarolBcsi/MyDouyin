@@ -1419,6 +1419,7 @@ func (bw *biliWindow) view(c *ui.Context) {
 			return
 		}
 		a.biliFavDialogFor(c, bw.player)
+		a.bookmarkPickerDialog(c, bw.player)
 		a.biliDownloadPickerDialogFor(c, b, bw.player)
 	})
 

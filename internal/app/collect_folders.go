@@ -94,6 +94,10 @@ func (a *app) collectFolderPicker(c *ui.Context, anchor ui.Element, s *slot, act
 				}
 			}
 		})
+		if it, ok := a.shortVideoBookmarkItem(s); ok && menuItem(c, iconFolder, "加入本地收藏夹…").Clicked() {
+			m.open = false
+			a.openBookmarkPicker(it, nil)
+		}
 		status := ""
 		switch {
 		case !a.signedIn || errors.Is(m.loadErr, dy.ErrNeedLogin):

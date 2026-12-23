@@ -33,7 +33,7 @@ func (a *app) markWatched(v dy.Video) {
 	if v.Live == nil { // a live room has no history to resume
 		a.recordItem(hub.Item{
 			Source: a.shortVideoSource(), ID: v.ID, Title: v.Desc, Author: v.Author,
-			UID: v.AuthorUID, Cover: v.Cover, Duration: v.Duration,
+			UID: v.AuthorUID, Cover: v.Cover, Duration: v.Duration, ContentKind: dyContentKind(v),
 		})
 	}
 	if a.sendWatched == nil || !a.signedIn || a.isTikTok() { // sendWatched is Douyin's

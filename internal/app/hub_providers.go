@@ -146,14 +146,15 @@ func dyHubItems(vs []dy.Video, src hub.Source) []hub.Item {
 			continue
 		}
 		out = append(out, hub.Item{
-			Source:   src,
-			ID:       v.ID,
-			Title:    v.Desc,
-			Author:   v.Author,
-			UID:      v.AuthorUID,
-			Cover:    v.Cover,
-			Live:     v.Live != nil,
-			Duration: v.Duration,
+			Source:      src,
+			ID:          v.ID,
+			Title:       v.Desc,
+			Author:      v.Author,
+			UID:         v.AuthorUID,
+			Cover:       v.Cover,
+			ContentKind: dyContentKind(v),
+			Live:        v.Live != nil,
+			Duration:    v.Duration,
 		})
 	}
 	return out

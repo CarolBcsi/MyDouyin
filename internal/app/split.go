@@ -707,7 +707,7 @@ func (a *app) sidePane(c *ui.Context, sp sidePlay, playing bool, sideW float32) 
 	if detached {
 		surface.off = false
 	} else {
-		surface.off = a.settingsOpen || a.upd.dialogOpen || a.hubUI.open || a.picViewer.open || a.loginOpen ||
+		surface.off = a.settingsOpen || a.upd.dialogOpen || a.hubUI.open || a.bookmarkPick.open || a.picViewer.open || a.loginOpen ||
 			a.hgModalOpen() || a.biliModalOpen() || a.ytModalOpen() || a.rrModalOpen() || a.tvModalOpen() || a.fqModalOpen() || a.xmModalOpen() || a.pluginModalOpen() || a.liveAuthShowsWebView() ||
 			a.mode == modeYouTube && a.yt != nil && a.yt.verify != nil
 	}

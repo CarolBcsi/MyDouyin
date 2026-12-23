@@ -125,6 +125,7 @@ type biliCommentFeed struct {
 	offset       string
 	hasMore      bool
 	guestLimited bool
+	noPictures   bool // this account may not post pictures here
 	loaded       bool
 	loading      bool
 	err          string
@@ -1720,6 +1721,7 @@ func (a *app) biliLoadComments(f *biliCommentFeed, reset bool) {
 			f.offset = page.NextOffset
 			f.hasMore = page.HasMore
 			f.guestLimited = page.GuestLimited
+			f.noPictures = page.NoPictures && b.signedIn
 			if page.Total > f.total {
 				f.total = page.Total
 			}
@@ -3822,13 +3824,15 @@ func (a *app) biliCommentsDrawerBody(c *ui.Context, b *biliApp, bp biliCommentPa
 					}
 				})
 			}
+			a.biliDraftPictures(c, bp)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ph := "发一条友善的评论…"
 				if bp.cmReplyRoot > 0 {
 					ph = "写下回复内容…"
 				}
 				in := ui.TextInput(c.Key("bili-cm-input"), &bp.cmDraft).Bind(&bp.cmInputBox).Grow(1).Height(36).
-					Placeholder(tl(ph)).FontSize(13.5).Label(tl("评论输入框"))
+					Placeholder(tl(ph)).FontSize(13.5).Label(tl("评论输入框")).
+					OnPaste(func(pasted string) bool { return a.biliPastePictures(bp, pasted) })
 				if bp.cmWantFocus {
 					in.Focus()
 					bp.cmWantFocus = false
@@ -3836,7 +3840,13 @@ func (a *app) biliCommentsDrawerBody(c *ui.Context, b *biliApp, bp biliCommentPa
 				if in.Submitted() {
 					a.biliPostComment(bp)
 				}
-				if ui.Button(c.Key("bili-cm-send"), tl(onOff(f.sending, "…", "发布"))).Disabled(f.sending || strings.TrimSpace(bp.cmDraft) == "").Clicked() {
+				if _, ok := b.svc.(bili.CommentPictureService); ok && bp.cmReplyRoot == 0 {
+					if iconButton(c.Key("bili-cm-pic"), iconImage, 17, onOff(len(bp.cmPics) > 0, pal.accent, pal.muted), "添加图片或 GIF").
+						Tooltip(tl("添加图片或 GIF")).Disabled(f.sending || bp.cmPicking).Clicked() {
+						a.biliPickPictures(bp)
+					}
+				}
+				if ui.Button(c.Key("bili-cm-send"), tl(onOff(f.sending, "…", "发布"))).Disabled(!bp.canPost()).Clicked() {
 					a.biliPostComment(bp)
 				}
 			})

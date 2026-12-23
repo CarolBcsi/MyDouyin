@@ -1985,6 +1985,9 @@ func (c *Client) CommentsByType(ctx context.Context, commentType int, oid int64,
 				NextOffset string `json:"next_offset"`
 			} `json:"pagination_reply"`
 		} `json:"cursor"`
+		Control struct {
+			PictureState int `json:"upload_picture_icon_state"` // 2 greyed, 3 hidden
+		} `json:"control"`
 		TopReplies []rawReply `json:"top_replies"`
 		Replies    []rawReply `json:"replies"`
 	}
@@ -2011,6 +2014,7 @@ func (c *Client) CommentsByType(ctx context.Context, commentType int, oid int64,
 		HasMore:      hasMore,
 		Total:        payload.Cursor.AllCount,
 		GuestLimited: guestLimited,
+		NoPictures:   payload.Control.PictureState == 2 || payload.Control.PictureState == 3,
 	}, nil
 }
 

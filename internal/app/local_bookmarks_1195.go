@@ -26,7 +26,6 @@ func (a *app) toggleLocalBookmark(it hub.Item) bool {
 	}
 	saved := a.hub.ToggleBookmark(it)
 	a.hubRev++
-	a.toast = onOff(saved, "已加入本地收藏", "已取消本地收藏")
 	return saved
 }
 
@@ -43,17 +42,9 @@ func (a *app) removeLocalBookmark(it hub.Item) {
 // toggleDouyinLocalBookmark saves or removes a Douyin/TikTok video in the local
 // bookmark store when the user clicks 收藏 without signing into an account.
 func (a *app) toggleDouyinLocalBookmark(s *slot) {
-	if a.hub == nil || s == nil || strings.TrimSpace(s.v.ID) == "" || s.v.Live != nil || s.v.IsReplay() {
+	it, ok := a.shortVideoBookmarkItem(s)
+	if !ok {
 		return
-	}
-	it := hub.Item{
-		Source:   a.shortVideoSource(),
-		ID:       s.v.ID,
-		Title:    s.v.Desc,
-		Author:   s.v.Author,
-		UID:      s.v.AuthorUID,
-		Cover:    s.v.Cover,
-		Duration: s.v.Duration,
 	}
 	saved := a.hub.ToggleBookmark(it)
 	a.hubRev++
@@ -145,15 +136,40 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 	}
 	u := &a.hubUI
 
-	ui.Row(c.Key("hub-bookmarks-search")).Padding(0, 20, 6, 20).Children(func() {
+	var folders []hub.Folder
+	if a.hub != nil {
+		folders = a.hub.Folders()
+	}
+	inFolder := func(hub.Item) bool { return true }
+	if i := slices.IndexFunc(folders, func(f hub.Folder) bool { return f.ID == u.bookmarkFolder }); i >= 0 {
+		keys := map[string]bool{}
+		for _, key := range folders[i].Items {
+			keys[key] = true
+		}
+		inFolder = func(it hub.Item) bool { return keys[it.Key()] }
+	} else {
+		u.bookmarkFolder = ""
+	}
+
+	ui.Row(c.Key("hub-bookmarks-search")).Padding(0, 16, 6, 20).Gap(6).AlignItems(ui.Center).Children(func() {
 		bookmarkSearchField(c, &u.bookmarkQuery)
+		ui.Box(c).Grow(1)
+		for i, k := range [...]struct{ text, label string }{{"全部类型", "全部类型"}, {"视频", "只看视频"}, {"图文", "只看图文"}} {
+			if bookmarkChip(c, "bm-kind:"+k.text, nil, tl(k.text), tl(k.label), u.bookmarkKind == bookmarkKind(i), 0) {
+				u.bookmarkKind, u.bookmarkList = bookmarkKind(i), ui.ListState{}
+			}
+		}
 	})
+	a.bookmarkFolderBar(c, folders, len(all))
 
 	query := strings.TrimSpace(u.bookmarkQuery)
 	words := strings.Fields(strings.ToLower(query))
 	matched := make([]hub.Item, 0, len(all))
 	counts := map[hub.Source]int{}
 	for _, it := range all {
+		if !inFolder(it) || !u.bookmarkKind.takes(it) {
+			continue
+		}
 		if len(words) > 0 && !matchesHistory(words, it.Title, it.Author+" "+a.hubSourceLabel(it.Source)) {
 			continue
 		}
@@ -183,7 +199,7 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 		sources = append(sources, u.bookmarkFilter)
 	}
 
-	ui.Row(c.Key("hub-bookmark-filters")).Height(40).Padding(0, 16, 4, 20).Gap(6).AlignItems(ui.Center).Children(func() {
+	ui.ScrollHorizontal(c.Key("hub-bookmark-filters")).Shrink(0).Height(40).Padding(0, 16, 4, 20).Gap(6).AlignItems(ui.Center).Children(func() {
 		chip := func(key, label string, on bool, n int, act func()) {
 			b := ui.ButtonBase(c.Key("hub-bm-filter:" + key)).Row().Height(28).PaddingX(12).Gap(4).Radius(14).
 				AlignItems(ui.Center).FocusRing(false).Label(tl(label))
@@ -231,6 +247,11 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 		ui.Column(c).Gap(4).Padding(20, 22).Children(func() {
 			if query != "" {
 				ui.Text(c, tl("没有匹配的本地收藏")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+			} else if u.bookmarkKind != bookmarkAllKinds || u.bookmarkFilter != "" {
+				ui.Text(c, tl("没有符合筛选的收藏")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+			} else if u.bookmarkFolder != "" {
+				ui.Text(c, tl("这个收藏夹还没有作品")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("在播放页、笔记页或列表里点文件夹图标，选这个收藏夹。")).FontSize(12.5).TextColor(pal.faint)
 			} else {
 				ui.Text(c, tl("还没有本地收藏")).FontSize(14).FontWeight(600).TextColor(pal.muted)
 				ui.Text(c, tl("在任意模式的播放页、笔记页或观看记录里点星标即可本地收藏，无需登录且不会被历史记录覆盖。")).FontSize(12.5).TextColor(pal.faint)
@@ -255,6 +276,10 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 		}
 		return fmt.Sprintf("bm:%d:%s", cols, visible[row*cols].Key())
 	}
+	remove := a.removeLocalBookmark
+	if u.bookmarkFolder != "" {
+		remove = a.removeFromBookmarkFolder
+	}
 	ui.List(c.Key("hub-bookmarks"), &u.bookmarkList, nRows+1, func(row int) {
 		if row == nRows {
 			ui.Box(c.Key("hub-bm-foot")).Height(14)
@@ -262,13 +287,18 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 		}
 		start := row * cols
 		line := visible[start:min(start+cols, len(visible))]
-		a.hubEntries(c, "hub-bm-line:"+line[0].Key(), line, colW, when, a.removeLocalBookmark)
+		a.hubEntries(c, "hub-bm-line:"+line[0].Key(), line, colW, when, remove)
 	}).Grow(1)
 }
 
 // localBookmarkPill renders a 1-click 本地收藏 / 已本地收藏 star button for
 // players and note detail views.
 func (a *app) localBookmarkPill(c *ui.Context, key string, it hub.Item, height float32, darkOverlay bool) bool {
+	return a.localBookmarkPillIn(c, key, it, height, darkOverlay, nil)
+}
+
+// localBookmarkPillIn is localBookmarkPill in bp's window.
+func (a *app) localBookmarkPillIn(c *ui.Context, key string, it hub.Item, height float32, darkOverlay bool, bp *biliPlayer) bool {
 	if a.hub == nil || strings.TrimSpace(it.ID) == "" {
 		return false
 	}
@@ -297,8 +327,9 @@ func (a *app) localBookmarkPill(c *ui.Context, key string, it hub.Item, height f
 		ui.Icon(c, onOff(saved, iconStar, iconStarLine)).Size(13.5, 13.5).TextColor(onOff(saved, starColor, textCol))
 		ui.Text(c, tl(text)).FontSize(12).FontWeight(onOff(saved, 600, 500)).TextColor(textCol).SingleLine()
 	})
+	a.bookmarkFolderButton(c, key+"-folder", it, height, darkOverlay, bp)
 	if btn.Clicked() {
-		a.toggleLocalBookmark(it)
+		a.biliNotify(bp, onOff(a.toggleLocalBookmark(it), "已加入本地收藏", "已取消本地收藏"))
 		return true
 	}
 	return false
