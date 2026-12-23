@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"douyin/internal/davsync"
+	"douyin/internal/dy"
 )
 
 // Use the desktop v1 envelope, but never overwrite the desktop's more extensive WebDAV backup.
@@ -63,6 +64,7 @@ func portableSettings(s Settings) map[string]any {
 		"theme": s.Theme, "defaultSpeed": s.DefaultSpeed, "defaultMode": s.DefaultMode,
 		"hiddenModes": desktopModes(s.HiddenModes), "newModesDisabled": s.NewModesDisabled,
 		"hiddenDouyinChannels": append([]string{}, s.HiddenDouyinChannels...), "hiddenDouyinPickTabs": append([]int{}, s.HiddenDouyinPickTabs...),
+		"douyinFilter":  DouyinFilter{BlockedAuthors: append([]dy.BlockedAuthor{}, s.DouyinFilter.BlockedAuthors...)},
 		"hideDouyinHot": s.HideDouyinHot, "hideTvboxDisk": s.HideTVBoxDisk,
 		"skipLive": s.SkipLive, "autoNext": s.AutoNext, "skipIntroOutro": s.SkipIntroOutro,
 		"danmaku": s.Danmaku, "danmakuDensity": s.DanmakuDensity, "danmakuSize": s.DanmakuSize * desktopDanmakuSize,

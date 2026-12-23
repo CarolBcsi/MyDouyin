@@ -74,7 +74,7 @@ final class ShortFeedViewController: UIViewController {
     var onNeedMoreItems: (() -> Void)?
 
     /// Called after a card leaves the feed (不感兴趣), so the owner's copy of the feed drops it too.
-    var onDropItem: ((MediaCard) -> Void)?
+    var onDropCards: (((MediaCard) -> Bool) -> Void)?
 
     /// Called whenever the active page index changes (swipe, episode jump, or drop).
     var onPageChanged: ((Int) -> Void)?
@@ -1887,7 +1887,7 @@ final class ShortFeedViewController: UIViewController {
             sheet.addAction(UIAlertAction(title: "不感兴趣", style: .destructive) { [weak self] _ in
                 self?.interact(.dislike, card: card, fallback: {}) { [weak self] _ in
                     guard let self else { return }
-                    self.dropPage(of: card)
+                    self.dropPages { $0.id == card.id }
                     ToastPresenter.show(PlayAction.dislike.toast(on: true), in: self)
                 }
             })
@@ -1897,6 +1897,34 @@ final class ShortFeedViewController: UIViewController {
         sheet.popoverPresentationController?.sourceView = sourceView
         sheet.popoverPresentationController?.sourceRect = sourceView.bounds
         present(sheet, animated: true)
+    }
+
+    /// 屏蔽作者, offered where it takes effect: in the embedded 推荐 and App 推荐 (#1373).
+    private func canBlockAuthor(of card: MediaCard) -> Bool {
+        embedded && card.source == .douyin && !card.authorId.isEmpty && !store.usesMockData
+    }
+
+    private func blockAuthor(of card: MediaCard) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.store.blockDouyinAuthor(of: card)
+                self.dropPages { $0.source == .douyin && $0.authorId == card.authorId }
+                ToastPresenter.show("已屏蔽作者：\(card.author)。可在「设置 › 平台账号与代理」取消", in: self)
+            } catch {
+                ToastPresenter.show("屏蔽失败：\(error.localizedDescription)", in: self)
+            }
+        }
+    }
+
+    /// Takes the pages of every card `gone` picks out of the feed, the one on screen last.
+    private func dropPages(where gone: (MediaCard) -> Bool) {
+        onDropCards?(gone)
+        let current = pages.indices.contains(currentIndex) ? pages[currentIndex].card.id : ""
+        let dropped = pages.map(\.card).filter(gone)
+        for card in dropped.filter({ $0.id != current }) + dropped.filter({ $0.id == current }) {
+            dropPage(of: card)
+        }
     }
 
     /// Takes the card's page out of the feed with an animated incremental deletion.
@@ -1926,7 +1954,6 @@ final class ShortFeedViewController: UIViewController {
         }
         if currentIndex > index { currentIndex -= 1 }
         currentIndex = min(currentIndex, max(0, pages.count - 1))
-        onDropItem?(card)
         collectionView.deleteItems(at: [IndexPath(item: index, section: 0)])
         let h = collectionView.bounds.height
         if h > 0, !pages.isEmpty {
@@ -1936,6 +1963,7 @@ final class ShortFeedViewController: UIViewController {
         onPageChanged?(currentIndex)
         if pages.isEmpty {
             closePlayback()
+            onRefreshRequested?()
         } else {
             startPlaybackIfVisible()
             requestMoreIfNeeded()
@@ -2018,9 +2046,20 @@ final class ShortFeedViewController: UIViewController {
             ) { [weak self] in
                 self?.interact(.dislike, card: card, fallback: {}) { [weak self] _ in
                     guard let self else { return }
-                    self.dropPage(of: card)
+                    self.dropPages { $0.id == card.id }
                     ToastPresenter.show(PlayAction.dislike.toast(on: true), in: self)
                 }
+            })
+        }
+
+        if canBlockAuthor(of: card) {
+            extraActions.append(DouyinShareUtilityAction(
+                id: "block_author",
+                title: "屏蔽作者",
+                systemImage: "person.crop.circle.badge.xmark",
+                isDestructive: true
+            ) { [weak self] in
+                self?.blockAuthor(of: card)
             })
         }
 

@@ -1454,6 +1454,15 @@
     "hiddenDouyinPickTabs": [
       0
     ],
+    "douyinFilter": {
+      "blockedAuthors": [
+        {
+          "secUid": "sec-ad",
+          "uid": "9",
+          "name": "官方号"
+        }
+      ]
+    },
     "hideDouyinHot": true,
     "hideTvboxDisk": true,
     "tapToPause": "single",

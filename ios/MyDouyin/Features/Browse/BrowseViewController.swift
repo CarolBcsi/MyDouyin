@@ -1757,9 +1757,16 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             guard state.hasMore, !state.isLoading else { return }
             self.loadFeed(activeKey, reset: false)
         }
-        let dropItem: (MediaCard) -> Void = { [weak self] card in
+        let dropCards: ((MediaCard) -> Bool) -> Void = { [weak self] gone in
             guard let self, let activeKey = self.currentFeedKey else { return }
-            self.feedStates[activeKey]?.items.removeAll { $0.id == card.id && $0.source == card.source }
+            // 推荐 and App 推荐 can both hold what was hidden, loaded and kept for the next cold start (#1373).
+            for key in Array(self.feedStates.keys)
+            where key == activeKey || key.mode == .douyin && ["recommend", "app"].contains(key.channelId) {
+                self.feedStates[key]?.items.removeAll(where: gone)
+            }
+            for channelId in ["recommend", "app"] {
+                self.store.dropCachedCards(mode: .douyin, channelId: channelId, where: gone)
+            }
             if self.embeddedKey == activeKey {
                 self.embeddedLeadingItemKey = self.feedStates[activeKey]?.items.first.map { "\($0.source.rawValue)/\($0.id)" }
             }
@@ -1784,7 +1791,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             // Preserve current position when returning to or updating the exact same feed without reset.
             if embeddedKey == key, !forceReload, leadingKey == embeddedLeadingItemKey {
                 existing.onNeedMoreItems = requestMore
-                existing.onDropItem = dropItem
+                existing.onDropCards = dropCards
                 existing.onPageChanged = pageChanged
                 existing.onRefreshRequested = refreshRequested
                 existing.onCleanScreenChanged = cleanScreenChanged
@@ -1803,7 +1810,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 embeddedPageIndexByKey[previousKey] = existing.currentPageIndex
             }
             existing.onNeedMoreItems = requestMore
-            existing.onDropItem = dropItem
+            existing.onDropCards = dropCards
             existing.onPageChanged = pageChanged
             existing.onRefreshRequested = refreshRequested
             existing.onCleanScreenChanged = cleanScreenChanged
@@ -1832,7 +1839,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 router: router
             )
             swipeVC.onNeedMoreItems = requestMore
-            swipeVC.onDropItem = dropItem
+            swipeVC.onDropCards = dropCards
             swipeVC.onPageChanged = pageChanged
             swipeVC.onRefreshRequested = refreshRequested
             swipeVC.onCleanScreenChanged = cleanScreenChanged

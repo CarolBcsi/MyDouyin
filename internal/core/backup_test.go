@@ -16,7 +16,7 @@ import (
 func TestAndroidPortableSettings(t *testing.T) {
 	c := startCore(t, Config{})
 	writeProfileFile(t, c, "Douyin/bilibili-session.json", `{"cookie":"login-secret"}`)
-	if _, err := c.applySettings([]byte(`{"proxyUrl":"http://user:proxy-secret@localhost:8080","defaultSpeed":1.5,"danmaku":true,"hiddenModes":["bili"]}`)); err != nil {
+	if _, err := c.applySettings([]byte(`{"proxyUrl":"http://user:proxy-secret@localhost:8080","defaultSpeed":1.5,"danmaku":true,"hiddenModes":["bili"],"douyinFilter":{"blockedAuthors":[{"secUid":"sec-ad","name":"官方号"}]}}`)); err != nil {
 		t.Fatal(err)
 	}
 	var data string
@@ -52,7 +52,7 @@ func TestAndroidPortableSettings(t *testing.T) {
 		t.Fatal("unknown fields rejected")
 	}
 	s := other.env.settings.Get()
-	if s.Theme != "light" || s.DefaultSpeed != 1.5 || !s.Danmaku || len(s.HiddenModes) != 1 || s.ProxyURL != old.ProxyURL {
+	if s.Theme != "light" || s.DefaultSpeed != 1.5 || !s.Danmaku || len(s.HiddenModes) != 1 || len(s.DouyinFilter.BlockedAuthors) != 1 || s.ProxyURL != old.ProxyURL {
 		t.Fatalf("restored: %+v", s)
 	}
 }

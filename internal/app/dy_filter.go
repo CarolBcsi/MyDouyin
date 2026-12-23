@@ -98,11 +98,7 @@ type dyFilter struct {
 	Related        dyRelatedFilter   `json:"related,omitzero"`      // 相关推荐's (#1041)
 }
 
-type dyBlockedAuthor struct {
-	SecUID string `json:"secUid,omitempty"`
-	UID    string `json:"uid,omitempty"`
-	Name   string `json:"name,omitempty"`
-}
+type dyBlockedAuthor = dy.BlockedAuthor
 
 // dyFilterState is the app's dyFilter and its settings controls. Every
 // change makes new slices, so a saved copy never sees a later one.
@@ -165,15 +161,11 @@ func (f dyFilter) ruleCount() int {
 	return n
 }
 
-func (b dyBlockedAuthor) matches(v dy.Video) bool {
-	return b.SecUID != "" && b.SecUID == v.AuthorID || b.UID != "" && b.UID == v.AuthorUID
-}
-
 // reject is the rule v breaks, or "". A live room has no likes or length to
 // judge, nor a 图文 post a length; Douyin gives 0 likes where it left the
 // count out, which keeps the video.
 func (f dyFilter) reject(v dy.Video) string {
-	if slices.ContainsFunc(f.BlockedAuthors, func(b dyBlockedAuthor) bool { return b.matches(v) }) {
+	if slices.ContainsFunc(f.BlockedAuthors, func(b dyBlockedAuthor) bool { return b.Matches(v) }) {
 		return dySkipAuthor
 	}
 	desc := strings.ToLower(v.Desc)
@@ -290,7 +282,7 @@ func (a *app) dyBlockAuthor(v dy.Video) {
 	}
 	f := a.dyf.rules
 	b := dyBlockedAuthor{SecUID: v.AuthorID, UID: v.AuthorUID, Name: strings.TrimSpace(v.Author)}
-	if !slices.ContainsFunc(f.BlockedAuthors, func(x dyBlockedAuthor) bool { return x.matches(v) }) {
+	if !slices.ContainsFunc(f.BlockedAuthors, func(x dyBlockedAuthor) bool { return x.Matches(v) }) {
 		f.BlockedAuthors = append(slices.Clone(f.BlockedAuthors), b)
 	}
 	a.setDyFilter(f)

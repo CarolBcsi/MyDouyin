@@ -5,4 +5,11 @@
     <string name="pick_tabs_collapse">Collapse</string>
     <string name="pick_tabs_reset">Restore defaults</string>
     <string name="pick_tabs_last">Keep at least one Picks category visible</string>
+    <string name="dy_block_author">Block creator</string>
+    <string name="dy_author_blocked">Blocked %1$s. Undo in Settings › 平台账号与代理</string>
+    <string name="dy_video_hidden">Video hidden. Other videos by this creator still appear</string>
+    <string name="dy_blocked_authors">Blocked Douyin creators</string>
+    <string name="dy_blocked_authors_hint">Their videos stay out of 推荐 and App 推荐. Tap to unblock</string>
+    <string name="dy_blocked_author">Blocked Douyin creator: %1$s</string>
+    <string name="dy_unblock_author">Unblock</string>
 </resources>

@@ -15,6 +15,7 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/comic"
+	"douyin/internal/dy"
 	"douyin/internal/plugin"
 )
 
@@ -52,6 +53,7 @@ func contractFixtures() map[string]any {
 	settings.DefaultSpeed = 2.5
 	settings.HiddenDouyinChannels = []string{"picks"}
 	settings.HiddenDouyinPickTabs = []int{0}
+	settings.DouyinFilter.BlockedAuthors = []dy.BlockedAuthor{{SecUID: "sec-ad", UID: "9", Name: "官方号"}}
 	settings.HideDouyinHot = true
 	settings.HideTVBoxDisk = true
 	settings.HiddenModes = []Mode{ModeTikTok}

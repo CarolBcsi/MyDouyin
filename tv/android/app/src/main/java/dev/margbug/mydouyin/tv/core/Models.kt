@@ -1213,6 +1213,18 @@ enum class TapToPause(val label: String) {
  * TV settings (internal/core Settings). `PUT /api/v1/settings` replaces the whole object, so every
  * field the core has must round-trip here, including ones the TV never edits ([theme], [danmakuBlock]).
  */
+/** 已屏蔽作者 (#1373): Douyin 推荐 and App 推荐 leave their videos out, as the desktop's rule does. */
+@Serializable
+data class DouyinFilter(val blockedAuthors: List<BlockedAuthor> = emptyList()) {
+    fun rejects(card: MediaCard) =
+        card.source == Mode.DOUYIN && card.authorId.isNotEmpty() && blockedAuthors.any { it.secUid == card.authorId }
+}
+
+@Serializable
+data class BlockedAuthor(val secUid: String = "", val uid: String = "", val name: String = "") {
+    val label get() = name.ifBlank { uid.ifBlank { secUid } }
+}
+
 @Serializable
 data class TvSettings(
     val theme: String = "dark",
@@ -1226,6 +1238,7 @@ data class TvSettings(
     val hiddenDouyinChannels: List<String> = emptyList(),
     val hiddenDouyinPickTabs: List<Int> = emptyList(),
     val douyinPickTabs: List<FilterOption> = emptyList(),
+    val douyinFilter: DouyinFilter = DouyinFilter(),
     /** 抖音's search shows no 热搜 (#753). */
     val hideDouyinHot: Boolean = false,
     /** MyTV's tabs leave out 网盘; its drives stay in 片源 (#1152). */

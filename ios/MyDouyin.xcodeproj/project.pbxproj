@@ -45,6 +45,7 @@
 		656A9C353F4991011E7F1C3E /* PortraitPlayerCollapseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D05EEA41181510A48E162E /* PortraitPlayerCollapseTests.swift */; };
 		664988320755747159CB9D3A /* AudioPlayerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B37C5153590502C776B1B5 /* AudioPlayerViewController.swift */; };
 		6E21C7D71AE58FDB45CDC9D7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 746424753E8BE47B71860B3A /* Assets.xcassets */; };
+		6F7FEDDC59304CA1B2596537 /* DouyinBlockAuthor1373Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 169ED19039F127E753E684D7 /* DouyinBlockAuthor1373Tests.swift */; };
 		74474E2E379CD02F8EE3158A /* BackupTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCEC8F6D0FF980413DE56067 /* BackupTransfer.swift */; };
 		7ABE9B1C9D1EFC1C6D7DA93C /* DouyinCommentReplies1325Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD5E596B9954678F6B53A54 /* DouyinCommentReplies1325Tests.swift */; };
 		7BDE7E7EB3D11EC000B7C5C8 /* LoopbackResourceLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7FD5CEFB7616FCB8DC05464 /* LoopbackResourceLoader.swift */; };
@@ -126,6 +127,7 @@
 		0E5EEDE914FD190400982E05 /* MyDouyin.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MyDouyin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13083DC66279317E85A3F52A /* LiveGroupDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveGroupDeletionTests.swift; sourceTree = "<group>"; };
 		13EECE94D5AC7A9590C7EF2C /* Wave1PlayerLiveHongguoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wave1PlayerLiveHongguoTests.swift; sourceTree = "<group>"; };
+		169ED19039F127E753E684D7 /* DouyinBlockAuthor1373Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinBlockAuthor1373Tests.swift; sourceTree = "<group>"; };
 		2182137CAD1114F1175C43C9 /* MediaCardCells.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaCardCells.swift; sourceTree = "<group>"; };
 		223945BF19259F021B956D6A /* DouyinShareSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinShareSheetTests.swift; sourceTree = "<group>"; };
 		2542468A1558D76CAEAC8D25 /* ArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkView.swift; sourceTree = "<group>"; };
@@ -471,6 +473,7 @@
 				D82BB3B1F2569140B03E86AD /* CoreContractTests.swift */,
 				70B64A4166DB2AE2A794EDFB /* CreatorPlayingWork1390Tests.swift */,
 				F33242221B9B6F92F9D12519 /* CreatorProfileNavigationTests.swift */,
+				169ED19039F127E753E684D7 /* DouyinBlockAuthor1373Tests.swift */,
 				3AD5E596B9954678F6B53A54 /* DouyinCommentReplies1325Tests.swift */,
 				0AAD730C66D0D05FC004B724 /* DouyinDM1386Tests.swift */,
 				C0A00F5086AC3E9FD64F5557 /* DouyinMix1389Tests.swift */,
@@ -609,6 +612,7 @@
 				FE7C922E5A56F7D4C00535CB /* CoreContractTests.swift in Sources */,
 				DD2D86EF7306ACF4C763EF63 /* CreatorPlayingWork1390Tests.swift in Sources */,
 				03A9E6790DE306829535F081 /* CreatorProfileNavigationTests.swift in Sources */,
+				6F7FEDDC59304CA1B2596537 /* DouyinBlockAuthor1373Tests.swift in Sources */,
 				7ABE9B1C9D1EFC1C6D7DA93C /* DouyinCommentReplies1325Tests.swift in Sources */,
 				C6E06E8E84FBCD4A4532F619 /* DouyinDM1386Tests.swift in Sources */,
 				F589ECBC488FF58112491CCF /* DouyinMix1389Tests.swift in Sources */,

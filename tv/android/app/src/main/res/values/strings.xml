@@ -6,4 +6,11 @@
     <string name="pick_tabs_collapse">收起</string>
     <string name="pick_tabs_reset">恢复默认</string>
     <string name="pick_tabs_last">至少保留一个精选分类</string>
+    <string name="dy_block_author">屏蔽作者</string>
+    <string name="dy_author_blocked">已屏蔽作者：%1$s。可在「设置 › 平台账号与代理」取消</string>
+    <string name="dy_video_hidden">已隐藏这条视频，作者的其他视频仍会出现</string>
+    <string name="dy_blocked_authors">抖音已屏蔽作者</string>
+    <string name="dy_blocked_authors_hint">「推荐」和「App 推荐」不出现他们的视频；点开可取消屏蔽</string>
+    <string name="dy_blocked_author">抖音已屏蔽作者：%1$s</string>
+    <string name="dy_unblock_author">取消屏蔽</string>
 </resources>

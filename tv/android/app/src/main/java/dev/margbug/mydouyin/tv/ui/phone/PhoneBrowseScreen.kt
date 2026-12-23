@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.ChannelKind
 import dev.margbug.mydouyin.tv.core.ChannelTab
@@ -760,6 +762,8 @@ internal enum class PhoneCardAction(val icon: ImageVector, val destructive: Bool
     CREATOR(PhoneIcons.User),
     COVER(PhoneIcons.Download),
     DISLIKE(PhoneIcons.EyeOff),
+    /** 屏蔽作者 on a card of Douyin 推荐 or App 推荐 (#1373). */
+    BLOCK_AUTHOR(PhoneIcons.User),
     /** YouTube's 不感兴趣 and 不看此频道 on a recommendation (#758). */
     NOT_INTERESTED(PhoneIcons.EyeOff),
     BLOCK_CHANNEL(PhoneIcons.User),
@@ -771,6 +775,7 @@ internal enum class PhoneCardAction(val icon: ImageVector, val destructive: Bool
 
 internal fun phoneCardActionsFor(
     card: MediaCard, canDislike: Boolean, fromHistory: Boolean, youtubeRecommended: Boolean = false, youtubeHistory: Boolean = false,
+    canBlockAuthor: Boolean = false,
 ): List<PhoneCardAction> = buildList {
     val reservation = card.reservationOnly()
     if (!card.isUserCard && !card.isDynamicPostCard && !reservation) add(PhoneCardAction.PLAY)
@@ -780,6 +785,7 @@ internal fun phoneCardActionsFor(
     if (cardSupportsCreatorMenu(card)) add(PhoneCardAction.CREATOR)
     if (card.cover.isNotBlank()) add(PhoneCardAction.COVER)
     if (canDislike && card.source == Mode.DOUYIN && openActionFor(card) == OpenAction.SHORT_FEED) add(PhoneCardAction.DISLIKE)
+    if (canBlockAuthor) add(PhoneCardAction.BLOCK_AUTHOR)
     if (youtubeRecommended) {
         add(PhoneCardAction.NOT_INTERESTED)
         if (card.authorId.isNotEmpty()) add(PhoneCardAction.BLOCK_CHANNEL)
@@ -789,7 +795,7 @@ internal fun phoneCardActionsFor(
     if (fromHistory) add(PhoneCardAction.REMOVE_HISTORY)
 }
 
-internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, collected: Boolean): String = when (action) {
+internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, collected: Boolean, blockAuthor: String): String = when (action) {
     PhoneCardAction.PLAY -> when {
         card.source == Mode.FANQIE -> "立即阅读"
         dev.margbug.mydouyin.tv.ui.isFeedLayoutMode(card.source) -> "阅读全文"
@@ -805,6 +811,7 @@ internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, coll
     PhoneCardAction.CREATOR -> if (card.author.isNotBlank()) "查看创作者 · ${card.author}" else "进入作者主页"
     PhoneCardAction.COVER -> "下载封面"
     PhoneCardAction.DISLIKE, PhoneCardAction.NOT_INTERESTED -> "不感兴趣"
+    PhoneCardAction.BLOCK_AUTHOR -> blockAuthor
     PhoneCardAction.BLOCK_CHANNEL -> if (card.author.isNotBlank()) "不看此频道 · ${card.author}" else "不看此频道"
     PhoneCardAction.REMOVE_YOUTUBE_HISTORY -> "删除这条记录"
     PhoneCardAction.REMOVE_RESERVATION -> if (card.hongguoReservationOnline) "从「已上线」移除" else "取消预约"
@@ -821,7 +828,9 @@ internal fun PhoneCardActionSheet(vm: AppViewModel, target: CardMenuTarget, onDi
         card, vm.canShowDouyinDislike(target.feedKey), fromHistory = vm.page == Page.HISTORY && target.feedKey == null,
         youtubeRecommended = vm.page != Page.HISTORY && vm.canHideYouTube(card, target.feedKey),
         youtubeHistory = card.source == Mode.YOUTUBE && vm.isYouTubeHistory(target.list),
+        canBlockAuthor = vm.canBlockDouyinAuthor(card.source, card.authorId, target.feedKey),
     )
+    val blockAuthor = stringResource(R.string.dy_block_author) + if (card.author.isNotBlank()) " · ${card.author}" else ""
     val haptics = rememberPhoneHaptics()
     PhoneRootSheet { PhoneBottomSheet(onDismiss = onDismiss) {
         val sheet = this
@@ -843,7 +852,7 @@ internal fun PhoneCardActionSheet(vm: AppViewModel, target: CardMenuTarget, onDi
                     val saved = if (action == PhoneCardAction.BOOKMARK) vm.bookmarked(card) else collected
                     val icon = if ((action == PhoneCardAction.COLLECT || action == PhoneCardAction.BOOKMARK) && saved) PhoneIcons.StarFilled else action.icon
                     PhoneIcon(icon, null, Modifier.size(18.dp), tint = color)
-                    PhoneText(phoneCardActionLabel(action, card, saved), style = PhoneTypography.body, color = color, maxLines = 1)
+                    PhoneText(phoneCardActionLabel(action, card, saved, blockAuthor), style = PhoneTypography.body, color = color, maxLines = 1)
                 }
             }
         }
@@ -860,6 +869,7 @@ private fun runCardAction(vm: AppViewModel, action: PhoneCardAction, target: Car
         PhoneCardAction.CREATOR -> vm.openCreator(card)
         PhoneCardAction.COVER -> vm.downloadCover(vm.coverUrl(card))
         PhoneCardAction.DISLIKE -> vm.dislikeDouyinVideo(card)
+        PhoneCardAction.BLOCK_AUTHOR -> vm.blockDouyinAuthor(card)
         PhoneCardAction.NOT_INTERESTED -> vm.hideYouTube(card, channel = false)
         PhoneCardAction.BLOCK_CHANNEL -> vm.hideYouTube(card, channel = true)
         PhoneCardAction.REMOVE_YOUTUBE_HISTORY -> vm.removeYouTubeHistory(card)

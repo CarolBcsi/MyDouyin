@@ -690,7 +690,7 @@ enum PlayAction: String, Codable, Sendable, CaseIterable {
         case .follow: on ? "已关注" : "已取消关注"
         case .coin: "已投 1 枚硬币"
         case .triple: "已一键三连"
-        case .dislike: "将减少此类推荐"
+        case .dislike: "已隐藏这条视频，作者的其他视频仍会出现"
         }
     }
 }
@@ -822,6 +822,8 @@ struct AppSettings: Hashable, Sendable {
     var skipLiveInShortFeed: Bool = false
     /// 抖音's top tabs left out, by channel ID; one always stays (#1342).
     var hiddenDouyinChannels: [String] = []
+    /// Authors 推荐 and App 推荐 leave out (#1373).
+    var douyinBlockedAuthors: [CoreBlockedAuthor] = []
     var tiktokRegion: String = "US"
     var overseasProxyURL: String = "http://127.0.0.1:7890"
     var tvboxUseProxy: Bool = false

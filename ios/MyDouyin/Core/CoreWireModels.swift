@@ -1064,6 +1064,19 @@ struct CoreCookie: Codable, Sendable, Hashable {
 
 // MARK: - Settings (internal/core/settings.go)
 
+/// What 推荐 and App 推荐 leave out, as the desktop's rule of the same name does (#1373).
+struct CoreDouyinFilter: Codable, Sendable, Hashable, WireDefaultable {
+    @Lenient var blockedAuthors: [CoreBlockedAuthor] = []
+}
+
+struct CoreBlockedAuthor: Codable, Sendable, Hashable {
+    @Lenient var secUid: String = ""
+    @Lenient var uid: String = ""
+    @Lenient var name: String = ""
+
+    var label: String { [name, uid, secUid].first { !$0.isEmpty } ?? "" }
+}
+
 struct CoreSettings: Codable, Sendable, Hashable {
     /// "dark" or "oled".
     @Lenient var theme: String = "dark"
@@ -1075,6 +1088,7 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var skipLive: Bool = false
     /// Douyin tabs left out of its top bar, by channel id (#753).
     @Lenient var hiddenDouyinChannels: [String] = []
+    @Lenient var douyinFilter = CoreDouyinFilter()
     @Lenient var autoNext: Bool = true
     @Lenient var danmaku: Bool = true
     @Lenient var danmakuDensity: Double = 1

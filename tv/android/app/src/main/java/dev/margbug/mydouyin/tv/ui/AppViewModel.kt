@@ -61,6 +61,8 @@ import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.FilterGroup
 import dev.margbug.mydouyin.tv.core.InteractAction
 import dev.margbug.mydouyin.tv.core.InteractRequest
+import dev.margbug.mydouyin.tv.core.BlockedAuthor
+import dev.margbug.mydouyin.tv.core.DouyinFilter
 import dev.margbug.mydouyin.tv.core.PlayActions
 import dev.margbug.mydouyin.tv.core.LiveGroup
 import dev.margbug.mydouyin.tv.core.MediaCard
@@ -1338,13 +1340,13 @@ class AppViewModel internal constructor(
 
     /**
      * What feed [key] shows of [cards]: Douyin 推荐 and App 推荐 without its live rooms while 推荐过滤直播 is on (#989),
-     * and without the videos of the shape 推荐画幅 leaves out (#1101).
+     * without the videos of the shape 推荐画幅 leaves out (#1101), and without those of 已屏蔽作者 (#1373).
      */
     internal fun shownCards(key: String?, cards: List<MediaCard>): List<MediaCard> {
         if (DOUYIN_RECOMMEND_CHANNELS.none { key == feedKey(Mode.DOUYIN, it) }) return cards
         val orient = douyinRecommendOrient
-        if (!douyinRecommendHidesLive && orient == DouyinRecommendOrient.ALL) return cards
-        return cards.filterNot { (douyinRecommendHidesLive && it.isLive) || orient.rejects(it) }
+        val filter = settings.douyinFilter
+        return cards.filterNot { (douyinRecommendHidesLive && it.isLive) || orient.rejects(it) || filter.rejects(it) }
     }
 
     /** Cards in a row the filters of feed key left out, toward [DOUYIN_FILTERED_RUN_CAP]. */
@@ -4364,8 +4366,7 @@ class AppViewModel internal constructor(
             removed[key] = state to updated
             feeds[key] = updated
         }
-        val done = actionToast(card.source, InteractAction.DISLIKE, PlayActions())
-        showToast(done)
+        showToast(actionToast(card.source, InteractAction.DISLIKE, PlayActions()))
         viewModelScope.launch {
             val request = InteractRequest(Mode.DOUYIN, card.id, InteractAction.DISLIKE, true, card.authorId)
             val result = runCatching { c.interact(request) }
@@ -4375,31 +4376,60 @@ class AppViewModel internal constructor(
                     val (original, updated) = states
                     if (feeds[key] === updated) feeds[key] = original
                 }
-                showError(error, prefix = done.removePrefix("已") + "失败：")
+                showError(error, prefix = "不感兴趣失败：")
                 return@launch
             }
-            if (remote !is RemoteState.ShortFeed || playback.session?.source != Mode.DOUYIN) return@launch
-            val queue = playbackQueue
-            val remaining = queue?.cards.orEmpty().filterNot { it.id == card.id }
-            if (queue != null && queue.current.id != card.id) {
-                // The viewer swiped to another video while the local write was pending.
-                if (queue.feedKey in douyinRecommendations && remaining.size != queue.cards.size) {
-                    playbackQueue = queue.copy(cards = remaining, index = remaining.indexOf(queue.current))
-                }
-                return@launch
-            }
-            if (playback.session?.id != card.id || playback.switching) return@launch
-            if (queue == null || remaining.isEmpty()) {
-                refreshDouyinRecommend(showConfirmation = false)
-                playbackQueue = null
-                return@launch
-            }
-            val next = queue.copy(cards = remaining, index = queue.index.coerceAtMost(remaining.lastIndex))
-            playbackQueue = next
-            playQueuedCard()
-            loadMoreNearEnd(next)
+            dropFromDouyinQueue(card.id) { it.id == card.id }
         }
     }
+
+    /** Takes the cards [gone] out of the feed playing, and plays on from the next one if the video [fromId] was one. */
+    private fun dropFromDouyinQueue(fromId: String, gone: (MediaCard) -> Boolean) {
+        if (remote !is RemoteState.ShortFeed || playback.session?.source != Mode.DOUYIN) return
+        val queue = playbackQueue
+        val remaining = queue?.cards.orEmpty().filterNot(gone)
+        if (queue != null && !gone(queue.current)) {
+            // The viewer swiped to another video while the local write was pending.
+            if (queue.feedKey in douyinRecommendations && remaining.size != queue.cards.size) {
+                playbackQueue = queue.copy(cards = remaining, index = remaining.indexOf(queue.current))
+            }
+            return
+        }
+        if (playback.session?.id != (queue?.current?.id ?: fromId) || playback.switching) return
+        if (queue == null || remaining.isEmpty()) {
+            refreshDouyinRecommend(showConfirmation = false)
+            playbackQueue = null
+            return
+        }
+        val before = queue.cards.take(queue.index).count { !gone(it) }
+        val next = queue.copy(cards = remaining, index = before.coerceAtMost(remaining.lastIndex))
+        playbackQueue = next
+        playQueuedCard()
+        loadMoreNearEnd(next)
+    }
+
+    /** 屏蔽作者 is offered where it takes effect: on what Douyin 推荐 and App 推荐 play or list (#1373). */
+    internal fun canBlockDouyinAuthor(source: Mode, authorId: String, feedKey: String?): Boolean =
+        source == Mode.DOUYIN && authorId.isNotEmpty() && DOUYIN_RECOMMEND_CHANNELS.any { feedKey == feedKey(Mode.DOUYIN, it) }
+
+    /**
+     * 屏蔽作者 (#1373): every video of the author leaves 推荐 and App 推荐, those loaded too, until 设置 takes
+     * it back. 不感兴趣 hides the one video.
+     */
+    internal fun blockDouyinAuthor(card: MediaCard) {
+        if (card.authorId.isEmpty()) return
+        val author = BlockedAuthor(secUid = card.authorId, name = card.author)
+        saveSettings({ s ->
+            val others = s.douyinFilter.blockedAuthors.filterNot { it.secUid == author.secUid }
+            s.copy(douyinFilter = DouyinFilter(others + author))
+        }) {
+            showToast(getApplication<Application>().getString(R.string.dy_author_blocked, author.label))
+            dropFromDouyinQueue(card.id) { it.authorId == author.secUid }
+        }
+    }
+
+    internal fun unblockDouyinAuthor(author: BlockedAuthor) =
+        updateSettings { it.copy(douyinFilter = DouyinFilter(it.douyinFilter.blockedAuthors - author)) }
 
     fun interact(action: InteractAction) {
         val s = playback.session ?: return
@@ -4570,7 +4600,7 @@ class AppViewModel internal constructor(
         InteractAction.FOLLOW -> if (a.followed) "已关注" else "已取消关注"
         InteractAction.COIN -> "已投币"
         InteractAction.TRIPLE -> "三连成功"
-        InteractAction.DISLIKE -> "已标记不感兴趣"
+        InteractAction.DISLIKE -> getApplication<Application>().getString(R.string.dy_video_hidden)
         InteractAction.BLOCK -> "将不再推荐这个频道"
     }
 
@@ -5344,6 +5374,7 @@ class AppViewModel internal constructor(
     private fun applySavedSettings(prev: TvSettings, saved: TvSettings) {
         settings = saved
         if (prev.backgroundPlayback != saved.backgroundPlayback) playback.followBackgroundSetting()
+        if (prev.douyinFilter != saved.douyinFilter) refilterDouyinRecommend()
         if (prev.incognito != saved.incognito) {
             refreshHongguoHistory()
             reloadHistoryFeeds()

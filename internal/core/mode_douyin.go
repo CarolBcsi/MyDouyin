@@ -35,6 +35,7 @@ var (
 // dyAPI is the subset of *dy.Client used by feeds, personal center, search, live rooms, and follow writes.
 type dyAPI interface {
 	Feed() ([]dy.Video, error)
+	AppRecommend() dy.Pager[dy.Video]
 	Picks(tab int) dy.Pager[dy.Video]
 	FollowFeed() dy.Pager[dy.Video]
 	FollowLive() ([]dy.Video, error)
@@ -108,6 +109,7 @@ const (
 	dyVODStaleTTL            = 10 * time.Minute
 	dyDislikesFile           = "douyin-disliked.json"
 	maxDouyinDislikes        = 500
+	dyFilteredPages          = 3 // pages in a row a feed's filters may empty before it answers with none
 )
 
 // dyMode is MyDouyin: dy's client, its writes through the broker's page
@@ -347,7 +349,7 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	case "", "recommend":
 		start = func() dy.Pager[dy.Video] { return m.api().Feed }
 	case "app":
-		start = m.c.AppRecommend
+		start = m.api().AppRecommend
 	case "picks":
 		tabs := dy.VisibleTabs(m.settings().HiddenDouyinPickTabs)
 		tabID := dyPicksTab(tabs, q.Filter.Get("tab"))
@@ -383,13 +385,18 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 			vs[i].AuthorFollow = max(vs[i].AuthorFollow, 1)
 		}
 	}
-	recommended := q.Channel == "" || q.Channel == "recommend" || q.Channel == "app" || q.Channel == "picks"
-	items := shortCards(m.e, ModeDouyin, m.videos, vs, recommended && m.e.settings.Get().SkipLive)
-	if recommended {
-		m.mu.Lock()
-		disliked := m.disliked
-		m.mu.Unlock()
-		items = slices.DeleteFunc(items, func(card MediaCard) bool { return slices.Contains(disliked, card.ID) })
+	items := m.feedCards(q.Channel, vs)
+	// An empty page would end a client's list: read on past one whose every
+	// video is left out, such as a blocked author's (#1373).
+	for range dyFilteredPages {
+		if len(items) > 0 || len(vs) == 0 || next == "" {
+			break
+		}
+		more, cursor, err := m.pages.page(ctx, pageKey, next, start)
+		if err != nil {
+			break // next still reads that page
+		}
+		vs, next, items = more, cursor, m.feedCards(q.Channel, more)
 	}
 	if q.Channel == "picks" {
 		for i := range items {
@@ -414,6 +421,25 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 		}
 	}
 	return FeedPage{Items: items, Filters: filters, NextCursor: next, HasMore: next != ""}, nil
+}
+
+// feedCards is vs as channel's cards. 推荐, App 推荐 and 精选 leave out 不感兴趣's
+// videos, one by one, and live rooms where 跳过直播 is on; the first two also
+// leave out 已屏蔽作者's, as on the desktop (#908, #1373).
+func (m *dyMode) feedCards(channel string, vs []dy.Video) []MediaCard {
+	set, skipLive := m.settings(), false
+	switch channel {
+	case "", "recommend", "app":
+		vs = slices.DeleteFunc(slices.Clone(vs), set.DouyinFilter.rejects)
+		fallthrough
+	case "picks":
+		m.mu.Lock()
+		disliked := m.disliked
+		m.mu.Unlock()
+		vs = slices.DeleteFunc(slices.Clone(vs), func(v dy.Video) bool { return slices.Contains(disliked, cardID(v)) })
+		skipLive = set.SkipLive
+	}
+	return shortCards(m.e, ModeDouyin, m.videos, vs, skipLive)
 }
 
 func dyMineFilter() FilterGroup {
