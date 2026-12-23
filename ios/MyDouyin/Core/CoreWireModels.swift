@@ -1075,6 +1075,10 @@ struct CoreCookie: Codable, Sendable, Hashable {
 /// What 推荐 and App 推荐 leave out, as the desktop's rule of the same name does (#1373).
 struct CoreDouyinFilter: Codable, Sendable, Hashable, WireDefaultable {
     @Lenient var blockedAuthors: [CoreBlockedAuthor] = []
+    /// 增强过滤: `skipAds` leaves out shopping and sponsored videos too.
+    @Lenient var skipCommerce: Bool = false
+    /// `skipAds` applies to 精选 as well.
+    @Lenient var adsInPicks: Bool = false
 }
 
 struct CoreBlockedAuthor: Codable, Sendable, Hashable {
@@ -1096,6 +1100,8 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var skipLive: Bool = false
     /// Douyin tabs left out of its top bar, by channel id (#753).
     @Lenient var hiddenDouyinChannels: [String] = []
+    /// 跳过广告带货, off until turned on.
+    @Lenient var skipAds: Bool = false
     @Lenient var douyinFilter = CoreDouyinFilter()
     @Lenient var autoNext: Bool = true
     @Lenient var danmaku: Bool = true

@@ -525,6 +525,7 @@ final class CoreContractTests: XCTestCase {
 
     func testSettingsRoundTrip() throws {
         let core = try decode(CoreSettings.self, "settings")
+        XCTAssertTrue(core.skipAds && core.douyinFilter.skipCommerce && core.douyinFilter.adsInPicks)
         let app = CoreMediaRepository.appSettings(from: core, local: AppSettings())
         XCTAssertEqual(app.defaultMode, .tvbox)
         XCTAssertEqual(app.hiddenModes, [.tiktok])

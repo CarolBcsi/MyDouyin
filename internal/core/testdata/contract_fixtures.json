@@ -1462,7 +1462,10 @@
     "hiddenDouyinPickTabs": [
       0
     ],
+    "skipAds": true,
     "douyinFilter": {
+      "skipCommerce": true,
+      "adsInPicks": true,
       "blockedAuthors": [
         {
           "secUid": "sec-ad",

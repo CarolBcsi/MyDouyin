@@ -1024,6 +1024,29 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                         ) { on -> vm.updateCommentSwipeGestures(on) }
                     }
                     add {
+                        SettingsSwitchRow(
+                            PhoneIcons.SkipForward,
+                            stringResource(R.string.dy_skip_ads),
+                            s.skipAds,
+                            subtitle = stringResource(R.string.dy_skip_ads_hint),
+                        ) { on -> set { it.copy(skipAds = on) } }
+                    }
+                    if (s.skipAds) {
+                        add {
+                            SettingsSwitchRow(
+                                PhoneIcons.SkipForward,
+                                stringResource(R.string.dy_skip_commerce),
+                                s.douyinFilter.skipCommerce,
+                                subtitle = stringResource(R.string.dy_skip_commerce_hint),
+                            ) { on -> set { it.copy(douyinFilter = it.douyinFilter.copy(skipCommerce = on)) } }
+                        }
+                        add {
+                            SettingsSwitchRow(PhoneIcons.SkipForward, stringResource(R.string.dy_ads_in_picks), s.douyinFilter.adsInPicks) { on ->
+                                set { it.copy(douyinFilter = it.douyinFilter.copy(adsInPicks = on)) }
+                            }
+                        }
+                    }
+                    add {
                         var expanded by rememberSaveable { mutableStateOf(false) }
                         val blocked = s.douyinFilter.blockedAuthors
                         Column {

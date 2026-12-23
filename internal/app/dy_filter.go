@@ -224,7 +224,7 @@ func (a *app) shouldFilterDouyinVideo(p *page, v dy.Video) (skip bool, reason st
 	switch {
 	case v.Live != nil && a.skipsLive(p):
 		return true, dySkipLive
-	case (v.Ad || v.Commerce && a.dyf.rules.Commerce) && a.skipsAds(p):
+	case v.SkippedAsAd(a.dyf.rules.Commerce) && a.skipsAds(p):
 		return true, dySkipAd
 	case a.orientIn(p).rejects(v):
 		return true, dySkipOrient

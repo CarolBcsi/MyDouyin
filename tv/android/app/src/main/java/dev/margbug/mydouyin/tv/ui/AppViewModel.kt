@@ -62,8 +62,8 @@ import dev.margbug.mydouyin.tv.core.FilterGroup
 import dev.margbug.mydouyin.tv.core.InteractAction
 import dev.margbug.mydouyin.tv.core.InteractRequest
 import dev.margbug.mydouyin.tv.core.BlockedAuthor
-import dev.margbug.mydouyin.tv.core.DouyinFilter
 import dev.margbug.mydouyin.tv.core.PlayActions
+import dev.margbug.mydouyin.tv.core.skipsAd
 import dev.margbug.mydouyin.tv.core.LiveGroup
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
@@ -1308,9 +1308,8 @@ class AppViewModel internal constructor(
         refilterDouyinRecommend()
     }
 
-    /** Applies the filters just changed to what 推荐 and App 推荐 loaded, fetching on where nothing is left. */
-    private fun refilterDouyinRecommend() = DOUYIN_RECOMMEND_CHANNELS.forEach { channel ->
-        val key = feedKey(Mode.DOUYIN, channel)
+    /** Applies the filters just changed to what 推荐, App 推荐 and 精选 loaded, fetching on where nothing is left. */
+    private fun refilterDouyinRecommend() = douyinRecommendations.keys.forEach { key ->
         filteredRun.remove(key)
         feeds[key]?.load?.valueOrNull?.let { fetchPastFilteredPage(key, it.items) }
     }
@@ -1351,13 +1350,17 @@ class AppViewModel internal constructor(
 
     /**
      * What feed [key] shows of [cards]: Douyin 推荐 and App 推荐 without its live rooms while 推荐过滤直播 is on (#989),
-     * without the videos of the shape 推荐画幅 leaves out (#1101), and without those of 已屏蔽作者 (#1373).
+     * without the videos of the shape 推荐画幅 leaves out (#1101), those of 已屏蔽作者, and ads while 跳过广告带货 is on
+     * (#1373). 精选 leaves out ads alone, when asked to.
      */
     internal fun shownCards(key: String?, cards: List<MediaCard>): List<MediaCard> {
+        val s = settings
+        if (key == feedKey(Mode.DOUYIN, "picks")) return if (s.douyinFilter.adsInPicks) cards.filterNot(s::skipsAd) else cards
         if (DOUYIN_RECOMMEND_CHANNELS.none { key == feedKey(Mode.DOUYIN, it) }) return cards
         val orient = douyinRecommendOrient
-        val filter = settings.douyinFilter
-        return cards.filterNot { (douyinRecommendHidesLive && it.isLive) || orient.rejects(it) || filter.rejects(it) }
+        return cards.filterNot {
+            (douyinRecommendHidesLive && it.isLive) || orient.rejects(it) || s.douyinFilter.rejects(it) || s.skipsAd(it)
+        }
     }
 
     /** Cards in a row the filters of feed key left out, toward [DOUYIN_FILTERED_RUN_CAP]. */
@@ -4479,7 +4482,7 @@ class AppViewModel internal constructor(
         val author = BlockedAuthor(secUid = card.authorId, name = card.author)
         saveSettings({ s ->
             val others = s.douyinFilter.blockedAuthors.filterNot { it.secUid == author.secUid }
-            s.copy(douyinFilter = DouyinFilter(others + author))
+            s.copy(douyinFilter = s.douyinFilter.copy(blockedAuthors = others + author))
         }) {
             showToast(getApplication<Application>().getString(R.string.dy_author_blocked, author.label))
             dropFromDouyinQueue(card.id) { it.authorId == author.secUid }
@@ -4487,7 +4490,7 @@ class AppViewModel internal constructor(
     }
 
     internal fun unblockDouyinAuthor(author: BlockedAuthor) =
-        updateSettings { it.copy(douyinFilter = DouyinFilter(it.douyinFilter.blockedAuthors - author)) }
+        updateSettings { it.copy(douyinFilter = it.douyinFilter.copy(blockedAuthors = it.douyinFilter.blockedAuthors - author)) }
 
     fun interact(action: InteractAction) {
         val s = playback.session ?: return
@@ -5432,7 +5435,9 @@ class AppViewModel internal constructor(
     private fun applySavedSettings(prev: TvSettings, saved: TvSettings) {
         settings = saved
         if (prev.backgroundPlayback != saved.backgroundPlayback) playback.followBackgroundSetting()
-        if (prev.douyinFilter != saved.douyinFilter) refilterDouyinRecommend()
+        if (prev.skipAds != saved.skipAds || prev.douyinFilter != saved.douyinFilter) {
+            if (touchRouting) refilterDouyinRecommend() else reloadDouyinRecommend()
+        }
         if (prev.incognito != saved.incognito) {
             refreshHongguoHistory()
             reloadHistoryFeeds()
@@ -5460,6 +5465,12 @@ class AppViewModel internal constructor(
             // Reloading moves off a tab just hidden, to the first one shown.
             if (mode == Mode.DOUYIN) loadChannels(Mode.DOUYIN)
         }
+    }
+
+    /** The TV shows its lists as the core filtered them, so a rule changed there reads them again. */
+    private fun reloadDouyinRecommend() = douyinRecommendations.forEach { (key, channel) ->
+        val old = feeds.remove(key) ?: return@forEach
+        if (mode == Mode.DOUYIN && channelId == channel) loadFeed(Mode.DOUYIN, channel, old.filter)
     }
 
     /** 抖音私信, null while closed (#703). */

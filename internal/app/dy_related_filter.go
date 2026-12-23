@@ -87,7 +87,7 @@ func (a *app) relatedRejects(at relatedSpot, v dy.Video) bool {
 	if !onOff(at.left, f.Related.ThreeColRules, f.Related.SheetRules) {
 		return false
 	}
-	return a.skipAds && (v.Ad || v.Commerce && f.Commerce) || f.reject(v) != ""
+	return a.skipAds && v.SkippedAsAd(f.Commerce) || f.reject(v) != ""
 }
 
 // relatedShown is raw, sh's 相关推荐 as loaded, less what its spot leaves

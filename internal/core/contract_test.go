@@ -53,6 +53,8 @@ func contractFixtures() map[string]any {
 	settings.DefaultSpeed = 2.5
 	settings.HiddenDouyinChannels = []string{"picks"}
 	settings.HiddenDouyinPickTabs = []int{0}
+	settings.SkipAds = true
+	settings.DouyinFilter.Commerce, settings.DouyinFilter.AdsInPicks = true, true
 	settings.DouyinFilter.BlockedAuthors = []dy.BlockedAuthor{{SecUID: "sec-ad", UID: "9", Name: "官方号"}}
 	settings.HideDouyinHot = true
 	settings.HideTVBoxDisk = true

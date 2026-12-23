@@ -280,6 +280,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// The filter rows past the first are open; reset with `selectedFilter`.
     private var filtersExpanded = false
     private var lastFiltersByChannel: [ChannelFilterScope: [FilterGroupItem]] = [:]
+    /// 跳过广告带货 as the lists here have it applied.
+    private var adRules = DouyinAdRules()
     private var feedStates: [FeedKey: FeedState] = [:]
     private var feedTasks: [FeedKey: Task<Void, Never>] = [:]
     private var diskStack: [DiskLocation] = []
@@ -1520,7 +1522,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
             if let currentChannel, let key = currentFeedKey {
                 let state = feedStates[key] ?? FeedState()
-                if state.items.isEmpty {
+                let items = shownItems(key)
+                if items.isEmpty {
                     detachEmbeddedSwipe()
                     immersiveStatusView.configure(status: immersiveStatus(for: state), accent: Theme.accent(for: mode)) { [weak self] action in
                         self?.performStatusAction(action)
@@ -1529,7 +1532,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 } else {
                     immersiveStatusView.isHidden = true
                     let swipeKind: SwipeFeedKind = currentChannel.kind == .dramaFeed ? .dramaRecommend : .shortVideo
-                    mountOrReloadEmbeddedSwipe(key: key, items: state.items, kind: swipeKind, forceReload: forceEmbeddedReload)
+                    mountOrReloadEmbeddedSwipe(key: key, items: items, kind: swipeKind, forceReload: forceEmbeddedReload)
                 }
             } else {
                 detachEmbeddedSwipe()
@@ -1629,7 +1632,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                     swipeVC.endPullToRefresh()
                     ToastPresenter.show("刷新失败：\(PlaybackEngine.message(for: loadError))", in: self)
                 } else if !reset, self.isShowingImmersiveSwipe, let swipeVC = self.embeddedSwipeVC {
-                    swipeVC.appendItems(appendedItems)
+                    swipeVC.appendItems(appendedItems.filter { !self.adRules.leavesOut($0, of: key.channelId) })
                 } else {
                     self.reloadFeedContent(scrollToTop: false, forceEmbeddedReload: reset && wasExplicitReset)
                 }
@@ -1768,7 +1771,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 self.store.dropCachedCards(mode: .douyin, channelId: channelId, where: gone)
             }
             if self.embeddedKey == activeKey {
-                self.embeddedLeadingItemKey = self.feedStates[activeKey]?.items.first.map { "\($0.source.rawValue)/\($0.id)" }
+                self.embeddedLeadingItemKey = self.shownItems(activeKey).first.map { "\($0.source.rawValue)/\($0.id)" }
             }
         }
         let pageChanged: (Int) -> Void = { [weak self] pageIndex in
@@ -1915,7 +1918,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         guard let channel, let key = currentFeedKey else {
             return [.status(channelsError.map(Self.failure) ?? .loading)]
         }
-        let state = feedStates[key] ?? FeedState()
+        var state = feedStates[key] ?? FeedState()
+        state.items = shownItems(key)
         if isDiskChannel(channel) {
             return diskSections(disks: state)
         }
@@ -2667,7 +2671,36 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         stepChannel(by: gesture.direction == .left ? 1 : -1)
     }
 
+    /// What a feed shows of the cards it loaded: 推荐, App 推荐 and 精选 without the ads 跳过广告带货 leaves out.
+    private func shownItems(_ key: FeedKey) -> [MediaCard] {
+        let items = feedStates[key]?.items ?? []
+        return key.mode == .douyin ? items.filter { !adRules.leavesOut($0, of: key.channelId) } : items
+    }
+
+    /// Applies 跳过广告带货 as just changed to what is loaded, and to the first pages kept for a cold start. The
+    /// video on screen stays, or gives way to the next one left.
+    private func applyAdRules() {
+        guard store.settings.douyinAds != adRules else { return }
+        let swiping = embeddedKey.flatMap { $0.mode == .douyin ? $0 : nil }
+        let before = swiping.map(shownItems) ?? []
+        adRules = store.settings.douyinAds
+        for channelId in ["recommend", "app", "picks"] {
+            store.dropCachedCards(mode: .douyin, channelId: channelId) { [adRules] in adRules.leavesOut($0, of: channelId) }
+        }
+        if let swiping, let page = embeddedSwipeVC?.currentPageIndex {
+            let after = shownItems(swiping)
+            if after != before {
+                embeddedPageIndexByKey[swiping] = before.prefix(page).count { !adRules.leavesOut($0, of: swiping.channelId) }
+                embeddedLeadingItemKey = nil // the pages mounted are the old ones
+            }
+        }
+        guard store.activeMode == .douyin, let key = currentFeedKey else { return }
+        reloadFeedContent(scrollToTop: false)
+        if shownItems(key).isEmpty { loadFeed(key, reset: false) }
+    }
+
     @objc private func handleSettingsDidChange() {
+        applyAdRules()
         updateBrowseHeaderActions()
         let tabs = store.channels(for: store.activeMode)
         if !tabs.isEmpty, tabs != channels {

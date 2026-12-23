@@ -1453,6 +1453,21 @@ private fun LazyListScope.platformAccountSettingsItems(
                     vm.toggleDouyinChannel(tab.id)
                 }
             }
+            item {
+                SettingRow(stringResource(R.string.dy_skip_ads), onOff(s.skipAds)) { set { it.copy(skipAds = !it.skipAds) } }
+            }
+            if (s.skipAds) {
+                item {
+                    SettingRow(stringResource(R.string.dy_skip_commerce), onOff(s.douyinFilter.skipCommerce)) {
+                        set { it.copy(douyinFilter = it.douyinFilter.copy(skipCommerce = !it.douyinFilter.skipCommerce)) }
+                    }
+                }
+                item {
+                    SettingRow(stringResource(R.string.dy_ads_in_picks), onOff(s.douyinFilter.adsInPicks)) {
+                        set { it.copy(douyinFilter = it.douyinFilter.copy(adsInPicks = !it.douyinFilter.adsInPicks)) }
+                    }
+                }
+            }
             if (s.douyinPickTabs.isNotEmpty()) {
                 item {
                     SettingRow(
