@@ -364,3 +364,38 @@ func TestCommentBullets(t *testing.T) {
 		}
 	}
 }
+
+// #1438, #1437: 清屏 is one switch for every mode and is saved, so turning it
+// on over 红果 or 抖音 used to take a plugin's bullet comments off with its
+// 弹 still on and thousands of them loaded. They follow 弹 alone, as 红果's do.
+func TestPluginClearScreenLeavesDanmakuToItsToggle(t *testing.T) {
+	env := newPluginTestEnv(t)
+	a, tt := env.a, env.tt
+	a.now = tt.Now // a slow run would set the comments back by how late it paints
+	a.setClear(true)
+	p := a.ensurePlugin("dongpian")
+	a.mode = p.mode()
+	a.pluginOpenWorkAt(p, plugin.CatalogCard{ID: "av_fanren_s1"}, "", 1, "bytevod-lv5", 0)
+	env.wait(t, "episode and bullet comments", func() bool {
+		return p.player.pl.vp != nil && p.player.dmLoaded && !p.player.detailLoading
+	})
+	pl := p.player
+	env.lastVideo().setPos(3 * time.Second)
+	tt.Frame()
+	if len(pl.dm.lastActive) != 2 {
+		t.Fatalf("清屏 on, 弹 on: %d of %d bullet comments fly", len(pl.dm.lastActive), len(pl.danmaku))
+	}
+	flying := slices.Clone(tt.Image().Pix)
+
+	a.toggleDanmaku(p.mode())
+	tt.Frame()
+	changed := 0
+	for i, px := range tt.Image().Pix {
+		if px != flying[i] {
+			changed++
+		}
+	}
+	if changed < 1000 {
+		t.Fatalf("turning 弹 off in 清屏 changed %d bytes of the picture: nothing had been painted", changed)
+	}
+}

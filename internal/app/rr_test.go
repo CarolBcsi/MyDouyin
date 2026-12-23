@@ -1245,6 +1245,15 @@ func TestRREpisodeStepDanmakuCommentsAndCheckpoint(t *testing.T) {
 	})
 	rp := a.rr.player
 
+	// 清屏, saved and shared by every mode, leaves bullet comments to 弹 (#1437).
+	a.setClear(true)
+	opened.at(0).setPos(7 * time.Second)
+	tt.Frame()
+	if len(rp.dm.lastActive) != 1 {
+		t.Fatalf("清屏 on, 弹 on: %d bullet comments fly, want 1", len(rp.dm.lastActive))
+	}
+	a.setClear(false)
+
 	// Initial danmaku loaded with choiceOnly=false and sorted chronologically.
 	if rp.dmChoiceOnly || len(rp.danmaku) != 2 || rp.danmaku[0].At != 3*time.Second || rp.danmaku[1].At != 20*time.Second {
 		t.Fatalf("initial danmaku = choice:%v items:%+v", rp.dmChoiceOnly, rp.danmaku)

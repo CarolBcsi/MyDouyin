@@ -82,9 +82,9 @@ func TestPluginXHSHoldForwardBoost(t *testing.T) {
 	b := pl.danmaku[1]
 	at := b.At + 2*time.Second
 	vp.setPos(at)
-	// The paints below are the layer's alone: 清屏 keeps the stage from
+	// The paints below are the layer's alone: 弹 off keeps the stage from
 	// painting it too, on the tester's clock.
-	a.clear = true
+	a.setDanmakuHidden(p.mode(), true)
 	a.dmSprites.layerMoving = true
 	a.dmSprites.layerNow = time.Now()
 	paint := func(step time.Duration) float32 {

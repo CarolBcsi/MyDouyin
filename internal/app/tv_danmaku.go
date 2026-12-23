@@ -335,8 +335,10 @@ func marqueeOffset(elapsed time.Duration, over float32, reduce bool) (x float32,
 	}
 }
 
+// tvDanmakuLayer flies the bullet comments over the picture while 弹 is on,
+// in 清屏 too (#1437).
 func (a *app) tvDanmakuLayer(c *ui.Context, tp *tvPlayer, bounds ui.Rect, pointerOff bool) {
-	if tp.live || tp.pl.vp == nil || len(tp.dm.bullets) == 0 || a.clear || a.dmHidden(modeTVBox) {
+	if tp.live || tp.pl.vp == nil || len(tp.dm.bullets) == 0 || a.dmHidden(modeTVBox) {
 		return
 	}
 	top, h := a.danmakuBand(tp.pl.vp, bounds)

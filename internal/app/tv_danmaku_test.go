@@ -140,6 +140,11 @@ func TestTVDanmakuPlayer(t *testing.T) {
 	} else {
 		t.Logf("green pixels at 2s = %d", n)
 	}
+	a.setClear(true)
+	if green() == 0 {
+		t.Fatal("清屏 took the bullets off with 弹 still on (#1437)")
+	}
+	a.setClear(false)
 	a.now = tt.Now
 	a.tvTogglePlay()
 	for second := 3; second <= 6; second++ {
