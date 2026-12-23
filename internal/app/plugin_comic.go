@@ -260,6 +260,9 @@ type pluginComicReaderState struct {
 	tocScroll      ui.ScrollState
 	pageHeights    []float32
 	zoom           comicZoom
+	tap            comicTap
+	full           bool       // the window is in full screen, as last laid out
+	hud            hgStageHUD // the toolbar's coming and going in full screen
 	lastColW       float32
 	jumpToPage     int // >= 0: apply scroll Y once heights are known
 
@@ -1012,6 +1015,22 @@ func (a *app) pluginComicCloseReader(p *pluginApp, r *pluginComicReaderState) {
 		r.cancel = nil
 	}
 	r.loading = false
+	if a.activePlugin() == p && a.fullScreen() {
+		a.setFullScreen(false)
+	}
+}
+
+// comicToggleFullScreen is 全屏 in the comic reader, which fills the window
+// anyway: it has no 网页全屏 for Escape to leave first or a video to take on.
+func (a *app) comicToggleFullScreen() {
+	a.setFullScreen(!a.fullScreen())
+	a.theater = false
+}
+
+// barRoom is what the toolbar takes of the pages' height: nothing in full
+// screen, where it comes and goes over them.
+func (r *pluginComicReaderState) barRoom(h float32) float32 {
+	return onOff(r.toolbarVisible && !r.full, h, 0)
 }
 
 func (a *app) pluginComicLoadChapter(p *pluginApp, r *pluginComicReaderState, chapterID string, startPage int) {
@@ -1278,6 +1297,55 @@ type comicZoom struct {
 	until   time.Time
 }
 
+// comicTapZoomPct is what a double click on a page zooms it to.
+const comicTapZoomPct = 200
+
+// comicTapWait is how long after its press a click waits to act, for a
+// second press to make it a double click: under the systems' 500 ms, which
+// a turned page would seem to lag by.
+const comicTapWait = 300 * time.Millisecond
+
+// comicTap is a click on the pages that waits for a second one.
+type comicTap struct {
+	down   time.Time // the last press
+	act    func()    // what the click does, nil for none waiting
+	double bool      // the last press was a double click's, its first click not to act
+}
+
+// zoomTo zooms the pages, on a canvas w by h, to pct, keeping the point at
+// x, y in place.
+func (z *comicZoom) zoomTo(pct int, x, y, w, h float32) {
+	ratio := float32(pct) / float32(max(100, z.pagePct))
+	z.pagePct = pct
+	z.pan.X = ratio*z.pan.X + (1-ratio)*(x-w/2)
+	z.pan.Y = ratio*z.pan.Y + (1-ratio)*(y-h/2)
+}
+
+// comicTapInput zooms the pages in at a double click, or back out.
+func (r *pluginComicReaderState) comicTapInput(w, h float32) func(ui.InputEvent) bool {
+	return func(ev ui.InputEvent) bool {
+		if ev.Kind != ui.InputPointerDown || ev.Button != 0 {
+			return false
+		}
+		// The system counts on through slower clicks, each of which acted.
+		quick, third := ev.Clicks > 1 && ev.Time.Sub(r.tap.down) < comicTapWait, r.tap.double
+		r.tap.down, r.tap.double = ev.Time, quick
+		if !quick {
+			return false
+		}
+		r.tap.act = nil
+		if !third {
+			if r.zoom.pagePct > 100 {
+				r.zoom = comicZoom{}
+			} else {
+				r.zoom.zoomTo(comicTapZoomPct, ev.X, ev.Y, w, h)
+			}
+			r.zoom.until = ev.Time.Add(wheelZoomBadgeTime)
+		}
+		return true
+	}
+}
+
 func (a *app) comicZoomInput(r *pluginComicReaderState, mode comicReadMode, w, h float32) func(ui.InputEvent) bool {
 	return func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputScroll || !browserWheelCtrl.held(ev.Mods) {
@@ -1300,11 +1368,7 @@ func (a *app) comicZoomInput(r *pluginComicReaderState, mode comicReadMode, w, h
 			a.setComicWebtoonWidthPct(a.comicWebtoonWidthPctValue() + d*comicWebtoonWidthStepPct)
 		} else {
 			old := max(100, z.pagePct)
-			z.pagePct = min(400, max(100, old+d*25))
-			// Keep the point under the pointer in place as the spread grows.
-			ratio := float32(z.pagePct) / float32(old)
-			z.pan.X = ratio*z.pan.X + (1-ratio)*(ev.X-w/2)
-			z.pan.Y = ratio*z.pan.Y + (1-ratio)*(ev.Y-h/2)
+			z.zoomTo(min(400, max(100, old+d*25)), ev.X, ev.Y, w, h)
 		}
 		z.until = ev.Time.Add(wheelZoomBadgeTime)
 		return true
@@ -1318,11 +1382,19 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 	r := pg.comicReader
 	prefix := "pl-" + p.id + "-comic-reader"
 	winW, winH := a.roomSize(c)
+	if full := a.fullScreen(); full != r.full {
+		r.full, r.hud = full, hgStageHUD{}
+	}
 
 	// Keyboard shortcuts when no modal or text input is focused.
 	if !a.pluginModalOpen() && !a.settingsOpen && !c.FocusTakesText() {
 		mode := p.comic.readMode
-		if a.comicWheelZoom && !r.tocOpen && (c.Shortcut(ui.Ctrl, ui.Key0) || c.Shortcut(ui.Cmd, ui.Key0)) {
+		for _, k := range a.bound(actFullscreen).combos {
+			if c.Shortcut(k.mods, k.key) && !c.ShortcutRepeated() {
+				a.comicToggleFullScreen()
+			}
+		}
+		if (a.comicWheelZoom || mode != comicReadWebtoon && r.zoom.pagePct > 100) && !r.tocOpen && (c.Shortcut(ui.Ctrl, ui.Key0) || c.Shortcut(ui.Cmd, ui.Key0)) {
 			r.zoom = comicZoom{until: c.Now().Add(wheelZoomBadgeTime)}
 			if mode == comicReadWebtoon {
 				a.setComicWebtoonWidthPct(comicWebtoonWidthDefaultPct)
@@ -1359,7 +1431,20 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 	}
 
 	readerBg := ui.Hex("#0d0f14")
-	ui.Box(c.Key(prefix + "-root")).Fill().Background(readerBg).Children(func() {
+	root := ui.Box(c.Key(prefix + "-root")).Fill().Background(readerBg)
+	showBar := r.toolbarVisible
+	if r.full {
+		px, py, over := root.PointerPosition()
+		pinned := r.tocOpen || r.widthMenuOpen || len(r.chapter.Pages) == 0 || over && py < comicToolbarH
+		var hideIn time.Duration
+		if showBar, hideIn = r.hud.want(c.Now(), px, py, over, pinned); hideIn > 0 {
+			c.After(hideIn)
+		}
+		if !showBar {
+			root.Cursor(ui.CursorNone)
+		}
+	}
+	root.Children(func() {
 		// Main reading canvas.
 		switch {
 		case r.loading && len(r.chapter.Pages) == 0:
@@ -1379,10 +1464,11 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 		default:
 			mode := p.comic.readMode
 			canvas := ui.Box(c.Key(prefix + "-canvas")).Fill().Clip()
-			if !a.comicWheelZoom {
-				r.zoom = comicZoom{}
-			} else if !r.tocOpen {
-				canvas.HandleInput(a.comicZoomInput(r, mode, winW, winH))
+			if !r.tocOpen {
+				wheel, tap := a.comicZoomInput(r, mode, winW, winH), r.comicTapInput(winW, winH)
+				canvas.HandleInput(func(ev ui.InputEvent) bool {
+					return a.comicWheelZoom && wheel(ev) || mode != comicReadWebtoon && tap(ev)
+				})
 			}
 			canvas.Children(func() {
 				if mode == comicReadWebtoon {
@@ -1400,7 +1486,7 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 						a.pluginComicSingleCanvas(c, p, r, prefix, winW, winH)
 					}
 				})
-				a.pluginComicClickZones(c, p, r, prefix+"-zones")
+				a.pluginComicClickZones(c, p, r, prefix+"-zones", showBar)
 			})
 			if left := r.zoom.until.Sub(c.Now()); left > 0 {
 				c.After(left)
@@ -1414,12 +1500,12 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 
 		// Floating / collapsible reader toolbar.
 		counter := comicPageCounterText(r.pageIdx, len(r.chapter.Pages))
-		if r.toolbarVisible {
+		if showBar {
 			a.pluginComicToolbar(c, p, r, prefix)
 			if r.widthMenuOpen && p.comic.readMode == comicReadWebtoon {
 				a.pluginComicWidthPopover(c, p, r, prefix, winW)
 			}
-		} else {
+		} else if !r.full {
 			r.widthMenuOpen = false
 			pill := ui.ButtonBase(c.Key(prefix+"-show-tb")).Absolute().Top(12).Right(16).ZIndex(40).
 				Height(32).PaddingX(12).Gap(6).Radius(16).AlignItems(ui.Center).FocusRing(false).
@@ -1459,7 +1545,7 @@ func (a *app) pluginComicWebtoonCanvas(c *ui.Context, p *pluginApp, r *pluginCom
 		r.pageHeights = make([]float32, len(pages))
 	}
 	colW := comicWebtoonColumnWidth(winW, a.comicWebtoonWidthPctValue())
-	topPad := onOff(r.toolbarVisible, float32(62), 0)
+	topPad := r.barRoom(62)
 	prevHeaderH := onOff(r.chapter.PrevID != "", comicWebtoonPrevRowHeightPx, 0)
 	topOffset := topPad + prevHeaderH
 
@@ -1581,11 +1667,11 @@ func (a *app) pluginComicSingleCanvas(c *ui.Context, p *pluginApp, r *pluginComi
 	r.pageIdx = idx
 	comicWarmPages(p, pages, idx, 3)
 
-	topPad := onOff(r.toolbarVisible, float32(56), 0)
+	topPad, side, bottom := r.barRoom(56), onOff(r.full, float32(0), 16), onOff(r.full, float32(0), 12)
 	stageH := max(200, winH-topPad)
-	stage := ui.Box(c.Key(prefix+"-single-stage")).Fill().Padding(topPad, 16, 12, 16).Center()
+	stage := ui.Box(c.Key(prefix+"-single-stage")).Fill().Padding(topPad, side, bottom, side).Center()
 	stage.Children(func() {
-		a.pluginComicPageFrame(c, p, fmt.Sprintf("%s-single:%d", prefix, idx), pages[idx], winW-32, stageH-12)
+		a.pluginComicPageFrame(c, p, fmt.Sprintf("%s-single:%d", prefix, idx), pages[idx], winW-2*side, stageH-bottom)
 	})
 }
 
@@ -1596,19 +1682,20 @@ func (a *app) pluginComicDualCanvas(c *ui.Context, p *pluginApp, r *pluginComicR
 	comicWarmPages(p, pages, idx, 4)
 
 	leftIdx, rightIdx := comicDualSpreadIndices(idx, len(pages), p.comic.readDir)
-	topPad := onOff(r.toolbarVisible, float32(56), 0)
-	stageH := max(200, winH-topPad-12)
-	halfW := max(160, (winW-36)/2)
+	topPad, side, bottom := r.barRoom(56), onOff(r.full, float32(0), 16), onOff(r.full, float32(0), 12)
+	stageH := max(200, winH-topPad-bottom)
+	halfW := max(160, (winW-2*side-4)/2)
 
-	stage := ui.Box(c.Key(prefix+"-dual-stage")).Fill().Padding(topPad, 16, 12, 16).Center()
+	stage := ui.Box(c.Key(prefix+"-dual-stage")).Fill().Padding(topPad, side, bottom, side).Center()
 	stage.Children(func() {
 		ui.Row(c.Key(prefix + "-dual-row")).Fill().Gap(4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Box(c.Key(prefix + "-dual-left")).Width(halfW).Height(stageH).Center().Children(func() {
+			// The pages meet in the middle, as a drawing across both does.
+			ui.Row(c.Key(prefix + "-dual-left")).Width(halfW).Height(stageH).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 				if leftIdx >= 0 && leftIdx < len(pages) {
 					a.pluginComicPageFrame(c, p, fmt.Sprintf("%s-dual-l:%d", prefix, leftIdx), pages[leftIdx], halfW, stageH)
 				}
 			})
-			ui.Box(c.Key(prefix + "-dual-right")).Width(halfW).Height(stageH).Center().Children(func() {
+			ui.Row(c.Key(prefix + "-dual-right")).Width(halfW).Height(stageH).AlignItems(ui.Center).Children(func() {
 				if rightIdx >= 0 && rightIdx < len(pages) {
 					a.pluginComicPageFrame(c, p, fmt.Sprintf("%s-dual-r:%d", prefix, rightIdx), pages[rightIdx], halfW, stageH)
 				}
@@ -1623,6 +1710,10 @@ func (a *app) pluginComicPageFrame(c *ui.Context, p *pluginApp, key string, pg p
 		bmp = p.img.getReadable(pg.URL)
 	}
 	if bmp != nil {
+		if bw, bh := bmp.Size(); bw > 0 && bh > 0 {
+			fit := min(maxW/float32(bw), maxH/float32(bh))
+			maxW, maxH = float32(bw)*fit, float32(bh)*fit
+		}
 		ui.Image(c, bmp).Width(maxW).Height(maxH).Fit(ui.Contain)
 		return
 	}
@@ -1633,8 +1724,14 @@ func (a *app) pluginComicPageFrame(c *ui.Context, p *pluginApp, key string, pg p
 	ui.Text(c, tl("图片载入中…")).FontSize(13).TextColor(ui.RGBA(255, 255, 255, 0.6))
 }
 
-func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicReaderState, keyPrefix string) {
-	clicked := func(btn ui.Element) bool {
+// pluginComicClickZones turn the page at the left and right thirds and take
+// the toolbar away or bring it back, showBar now, in the middle.
+func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicReaderState, keyPrefix string, showBar bool) {
+	zone := func(key, label string, act func()) {
+		btn := ui.ButtonBase(c.Key(keyPrefix + key)).Grow(1).FillHeight().FocusRing(false).Label(tl(label))
+		if r.full && !showBar {
+			btn.Cursor(ui.CursorNone)
+		}
 		if r.zoom.pagePct > 100 {
 			if dx, dy, ok := btn.Dragged(); ok && (dx != 0 || dy != 0) {
 				r.zoom.pan.X += dx
@@ -1642,29 +1739,45 @@ func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicR
 				c.Invalidate()
 			}
 			if _, _, dragged := btn.DragEnded(); dragged {
-				return false
+				return
 			}
 		}
-		return btn.Clicked()
+		if btn.Clicked() && !(r.tap.double && c.Now().Sub(r.tap.down) < comicTapWait) {
+			if r.tap.act != nil { // the click before, elsewhere
+				r.tap.act()
+			}
+			r.tap.act = act
+		}
 	}
-	ui.Row(c.Key(keyPrefix)).Absolute().Top(56).Left(0).Right(0).Bottom(0).Children(func() {
-		leftBtn := ui.ButtonBase(c.Key(keyPrefix + "-left")).Grow(1).FillHeight().FocusRing(false).Label(tl("向左翻页"))
-		if clicked(leftBtn) {
-			a.pluginComicTurnByArrow(p, r, -1)
-		}
-		midBtn := ui.ButtonBase(c.Key(keyPrefix + "-mid")).Grow(1).FillHeight().FocusRing(false).Label(tl("切换工具栏"))
-		if clicked(midBtn) {
-			r.toolbarVisible = !r.toolbarVisible
-		}
-		rightBtn := ui.ButtonBase(c.Key(keyPrefix + "-right")).Grow(1).FillHeight().FocusRing(false).Label(tl("向右翻页"))
-		if clicked(rightBtn) {
-			a.pluginComicTurnByArrow(p, r, 1)
-		}
+	ui.Row(c.Key(keyPrefix)).Absolute().Top(onOff(r.full, float32(0), 56)).Left(0).Right(0).Bottom(0).Children(func() {
+		zone("-left", "向左翻页", func() { a.pluginComicTurnByArrow(p, r, -1) })
+		zone("-mid", "切换工具栏", func() {
+			if !r.full {
+				r.toolbarVisible = !r.toolbarVisible
+			} else if showBar {
+				r.hud.activeAt = time.Time{}
+			} else {
+				r.hud.activeAt = c.Now()
+			}
+		})
+		zone("-right", "向右翻页", func() { a.pluginComicTurnByArrow(p, r, 1) })
 	})
+	if act := r.tap.act; act != nil {
+		if left := r.tap.down.Add(comicTapWait).Sub(c.Now()); left > 0 {
+			c.After(left)
+			return
+		}
+		r.tap.act = nil
+		act()
+		c.Invalidate()
+	}
 }
 
+// comicToolbarH is the height of the reader's toolbar.
+const comicToolbarH = 54
+
 func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicReaderState, prefix string) {
-	ui.Row(c.Key(prefix+"-toolbar")).Absolute().Top(0).Left(0).Right(0).Height(54).ZIndex(45).
+	ui.Row(c.Key(prefix+"-toolbar")).Absolute().Top(0).Left(0).Right(0).Height(comicToolbarH).ZIndex(45).
 		Padding(0, 14, 0, brandBarLeft()).Gap(8).AlignItems(ui.Center).
 		Background(ui.RGBA(15, 17, 24, 0.9)).Border(1, ui.RGBA(255, 255, 255, 0.08)).Children(func() {
 		if iconButton(c.Key(prefix+"-tb-back"), iconBack, 18, white, "返回").Clicked() {
@@ -1782,6 +1895,15 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 			}
 		}
 
+		full := iconButton(c.Key(prefix+"-tb-full"), onOff(r.full, iconShrink, iconExpand), 16, white, onOff(r.full, "退出全屏", "全屏"))
+		a.keyBadge(c, full, actFullscreen)
+		if full.Clicked() {
+			a.comicToggleFullScreen()
+		}
+
+		if r.full { // it hides by itself
+			return
+		}
 		// Hide toolbar button.
 		hideBtn := ui.ButtonBase(c.Key(prefix + "-tb-hide")).Height(28).PaddingX(8).Radius(8).Center().
 			FocusRing(false).Label(tl("收起工具栏")).Background(ui.RGBA(255, 255, 255, 0.08))
