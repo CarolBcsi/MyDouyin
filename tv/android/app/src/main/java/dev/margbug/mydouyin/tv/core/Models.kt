@@ -327,6 +327,8 @@ data class FeedPage(
     val filters: List<FilterGroup> = emptyList(),
     val nextCursor: String = "",
     val hasMore: Boolean = false,
+    /** Reads the items before these, in a list opened part way down; "" at its top (#1399). */
+    val prevCursor: String = "",
 )
 
 @Serializable
@@ -527,6 +529,8 @@ data class PlaySession(
     val skipSegments: List<SkipSegment> = emptyList(),
     /** 红果: which season of how many and the score, beside the title (#1122); 追剧 is [actions]. */
     val drama: DramaInfo? = null,
+    /** A 图文 post's pictures (#1388), [streamUrl] being the music under them; only for [CoreClient.showsPhotos]. */
+    val photos: List<SessionPhoto> = emptyList(),
 ) {
     val streamKind: StreamType
         get() = when (streamType.lowercase()) {
@@ -543,6 +547,10 @@ data class PlaySession(
             }
         }
 }
+
+/** One picture of a 图文 post, its size 0 where unknown (internal/core SessionPhoto). */
+@Serializable
+data class SessionPhoto(val url: String, val width: Int = 0, val height: Int = 0)
 
 /** A drama's place among its seasons, [seasonCount] 0 for a single season, and its score (internal/core DramaInfo). */
 @Serializable
@@ -1209,6 +1217,18 @@ enum class TapToPause(val label: String) {
     @SerialName("single") SINGLE("单击暂停"),
 }
 
+/** 已屏蔽作者 (#1373): Douyin 推荐 and App 推荐 leave their videos out, as the desktop's rule does. */
+@Serializable
+data class DouyinFilter(val blockedAuthors: List<BlockedAuthor> = emptyList()) {
+    fun rejects(card: MediaCard) =
+        card.source == Mode.DOUYIN && card.authorId.isNotEmpty() && blockedAuthors.any { it.secUid == card.authorId }
+}
+
+@Serializable
+data class BlockedAuthor(val secUid: String = "", val uid: String = "", val name: String = "") {
+    val label get() = name.ifBlank { uid.ifBlank { secUid } }
+}
+
 /**
  * TV settings (internal/core Settings). `PUT /api/v1/settings` replaces the whole object, so every
  * field the core has must round-trip here, including ones the TV never edits ([theme], [danmakuBlock]).
@@ -1226,6 +1246,7 @@ data class TvSettings(
     val hiddenDouyinChannels: List<String> = emptyList(),
     val hiddenDouyinPickTabs: List<Int> = emptyList(),
     val douyinPickTabs: List<FilterOption> = emptyList(),
+    val douyinFilter: DouyinFilter = DouyinFilter(),
     /** 抖音's search shows no 热搜 (#753). */
     val hideDouyinHot: Boolean = false,
     /** MyTV's tabs leave out 网盘; its drives stay in 片源 (#1152). */

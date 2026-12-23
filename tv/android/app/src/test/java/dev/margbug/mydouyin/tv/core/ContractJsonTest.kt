@@ -90,6 +90,9 @@ class ContractJsonTest {
         assertNull(feed.hero)
         assertEquals(Aspect.POSTER, feed.shelves.single().aspect)
         assertEquals("全部", feed.filters.single().options.single().label)
+        assertEquals("newer-posts:sec-1#a1", feed.prevCursor)
+        val photo = fixture("playSession", PlaySession.serializer()).photos.single()
+        assertEquals(1080 to 1440, photo.width to photo.height)
 
         val detail = fixture("detail", Detail.serializer())
         assertEquals("BV1xx411c7mD", detail.card!!.id)
@@ -449,6 +452,7 @@ class ContractJsonTest {
         assertEquals(0, CoreJson.decodeFromString(TvSettings.serializer(), "{}").danmakuLines)
         assertEquals(listOf("picks"), s.hiddenDouyinChannels)
         assertEquals(listOf(0), s.hiddenDouyinPickTabs)
+        assertEquals(listOf(BlockedAuthor("sec-ad", "9", "官方号")), s.douyinFilter.blockedAuthors)
         assertEquals(listOf(0, 100000), s.douyinPickTabs.map { it.pickId })
         assertEquals("wget.la", s.releaseSource)
         assertEquals(listOf("github.com", "wget.la"), s.releaseSources)

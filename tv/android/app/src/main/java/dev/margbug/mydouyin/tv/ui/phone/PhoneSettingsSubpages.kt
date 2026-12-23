@@ -1023,6 +1023,25 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                             subtitle = "右滑退出评论区，左滑进入作者主页",
                         ) { on -> vm.updateCommentSwipeGestures(on) }
                     }
+                    add {
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        val blocked = s.douyinFilter.blockedAuthors
+                        Column {
+                            SettingsValueRow(
+                                PhoneIcons.User,
+                                stringResource(R.string.dy_blocked_authors),
+                                blocked.size.toString(),
+                                subtitle = stringResource(R.string.dy_blocked_authors_hint),
+                                showChevron = false,
+                            ) { expanded = !expanded }
+                            if (expanded) blocked.forEach { author ->
+                                PhoneHairlineDivider()
+                                SettingsValueRow(PhoneIcons.User, author.label, stringResource(R.string.dy_unblock_author), showChevron = false) {
+                                    vm.unblockDouyinAuthor(author)
+                                }
+                            }
+                        }
+                    }
                     vm.douyinChannelCatalog.forEach { tab ->
                         add {
                             SettingsSwitchRow(

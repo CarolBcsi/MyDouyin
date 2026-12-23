@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -43,7 +44,10 @@ import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.remote.KeyInput
 import dev.margbug.mydouyin.tv.remote.KeyPhase
 import dev.margbug.mydouyin.tv.remote.RemoteKey
+import dev.margbug.mydouyin.tv.ui.phone.AuthorWorksPosition
+import dev.margbug.mydouyin.tv.ui.phone.NewestWorksButton
 import dev.margbug.mydouyin.tv.ui.phone.PhoneCreatorScreen
+import dev.margbug.mydouyin.tv.ui.phone.PlayingWorkBadge
 import dev.margbug.mydouyin.tv.ui.theme.Glyph
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 import dev.margbug.mydouyin.tv.ui.theme.TvDims
@@ -132,6 +136,13 @@ private fun WideCreatorScreen(vm: AppViewModel, ui: CreatorUi, blocked: Boolean,
                     }
                 }
             }
+            if (!isTv) {
+                val tileWidth = (constraints.maxWidth - with(LocalDensity.current) { 12.dp.roundToPx() } * (columns - 1)) / columns
+                val tileHeight = if (aspect == Aspect.VERTICAL) tileWidth * 16 / 9 else tileWidth * 9 / 16
+                AuthorWorksPosition(
+                    items, ui.playingId, !page?.prevCursor.isNullOrEmpty(), grid, columns, headerItems = 1, tileHeight, constraints.maxHeight, vm::loadNewerWorks,
+                )
+            }
             CompositionLocalProvider(LocalBringIntoViewSpec provides PivotSpec(0.38f)) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
@@ -176,20 +187,23 @@ private fun WideCreatorScreen(vm: AppViewModel, ui: CreatorUi, blocked: Boolean,
                             } else {
                                 itemsIndexed(items, key = { _, c -> "${c.source.id}:${c.id}" }) { i, card ->
                                     val focusKey = "$key/creator/${card.id}/$i"
-                                    MediaCardView(
-                                        card = card,
-                                        aspect = aspect,
-                                        width = null,
-                                        modifier = if (isTv && i == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                                        onClick = { vm.openCard(card, items, key) },
-                                        onLongClick = { vm.openCardMenu(card, focusKey, items, key) },
-                                        onFocused = {
-                                            vm.onCardFocused(card, focusKey, items, key)
-                                            if (isTv && nearGridEnd(i, items.size, columns)) vm.loadMore(ui.source, ui.channel)
-                                        },
-                                        restoreFocus = vm.restoreFocusKey == focusKey,
-                                        onRestored = { vm.restoreFocusKey = null },
-                                    )
+                                    Box {
+                                        MediaCardView(
+                                            card = card,
+                                            aspect = aspect,
+                                            width = null,
+                                            modifier = if (isTv && i == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                                            onClick = { vm.openCard(card, items, key) },
+                                            onLongClick = { vm.openCardMenu(card, focusKey, items, key) },
+                                            onFocused = {
+                                                vm.onCardFocused(card, focusKey, items, key)
+                                                if (isTv && nearGridEnd(i, items.size, columns)) vm.loadMore(ui.source, ui.channel)
+                                            },
+                                            restoreFocus = vm.restoreFocusKey == focusKey,
+                                            onRestored = { vm.restoreFocusKey = null },
+                                        )
+                                        if (!isTv && card.id == ui.playingId) PlayingWorkBadge(Modifier.align(Alignment.TopEnd))
+                                    }
                                 }
                                 if (load.value.hasMore || state.loadingMore) {
                                     item(key = "creator-more", span = { GridItemSpan(maxLineSpan) }) {
@@ -207,6 +221,7 @@ private fun WideCreatorScreen(vm: AppViewModel, ui: CreatorUi, blocked: Boolean,
                     }
                 }
             }
+            if (!isTv && !page?.prevCursor.isNullOrEmpty()) NewestWorksButton(Modifier.align(Alignment.BottomCenter), vm::showNewestWorks)
         }
     }
 

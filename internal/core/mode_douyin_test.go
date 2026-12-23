@@ -299,6 +299,7 @@ type fakeDYAPI struct {
 	chats           []dy.Chat
 	chatsCalls      int
 	recommend       []dy.Video
+	appPages        [][]dy.Video
 	picksPages      map[int][][]dy.Video
 	picksErr        error
 	picksCalls      []int
@@ -389,6 +390,8 @@ func sliceUserPager(pages [][]dy.User, err error) dy.Pager[dy.User] {
 }
 
 func (f *fakeDYAPI) Feed() ([]dy.Video, error) { return f.recommend, nil }
+
+func (f *fakeDYAPI) AppRecommend() dy.Pager[dy.Video] { return slicePager(f.appPages, nil) }
 
 func (f *fakeDYAPI) Picks(tab int) dy.Pager[dy.Video] {
 	f.picksCalls = append(f.picksCalls, tab)
@@ -932,6 +935,7 @@ func (f *tracingDYAPI) SearchLive(q string) dy.Pager[dy.Video] {
 }
 
 func (f *tracingDYAPI) Feed() ([]dy.Video, error)                 { return nil, nil }
+func (f *tracingDYAPI) AppRecommend() dy.Pager[dy.Video]          { return slicePager(nil, nil) }
 func (f *tracingDYAPI) Picks(int) dy.Pager[dy.Video]              { return slicePager(nil, nil) }
 func (f *tracingDYAPI) FollowFeed() dy.Pager[dy.Video]            { return slicePager(nil, nil) }
 func (f *tracingDYAPI) FollowLive() ([]dy.Video, error)           { return nil, nil }

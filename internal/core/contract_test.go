@@ -15,6 +15,7 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/comic"
+	"douyin/internal/dy"
 	"douyin/internal/plugin"
 )
 
@@ -52,6 +53,7 @@ func contractFixtures() map[string]any {
 	settings.DefaultSpeed = 2.5
 	settings.HiddenDouyinChannels = []string{"picks"}
 	settings.HiddenDouyinPickTabs = []int{0}
+	settings.DouyinFilter.BlockedAuthors = []dy.BlockedAuthor{{SecUID: "sec-ad", UID: "9", Name: "官方号"}}
 	settings.HideDouyinHot = true
 	settings.HideTVBoxDisk = true
 	settings.HiddenModes = []Mode{ModeTikTok}
@@ -207,6 +209,7 @@ func contractFixtures() map[string]any {
 			},
 			NextCursor: "",
 			HasMore:    false,
+			PrevCursor: "newer-posts:sec-1#a1",
 		},
 		"dynamicDetail": Detail{
 			Card: MediaCard{ID: "dyn:202", Source: ModeBili, Title: "图文标题"},
@@ -283,6 +286,7 @@ func contractFixtures() map[string]any {
 			Subtitles: []Subtitle{
 				{ID: "zh-en", Label: "中英双语", Lang: "zh-Hans", URL: "http://127.0.0.1:43210/api/v1/subtitle?id=1", Format: "vtt", Bilingual: true},
 			},
+			Photos: []SessionPhoto{{URL: "http://127.0.0.1:43210/api/v1/image?source=douyin&url=p1", Width: 1080, Height: 1440}},
 			Danmaku: DanmakuInfo{
 				Supported:  true,
 				Mode:       "vod",

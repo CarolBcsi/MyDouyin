@@ -844,6 +844,15 @@ final class AppStore {
         return true
     }
 
+    /// 屏蔽作者 (#1373): 推荐 and App 推荐 leave the author's videos out from now on. Throws, blocking no one,
+    /// when the core does not take it.
+    func blockDouyinAuthor(of card: MediaCard) async throws {
+        if coreSettingsBase == nil { applyCoreSettings(try await client().settings()) }
+        settings.douyinBlockedAuthors.removeAll { $0.secUid == card.authorId }
+        settings.douyinBlockedAuthors.append(CoreBlockedAuthor(secUid: card.authorId, name: card.author))
+        try await saveSettingsToCore()
+    }
+
     /// Every MyLive tab returned by the core/repository before local hiding.
     func allLiveChannels() -> [ChannelTab] {
         if let cached = channelsByMode[.live] { return cached }
@@ -1075,6 +1084,28 @@ final class AppStore {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
             try? data.write(to: fileURL, options: .atomic)
         }
+    }
+
+    /// Takes cards out of the first page a cold start shows before the core answers, or the video just
+    /// hidden would open the feed again (#1373).
+    func dropCachedCards(mode: ModeID, channelId: String, where gone: (MediaCard) -> Bool) {
+        guard let cached = cachedFeedSnapshot(mode: mode, channelId: channelId) else { return }
+        let snap = cached.snapshot
+        let items = snap.gridItems.filter { !gone($0) }
+        guard items.count != snap.gridItems.count else { return }
+        guard !items.isEmpty else {
+            let key = Self.feedSnapshotKey(mode: mode, channelId: channelId)
+            feedSnapshotCache[key] = nil
+            if let dir = feedCacheDirectory { try? FileManager.default.removeItem(at: dir.appendingPathComponent("\(key).json")) }
+            return
+        }
+        saveFeedSnapshot(PagedFeedResult(
+            snapshot: FeedSnapshot(
+                mode: snap.mode, channelId: snap.channelId, hero: snap.hero, filterChips: snap.filterChips,
+                shelves: snap.shelves, gridItems: items
+            ),
+            filters: cached.filters, nextCursor: cached.nextCursor, hasMore: cached.hasMore
+        ), mode: mode, channelId: channelId)
     }
 
     func clearFeedSnapshots() {

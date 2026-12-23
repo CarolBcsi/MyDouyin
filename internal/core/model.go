@@ -382,6 +382,16 @@ type PlaySession struct {
 	// season of how many, and its score; its 追剧 count and state are
 	// Actions.FavoriteCount and Actions.Collected (#1122).
 	Drama *DramaInfo `json:"drama,omitempty"`
+	// Photos are a 图文 post's pictures, for a client that shows them
+	// (photosHeader); StreamURL is then the music under them (#1388).
+	Photos []SessionPhoto `json:"photos,omitempty"`
+}
+
+// SessionPhoto is one picture of a 图文 post, its size 0 where unknown.
+type SessionPhoto struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 // DramaInfo is a drama's place among its seasons, SeasonCount 0 for one of

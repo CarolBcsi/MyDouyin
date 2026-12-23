@@ -573,6 +573,13 @@ internal fun BoxScope.TouchLockLayer(lock: TouchLock, controlsShown: Boolean, on
     }
 }
 
+/** What a horizontal drag moves, by its distance so far in px; [release] with the whole of it, 0 when it was cut short. */
+internal interface SidewaysPan {
+    fun begin()
+    fun moveTo(dx: Float)
+    fun release(dx: Float)
+}
+
 /** A swipe up of [thresholdPx] or more is the next item (+1), down the one before (-1). */
 internal fun swipeStep(dragPx: Float, thresholdPx: Float): Int? = when {
     dragPx <= -thresholdPx -> 1
@@ -813,11 +820,14 @@ internal fun TouchStageGestures(
      * the landscape phone feed's brightness and volume at its sides (#1081).
      */
     verticalPan: ((at: Offset, stage: IntSize) -> VerticalPan?)? = null,
+    /** What a horizontal drag from anywhere moves instead of seeking or [onSideways]: a 图文 post's pictures (#1388). */
+    sidewaysPan: SidewaysPan? = null,
     content: @Composable () -> Unit = {},
 ) {
     val sessionId = pb.session?.sessionId
     val sideways by rememberUpdatedState(onSideways)
     val panFrom by rememberUpdatedState(verticalPan)
+    val panSideways by rememberUpdatedState(sidewaysPan)
     val tap by rememberUpdatedState(onTap)
     val accepts by rememberUpdatedState(acceptsDown)
     val stepsAt by rememberUpdatedState(stepsFrom)
@@ -859,6 +869,22 @@ internal fun TouchStageGestures(
                 }
                 val dir = if (released) swipeStep(dy, 40.dp.toPx()) else null
                 if (slide != null) slide.release(dir, step) else dir?.let(step)
+                return@awaitEachGesture
+            }
+            panSideways?.let { pan ->
+                var dx = delta.x
+                pan.begin()
+                pan.moveTo(dx)
+                var released = false
+                try {
+                    released = drag(first.id) {
+                        dx = it.position.x - down.position.x
+                        pan.moveTo(dx)
+                        it.consume()
+                    }
+                } finally {
+                    pan.release(if (released) dx else 0f)
+                }
                 return@awaitEachGesture
             }
             val swipe = sideways

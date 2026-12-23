@@ -91,6 +91,7 @@ func (c *Core) routes() http.Handler {
 	mode("GET /api/v1/danmaku", c.danmaku)
 	mode("GET /api/v1/seek-preview", c.seekPreview)
 	mux.HandleFunc("GET /api/v1/subtitle", c.subtitle)
+	mux.HandleFunc("GET /api/v1/silence", serveSilence)
 	mux.HandleFunc("GET /api/v1/danmaku/ws", c.liveDanmaku)
 	mode("POST /api/v1/live/comment", c.liveComment)
 	mode("POST /api/v1/live/follows", c.liveFollow)
@@ -199,9 +200,21 @@ func (c *Core) auth(next http.Handler) http.Handler {
 	})
 }
 
+// photosHeader, sent as "1", says that the client shows 图文 posts: lists then
+// carry them and a play gives their pictures. A TV, the web client and apps
+// older than this send none, and get neither (#1388).
+const photosHeader = "X-MyDouyin-Photos"
+
+type photosKey struct{}
+
+func showsPhotos(ctx context.Context) bool { return ctx.Value(photosKey{}) != nil }
+
 // handle adapts a handler that returns a value or an error.
 func (c *Core) handle(fn endpoint) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(photosHeader) == "1" {
+			r = r.WithContext(context.WithValue(r.Context(), photosKey{}, true))
+		}
 		v, err := fn(r)
 		if err != nil {
 			e := asError(err)
@@ -860,7 +873,10 @@ func (c *Core) progress(r *http.Request) (any, error) {
 		it.TotalEpisodes = p.Card.TotalEpisodes
 		loadedAdapter = nil // Already recorded locally and queued for upload.
 	}
-	c.env.hub.Record(it)
+	// The hub's history is shared with TVs and older apps, which could not open a 图文 post.
+	if d, ok := loadedAdapter.(*dyMode); !ok || !d.isPhotos(p.ID) {
+		c.env.hub.Record(it)
+	}
 	if loadedAdapter != nil {
 		c.reportInOrder(loadedAdapter, p)
 	} else {

@@ -35,6 +35,7 @@ var (
 // dyAPI is the subset of *dy.Client used by feeds, personal center, search, live rooms, and follow writes.
 type dyAPI interface {
 	Feed() ([]dy.Video, error)
+	AppRecommend() dy.Pager[dy.Video]
 	Picks(tab int) dy.Pager[dy.Video]
 	FollowFeed() dy.Pager[dy.Video]
 	FollowLive() ([]dy.Video, error)
@@ -108,6 +109,7 @@ const (
 	dyVODStaleTTL            = 10 * time.Minute
 	dyDislikesFile           = "douyin-disliked.json"
 	maxDouyinDislikes        = 500
+	dyFilteredPages          = 3 // pages in a row a feed's filters may empty before it answers with none
 )
 
 // dyMode is MyDouyin: dy's client, its writes through the broker's page
@@ -347,7 +349,7 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	case "", "recommend":
 		start = func() dy.Pager[dy.Video] { return m.api().Feed }
 	case "app":
-		start = m.c.AppRecommend
+		start = m.api().AppRecommend
 	case "picks":
 		tabs := dy.VisibleTabs(m.settings().HiddenDouyinPickTabs)
 		tabID := dyPicksTab(tabs, q.Filter.Get("tab"))
@@ -372,24 +374,32 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	default:
 		return FeedPage{}, errNotFound("抖音没有这个频道：" + q.Channel)
 	}
-	vs, next, err := m.pages.page(ctx, pageKey, q.Cursor, start)
+	read := func(cursor string) (vs []dy.Video, items []MediaCard, next string, err error) {
+		vs, next, err = m.pages.page(ctx, pageKey, cursor, start)
+		if q.Channel == "follow" {
+			// Everyone in 关注 is followed, but Douyin's follow feed leaves follow_status out,
+			// which showed 关注 unset on every video played from it (#267).
+			for i := range vs {
+				vs[i].AuthorFollow = max(vs[i].AuthorFollow, 1)
+			}
+		}
+		return vs, m.feedCards(ctx, q.Channel, vs), next, err
+	}
+	vs, items, next, err := read(q.Cursor)
 	if err != nil {
 		return FeedPage{}, dyErr(err)
 	}
-	if q.Channel == "follow" {
-		// Everyone in 关注 is followed, but Douyin's follow feed leaves follow_status out,
-		// which showed 关注 unset on every video played from it (#267).
-		for i := range vs {
-			vs[i].AuthorFollow = max(vs[i].AuthorFollow, 1)
+	// An empty page would end a client's list: read on past one whose every
+	// video is left out, such as a blocked author's (#1373).
+	for range dyFilteredPages {
+		if len(items) > 0 || len(vs) == 0 || next == "" {
+			break
 		}
-	}
-	recommended := q.Channel == "" || q.Channel == "recommend" || q.Channel == "app" || q.Channel == "picks"
-	items := shortCards(m.e, ModeDouyin, m.videos, vs, recommended && m.e.settings.Get().SkipLive)
-	if recommended {
-		m.mu.Lock()
-		disliked := m.disliked
-		m.mu.Unlock()
-		items = slices.DeleteFunc(items, func(card MediaCard) bool { return slices.Contains(disliked, card.ID) })
+		more, cards, cursor, err := read(next)
+		if err != nil {
+			break // next still reads that page
+		}
+		vs, items, next = more, cards, cursor
 	}
 	if q.Channel == "picks" {
 		for i := range items {
@@ -414,6 +424,31 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 		}
 	}
 	return FeedPage{Items: items, Filters: filters, NextCursor: next, HasMore: next != ""}, nil
+}
+
+// feedCards is vs as channel's cards. 推荐, App 推荐 and 精选 leave out 不感兴趣's
+// videos, one by one, and live rooms where 跳过直播 is on; the first two also
+// leave out 已屏蔽作者's, as on the desktop (#908, #1373).
+func (m *dyMode) feedCards(ctx context.Context, channel string, vs []dy.Video) []MediaCard {
+	set, skipLive := m.settings(), false
+	switch channel {
+	case "", "recommend", "app":
+		vs = slices.DeleteFunc(slices.Clone(vs), set.DouyinFilter.rejects)
+		fallthrough
+	case "picks":
+		m.mu.Lock()
+		disliked := m.disliked
+		m.mu.Unlock()
+		vs = slices.DeleteFunc(slices.Clone(vs), func(v dy.Video) bool { return slices.Contains(disliked, cardID(v)) })
+		skipLive = set.SkipLive
+	}
+	return m.cards(ctx, vs, skipLive)
+}
+
+// cards is vs as the client asking is to see them: 图文 posts only where it
+// says it shows them (#1388).
+func (m *dyMode) cards(ctx context.Context, vs []dy.Video, skipLive bool) []MediaCard {
+	return shortCards(m.e, ModeDouyin, m.videos, vs, skipLive, showsPhotos(ctx))
 }
 
 func dyMineFilter() FilterGroup {
@@ -554,7 +589,7 @@ func (m *dyMode) mineFeed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 			}
 			return FeedPage{}, dyErr(err)
 		}
-		items := shortCards(m.e, ModeDouyin, m.videos, vs, false)
+		items := m.cards(ctx, vs, false)
 		return FeedPage{Items: items, Filters: filters, NextCursor: next, HasMore: next != ""}, nil
 	default:
 		return FeedPage{}, errNotFound("个人中心没有这个分组：" + tab)
@@ -719,7 +754,7 @@ func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSec
 			}
 			return []SearchSection{{
 				Source: ModeDouyin, Kind: "live", Label: "直播",
-				Items: shortCards(m.e, ModeDouyin, m.videos, vs, false), NextCursor: next,
+				Items: m.cards(ctx, vs, false), NextCursor: next,
 			}}, nil
 		}
 		cards, next, err := m.searchVideos(ctx, q, cursor, 1, 2)
@@ -793,7 +828,7 @@ func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSec
 				}
 			}
 			if len(userLives) > 0 {
-				appendLive(shortCards(m.e, ModeDouyin, m.videos, userLives, false))
+				appendLive(m.cards(ctx, userLives, false))
 			}
 		}
 	}
@@ -806,7 +841,7 @@ func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSec
 				m.markAuxVerify(&m.liveVerifyUntil)
 			}
 		} else {
-			appendLive(shortCards(m.e, ModeDouyin, m.videos, vs, false))
+			appendLive(m.cards(ctx, vs, false))
 			liveNext = next
 		}
 	}
@@ -887,7 +922,7 @@ func (m *dyMode) collectVideoPages(ctx context.Context, key, cursor string, star
 			}
 			return nil, "", err
 		}
-		for _, c := range shortCards(m.e, ModeDouyin, m.videos, vs, false) {
+		for _, c := range m.cards(ctx, vs, false) {
 			if !seen[c.ID] {
 				seen[c.ID] = true
 				out = append(out, c)
@@ -930,7 +965,7 @@ func (m *dyMode) authorPostsAt(ctx context.Context, secUID, at string) (cards []
 			}
 		}
 	}})
-	return shortCards(m.e, ModeDouyin, m.videos, vs, false), next, prev
+	return m.cards(ctx, vs, false), next, prev
 }
 
 // authorFeed is a creator's page. at opens the posts at that video instead of
@@ -944,7 +979,7 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (Fee
 		if err != nil {
 			return FeedPage{}, dyErr(err)
 		}
-		return FeedPage{Items: shortCards(m.e, ModeDouyin, m.videos, vs, false), PrevCursor: prev}, nil
+		return FeedPage{Items: m.cards(ctx, vs, false), PrevCursor: prev}, nil
 	}
 	key := "author:" + secUID
 	start := func() dy.Pager[dy.Video] { return m.api().Posts(secUID) }
@@ -1397,7 +1432,10 @@ func (m *dyMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 		return PlaySession{}, m.readErr(err)
 	}
 	if v.IsAlbum() {
-		return PlaySession{}, ErrUnsupported("这个作品是图文，暂不支持直接播放")
+		if !showsPhotos(ctx) || mix {
+			return PlaySession{}, ErrUnsupported("这个作品是图文，暂不支持直接播放")
+		}
+		return m.playPhotos(ctx, scope, v, cachedAt)
 	}
 	if v.Live != nil {
 		rid := firstNonEmptyString(v.Live.WebRID, strings.TrimPrefix(cardID(v), "live:"), v.Live.RoomID)
@@ -1493,6 +1531,46 @@ func (m *dyMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 	resumeShort(m.e, ModeDouyin, &s)
 	s.Danmaku = DanmakuInfo{Supported: true, Mode: "vod", Endpoint: "/api/v1/danmaku?source=douyin&id=" + v.ID}
 	return s, nil
+}
+
+// playPhotos is a 图文 post's session: its pictures, for the client to turn,
+// over its music, which loops under them. A post without music plays silence,
+// so that a client pauses and plays every post alike (#1388).
+func (m *dyMode) playPhotos(ctx context.Context, scope *PlayScope, v dy.Video, cachedAt time.Time) (PlaySession, error) {
+	if !cachedAt.IsZero() && time.Since(cachedAt) > dyVODStaleTTL && m.canFetchVideo() {
+		// The pictures' signed addresses expire with the list they came in.
+		if fresh, err := m.fetchVideoByID(v.ID); err == nil && fresh.IsAlbum() {
+			m.videos.put(cardID(fresh), fresh)
+			v = fresh
+		}
+	}
+	s := shortSession(m.e, ModeDouyin, v, m.signedIn())
+	s.DurationSec = 0
+	for _, p := range v.Album.Photos {
+		// The JPEG: App 推荐's first address is often a VVIC, which no phone decodes.
+		s.Photos = append(s.Photos, SessionPhoto{URL: m.e.ImageURL(ModeDouyin, cmp.Or(p.FallbackURL, p.URL)), Width: p.W, Height: p.H})
+	}
+	if first := v.Album.Photos[0]; first.W > 0 && first.H > 0 {
+		s.AspectRatio, s.IsVertical = float64(first.W)/float64(first.H), first.H >= first.W
+	}
+	s.VolumeGain = v.Album.MusicGain()
+	s.StreamURL, s.StreamType = m.e.silenceURL(), "progressive"
+	if v.Album.MusicURL != "" {
+		if u, err := scope.Stream(ctx, v.Album.MusicURL, media.StreamOptions{Headers: dyVideoHeaders}, true); err == nil {
+			s.StreamURL = u
+		} else if ctx.Err() != nil {
+			return PlaySession{}, ctx.Err()
+		} else {
+			log.Printf("core: douyin photo post %s: music: %v", v.ID, err) // the pictures show without it
+		}
+	}
+	return s, nil
+}
+
+// isPhotos reports whether id is a 图文 post a list or a play brought.
+func (m *dyMode) isPhotos(id string) bool {
+	v, ok := m.videos.get(id)
+	return ok && v.IsAlbum()
 }
 
 // dyDanmakuSeg is a danmaku segment's length (as Bilibili's), fetched in
@@ -2442,12 +2520,12 @@ func firstNonEmptyString(ss ...string) string {
 	return ""
 }
 
-// shortCards turns a list into cards, keeping each video for its play; a
-// 图文 post, which the TV cannot play, is left out.
-func shortCards(e *env, mode Mode, cache *videoCache, vs []dy.Video, skipLive bool) []MediaCard {
+// shortCards turns a list into cards, keeping each video for its play. A
+// 图文 post is left out unless photos, for a client that shows them.
+func shortCards(e *env, mode Mode, cache *videoCache, vs []dy.Video, skipLive, photos bool) []MediaCard {
 	out := make([]MediaCard, 0, len(vs))
 	for _, v := range vs {
-		if v.IsAlbum() || (skipLive && v.Live != nil) || cardID(v) == "" || cardID(v) == "live:" {
+		if v.IsAlbum() && !photos || (skipLive && v.Live != nil) || cardID(v) == "" || cardID(v) == "live:" {
 			continue
 		}
 		cache.put(cardID(v), v)
@@ -2481,6 +2559,9 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	if v.W > 0 && v.H > 0 {
 		extra["videoWidth"], extra["videoHeight"] = v.W, v.H
 	}
+	if v.IsAlbum() {
+		extra["photoCount"] = len(v.Album.Photos)
+	}
 	c := MediaCard{
 		Source: mode, ID: cardID(v), Title: v.Desc, Author: v.Author, AuthorID: v.AuthorID,
 		Cover: e.ImageURL(mode, firstNonEmptyString(v.Cover, v.Poster)), CoverFormat: "auto",
@@ -2497,6 +2578,10 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 		} else {
 			extra["viewCount"] = v.Live.Viewers
 		}
+	} else if v.IsAlbum() {
+		// Upright whatever its pictures are: clients open an upright card in the feed player, which shows them.
+		c.IsVertical, c.Aspect = true, Aspect9x16
+		c.Badge, c.DurationSec = fmt.Sprintf("图文 %d", len(v.Album.Photos)), 0
 	} else if v.Duration > 0 {
 		c.Badge = fmt.Sprintf("%d:%02d", int(v.Duration.Minutes()), int(v.Duration.Seconds())%60)
 	}

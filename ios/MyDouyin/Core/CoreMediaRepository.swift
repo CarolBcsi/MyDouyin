@@ -1030,7 +1030,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
                 shareCount: Int(clamping: wire.actions.shareCount),
                 commentCount: Int(clamping: wire.actions.commentCount)
             ),
-            nextCard: wire.nextCard.map(card)
+            nextCard: wire.nextCard.map(card),
+            photoURLs: wire.photos.compactMap { client.tokenizedURL($0.url) }
         )
     }
 
@@ -1158,6 +1159,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.biliAudioTier = biliAudioTiers.first { $0.wire == core.biliAudioQuality }?.label ?? biliAudioTiers[0].label
         app.skipLiveInShortFeed = core.skipLive
         app.hiddenDouyinChannels = core.hiddenDouyinChannels
+        app.douyinBlockedAuthors = core.douyinFilter.blockedAuthors
         app.tiktokRegion = core.tiktokRegion
         app.overseasProxyURL = core.proxyUrl
         app.tvboxUseProxy = core.tvboxUseProxy
@@ -1196,6 +1198,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         }
         core.skipLive = app.skipLiveInShortFeed
         core.hiddenDouyinChannels = app.hiddenDouyinChannels
+        core.douyinFilter.blockedAuthors = app.douyinBlockedAuthors
         core.tiktokRegion = app.tiktokRegion
         core.proxyUrl = app.overseasProxyURL
         core.tvboxUseProxy = app.tvboxUseProxy

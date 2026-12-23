@@ -98,6 +98,8 @@ type Settings struct {
 	HiddenDouyinChannels []string `json:"hiddenDouyinChannels,omitempty"`
 	// HiddenDouyinPickTabs only affects the categories within 精选 (#790).
 	HiddenDouyinPickTabs []int `json:"hiddenDouyinPickTabs,omitempty"`
+	// DouyinFilter is the part of the desktop's douyinFilter this core applies (#1373).
+	DouyinFilter DouyinFilter `json:"douyinFilter"`
 	// HideDouyinHot leaves 热搜 out of 抖音's search (#753).
 	HideDouyinHot bool `json:"hideDouyinHot,omitempty"`
 	// HideTVBoxDisk leaves 网盘 out of MyTV's tabs for those who play no
@@ -130,6 +132,16 @@ type Settings struct {
 	// 2026-12 (#1108), so there is no default server.
 	BiliSponsor       bool   `json:"biliSponsor"`
 	BiliSponsorServer string `json:"biliSponsorServer"`
+}
+
+// DouyinFilter is what 推荐 and App 推荐 leave out, under the desktop's names
+// for it (dyFilter in internal/app).
+type DouyinFilter struct {
+	BlockedAuthors []dy.BlockedAuthor `json:"blockedAuthors"`
+}
+
+func (f DouyinFilter) rejects(v dy.Video) bool {
+	return slices.ContainsFunc(f.BlockedAuthors, func(b dy.BlockedAuthor) bool { return b.Matches(v) })
 }
 
 var defaultSettings = Settings{
@@ -275,6 +287,7 @@ func cloneSettings(s Settings) Settings {
 	s.KnownModes = append([]Mode(nil), s.KnownModes...)
 	s.HiddenDouyinChannels = append([]string(nil), s.HiddenDouyinChannels...)
 	s.HiddenDouyinPickTabs = slices.Clone(s.HiddenDouyinPickTabs)
+	s.DouyinFilter.BlockedAuthors = append([]dy.BlockedAuthor{}, s.DouyinFilter.BlockedAuthors...)
 	return s
 }
 
@@ -295,8 +308,14 @@ func (st *settingsStore) Patch(patch []byte) (old, cur Settings, err error) {
 	}
 	old = cloneSettings(st.s)
 	next := cloneSettings(st.s)
+	// A list decodes over the entries it replaces, and a field the patch leaves
+	// out of one would keep the uid of another author.
+	next.DouyinFilter.BlockedAuthors = nil
 	if err := json.Unmarshal(patch, &next); err != nil {
 		return old, old, errBadRequest("设置格式不对：" + err.Error())
+	}
+	if next.DouyinFilter.BlockedAuthors == nil {
+		next.DouyinFilter = cloneSettings(old).DouyinFilter
 	}
 	if next.DefaultMode != "" {
 		if _, ok := parseModeIn(string(next.DefaultMode), all); !ok {

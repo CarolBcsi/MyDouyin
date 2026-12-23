@@ -1,5 +1,6 @@
 package dev.margbug.mydouyin.tv.player
 
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.ui.awaitMain
 import dev.margbug.mydouyin.tv.ui.runMain
 import androidx.activity.ComponentActivity
@@ -66,6 +67,7 @@ class DouyinRefreshAndDislikeTest {
     private val old = listOf("a", "b", "c").map { MediaCard(Mode.DOUYIN, it, authorId = "creator") }
     private val fresh = listOf("d", "e").map { MediaCard(Mode.DOUYIN, it) }
     @Volatile private var failPlayback = false
+    private val hidden get() = compose.activity.getString(R.string.dy_video_hidden)
 
     @Before fun setUp() {
         server.dispatcher = object : Dispatcher() {
@@ -146,7 +148,7 @@ class DouyinRefreshAndDislikeTest {
         }
         press("不感兴趣")
         await { vm.playback.session?.id == "b" }
-        compose.onNodeWithText("已标记不感兴趣").assertIsDisplayed()
+        compose.onNodeWithText(hidden).assertIsDisplayed()
         assertEquals(
             CoreJson.parseToJsonElement("""{"source":"douyin","id":"a","action":"dislike","on":true,"authorId":"creator"}"""),
             CoreJson.parseToJsonElement(interactions.single()),
@@ -223,7 +225,7 @@ class DouyinRefreshAndDislikeTest {
         vm.onKey(KeyInput(RemoteKey.MENU))
         compose.setContent { CompositionLocalProvider(LocalIsTv provides true) { AppRoot(vm) } }
         compose.onNodeWithText("不感兴趣").performClick()
-        await { vm.toast?.message == "已标记不感兴趣" }
+        await { vm.toast?.message == hidden }
         assertEquals(listOf("b", "c"), ids("recommend"))
         assertEquals(listOf("a", "b", "c"), ids("mine"))
     }

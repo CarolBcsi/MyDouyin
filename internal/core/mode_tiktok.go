@@ -147,7 +147,7 @@ func (m *ttMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 		return FeedPage{}, m.err(err)
 	}
 	skipLive := q.Channel != "live" && m.e.settings.Get().SkipLive
-	return FeedPage{Items: shortCards(m.e, ModeTikTok, m.videos, vs, skipLive), NextCursor: next, HasMore: next != ""}, nil
+	return FeedPage{Items: shortCards(m.e, ModeTikTok, m.videos, vs, skipLive, false), NextCursor: next, HasMore: next != ""}, nil
 }
 
 // authorFeed is a creator's page: their posts, and on the first page their
@@ -168,7 +168,7 @@ func (m *ttMode) authorFeed(ctx context.Context, secUID, cursor string) (FeedPag
 		})
 	}
 	vs, next, err := m.pages.page(ctx, "author:"+secUID, cursor, func() dy.Pager[dy.Video] { return m.api().Posts(secUID) })
-	out := FeedPage{Items: shortCards(m.e, ModeTikTok, m.videos, vs, false), NextCursor: next, HasMore: next != ""}
+	out := FeedPage{Items: shortCards(m.e, ModeTikTok, m.videos, vs, false, false), NextCursor: next, HasMore: next != ""}
 	if cursor != "" {
 		return out, m.err(err)
 	}
@@ -201,7 +201,7 @@ func (m *ttMode) Search(ctx context.Context, q, cursor string) (SearchSection, e
 	if err != nil {
 		return SearchSection{}, m.err(err)
 	}
-	return SearchSection{Items: shortCards(m.e, ModeTikTok, m.videos, vs, false), NextCursor: next}, nil
+	return SearchSection{Items: shortCards(m.e, ModeTikTok, m.videos, vs, false, false), NextCursor: next}, nil
 }
 
 func (m *ttMode) canFetchVideo() bool {
