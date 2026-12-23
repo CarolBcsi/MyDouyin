@@ -474,7 +474,8 @@ func TestWebDAVFanqieBackupRestoreMergeAnd404Compat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := toStore.AddToShelf(fq.ShelfItem{BookID: "1001", Title: "云端书A", LastItemID: "ch5", LastOrder: 5, LastReadAt: tOld}); err != nil {
+	group := fq.ShelfGroup{ID: "a", Name: "科幻"}
+	if _, err := toStore.AddToShelf(fq.ShelfItem{BookID: "1001", Title: "云端书A", LastItemID: "ch5", LastOrder: 5, LastReadAt: tOld, Group: &group}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := toStore.AddToShelf(fq.ShelfItem{BookID: "2002", Title: "本地书B"}); err != nil {
@@ -504,6 +505,8 @@ func TestWebDAVFanqieBackupRestoreMergeAnd404Compat(t *testing.T) {
 	}
 	if itA, ok := reloadedStore.GetShelfItem("", "1001"); !ok || itA.LastItemID != "ch20" {
 		t.Fatalf("book 1001 should advance to newer cloud progress: ok=%v got=%+v", ok, itA)
+	} else if itA.Group == nil || *itA.Group != group {
+		t.Fatal("restoring a backup without group information lost the local group")
 	}
 	if _, ok := reloadedStore.GetShelfItem("", "2002"); !ok {
 		t.Fatal("existing local book 2002 was wiped during restore")

@@ -450,11 +450,11 @@ func TestHGDetailSingleSeasonAndWholeSeriesDownloadWithSidecars(t *testing.T) {
 	}
 	group := hgWholeSeriesGroupKey(detailPage.seasons, detailPage.seriesID)
 	drainUntil(t, a, "whole series batch queued", func() bool {
-		_, n, running := a.dl.hgGroupBatch(group)
+		_, n, running := a.dl.groupBatch(platformHongguo, group)
 		return n == 4 && (running || !a.dl.hgWholeLoading[group])
 	})
 	drainUntil(t, a, "whole series batch finished", func() bool {
-		_, n, running := a.dl.hgGroupBatch(group)
+		_, n, running := a.dl.groupBatch(platformHongguo, group)
 		return n == 4 && !running
 	})
 

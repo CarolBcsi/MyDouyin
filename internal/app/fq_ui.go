@@ -406,9 +406,29 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 		return
 	}
 
-	shelf := f.shelf
+	if len(f.shelfGroups) > 0 {
+		ui.ScrollHorizontal(c.Key("fq-shelf-groups")).Height(40).Padding(0, inset+barGutter, 8, inset).Gap(6).AlignItems(ui.Center).Children(func() {
+			chip := func(id, name string, raw bool) {
+				if fqFilterChip(c, "fq-shelf-group:"+id, name, f.shelfGroupID == id, raw).Clicked() {
+					f.selectShelfGroup(id)
+				}
+			}
+			chip("", "全部", false)
+			if len(f.shelfGroupRows[fqUngrouped]) > 0 {
+				chip(fqUngrouped, "未分组", false)
+			}
+			for _, group := range f.shelfGroups {
+				chip(group.ID, fqFirstNonEmpty(group.Name, group.ID), true)
+			}
+		})
+	}
+	rows := f.shelfGroupRows[f.shelfGroupID]
+	count := len(f.shelf)
+	if rows != nil {
+		count = len(rows)
+	}
 	cols := fqPosterCols(winW, inset)
-	nRows := (len(shelf) + cols - 1) / cols
+	nRows := (count + cols - 1) / cols
 	f.shelfList.KeepOffset = true
 	f.shelfList.Key = func(row int) any { return fmt.Sprintf("shelf:%d:%d", cols, row) }
 	ui.List(c.Key("fq-shelf-grid"), &f.shelfList, nRows, func(row int) {
@@ -416,8 +436,11 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 		ui.Row(c).Padding(4, inset+barGutter, 20, inset).Gap(fqCardGap).AlignItems(ui.Start).Children(func() {
 			for j := range cols {
 				idx := start + j
-				if idx < len(shelf) {
-					it := shelf[idx]
+				if idx < count {
+					if rows != nil {
+						idx = rows[idx]
+					}
+					it := f.shelf[idx]
 					a.fqShelfCard(c.Key("sc:"+fqBookKey(it.SourceID, it.BookID)), f, it).Grow(1).Basis(0).MinWidth(0)
 				} else {
 					ui.Box(c).Grow(1).Basis(0).MinWidth(0)

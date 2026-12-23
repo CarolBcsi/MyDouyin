@@ -227,42 +227,6 @@ func (a *app) hgCancelAll(series string) {
 	a.persistDownloads()
 }
 
-// hgGroupBatch reports progress across all seasons in a whole-series download group.
-func (d *dyDownloads) hgGroupBatch(group string) (done, n int, running bool) {
-	if group == "" {
-		return 0, 0, false
-	}
-	for _, j := range d.jobs {
-		if j.Platform != platformHongguo || j.Group != group || !j.batch {
-			continue
-		}
-		n++
-		if j.cancel != nil || j.queued {
-			running = true
-		} else {
-			done++
-		}
-	}
-	return done, n, running
-}
-
-// hgCancelGroup stops every queued or active job belonging to a whole-series download group.
-func (a *app) hgCancelGroup(group string) {
-	if group == "" {
-		return
-	}
-	for _, j := range a.dl.jobs {
-		if j.Platform != platformHongguo || j.Group != group || !j.batch {
-			continue
-		}
-		j.queued = false
-		if j.cancel != nil {
-			j.cancel()
-		}
-	}
-	a.persistDownloads()
-}
-
 // hgDownloadDetailEpisode downloads a single episode directly from the Hongguo
 // series detail page (#473).
 func (a *app) hgDownloadDetailEpisode(p *hgPage, idx int) {
@@ -526,7 +490,7 @@ func (a *app) hgDetailDownloadButtons(c *ui.Context, p *hgPage) {
 	if multiSeason {
 		group := hgWholeSeriesGroupKey(p.seasons, p.seriesID)
 		loading := a.dl.hgWholeLoading[group]
-		done, n, running := a.dl.hgGroupBatch(group)
+		done, n, running := a.dl.groupBatch(platformHongguo, group)
 		label := "下载整剧"
 		switch {
 		case loading:
@@ -547,7 +511,7 @@ func (a *app) hgDetailDownloadButtons(c *ui.Context, p *hgPage) {
 		})
 		if wbtn.Clicked() && !loading {
 			if running {
-				a.hgCancelGroup(group)
+				a.cancelDownloadGroup(platformHongguo, group)
 				a.toast = "已取消整剧下载"
 			} else {
 				a.hgDownloadWholeSeries(p)
@@ -606,22 +570,7 @@ func (a *app) hgDownloadAllPill(c *ui.Context, hp *hgPlayer) {
 		return
 	}
 	done, n, running := a.dl.hgBatch(hp.series.ID)
-	label := "下载全部"
-	if running {
-		label = fmt.Sprintf("下载中 %d/%d · 取消", done, n)
-	}
-	b := ui.ButtonBase(c.Key("hg-drawer-download")).Height(26).PaddingX(10).Gap(4).Radius(13).
-		AlignItems(ui.Center).FocusRing(false).Label(tl(label))
-	if running {
-		b.Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.45))
-	} else {
-		b.Background(onOff(b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder)
-	}
-	b.Children(func() {
-		ui.Icon(c, iconDownload).Size(12, 12).TextColor(onOff(running, pal.accent, pal.muted))
-		ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
-	})
-	if b.Clicked() {
+	if downloadAllPill(c.Key("hg-drawer-download"), "下载全部", done, n, running) {
 		if running {
 			a.hgCancelAll(hp.series.ID)
 			a.toast = "已取消下载全部"
@@ -700,16 +649,7 @@ func (a *app) hgRunDownload(j *dyDownloadJob) {
 			}
 			if j.batch && !cancelled {
 				if group != "" {
-					if _, _, running := a.dl.hgGroupBatch(group); !running {
-						saved, failed := 0, 0
-						for _, o := range a.dl.jobs {
-							if o.Platform == platformHongguo && o.Group == group && o.batch {
-								saved += onOff(o.Completed, 1, 0)
-								failed += onOff(o.Error != "", 1, 0)
-							}
-						}
-						a.toast = fmt.Sprintf("「%s」整剧下载完成：%d 集，失败 %d 集", series, saved, failed)
-					}
+					a.finishDownloadGroup(j, series, "「%s」整剧下载完成：%d 集，失败 %d 集")
 				} else if _, _, running := a.dl.hgBatch(j.Series); !running {
 					saved, failed := 0, 0
 					for _, o := range a.dl.jobs {

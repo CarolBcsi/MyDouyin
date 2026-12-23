@@ -210,6 +210,8 @@ func init() {
 	enText["未解析到有效视频流地址"] = "Failed to resolve a playable stream URL"
 	enText["当前还没有可移交的播放地址"] = "No active stream URL to hand off yet"
 	enText["选集与季数"] = "Episodes & Seasons"
+	enText["下载全集"] = "Download all"
+	enText["已加入 %d 集，跳过 %d 集"] = "Queued %d episodes, skipped %d"
 	enText["多季 / 版本切换"] = "Seasons & Editions"
 	enText["正在加载剧集列表…"] = "Loading episodes…"
 	enText["当前片源为单集或剧集列表为空"] = "Single-feature title or empty episode list"
