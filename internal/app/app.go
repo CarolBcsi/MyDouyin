@@ -522,6 +522,7 @@ type app struct {
 	sheetUnder      *sheet // the panel those two were opened over, which closing them shows again (closeInbox)
 	hiddenDMs       hiddenDMs
 	fetchDMs        func() ([]dy.Chat, error)
+	fetchEarlierDMs func(dy.Chat, uint64) ([]dy.Message, uint64, error)
 	markDMRead      func(dy.Chat) error
 	dmFetching      bool
 	dmReadBusy      int
@@ -1110,6 +1111,7 @@ type dms struct {
 	account   string
 	jump      string // notification target, resolved by ID when the inbox arrives
 	open      int
+	find      *dmFind
 	scroll    ui.ScrollState
 	loading   bool
 	msg       string
@@ -1171,6 +1173,7 @@ func (a *app) saveDMDraft(d *dms) {
 func (a *app) closeChat(d *dms) {
 	a.saveDMDraft(d)
 	clear(d.pictures)
+	d.find = nil
 	d.open, d.draft, d.sendError = -1, "", ""
 	d.emojiOpen, d.caret, d.tab = false, 0, 0
 }
@@ -1183,6 +1186,7 @@ func (a *app) openChat(d *dms, i int) {
 	a.syncChatRead(d.chats[i], true)
 	a.saveDMDraft(d)
 	d.emojiOpen, d.caret, d.tab = false, 0, 0
+	d.find = nil
 	d.open = i
 	d.scroll = ui.ScrollState{}
 	d.draft, d.sendError = d.drafts[d.chats[i].ID], ""
@@ -1205,7 +1209,12 @@ func (a *app) openChat(d *dms, i int) {
 	go func() {
 		for _, id := range ids {
 			if v, err := a.c.Video(id); err == nil {
-				a.post(func() { d.works[id] = v })
+				a.post(func() {
+					d.works[id] = v
+					if d.find != nil {
+						d.find.scanned = -1
+					}
+				})
 			}
 		}
 	}()

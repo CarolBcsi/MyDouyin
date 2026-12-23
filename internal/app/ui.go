@@ -7193,10 +7193,21 @@ func (a *app) dmPanel(c *ui.Context, d *dms) {
 				}
 			}
 			ui.Text(c, tl(title)).FontSize(14).FontWeight(600).TextColor(pal.text).Grow(1).SingleLine().Shrink(1).MinWidth(0).Margin(0, 8)
+			if open != nil && iconButton(c.Key("find"), iconSearch, 16, pal.muted, "查找聊天内容").Tooltip(tl("查找聊天内容")).Clicked() {
+				if d.find == nil {
+					d.emojiOpen = false
+					d.find = &dmFind{focus: true}
+				} else {
+					d.find = nil
+				}
+			}
 			if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭私信").Clicked() {
 				a.closeInbox()
 			}
 		})
+		if open != nil && d.find != nil {
+			a.dmFindBar(c, d, open, d.find)
+		}
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() { // the list, above the note at the foot
 			listFoot(c)
 			if open != nil {
@@ -7364,13 +7375,15 @@ func (a *app) dmReplyInput(c *ui.Context, d *dms, open *dy.Chat) {
 // shared work as its cover, a shared comment with its work's, as Douyin's
 // web page shows them; one clicked plays.
 func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
-	chatScroll(c.Key("chat:"+ch.ID), &d.scroll, 8, 10, func() {
+	chatScroll(c.Key("chat:"+ch.ID), &d.scroll, 8, 10, d.find.selected() < 0, func() {
 		for i, m := range ch.Msgs {
 			if m.Tip {
-				ui.Text(c.Key(fmt.Sprint(i)), tl(m.Text)).FontSize(11).TextColor(pal.faint).TextAlign(ui.Center).Margin(4, 16)
+				tip := ui.Text(c.Key(fmt.Sprint(i)), tl(m.Text)).FontSize(11).TextColor(pal.faint).TextAlign(ui.Center).Margin(4, 16)
+				d.find.mark(tip, i)
 				continue
 			}
 			row := ui.Row(c.Key(fmt.Sprint(i))).Justify(ui.Start)
+			d.find.mark(row, i)
 			bg, ink, when := pal.press, pal.text, pal.faint
 			if m.Mine {
 				row.Justify(ui.End)
@@ -7402,7 +7415,7 @@ func (a *app) chatView(c *ui.Context, d *dms, ch *dy.Chat) {
 // chatScroll is a chat's messages, scrolled by scroll: it opens at the latest
 // and keeps it in view until the user scrolls up, then again once they are
 // back near it.
-func chatScroll(c *ui.Context, scroll *ui.ScrollState, top, gap float32, messages func()) {
+func chatScroll(c *ui.Context, scroll *ui.ScrollState, top, gap float32, follow bool, messages func()) {
 	list := ui.Scroll(c)
 	type followState struct {
 		lastY, lastH float32
@@ -7424,7 +7437,7 @@ func chatScroll(c *ui.Context, scroll *ui.ScrollState, top, gap float32, message
 		// Setting Y every frame cancels a wheel notch before its first movement.
 		// Reveal the bottom padding instead, so only a layout change needs to scroll.
 		end := ui.Box(c.Key("end")).Height(listFade - gap)
-		if s.pinned {
+		if s.pinned && follow {
 			end.ScrollIntoView()
 		}
 	})

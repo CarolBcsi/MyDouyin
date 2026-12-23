@@ -186,6 +186,10 @@ func (a *app) refreshDMs(d *dms) {
 					chats[cur.open] = current
 				} else {
 					chats[cur.open].ReadIndex = max(chats[cur.open].ReadIndex, current.ReadIndex)
+					if cur.find != nil {
+						chats[cur.open].Msgs = prependDMHistory(current.Msgs, chats[cur.open].Msgs)
+						cur.find.scanned = -1
+					}
 				}
 			}
 			cur.chats = chats

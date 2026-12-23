@@ -301,7 +301,7 @@ func (a *app) liveMessagePanel(c *ui.Context, chat *liveRoomView) {
 		}
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() { // the list, above the field to write in
 			listFoot(c)
-			chatScroll(c.Key("messages"), &chat.scroll, 0, 0, func() {
+			chatScroll(c.Key("messages"), &chat.scroll, 0, 0, true, func() {
 				for _, m := range shown {
 					a.liveMessageLine(c, m)
 				}

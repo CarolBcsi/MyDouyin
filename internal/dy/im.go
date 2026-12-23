@@ -240,6 +240,7 @@ func imReply(path string, cmd int, b []byte) ([]byte, error) {
 // picture, with no ID.
 type Chat struct {
 	ownerUID     string
+	ownerSecUID  string
 	ownerSession string
 	fileBlocked  bool
 	ID           string
@@ -299,7 +300,7 @@ type Share struct {
 
 // Chats returns the logged-in user's conversations, the latest first, each
 // with its recent messages. It marks nothing read.
-// shortcut: only the messages the inbox's first sync carries; older ones need get_by_conversation (cmd 301), whose fields past the anchor are not read off yet.
+// OlderMessages pages back from this initial window in one conversation.
 func (c *Client) Chats() ([]Chat, error) {
 	owner := imSession(c.cookies())
 	me, err := c.Self()
@@ -358,11 +359,61 @@ func (c *Client) Chats() ([]Chat, error) {
 		}
 	}
 	for i := range chats {
-		chats[i].ownerUID, chats[i].ownerSession = me.UID, owner
+		chats[i].ownerUID, chats[i].ownerSecUID, chats[i].ownerSession = me.UID, me.ID, owner
 		sort.SliceStable(chats[i].Msgs, func(a, b int) bool { return chats[i].Msgs[a].Time.Before(chats[i].Msgs[b].Time) })
 	}
 	sort.SliceStable(chats, func(a, b int) bool { return last(chats[a]).After(last(chats[b])) })
 	return chats, c.names(chats)
+}
+
+// OlderMessages reads one page before cursor. A zero next cursor ends paging.
+func (c *Client) OlderMessages(ch Chat, cursor uint64) ([]Message, uint64, error) {
+	if ch.ID == "" || ch.ShortID == 0 || !ch.sameLogin(c.cookies()) {
+		return nil, 0, ErrNeedLogin
+	}
+	kind := uint64(1)
+	if ch.Group {
+		kind = 2
+	}
+	// Command 301, direction 1 walks toward earlier messages.
+	body := pb(nil).str(1, ch.ID).uint(2, kind).uint(3, ch.ShortID).uint(4, 1).uint(5, cursor).uint(6, 50)
+	b, err := c.imCallRaw("/v1/message/get_by_conversation", 301, 301, cmp.Or(ch.InboxType, 1), body, true)
+	if err != nil {
+		return nil, 0, err
+	}
+	fs, err := fields(b)
+	if err != nil {
+		return nil, 0, err
+	}
+	var next uint64
+	more := true
+	for _, f := range fs {
+		switch f.n {
+		case 2:
+			next = f.v
+		case 3:
+			more = f.v != 0
+		}
+	}
+	if !more || next == cursor || next <= ch.MinIndex {
+		next = 0
+	}
+	page := Chat{Group: ch.Group}
+	uid, _ := strconv.ParseUint(ch.ownerUID, 10, 64)
+	if err := page.decodeMessages(fs, 1, ch.ownerSecUID, uid); err != nil {
+		return nil, 0, err
+	}
+	if !ch.sameLogin(c.cookies()) {
+		return nil, 0, ErrNeedLogin
+	}
+	// A nickname lookup failure should not discard readable message text.
+	if page.Group {
+		_ = c.names([]Chat{page})
+	}
+	slices.SortStableFunc(page.Msgs, func(x, y Message) int {
+		return cmp.Or(cmp.Compare(x.Index, y.Index), x.Time.Compare(y.Time))
+	})
+	return page.Msgs, next, nil
 }
 
 const (
@@ -807,13 +858,19 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 	if !ch.Group && ch.Peer.ID == "" && myUID != 0 { // a chat with oneself, as sharing a video to oneself makes
 		ch.Peer.ID = mySecUID
 	}
+	err = ch.decodeMessages(parts, 2, mySecUID, myUID)
+	return ch, err
+}
+
+// The inbox wraps MessageBody in field 2, conversation history in field 1.
+func (ch *Chat) decodeMessages(parts []field, number int, mySecUID string, myUID uint64) error {
 	for _, p := range parts {
-		if p.n != 2 {
+		if p.n != number {
 			continue
 		}
 		ms, err := fields(p.raw)
 		if err != nil {
-			return ch, err
+			return err
 		}
 		var m Message
 		var kind, from uint64
@@ -975,7 +1032,7 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 		}
 		ch.Msgs = append(ch.Msgs, m)
 	}
-	return ch, nil
+	return nil
 }
 
 // names fills in the names and pictures of the chats' peers and of who sent
