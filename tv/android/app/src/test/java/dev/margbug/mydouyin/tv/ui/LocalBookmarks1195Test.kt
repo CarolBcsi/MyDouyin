@@ -12,6 +12,7 @@ import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.remote.KeyInput
 import dev.margbug.mydouyin.tv.remote.RemoteKey
+import dev.margbug.mydouyin.tv.remote.RemoteState
 import dev.margbug.mydouyin.tv.remote.UiIntent
 import kotlinx.serialization.encodeToString
 import org.junit.After
@@ -116,5 +117,22 @@ class LocalBookmarks1195Test {
         core.await { (vm.focusedTarget as? FocusedTarget.Card)?.card?.id == film.id }
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         core.await { core.paths().any { it.endsWith("/tvbox/detail") } }
+        assertFilterStaysOnReturn(vm)
+    }
+
+    @Test fun phoneFilterStaysAfterOpeningAFilm() {
+        val vm = open(false)
+        compose.onNode(hasText(vm.modeInfo(Mode.TVBOX).label) and isSelectable()).performClick()
+        compose.runMain { vm.openDetail(film) }
+        core.await { vm.remote == RemoteState.DetailSheet }
+        assertFilterStaysOnReturn(vm)
+    }
+
+    /** #1429: opening a record took the picked source with it. */
+    private fun assertFilterStaysOnReturn(vm: AppViewModel) {
+        compose.idleMain()
+        compose.runMain { vm.onKey(KeyInput(RemoteKey.BACK)) }
+        core.await { vm.remote is RemoteState.Browse && compose.onAllNodesWithText(film.title).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(clip.title).assertDoesNotExist()
     }
 }

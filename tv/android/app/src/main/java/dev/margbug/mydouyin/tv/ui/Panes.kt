@@ -245,7 +245,9 @@ fun SearchPane(vm: AppViewModel) {
     val lockedInfo = locked?.let { vm.modeInfo(it) }
     val firstKeyFocus = remember { FocusRequester() }
     LaunchedEffect(locked, s.layout) {
-        if (locked != null) {
+        // Back from a result's page, that card takes the focus.
+        val returning = vm.restoreFocusKey != null && vm.restoreFocusKey != FOCUS_FIRST
+        if (locked != null && !returning) {
             repeat(3) {
                 withFrameNanos { }
                 if (runCatching { firstKeyFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -325,8 +327,6 @@ fun SearchPane(vm: AppViewModel) {
                     SearchScopeButton(query, submission, vm::submitSearch)
                 }
                 if (submission != null) SearchFilters(vm, submission)
-                var novelTagFilter by remember(submission?.query, submission?.mode) { mutableStateOf("") }
-                var novelScoreFilter by remember(submission?.query, submission?.mode) { mutableStateOf("") }
                 if (submission == null) {
                     StatusMessage(if (lockedInfo != null) "输入关键词搜索 ${lockedInfo.label}，或用手机扫码输入" else "挑一个词，或者用手机扫码输入")
                 } else when (val r = submission.load) {
@@ -346,23 +346,14 @@ fun SearchPane(vm: AppViewModel) {
                             }
                         }
                         if (novelFilterGroups.isNotEmpty()) {
-                            val activeMap = buildMap {
-                                if (novelTagFilter.isNotEmpty()) put(FANQIE_SEARCH_TAG_KEY, novelTagFilter)
-                                if (novelScoreFilter.isNotEmpty()) put(FANQIE_SEARCH_SCORE_KEY, novelScoreFilter)
-                            }
                             GridFilters(
                                 groups = novelFilterGroups,
-                                filter = activeMap,
+                                filter = submission.bookFilter,
                                 filtersExpanded = true,
                                 toggleFilters = {},
                                 allRows = true,
                                 optionModifier = Modifier.onFocusChanged { if (it.isFocused) vm.onNonCardContentFocused() },
-                                onSelect = { k, v ->
-                                    when (k) {
-                                        FANQIE_SEARCH_TAG_KEY -> novelTagFilter = v
-                                        FANQIE_SEARCH_SCORE_KEY -> novelScoreFilter = v
-                                    }
-                                },
+                                onSelect = vm::setBookFilter,
                             )
                         }
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -371,12 +362,9 @@ fun SearchPane(vm: AppViewModel) {
                                 LazyColumn(Modifier.fillMaxSize().focusRestorer(), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 120.dp)) {
                                     searchResultItems(
                                         vm, submission, r.value, listWidth, isTv = true,
-                                        novelTagFilter = novelTagFilter,
-                                        novelScoreFilter = novelScoreFilter,
-                                        onResetNovelFilters = {
-                                            novelTagFilter = ""
-                                            novelScoreFilter = ""
-                                        },
+                                        novelTagFilter = submission.bookFilter[FANQIE_SEARCH_TAG_KEY].orEmpty(),
+                                        novelScoreFilter = submission.bookFilter[FANQIE_SEARCH_SCORE_KEY].orEmpty(),
+                                        onResetNovelFilters = vm::clearBookFilter,
                                     )
                                 }
                             }
@@ -983,9 +971,10 @@ fun HistoryPane(vm: AppViewModel) {
     val picks = vm.historyPicks
     val local = vm.showingBookmarks
     val records = if (local) vm.bookmarks else vm.history
-    var filter by remember(local) { mutableStateOf<Mode?>(null) }
+    // Saved by id: the pane leaves composition while a record is open.
+    var filter by rememberSaveable(local) { mutableStateOf<String?>(null) }
     val sources = if (local) records.valueOrNull.orEmpty().map { it.source }.distinct() else emptyList()
-    val selected = filter?.takeIf { it in sources }
+    val selected = sources.firstOrNull { it.id == filter }
     Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (local) "本地收藏" else "继续观看 · 七端同步", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
@@ -1011,7 +1000,7 @@ fun HistoryPane(vm: AppViewModel) {
         if (sources.isNotEmpty()) LazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { PillButton("全部", { filter = null }, selected = selected == null) }
             itemsIndexed(sources) { _, source ->
-                PillButton(vm.modeInfo(source).label, { filter = source }, selected = selected == source)
+                PillButton(vm.modeInfo(source).label, { filter = source.id }, selected = selected == source)
             }
         }
         when (val h = records) {

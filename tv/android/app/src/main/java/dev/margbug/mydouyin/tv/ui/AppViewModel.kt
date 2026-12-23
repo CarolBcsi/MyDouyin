@@ -932,6 +932,8 @@ data class SearchSubmission(
     val filter: Map<String, String> = emptyMap(),
     /** The groups last offered, kept while a pick searches again so the bar stays put. */
     val offered: List<FilterGroup> = emptyList(),
+    /** The TV's 标签 and 评分 picks, which narrow the 番茄 books already loaded (#1308, #1429). */
+    val bookFilter: Map<String, String> = emptyMap(),
 ) {
     /** The filter groups to show: this answer's, or while it loads the last ones offered. */
     val filterGroups: List<FilterGroup>
@@ -4900,7 +4902,17 @@ class AppViewModel internal constructor(
     }
 
     fun retrySearch() {
-        search.submission?.let { runSearch(SearchSubmission(it.query, it.mode, filter = it.filter, offered = it.filterGroups)) }
+        search.submission?.let { runSearch(SearchSubmission(it.query, it.mode, filter = it.filter, offered = it.filterGroups, bookFilter = it.bookFilter)) }
+    }
+
+    /** Narrows the books shown by [key]'s option [value], without searching again; "" is all of them. */
+    fun setBookFilter(key: String, value: String) {
+        val sub = search.submission ?: return
+        search = search.copy(submission = sub.copy(bookFilter = (sub.bookFilter + (key to value)).filterValues { it.isNotEmpty() }))
+    }
+
+    fun clearBookFilter() {
+        search = search.copy(submission = search.submission?.copy(bookFilter = emptyMap()))
     }
 
     /** Searches the same words again with [key]'s option [value] picked; "" is the group's default. */

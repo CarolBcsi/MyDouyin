@@ -5,12 +5,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.CoreJson
@@ -51,6 +61,7 @@ import org.robolectric.shadows.ShadowLooper
  * 2) Discover exposes D-pad category and filter rows (频道/分类/状态/评分).
  * 3) Search results render book rating badges and filter by 标签 and 评分.
  */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-land-television-xhdpi")
 class FanqieTv1308Test {
@@ -132,7 +143,10 @@ class FanqieTv1308Test {
                     """{"bookId":"b1-1","bookTitle":"推荐第一本1","itemId":"ch1","title":"第一章","index":0,"total":1,"paragraphs":["第一段内容。"]}""",
                 )
                 "/api/v1/modes/fanqie/progress", "/api/v1/fanqie/progress" -> PhoneTestCore.json("""{"ok":true}""")
-                "/api/v1/search" -> {
+                "/api/v1/search" -> if (url.queryParameter("q") == "长篇") {
+                    val books = List(60) { i -> bookCard("l$i", "长篇$i", "9.%02d".format(i), if (i % 2 == 0) "玄幻" else "都市") }
+                    PhoneTestCore.json(CoreJson.encodeToString(SearchResponse(listOf(SearchSection(Mode.FANQIE, label = "番茄小说", items = books)))))
+                } else {
                     val resp = SearchResponse(
                         sections = listOf(
                             SearchSection(
@@ -260,5 +274,76 @@ class FanqieTv1308Test {
         pump()
         compose.onNodeWithText("神级玄幻高分").assertIsDisplayed()
         compose.onNodeWithText("玄幻低分测试").assertDoesNotExist()
+    }
+
+    /** #1429: a book opened from filtered results comes back to the same filters and books; a new search starts clean. */
+    @Test
+    fun tvSearchFiltersStayAfterOpeningABook() {
+        val vm = core.readyVm(Mode.FANQIE)
+        core.setState(vm, "modes", listOf(ModeInfo(Mode.FANQIE, label = "番茄小说", ready = true, capabilities = listOf("search"))))
+        compose.setContent {
+            CompositionLocalProvider(LocalIsTv provides true) {
+                Box(Modifier.size(960.dp, 540.dp)) { AppRoot(vm) }
+            }
+        }
+        compose.runMain {
+            vm.intent(UiIntent.EnterContent)
+            vm.openModeSearch()
+            vm.submitSearch("修仙")
+        }
+        core.await { vm.search.submission?.load is Load.Ready }
+        pump()
+        compose.onAllNodesWithText("玄幻").onFirst().performClick()
+        compose.onNodeWithText("9.0分+").performClick()
+        pump()
+        compose.onNodeWithText("都市高分日常").assertDoesNotExist()
+        compose.onNodeWithText("玄幻低分测试").assertDoesNotExist()
+
+        compose.onNodeWithText("9.4分").performClick()
+        core.await { vm.remote == RemoteState.DetailSheet && vm.detail?.load is Load.Ready }
+        pump()
+        compose.runMain { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }
+        core.await { vm.remote is RemoteState.Browse }
+        pump()
+
+        compose.onNodeWithText("神级玄幻高分").assertIsDisplayed()
+        compose.onNodeWithText("都市高分日常").assertDoesNotExist()
+        compose.onNodeWithText("玄幻低分测试").assertDoesNotExist()
+
+        compose.runMain { vm.submitSearch("都市") }
+        core.await { vm.search.submission?.let { it.query == "都市" && it.load is Load.Ready } == true }
+        pump()
+        compose.onNodeWithText("都市高分日常").assertIsDisplayed()
+    }
+
+    @Test
+    fun tvSearchComesBackToTheBookOpenedFarDownAFilteredList() {
+        val vm = core.readyVm(Mode.FANQIE)
+        core.setState(vm, "modes", listOf(ModeInfo(Mode.FANQIE, label = "番茄小说", ready = true, capabilities = listOf("search"))))
+        compose.setContent {
+            CompositionLocalProvider(LocalIsTv provides true) {
+                Box(Modifier.size(960.dp, 540.dp)) { AppRoot(vm) }
+            }
+        }
+        compose.runMain {
+            vm.intent(UiIntent.EnterContent)
+            vm.openModeSearch()
+            vm.submitSearch("长篇")
+        }
+        core.await { vm.search.submission?.load is Load.Ready }
+        pump()
+        compose.onAllNodesWithText("玄幻").onFirst().performClick()
+        pump()
+        val results = hasScrollToIndexAction() and hasAnyDescendant(hasText("「长篇」的结果", substring = true))
+        compose.onNode(results).performScrollToIndex(12) // the header, the section title, then two books a row
+        compose.onNodeWithText("9.40分").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+        core.await { vm.remote == RemoteState.DetailSheet && vm.detail?.load is Load.Ready }
+        pump()
+        compose.runMain { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }
+        core.await { vm.remote is RemoteState.Browse }
+        pump()
+
+        compose.onNodeWithText("9.40分").assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithText("9.41分").assertDoesNotExist()
     }
 }

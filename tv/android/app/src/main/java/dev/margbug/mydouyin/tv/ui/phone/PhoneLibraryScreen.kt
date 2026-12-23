@@ -536,7 +536,8 @@ private fun LibraryHistoryList(
 
 @Composable
 private fun PhoneBookmarks(vm: AppViewModel) {
-    var filter by remember { mutableStateOf<Mode?>(null) }
+    // Saved by id: the screen leaves composition while a record is open.
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf<CardMenuTarget?>(null) }
     BackHandler(enabled = menu == null) { vm.showBookmarks(false) }
     Column(Modifier.fillMaxSize()) {
@@ -549,10 +550,10 @@ private fun PhoneBookmarks(vm: AppViewModel) {
             is Load.Failed -> ErrorPane(vm, load.error, retry = vm::refreshBookmarks)
             is Load.Ready -> {
                 val sources = load.value.map { it.source }.distinct()
-                val selected = filter?.takeIf { it in sources }
+                val selected = sources.firstOrNull { it.id == filter }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PhoneChip("全部", selected == null, { filter = null })
-                    sources.forEach { m -> PhoneChip(vm.modeInfo(m).label, selected == m, { filter = m }) }
+                    sources.forEach { m -> PhoneChip(vm.modeInfo(m).label, selected == m, { filter = m.id }) }
                 }
                 val cards = load.value.filter { selected == null || it.source == selected }
                 LibraryList(phoneListBottomPadding()) {

@@ -227,13 +227,14 @@ private fun ReadyRoot(vm: AppViewModel) {
         withFrameNanos { }
         runCatching { railFocus.requestFocus() }
         vm.focusEffects.collect { effect ->
+            // Read before the frames below: the card named here takes the focus in them and clears it.
+            val keepSpecific = vm.restoreFocusKey != null && vm.restoreFocusKey != FOCUS_FIRST
             // The target layer may be composing in this very frame.
             withFrameNanos { }
             withFrameNanos { }
             when (effect) {
                 Effect.FocusRail -> runCatching { railFocus.requestFocus() }
                 Effect.FocusContent -> {
-                    val keepSpecific = vm.restoreFocusKey != null && vm.restoreFocusKey != FOCUS_FIRST
                     if (!keepSpecific && runCatching { contentFocus.requestFocus() }.getOrDefault(false) && vm.restoreFocusKey == FOCUS_FIRST) {
                         vm.restoreFocusKey = null
                     }
