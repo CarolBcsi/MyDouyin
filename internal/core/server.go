@@ -215,6 +215,9 @@ func (c *Core) handle(fn endpoint) http.HandlerFunc {
 		if r.Header.Get(photosHeader) == "1" {
 			r = r.WithContext(context.WithValue(r.Context(), photosKey{}, true))
 		}
+		if r.Header.Get(tvboxHeader) == "1" {
+			r = r.WithContext(context.WithValue(r.Context(), tvboxClientKey{}, true))
+		}
 		v, err := fn(r)
 		if err != nil {
 			e := asError(err)

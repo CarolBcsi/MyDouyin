@@ -137,7 +137,7 @@ class TouchImmersiveSystemBarsTest {
                     )
                     RemoteMachine.onIntent(detail, UiIntent.PlayLong(live = card.isLive)).state
                 }
-                OpenAction.CREATOR, OpenAction.DYNAMIC_POST -> error("unexpected non-playable action for $card")
+                OpenAction.CREATOR, OpenAction.FOLDER, OpenAction.DYNAMIC_POST -> error("unexpected non-playable action for $card")
             }
 
             assertTrue(

@@ -31,6 +31,10 @@ var (
 	// ErrNeedInteraction is a type-3 spider waiting in vain for the user to
 	// scan a netdisk QR code or verify a page in the engine's dialog.
 	ErrNeedInteraction = errors.New("tvbox: spider needs the user to scan or verify first")
+	// ErrSiteEmpty is a type-3 spider that returned nothing: the title is gone,
+	// or its site is down or has changed. The engine words it as a netdisk
+	// source being closed, whatever the site (#1411).
+	ErrSiteEmpty = errors.New("tvbox: site returned nothing")
 	// ErrFirewallBlocked is a site's firewall (Cloudflare) refusing the
 	// address the requests leave from: every request from there fails
 	// alike, whatever it asks.

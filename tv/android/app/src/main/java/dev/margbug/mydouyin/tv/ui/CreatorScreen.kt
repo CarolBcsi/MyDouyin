@@ -62,6 +62,7 @@ import kotlinx.serialization.json.jsonPrimitive
 fun CreatorScreen(vm: AppViewModel, blocked: Boolean) {
     val ui = vm.creator ?: return
     val isTv = LocalIsTv.current
+    if (ui.folder != null) return TvboxFolderScreen(vm, ui, ui.folder, blocked)
     if (!isTv) {
         // A phone keeps the phone page in landscape too; only a tablet gets the wide layout.
         if (LocalTouchLayout.current == TouchLayout.Phone) {

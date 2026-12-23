@@ -728,7 +728,7 @@ func (a *app) tvOpenVodAt(siteKey string, v tvbox.Vod, epIdx int, route string, 
 	if t.store != nil {
 		tp.favorite = t.store.IsFavorite(site.Key, v.ID)
 	}
-	if tvIsConfigCenterSite(site) {
+	if tvbox.IsConfigCenterSite(site) {
 		a.tvOpenConfigCard(tp)
 		return
 	}
@@ -894,7 +894,7 @@ var tvOriginalRoute = regexp.MustCompile(`原[画畫]|直[链鏈连連]`)
 
 func tvTranscodeRoute(flag string) bool {
 	name, _, _ := strings.Cut(flag, "#")
-	return strings.Contains(name, "转码") || strings.Contains(name, "轉碼") || strings.HasSuffix(name, "智") && tvMatchesPanApp(name, "夸克")
+	return strings.Contains(name, "转码") || strings.Contains(name, "轉碼") || strings.HasSuffix(name, "智") && tvbox.MatchesPanApp(name, "夸克")
 }
 
 func (a *app) tvTryTranscode(tp *tvPlayer, resume time.Duration) bool {
@@ -916,7 +916,7 @@ func (a *app) tvTryTranscode(tp *tvPlayer, resume time.Duration) bool {
 		if group != "" && otherGroup != "" && group != otherGroup {
 			continue
 		}
-		if !bare && !tvMatchesPanApp(target, name) {
+		if !bare && !tvbox.MatchesPanApp(target, name) {
 			continue
 		}
 		if match := tp.transcodeEpisode(r.Episodes); match >= 0 {

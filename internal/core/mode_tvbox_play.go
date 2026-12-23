@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -75,9 +76,9 @@ func (t *tvboxMode) vodDetail(ctx context.Context, site tvbox.Site, vodID string
 	}
 	ctx, cancel := context.WithTimeout(ctx, siteTimeout(site))
 	defer cancel()
-	stopQR := t.relayQR(site)
+	relay := t.relayQR(site, "")
 	d, err := t.svc.Detail(ctx, site, vodID)
-	stopQR()
+	relay.stop()
 	if err == nil && d == nil {
 		err = tvbox.ErrNoPlayableURL
 	}
@@ -235,6 +236,7 @@ func (t *tvboxMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest)
 	if err != nil {
 		return PlaySession{}, err
 	}
+	started := time.Now()
 	hist, seen := t.store.LookupHistory(site.Key, vodID)
 	ri := tvboxRouteIndex(d.Routes, req.RouteID, hist.RouteFlag)
 	ei := req.EpisodeIndex
@@ -253,11 +255,16 @@ func (t *tvboxMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest)
 	}
 	route := d.Routes[ri]
 	ep := route.Episodes[min(ei, len(route.Episodes)-1)]
-	src, qualities := tvboxStream(res, req.Quality)
-	opts := media.StreamOptions{Headers: res.Headers, Client: t.svc.MediaClient(), FilterAds: t.store.LoadState().AdsFiltered()}
-	u, err := scope.Stream(ctx, src, opts, true)
+	u, qualities, err := t.openStream(ctx, scope, res, req.Quality)
 	if err != nil {
-		return PlaySession{}, t.streamErr(src, err)
+		var alt *tvbox.PlayResult
+		alt, ri, ei, u, qualities = t.nextLine(ctx, scope, site, d.Routes, ri, ei, started)
+		if alt == nil {
+			return PlaySession{}, err
+		}
+		res, route = alt, d.Routes[ri]
+		ep = route.Episodes[ei]
+		t.e.events.Emit(EvToast, map[string]string{"message": "原线路打不开，已换到「" + tvFirst(route.Flag, fmt.Sprintf("线路 %d", ri+1)) + "」", "level": "info"})
 	}
 	v := d.Vod
 	s := PlaySession{
@@ -279,11 +286,78 @@ func (t *tvboxMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest)
 	return s, nil
 }
 
+// openStream exposes the picked quality of res to the client.
+func (t *tvboxMode) openStream(ctx context.Context, scope *PlayScope, res *tvbox.PlayResult, quality string) (string, []Quality, error) {
+	src, qualities := tvboxStream(res, quality)
+	opts := media.StreamOptions{Headers: res.Headers, Client: t.svc.MediaClient(), FilterAds: t.store.LoadState().AdsFiltered()}
+	u, err := scope.Stream(ctx, src, opts, true)
+	if err != nil {
+		return "", nil, t.streamErr(src, err)
+	}
+	return u, qualities, nil
+}
+
+// nextLine opens the same episode on another route once route ri's stream did
+// not open, as the desktop's 自动换线路 does (#1064, #1411). Only routes with
+// direct addresses are tried, as in resolve: a netdisk route could ask for a
+// scan. The result is nil when none opens.
+func (t *tvboxMode) nextLine(ctx context.Context, scope *PlayScope, site tvbox.Site, routes []tvbox.PlayRoute, ri, ei int, started time.Time) (*tvbox.PlayResult, int, int, string, []Quality) {
+	for off := 1; off < len(routes); off++ {
+		i := (ri + off) % len(routes)
+		n := sameEpisode(routes[ri].Episodes, routes[i].Episodes, ei)
+		if n < 0 || !tvbox.IsDirectMediaURL(routes[i].Episodes[n].URL) {
+			continue
+		}
+		if ctx.Err() != nil || time.Since(started) > tvboxLineBudget {
+			break
+		}
+		res, err := t.play(ctx, site, routes[i], n)
+		if err != nil || res.URL == "" || res.Parse && !tvbox.IsDirectMediaURL(res.URL) {
+			continue
+		}
+		if u, qualities, err := t.openStream(ctx, scope, res, ""); err == nil {
+			return res, i, n, u, qualities
+		}
+	}
+	return nil, ri, ei, "", nil
+}
+
+var tvboxEpisodeNumber = regexp.MustCompile(`\d+`)
+
+// sameEpisode is where other has episode ei of eps, or -1. Routes may leave
+// episodes out, so it goes by the name, or by the one number in it.
+func sameEpisode(eps, other []tvbox.Episode, ei int) int {
+	if ei >= len(eps) {
+		return -1
+	}
+	if len(eps) == 1 && len(other) == 1 {
+		return 0 // a film, 正片 on one route and HD on the next
+	}
+	key := func(name string) string {
+		if n := tvboxEpisodeNumber.FindAllString(name, -1); len(n) == 1 {
+			return strings.TrimLeft(n[0], "0")
+		}
+		return strings.TrimSpace(name)
+	}
+	want, found := key(eps[ei].Name), -1
+	for i, ep := range other {
+		if want == "" || key(ep.Name) != want {
+			continue
+		}
+		if found >= 0 {
+			return -1
+		}
+		found = i
+	}
+	return found
+}
+
 // streamErr is why src, the stream a site handed out, did not open. A
 // loopback address names a service on the machine whose Android source engine
-// ran the site, such as a netdisk spider's proxy on 6677 (#312): with no
-// engine here nothing serves it, and with a paired desktop's engine the
-// desktop relays it, so its failure is the desktop's.
+// ran the site, such as a netdisk spider's proxy on 6677 (#312) or the ad
+// filter on 9978 that ordinary playlists go through (#1411): with no engine
+// here nothing serves it, and with a paired one the companion relays it, so
+// its failure is the companion's or, behind it, the video host's.
 func (t *tvboxMode) streamErr(src string, err error) error {
 	port, loopback := tvbox.LoopbackPort(src)
 	engine := t.svc.CompanionStatus().BaseURL
@@ -297,11 +371,19 @@ func (t *tvboxMode) streamErr(src string, err error) error {
 			"请在电脑上打开 MyDouyin 的客厅伴侣服务、开启安卓源引擎并与电视配对后再播，或到电脑端观看")
 	case errors.As(err, &dial):
 		return &Error{Status: http.StatusBadGateway, Code: "upstream", Action: ActionRetry,
-			Message: "连不上已配对的电脑：这条线路的视频要经电脑上的安卓源引擎转来，请确认电脑端 MyDouyin 正在运行、和电视在同一局域网后重试"}
+			Message: "连不上已配对的伴侣：这条线路的视频要经电脑或 NAS 上的安卓源引擎转来，请确认伴侣正在运行、和这台设备在同一局域网后重试"}
+	case errors.Is(err, media.ErrSourceForbidden):
+		return &Error{Status: http.StatusBadGateway, Code: "upstream", Action: ActionRetry,
+			Message: "伴侣没有放行这条线路的视频（端口 " + port + "）：请把电脑端或 Docker 伴侣升级到最新版后重试，还不行就换一条线路"}
+	}
+	from := ""
+	if u, perr := url.Parse(src); perr == nil {
+		if inner, perr := url.Parse(u.Query().Get("url")); perr == nil && inner.Hostname() != "" {
+			from = " " + inner.Hostname()
+		}
 	}
 	return &Error{Status: http.StatusBadGateway, Code: "upstream", Action: ActionRetry,
-		Message: "电脑上的安卓源引擎没有送来这条线路的视频（电脑本机端口 " + port + "）：" +
-			"需要网盘扫码的片源，请先在电脑端 MyDouyin 的 MyTV 里播一次、扫码授权后再回电视重试；电脑端也要升级到 0.2.92 或更新版本"}
+		Message: "这条线路的视频源" + from + " 现在打不开：伴侣的安卓源引擎（端口 " + port + "）没有取到视频，可能是源站失效，或伴侣所在的网络连不上它。换一条线路或换一个站点试试"}
 }
 
 // tvboxRouteIndex is the route asked for (route-N, or its flag), else the
@@ -342,11 +424,22 @@ func (t *tvboxMode) resolve(ctx context.Context, site tvbox.Site, routes []tvbox
 }
 
 func (t *tvboxMode) play(ctx context.Context, site tvbox.Site, route tvbox.PlayRoute, ei int) (*tvbox.PlayResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, siteTimeout(site))
+	pctx, cancel := context.WithTimeout(ctx, siteTimeout(site))
 	defer cancel()
-	stopQR := t.relayQR(site)
-	res, err := t.svc.Play(ctx, site, route.Flag, route.Episodes[ei].URL)
-	stopQR()
+	relay, asked := t.relayQR(site, ""), time.Now()
+	res, err := t.svc.Play(pctx, site, route.Flag, route.Episodes[ei].URL)
+	relay.stop()
+	scan := relay.shown.Load()
+	// An answer this fast left nobody the time to scan, whatever code showed:
+	// the engine replays the one just missed.
+	if unscanned(err) && time.Since(asked) < tvboxCodeWait && fullTVBoxClient(ctx) {
+		if r, e, ok := t.playAfterLogin(ctx, site, route, ei); ok {
+			res, err, scan = r, e, true
+		}
+	}
+	if err != nil && scan && ctx.Err() == nil {
+		err = fmt.Errorf("%w: %w", tvbox.ErrNeedInteraction, err) // the code was left unscanned
+	}
 	if err == nil && res == nil {
 		err = tvbox.ErrNoPlayableURL
 	}

@@ -228,7 +228,7 @@ func (a *app) tvCompanionDialogNode(c *ui.Context, dlg *tvCompDialog, n *tvbox.C
 	switch n.Kind {
 	case "group":
 		if n.Clickable {
-			label := tvFirst(tvNodeText(n), "操作")
+			label := tvFirst(tvbox.NodeText(n), "操作")
 			btn := ui.ButtonBase(c.Key(key)).Padding(10, 14).Radius(10).Background(pal.well).
 				Border(1, pal.cardBorder).FillWidth().Gap(6).AlignItems(ui.Center).Label(tl(label))
 			if n.Axis == "h" {

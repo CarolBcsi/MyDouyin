@@ -98,6 +98,8 @@ class CoreClient(
             if (isCoreUrl(req.url) && req.header("Authorization") == null) {
                 val signed = req.newBuilder().header("Authorization", "Bearer ${endpoint.token}")
                 if (showsPhotos()) signed.header("X-MyDouyin-Photos", "1")
+                // This app shows a netdisk's code while a play waits for the scan, and opens a site's folders (#1411).
+                signed.header("X-MyDouyin-TVBox", "1")
                 chain.proceed(signed.build())
             } else {
                 chain.proceed(req)

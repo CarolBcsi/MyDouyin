@@ -210,6 +210,7 @@ var enTextTVBox = map[string]string{
 	"订阅为空或无法解析":                    "Subscription is empty or can't be parsed",
 	"该站点是安卓 JAR / 脚本爬虫（type 3），在「设置 → MyTV」一键安装安卓源引擎后就能用": "This site is an Android JAR / script spider (type 3). Install the Android source engine in \"Settings → MyTV\" to use it",
 	"站点没有返回可播放的地址":                              "The site didn't return a playable URL",
+	"站点没有返回内容：影片可能已下架，或站点暂时打不开":                 "The site returned nothing: the title may be gone, or the site is down for now",
 	"该线路需要网页嗅探或解析，建议用外部播放器打开或换一条线路":             "This source needs web sniffing or parsing. Try an external player or a different source",
 	"请求超时，请稍后重试":                                "Request timed out, try again later",
 	"对方网站的防火墙拦截了当前网络出口（IP），请换一个代理节点或家宽线路":       "The site's firewall blocked the network address you connect from. Switch to another proxy node or a home broadband connection",

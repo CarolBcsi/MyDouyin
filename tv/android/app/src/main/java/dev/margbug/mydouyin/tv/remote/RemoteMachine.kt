@@ -438,9 +438,10 @@ object RemoteMachine {
 }
 
 /** What OK on a card does (contract §6.3 state diagram). */
-enum class OpenAction { DETAIL, LONG_PLAYER, LIVE_PLAYER, SHORT_FEED, CREATOR, DYNAMIC_POST }
+enum class OpenAction { DETAIL, LONG_PLAYER, LIVE_PLAYER, SHORT_FEED, CREATOR, DYNAMIC_POST, FOLDER }
 
 fun openActionFor(card: MediaCard): OpenAction = when {
+    card.isTvboxFolder -> OpenAction.FOLDER
     card.isDynamicPostCard -> OpenAction.DYNAMIC_POST
     card.isUserCard -> OpenAction.CREATOR
     card.isLive || card.source == Mode.LIVE -> OpenAction.LIVE_PLAYER

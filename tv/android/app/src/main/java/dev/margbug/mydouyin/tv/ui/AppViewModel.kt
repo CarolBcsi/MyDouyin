@@ -328,8 +328,14 @@ data class CreatorUi(
     val playingId: String = "",
     /** [MediaCard.authorToken], for a plugin's author. */
     val authorToken: String = "",
+    /** The MyTV folder this page lists instead of an author's works (#1411). */
+    val folder: MediaCard? = null,
 ) {
-    val channel: String get() = if (authorToken.isEmpty()) "author:$authorId" else "author:$authorId:$authorToken"
+    val channel: String get() = when {
+        folder != null -> "folder:${folder.id}"
+        authorToken.isEmpty() -> "author:$authorId"
+        else -> "author:$authorId:$authorToken"
+    }
     val filter: Map<String, String> get() = if (playingId.isEmpty()) emptyMap() else mapOf("at" to playingId)
 }
 
@@ -706,7 +712,7 @@ internal fun loadReaderCharOffset(prefs: SharedPreferences, bookId: String, item
 internal fun MediaCard.reservationOnly() = extra["reservationOnly"] == JsonPrimitive(true)
 
 /** Where a touch tap on a card goes (iOS `MediaCard.destination` and `player`). */
-internal enum class PhoneCardRoute { DYNAMIC_POST, CREATOR, LIVE_PLAYER, DETAIL, SHORT_FEED, READER, LONG_PLAYER }
+internal enum class PhoneCardRoute { FOLDER, DYNAMIC_POST, CREATOR, LIVE_PLAYER, DETAIL, SHORT_FEED, READER, LONG_PLAYER }
 
 /**
  * Text-readable novel sources: the built-in novel modes plus book-reader plugins.
@@ -724,6 +730,7 @@ internal fun MediaCard.isVideoContentKind(): Boolean =
     extra["contentKind"]?.jsonPrimitive?.contentOrNull.equals("video", ignoreCase = true)
 
 internal fun phoneCardRouteFor(card: MediaCard, modeInfo: ModeInfo? = null): PhoneCardRoute = when {
+    card.isTvboxFolder -> PhoneCardRoute.FOLDER
     card.isUserCard -> PhoneCardRoute.CREATOR
     card.isLive || card.source == Mode.LIVE -> PhoneCardRoute.LIVE_PLAYER
     isFeedLayoutMode(card.source, modeInfo) ->
@@ -737,6 +744,7 @@ internal fun phoneCardRouteFor(card: MediaCard, modeInfo: ModeInfo? = null): Pho
         card.source == Mode.RENREN || card.source == Mode.TVBOX || card.source == Mode.DONGPIAN -> PhoneCardRoute.LONG_PLAYER
     // Plugin modes keep the shared rules.
     else -> when (openActionFor(card)) {
+        OpenAction.FOLDER -> PhoneCardRoute.FOLDER
         OpenAction.DYNAMIC_POST -> PhoneCardRoute.DYNAMIC_POST
         OpenAction.CREATOR -> PhoneCardRoute.CREATOR
         OpenAction.LIVE_PLAYER -> PhoneCardRoute.LIVE_PLAYER
@@ -1883,7 +1891,7 @@ class AppViewModel internal constructor(
             }
             return false
         }
-        if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && popPhoneRoute()) return true
+        if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && (popPhoneRoute() || tvFolderBack())) return true
         if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && remote == RemoteState.BrowseContent && backInsidePage()) return true
         val longLive = remote as? RemoteState.LongPlayer
         if (longLive != null && longLive.live && longLive.phase == LongPhase.Playing && playback.error != null && input.key == RemoteKey.OK) {
@@ -2677,6 +2685,7 @@ class AppViewModel internal constructor(
         }
         restoreFocusKey = lastFocusKey
         when (if (liveJoinsShortFeed(card, list)) OpenAction.SHORT_FEED else openActionFor(card)) {
+            OpenAction.FOLDER -> openFolder(card)
             OpenAction.DYNAMIC_POST -> openDynamicPost(card)
             OpenAction.CREATOR -> openCreator(card)
             OpenAction.DETAIL -> openDetail(card)
@@ -2780,6 +2789,7 @@ class AppViewModel internal constructor(
             parkBackgroundAudio(card.source)
         }
         when (route) {
+            PhoneCardRoute.FOLDER -> openFolder(card)
             PhoneCardRoute.DYNAMIC_POST -> openDynamicPost(card)
             PhoneCardRoute.CREATOR -> openCreator(card)
             PhoneCardRoute.DETAIL -> openDetail(card)
@@ -2839,6 +2849,7 @@ class AppViewModel internal constructor(
      * the mark flips at once and flips back when the core refuses.
      */
     internal fun toggleCollectCard(card: MediaCard) {
+        if (card.isTvboxFolder) return showToast("文件夹不能收藏，打开后收藏里面的影片")
         val c = client ?: return
         val key = collectKey(card)
         val wanted = collectedCards[key] != true
@@ -3006,6 +3017,12 @@ class AppViewModel internal constructor(
         // Dynamic posts and photo notes have no episodes to play: open the post sheet directly (#1100, #1134).
         // Feed-layout plugins (MyZhihu) render pins/answers/articles inside the Zhihu detail screen instead.
         if (card.isDynamicPostCard && !isFeedLayoutMode(card.source)) return openDynamicPost(card)
+        if (card.isTvboxFolder) return openFolder(card)
+        when (phoneChainRoot(remote)) {
+            RemoteState.CreatorSheet -> tvFolderDetailKey = lastFocusKey.takeIf { !touchRouting && creator?.folder != null }
+            RemoteState.DetailSheet -> Unit
+            else -> tvFolderDetailKey = null
+        }
         beginPhoneRoute()
         val ui = DetailUi(card)
         detail = ui
@@ -3137,6 +3154,43 @@ class AppViewModel internal constructor(
         ensureCreatorFeed(ui)
     }
 
+    /** Folders open over each other on a TV, each with the card it was opened from; phones stack them on [phoneNav]. */
+    private var tvFolders: List<Pair<CreatorUi, String?>> = emptyList()
+    /** The card a detail sheet was opened from inside the TV's folder: Back returns to it. */
+    private var tvFolderDetailKey: String? = null
+
+    /** Lists a MyTV folder over the page it was found on, so Back finds the search or 片库 as it was (#1411). */
+    private fun openFolder(card: MediaCard) {
+        val ui = CreatorUi(card.source, authorId = "", folder = card)
+        val inFolder = phoneChainRoot(remote) == RemoteState.CreatorSheet && creator?.folder != null
+        beginPhoneRoute()
+        if (touchRouting) phoneNav.push(PhoneRoute.Creator(ui))
+        else tvFolders = (if (inFolder) tvFolders else emptyList()) + (ui to lastFocusKey)
+        creator = ui
+        restoreFocusKey = null
+        intent(UiIntent.OpenCreator)
+        ensureCreatorFeed(ui)
+    }
+
+    /** Back on a TV: from a film to the folder it is in, and from a folder to the one around it. */
+    private fun tvFolderBack(): Boolean {
+        if (touchRouting) return false
+        if (remote == RemoteState.DetailSheet && tvFolderDetailKey != null) {
+            restoreFocusKey = tvFolderDetailKey
+            tvFolderDetailKey = null
+            intent(UiIntent.OpenCreator)
+            return true
+        }
+        if (remote != RemoteState.CreatorSheet || creator?.folder == null) return false
+        val from = tvFolders.lastOrNull()?.second
+        tvFolders = tvFolders.dropLast(1)
+        restoreFocusKey = from
+        val parent = tvFolders.lastOrNull()?.first ?: return false
+        creator = parent
+        ensureCreatorFeed(parent)
+        return true
+    }
+
     /** An author has one feed: one that opened at another video than [ui] is read again. */
     private fun ensureCreatorFeed(ui: CreatorUi) {
         val at = feeds[feedKey(ui.source, ui.channel)]?.filter?.get("at").orEmpty()
@@ -3151,6 +3205,7 @@ class AppViewModel internal constructor(
         }
         restoreFocusKey = lastFocusKey
         when {
+            card.isTvboxFolder -> openFolder(card)
             card.isUserCard -> openCreator(card)
             isComicMode(card.source) -> openComicReader(card)
             isFeedLayoutMode(card.source) && !card.isVideoContentKind() -> openDetail(card)
@@ -3519,6 +3574,13 @@ class AppViewModel internal constructor(
         resolve(if (live) request else request.withDecodableQuality(), startAtSec)
     }
 
+    /** The core moved a MyTV title off a dead line (#1411): its next episodes start on the one that opened. */
+    private fun PlayRequest.onOpenedRoute(s: PlaySession): PlayRequest {
+        val opened = s.routes.firstOrNull { it.active }?.id ?: return this
+        if (source != Mode.TVBOX || s.isLive || opened == routeId) return this
+        return copy(routeId = opened, episodeIndex = s.currentEpisodeIndex, episodeId = "")
+    }
+
     private fun PlayRequest.withDecodableQuality(): PlayRequest =
         if (quality.isNotEmpty()) this else copy(quality = decodableQualityBySource[source].orEmpty())
 
@@ -3608,10 +3670,11 @@ class AppViewModel internal constructor(
 
     private fun onSessionResolved(
         s: PlaySession,
-        request: PlayRequest,
+        asked: PlayRequest,
         startAtSec: Int?,
         seekFromEndMs: Long? = null,
     ) {
+        val request = asked.onOpenedRoute(s)
         if (remote is RemoteState.LongPlayer || inShortFeed) {
             playback.open(s, request, startAtSec, playOrigin, seekFromEndMs)
             // A short that looped ([onPlaybackEnded]) left its player repeating; each item starts plain.

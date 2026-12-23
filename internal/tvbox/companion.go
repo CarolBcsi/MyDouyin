@@ -1213,6 +1213,9 @@ func spiderError(site Site, method string, rep spiderReply, engine t3Engine, pkg
 	if rep.Stage == "interaction" {
 		return interactionError{fmt.Errorf("tvbox: %s 需要先完成交互操作（如扫码登录或网页验证）：%s", site.Name, msg)}
 	}
+	if text := string(rep.Error) + " " + string(rep.Detail); strings.Contains(text, "站点未返回内容") {
+		return fmt.Errorf("%w: %s 的 T3 爬虫 %s", ErrSiteEmpty, site.Name, method)
+	}
 	if needsDexLoader(rep) {
 		var why string
 		switch engine {

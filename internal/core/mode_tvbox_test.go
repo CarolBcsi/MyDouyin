@@ -263,8 +263,8 @@ func TestTVBoxLoopbackStreamSaysWhereItShouldComeFrom(t *testing.T) {
 		name, engine, action, says string
 	}{
 		{"no engine", "", ActionCompanion, "这台设备上没有安卓源引擎"},
-		{"desktop refuses", lan(desktop.URL) + "/engine", ActionRetry, "电脑上的安卓源引擎没有送来这条线路的视频"},
-		{"desktop away", "http://localhost.:" + closed() + "/engine", ActionRetry, "连不上已配对的电脑"},
+		{"desktop refuses", lan(desktop.URL) + "/engine", ActionRetry, "伴侣没有放行这条线路的视频"},
+		{"desktop away", "http://localhost.:" + closed() + "/engine", ActionRetry, "连不上已配对的伴侣"},
 	} {
 		if err := a.(*tvboxMode).SetExternalEngine(tc.engine); err != nil {
 			t.Fatal(err)

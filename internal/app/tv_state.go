@@ -2256,92 +2256,6 @@ func tvDialogInputsPayload(dlg *tvCompDialog) map[string]string {
 	return out
 }
 
-// tvNodeText collects all visible text inside a dialog node tree, skipping
-// decorative chevrons so clickable group rows get clean labels and matching.
-func tvNodeText(n *tvbox.CompanionUINode) string {
-	if n == nil {
-		return ""
-	}
-	var parts []string
-	var walk func(*tvbox.CompanionUINode)
-	walk = func(cur *tvbox.CompanionUINode) {
-		if cur == nil {
-			return
-		}
-		if s := strings.TrimSpace(cur.Text); s != "" && s != "›" && s != ">" {
-			parts = append(parts, s)
-		}
-		for _, ch := range cur.Children {
-			walk(ch)
-		}
-	}
-	walk(n)
-	return strings.Join(parts, " ")
-}
-
-// tvPanAliases are the names spiders such as 饭太硬's and FishConfig give each netdisk.
-var tvPanAliases = [][]string{
-	{"夸克", "夸父", "QUARK"},
-	{"UC", "优汐"},
-	{"百度", "嘟嘟", "BAIDU"},
-	{"阿里", "阿狸", "ALI"},
-	{"115", "PAN115"},
-	{"天翼", "189", "TIANYI"},
-	{"移动", "139", "YIDONG"},
-	{"迅雷", "XUNLEI"},
-	{"123", "PAN123"},
-	{"光鸭", "GUANGYA"},
-}
-
-func tvMatchesPanApp(text, app string) bool {
-	upperApp := strings.ToUpper(strings.TrimSpace(app))
-	upperTxt := strings.ToUpper(text)
-	if upperApp == "" || upperTxt == "" {
-		return false
-	}
-	for _, names := range tvPanAliases {
-		appHit := false
-		for _, alias := range names {
-			if strings.HasPrefix(upperApp, alias) || strings.Contains(upperApp, alias) {
-				appHit = true
-				break
-			}
-		}
-		if !appHit {
-			continue
-		}
-		for _, alias := range names {
-			if strings.Contains(upperTxt, alias) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// tvPanLoginNode finds the clickable login entry of app's netdisk (夸克, UC…)
-// inside a spider's login list — both 饭太硬's 「我的夸父- 未登录」 buttons and
-// FishConfig's clickable group rows such as 「夸克网盘 扫码登录夸克账号」.
-func tvPanLoginNode(n *tvbox.CompanionUINode, app string) *tvbox.CompanionUINode {
-	if n == nil {
-		return nil
-	}
-	if n.Clickable {
-		txt := tvNodeText(n)
-		if !strings.Contains(txt, "清除") && !strings.Contains(txt, "禁用") &&
-			(strings.Contains(txt, "未登录") || strings.Contains(txt, "登录") || strings.Contains(txt, "扫码") || strings.Contains(txt, "授权")) &&
-			tvMatchesPanApp(txt, app) {
-			return n
-		}
-	}
-	for _, ch := range n.Children {
-		if hit := tvPanLoginNode(ch, app); hit != nil {
-			return hit
-		}
-	}
-	return nil
-}
-
 // tvScanAppRe finds the app a spider says scans its code, as in 饭太硬's
 // 「网盘源需使用夸克APP扫码登录（扫了无反应的到设置里改下Doh或DNS）」.
 var tvScanAppRe = regexp.MustCompile(`(?i)使用\s*(\S+?)\s*app\s*扫码`)
@@ -2375,7 +2289,7 @@ func (a *app) tvApplyCompanionUIEvent(t *tvApp, ev tvbox.CompanionUIEvent) {
 			tp.qrApp = tvFirst(t.compHint, "网盘")
 		}
 		if t.netdiskWant != "" && !dlg.qr() {
-			if n := tvPanLoginNode(dlg.d.Content, t.netdiskWant); n != nil {
+			if n := tvbox.PanLoginNode(dlg.d.Content, t.netdiskWant); n != nil {
 				t.netdiskWant = ""
 				a.tvSendCompanionInput(map[string]any{"dialog": dlg.d.ID, "type": "click", "view": n.ID})
 			}
@@ -2615,25 +2529,6 @@ func (a *app) tvHandleJSONActionInput(t *tvApp, dlg *tvCompDialog, payload map[s
 	}
 }
 
-// tvIsConfigCenterSite reports whether s is a TVBox netdisk config/login
-// center (e.g. 王二小's 🐮配置┃中心🐮, 饭太硬's 🗂我的云盘┃配置, or 摸鱼's 🍼┆设置┆中心).
-func tvIsConfigCenterSite(s tvbox.Site) bool {
-	if s.Type != tvbox.SiteSpider {
-		return false
-	}
-	keyLower := strings.ToLower(strings.TrimSpace(s.Key))
-	apiLower := strings.ToLower(strings.TrimSpace(s.API))
-	lower := keyLower + " " + apiLower + " " + strings.ToLower(s.Name)
-	return strings.Contains(s.Name, "配置") ||
-		strings.Contains(s.Name, "设置") ||
-		strings.Contains(lower, "panconfig") ||
-		strings.Contains(lower, "fishconfig") ||
-		strings.Contains(lower, "mydrive") ||
-		strings.Contains(lower, "wexconfig") ||
-		strings.HasSuffix(apiLower, "config") ||
-		strings.HasSuffix(keyLower, "config")
-}
-
 // tvIsFishConfigSite reports whether s is a csp_FishConfig spider (y456y.com / 摸鱼).
 func tvIsFishConfigSite(s tvbox.Site) bool {
 	if s.Type != tvbox.SiteSpider {
@@ -2658,7 +2553,7 @@ func tvConfigCenterSite(t *tvApp) (tvbox.Site, bool) {
 		return tvbox.Site{}, false
 	}
 	for _, s := range t.loaded.Sites {
-		if tvIsConfigCenterSite(s) {
+		if tvbox.IsConfigCenterSite(s) {
 			return s, true
 		}
 	}
@@ -2709,7 +2604,7 @@ func (a *app) tvOpenNetdiskLogin(want string, from *tvPlayer) {
 	go func() {
 		// A spider's first call loads and decrypts its jar: 11 s for 饭太硬's.
 		ctx, cancel := context.WithTimeout(context.Background(), tvSiteTimeout(site, true))
-		card, found := tvFindLoginCard(ctx, svc, site)
+		card, found := tvbox.FindLoginCard(ctx, svc, site)
 		cancel()
 		a.post(func() {
 			if a.tv != t {
@@ -2724,37 +2619,6 @@ func (a *app) tvOpenNetdiskLogin(want string, from *tvPlayer) {
 			a.tvOpenVodAt(site.Key, card, -1, "", 0)
 		})
 	}()
-}
-
-// tvFindLoginCard is the config center's card that opens its netdisk login
-// dialog, on its home or the first page of one of its first categories.
-func tvFindLoginCard(ctx context.Context, svc tvbox.Service, site tvbox.Site) (tvbox.Vod, bool) {
-	h, err := svc.Home(ctx, site)
-	if err != nil {
-		return tvbox.Vod{}, false
-	}
-	if v, ok := tvLoginCard(h.Items); ok {
-		return v, true
-	}
-	for _, cat := range h.Categories[:min(len(h.Categories), 3)] {
-		if p, err := svc.Category(ctx, site, cat.ID, 1, nil); err == nil {
-			if v, ok := tvLoginCard(p.Items); ok {
-				return v, true
-			}
-		}
-	}
-	return tvbox.Vod{}, false
-}
-
-// tvLoginCard finds a login card: an action named Login…, or one titled
-// 登入 / 登录 (the 清除…Cookie cards beside it are neither).
-func tvLoginCard(items []tvbox.Vod) (tvbox.Vod, bool) {
-	for _, v := range items {
-		if strings.Contains(strings.ToLower(v.Action), "login") || strings.Contains(v.Title, "登入") || strings.Contains(v.Title, "登录") {
-			return v, true
-		}
-	}
-	return tvbox.Vod{}, false
 }
 
 // tvRunSpiderAction runs an action card's spider action() in place without
@@ -3065,6 +2929,8 @@ func tvErrorText(err error) string {
 			return strings.TrimSpace(detail)
 		}
 		return "站点没有返回可播放的地址"
+	case errors.Is(err, tvbox.ErrSiteEmpty):
+		return "站点没有返回内容：影片可能已下架，或站点暂时打不开"
 	case errors.Is(err, tvbox.ErrNeedWebSniff):
 		return "该线路需要网页嗅探或解析，建议用外部播放器打开或换一条线路"
 	case errors.Is(err, context.DeadlineExceeded):
