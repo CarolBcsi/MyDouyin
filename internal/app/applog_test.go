@@ -23,6 +23,74 @@ func useConfigHome(t *testing.T) string {
 	return home
 }
 
+func TestCopyPreviousExit(t *testing.T) {
+	if os.Getenv("DY_TEST_COPY_EXIT") != "" {
+		a := &app{previousExit: startLog(logDir())}
+		// The old logs may both have rotated away by the time the user copies.
+		if err := os.Remove(filepath.Join(logDir(), "app.1.log")); err != nil {
+			t.Fatal(err)
+		}
+		for range diagLogLines + 1 {
+			log.Print("recent line")
+		}
+		var copied string
+		writeClipboardText = func(s string) { copied = s }
+		a.copyDiagnostics()
+		for _, want := range []string{"exit +0ms begin source=window", "exit +32ms MFShutdown-returned hr=0x00000000", "exit +38ms media-stopped", "previous exit incomplete, last=media-stopped", "recent line"} {
+			if !strings.Contains(copied, want) {
+				t.Errorf("copied diagnostics missing %q", want)
+			}
+		}
+		if strings.Contains(copied, "stale") || strings.Contains(copied, "unrelated line") {
+			t.Error("copied unrelated lines from the previous log")
+		}
+		return
+	}
+	useConfigHome(t)
+	if err := os.MkdirAll(logDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const stamp = "2026/12/23 12:34:56.000000 douyin: "
+	for name, lines := range map[string][]string{
+		"app.1.log": {"exit +1ms stale", "start test", "exit +0ms begin source=window"},
+		"app.log":   {"exit +32ms MFShutdown-returned hr=0x00000000", "unrelated line", "exit +38ms media-stopped"},
+	} {
+		if err := os.WriteFile(filepath.Join(logDir(), name), []byte(stamp+strings.Join(lines, "\n"+stamp)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCopyPreviousExit$")
+	cmd.Env = append(os.Environ(), "DY_TEST_COPY_EXIT=1")
+	if out, err := cmd.Output(); err != nil {
+		t.Fatalf("copy after restart: %v\n%s", err, out)
+	}
+}
+
+func TestExitLogAtRotation(t *testing.T) {
+	dir := t.TempDir()
+	l := &logFile{path: filepath.Join(dir, "app.log")}
+	if err := l.open(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { l.f.Close() }()
+	logger := log.New(l, "", log.LstdFlags|log.Lmicroseconds)
+	logger.Print("douyin: exit begin source=quit")
+	l.size = logRotateAt // rotate at the next checkpoint
+	logger.Print("douyin: exit media-timeout")
+	if lines, last := previousExit(dir); last != "media-timeout" || !strings.Contains(lines, "+0ms begin source=quit") {
+		t.Fatalf("exit before closing the log: %q, last=%q", lines, last)
+	}
+	logger.Print("douyin: exit process-ending")
+	logger.Print("douyin: exit MFShutdown-returned hr=0x00000000")
+	if lines, last := previousExit(dir); last != "process-ending" || !strings.Contains(lines, "MFShutdown-returned") {
+		t.Fatalf("late return: %q, last=%q", lines, last)
+	}
+	logger.Print("douyin: start test")
+	if lines, last := previousExit(dir); last != "" || lines != "" {
+		t.Fatalf("reused older exit: %q, last=%q", lines, last)
+	}
+}
+
 func TestDiagnosticsIncludesLoopbackProxy(t *testing.T) {
 	useConfigHome(t)
 	if err := os.MkdirAll(logDir(), 0o755); err != nil {

@@ -83,6 +83,7 @@ var enTextCore = map[string]string{
 	"支持":    "Supported",
 	"不支持":   "Not supported",
 	"最近日志":  "Recent logs",
+	"上次退出":  "Previous exit",
 	"上次闪退":  "Last crash",
 	"主线程卡住": "Main thread stalled",
 	"诊断信息已复制，粘贴到 issue 的「诊断信息」一栏": "Diagnostics copied. Paste them into the \"Diagnostics\" field of the issue",

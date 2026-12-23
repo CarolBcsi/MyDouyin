@@ -1022,7 +1022,9 @@ func ensureMTAAnchor() {
 			// All jobs have drained. Balance only this group's MFStartup on
 			// the anchor before CoUninitialize, never on an MF worker.
 			if g.mfStarted {
-				if hr, _, _ := procMFShutdown.Call(); mfFailed(hr) {
+				hr, _, _ := procMFShutdown.Call()
+				log.Printf("douyin: exit MFShutdown-returned hr=0x%08x", uint32(hr))
+				if mfFailed(hr) {
 					log.Printf("media: MFShutdown failed (%#x)", uint32(hr))
 				}
 			}
