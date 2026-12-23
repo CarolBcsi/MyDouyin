@@ -2280,7 +2280,12 @@ func (a *app) pluginEnsureDanmakuFor(p *pluginApp, pl *pluginPlayer) {
 	if epID == "" {
 		return
 	}
-	a.pluginLoadDanmaku(p, pl, epID)
+	a.pluginLoadDanmaku(p, pl, plugin.DanmakuRequest{
+		EpisodeID:     epID,
+		Title:         pluginFirstNonEmpty(pl.detail.Card.Title, pl.card.Title),
+		ContentKind:   pluginFirstNonEmpty(pl.detail.Card.ContentKind, pl.card.ContentKind),
+		EpisodeNumber: pl.currentEpisodeNum(),
+	})
 }
 
 func appendPluginDanmakuBullets(dst []dmBullet, items []plugin.DanmakuItem, seq *uint64) []dmBullet {
@@ -2311,8 +2316,8 @@ func appendPluginDanmakuBullets(dst []dmBullet, items []plugin.DanmakuItem, seq 
 	return dst
 }
 
-func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, episodeID string) {
-	if p == nil || p.inst == nil || pl == nil || strings.TrimSpace(episodeID) == "" || !p.hasCap(plugin.CapDanmaku) {
+func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, req plugin.DanmakuRequest) {
+	if p == nil || p.inst == nil || pl == nil || strings.TrimSpace(req.EpisodeID) == "" || !p.hasCap(plugin.CapDanmaku) {
 		return
 	}
 	pl.dmGen++
@@ -2330,7 +2335,7 @@ func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, episodeID string
 			err      error
 		)
 		if streamer, ok := inst.(plugin.DanmakuStreamer); ok {
-			items, err = streamer.DanmakuStream(ctx, episodeID, func(batch []plugin.DanmakuItem) {
+			items, err = streamer.DanmakuStream(ctx, req, func(batch []plugin.DanmakuItem) {
 				if len(batch) == 0 {
 					return
 				}
@@ -2345,7 +2350,7 @@ func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, episodeID string
 				})
 			})
 		} else {
-			items, err = inst.Danmaku(ctx, episodeID)
+			items, err = inst.Danmaku(ctx, req)
 		}
 		cancel()
 		if err == nil && !streamed && len(items) > 0 {

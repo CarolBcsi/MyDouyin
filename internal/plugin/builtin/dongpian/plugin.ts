@@ -1,3 +1,5 @@
+import { DanmakuWork, normalizeDanmuSource, sourceDanmaku } from "./danmu.ts";
+
 declare const host: {
   config(): { baseUrl: string; proxyUrl: string; direct: boolean; hevcAudioProbe?: boolean };
   hmacSHA256Hex(secret: string, message: string): string;
@@ -218,6 +220,7 @@ const DEFAULT_DANMAKU_COLOR = 0xffffff;
 const MAX_DANMAKU_WINDOWS = 64;
 const DANMAKU_FETCH_CONCURRENCY = 3;
 const LEGACY_HOST_DANMAKU_CAP = 38000;
+const KV_DANMU_SOURCE = "danmu_source";
 const TS_PACKET_SIZE = 188;
 const LEGACY_TS_SYNC_PEEK = 8192;
 const EXTENDED_TS_SYNC_PEEK = 65536;
@@ -1932,10 +1935,10 @@ function parseSingleDanmaku(raw: any, timebaseMs = false): DanmakuItem | null {
       const pm = Number.parseInt(parts[1].trim(), 10);
       if (Number.isFinite(pm)) mode = normalizeDanmakuMode(pm);
     }
-    if (parts.length >= 4) {
-      const pc = Number.parseInt(parts[3].trim(), 10);
-      if (Number.isFinite(pc) && pc >= 0) color = pc & 0xffffff;
-    }
+    // Bilibili has a font size before the color, 弹弹play does not.
+    const sized = parts.length >= 4 && /^\s*(12|16|18|25|36|45|64)\s*$/.test(parts[2]);
+    const pc = Number.parseInt(parts[sized ? 3 : 2] ?? "", 10);
+    if (Number.isFinite(pc) && pc >= 0) color = pc & 0xffffff;
   }
 
   if (typeof raw.timeMs === "number" && Number.isFinite(raw.timeMs)) {
@@ -2047,13 +2050,76 @@ async function fetchDanmakuJSON(rawURL: string): Promise<{ data: any; resolvedUR
   };
 }
 
+// danmakuSink hands danmaku to the host as they come. A host before batches
+// gets them as the hook's result, as far as it can decode them.
+function danmakuSink(emitBatch?: (batch: DanmakuItem[]) => boolean | void) {
+  const kept: DanmakuItem[] = [];
+  let count = 0;
+  return {
+    push(batch: DanmakuItem[]): number {
+      count += batch.length;
+      if (batch.length === 0 || emitBatch?.(batch) === true) return count;
+      const room = emitBatch ? LEGACY_HOST_DANMAKU_CAP - kept.length : batch.length;
+      for (let i = 0; i < batch.length && i < room; i++) kept.push(batch[i]);
+      return count;
+    },
+    result(): DanmakuItem[] {
+      return kept.sort((a, b) => a.time_ms - b.time_ms);
+    },
+  };
+}
+
+export function settingsSchema() {
+  return {
+    title: "懂片帝设置",
+    sections: [
+      {
+        id: "danmaku",
+        title: "弹幕",
+        fields: [
+          {
+            key: "danmu_api",
+            kind: "text",
+            label: "第三方弹幕源（可选）",
+            description:
+              "填 danmu_api 服务地址（有 TOKEN 的一起填上），会按片名和集数匹配弹幕。也可以填 XML 或 JSON 弹幕文件的直链，它对正在看的每一集都生效，换片前记得清空。留空或没匹配到时用懂片帝自带弹幕。",
+            placeholder: "http://192.168.1.10:9321/TOKEN",
+            value: trimStr(host.kvGet(KV_DANMU_SOURCE)),
+            action_id: "set_danmu_api",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function callAction(actionID: string, payload: Record<string, string>) {
+  if (actionID !== "set_danmu_api") {
+    throw new Error("不支持的设置项");
+  }
+  const source = normalizeDanmuSource(firstNonEmpty(payload?.value, payload?.danmu_api));
+  host.kvSet(KV_DANMU_SOURCE, source || null);
+  return {
+    message: source ? "已保存，下次播放时优先用这个弹幕源" : "已恢复为懂片帝自带弹幕",
+    reload: true, // drops the danmaku the app has cached
+    schema: settingsSchema(),
+  };
+}
+
 export async function danmaku(
   episodeID: string,
   emitBatch?: (batch: DanmakuItem[]) => boolean | void,
+  work?: DanmakuWork,
 ): Promise<DanmakuItem[]> {
   const epID = trimStr(episodeID);
   if (!epID) {
     throw new Error("dongpian: empty episode id");
+  }
+  const source = trimStr(host.kvGet(KV_DANMU_SOURCE));
+  if (source) {
+    const sink = danmakuSink(emitBatch);
+    await sourceDanmaku(source, work || {}, (data) => sink.push(parseDanmakuPayload(data, source).items));
+    if (sink.push([]) > 0) return sink.result();
   }
   const src = await doSignedJSON<any>(
     "GET",
@@ -2072,27 +2138,11 @@ export async function danmaku(
     const manifestMillis = parsed.timebaseMs;
 
     if (emitBatch) {
-      const legacyReturn: DanmakuItem[] = [];
-      let hostAccumulates = false;
-      const pushBatch = (batch: DanmakuItem[]): void => {
-        if (batch.length === 0) return;
-        if (emitBatch(batch) === true) {
-          hostAccumulates = true;
-          legacyReturn.length = 0;
-          return;
-        }
-        if (!hostAccumulates && legacyReturn.length < LEGACY_HOST_DANMAKU_CAP) {
-          const room = LEGACY_HOST_DANMAKU_CAP - legacyReturn.length;
-          for (let i = 0; i < batch.length && i < room; i++) {
-            legacyReturn.push(batch[i]);
-          }
-        }
-      };
-
+      const sink = danmakuSink(emitBatch);
       try {
         const w0 = await fetchDanmakuJSON(windowURLs[0]);
         const p0 = parseDanmakuPayload(w0.data, w0.resolvedURL, manifestMillis);
-        pushBatch(p0.items);
+        sink.push(p0.items);
       } catch {}
       if (windowURLs.length > 1) {
         let nextIdx = 1;
@@ -2106,7 +2156,7 @@ export async function danmaku(
                 try {
                   const wRes = await fetchDanmakuJSON(windowURLs[idx]);
                   const wParsed = parseDanmakuPayload(wRes.data, wRes.resolvedURL, manifestMillis);
-                  pushBatch(wParsed.items);
+                  sink.push(wParsed.items);
                 } catch {}
               }
             })(),
@@ -2114,11 +2164,7 @@ export async function danmaku(
         }
         await Promise.all(workers);
       }
-      if (hostAccumulates || legacyReturn.length === 0) {
-        return [];
-      }
-      legacyReturn.sort((a, b) => a.time_ms - b.time_ms);
-      return legacyReturn;
+      return sink.result();
     }
 
     const perWindow: DanmakuItem[][] = new Array(windowURLs.length);
@@ -2150,16 +2196,10 @@ export async function danmaku(
         appendDanmakuItems(items, perWindow[i]);
       }
     }
-  } else if (emitBatch && items.length > 0) {
-    if (emitBatch(items) === true) {
-      return [];
-    }
-    if (items.length > LEGACY_HOST_DANMAKU_CAP) {
-      items = items.slice(0, LEGACY_HOST_DANMAKU_CAP);
-    }
   }
-  items.sort((a, b) => a.time_ms - b.time_ms);
-  return items;
+  const sink = danmakuSink(emitBatch);
+  sink.push(items);
+  return sink.result();
 }
 
 function hasActiveSessionCookie(): boolean {

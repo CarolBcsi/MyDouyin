@@ -1,6 +1,6 @@
 {
   "id": "dongpian",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "name": "MyDongpian",
   "label": "懂片帝",
   "aliases": ["dp", "mydongpian", "懂片帝"],
@@ -25,6 +25,7 @@
     "suggest",
     "danmaku",
     "ai_search",
+    "settings",
     "cookie_auth"
   ],
   "channels": [

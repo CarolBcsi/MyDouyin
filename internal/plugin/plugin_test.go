@@ -230,7 +230,7 @@ export async function episodes(variantId: string, offset: number, limit: number)
 	if sugs, err := inst.Suggest(ctx, "n"); err != nil || len(sugs) != 0 {
 		t.Fatalf("omitted Suggest = %+v, %v; want empty nil", sugs, err)
 	}
-	if dm, err := inst.Danmaku(ctx, "nv_ep_1"); err != nil || len(dm) != 0 {
+	if dm, err := inst.Danmaku(ctx, DanmakuRequest{EpisodeID: "nv_ep_1"}); err != nil || len(dm) != 0 {
 		t.Fatalf("omitted Danmaku = %+v, %v; want empty nil", dm, err)
 	}
 	if auth, err := inst.AuthStatus(ctx); err != nil || auth.SignedIn || auth.IsGuest {

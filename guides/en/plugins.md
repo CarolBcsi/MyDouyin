@@ -28,6 +28,7 @@ Return `has_more` and `next_cursor` for pagination. To extend a section, reuse i
 
 - **Fast startup and automatic line fallback**: Quick first-frame playback with inline episode drawer expansion and automatic line switching on failure.
 - **Millisecond full danmaku**: Parses full millisecond-precision danmaku timelines and renders them natively over video.
+- **Third-party danmaku source (optional)**: Enter the address of your own [danmu_api](https://github.com/huangxd-/danmu_api) server in **Plugin settings**, with its token (`http://192.168.1.10:9321/TOKEN`). Danmaku are then matched by title, season, and episode number. A direct link to an XML or JSON danmaku file works too, but applies to every episode, so clear it before you watch something else. If the source is down, takes longer than 20 seconds, or has no match, the plugin uses Dongpian's own danmaku.
 - **Isolated local data**: Saves plugin history and sessions locally (`dongpian-history.json`, `dongpian-session.json`) while syncing titles into global cross-mode history (`hub.json`).
 - **Direct links and AI subtitles**: Accepts `dongpian.ai/watch/...` links directly in search and works with desktop AI subtitles.
 

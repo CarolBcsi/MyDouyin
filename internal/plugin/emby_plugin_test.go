@@ -1120,7 +1120,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if _, err := cfg.CallAction(ctx, "set_danmu_api", map[string]string{"value": danmuSrv.URL}); err != nil {
 		t.Fatalf("set_danmu_api: %v", err)
 	}
-	dms, err := inst.Danmaku(ctx, "ep_s1e3")
+	dms, err := inst.Danmaku(ctx, DanmakuRequest{EpisodeID: "ep_s1e3"})
 	if err != nil {
 		t.Fatalf("Danmaku(ep_s1e3): %v", err)
 	}
@@ -1136,7 +1136,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	danmuMu.Lock()
 	danmuFailNext = true
 	danmuMu.Unlock()
-	if dmsErrFallback, err := inst.Danmaku(ctx, "ep_s1e3"); err != nil || len(dmsErrFallback) != 0 {
+	if dmsErrFallback, err := inst.Danmaku(ctx, DanmakuRequest{EpisodeID: "ep_s1e3"}); err != nil || len(dmsErrFallback) != 0 {
 		t.Fatalf("danmu upstream error should silently return empty list, got len=%d err=%v", len(dmsErrFallback), err)
 	}
 	danmuMu.Lock()
@@ -1145,7 +1145,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if _, err := cfg.CallAction(ctx, "set_danmu_enabled", map[string]string{"value": "false"}); err != nil {
 		t.Fatalf("set_danmu_enabled(false): %v", err)
 	}
-	if dmsDisabled, err := inst.Danmaku(ctx, "ep_s1e3"); err != nil || len(dmsDisabled) != 0 {
+	if dmsDisabled, err := inst.Danmaku(ctx, DanmakuRequest{EpisodeID: "ep_s1e3"}); err != nil || len(dmsDisabled) != 0 {
 		t.Fatalf("danmu disabled should return empty list, got len=%d err=%v", len(dmsDisabled), err)
 	}
 

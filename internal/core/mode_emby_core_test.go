@@ -301,8 +301,8 @@ func TestEmbyPluginSettingsEndpointsAndEvents(t *testing.T) {
 	}
 
 	// 2. Non-configurable mode returns 501 unsupported.
-	wantUnsupported(t, c, http.MethodGet, "/api/v1/modes/dongpian/settings", nil)
-	wantUnsupported(t, c, http.MethodPost, "/api/v1/modes/dongpian/settings/action", PluginSettingActionRequest{ActionID: "save"})
+	wantUnsupported(t, c, http.MethodGet, "/api/v1/modes/weread/settings", nil)
+	wantUnsupported(t, c, http.MethodPost, "/api/v1/modes/weread/settings/action", PluginSettingActionRequest{ActionID: "save"})
 
 	// 3. Auth reports CanImport=false when Capabilities excludes cookie_auth.
 	var authResp struct {

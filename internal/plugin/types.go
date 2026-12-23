@@ -864,6 +864,15 @@ func (l LineOption) IsAudioOnly() bool {
 	return IsAudioURLKind(l.URLKind)
 }
 
+// DanmakuRequest names the episode whose danmaku is wanted. A source that does
+// not know the plugin's EpisodeID is searched by the rest, empty when unknown.
+type DanmakuRequest struct {
+	EpisodeID     string `json:"episode_id"`
+	Title         string `json:"title,omitempty"`
+	ContentKind   string `json:"content_kind,omitempty"`
+	EpisodeNumber int    `json:"episode_number,omitempty"`
+}
+
 type DanmakuItem struct {
 	TimeMs float64 `json:"time_ms"`
 	Text   string  `json:"text"`
@@ -936,7 +945,7 @@ type Instance interface {
 	ResolveEpisode(ctx context.Context, episodeToken string) (EpisodeResolve, error)
 	ResolveLine(ctx context.Context, ticket string) (LineOption, error)
 	ResolvePlayable(ctx context.Context, episodeToken, preferredProviderID string) (ResolvedStream, error)
-	Danmaku(ctx context.Context, episodeID string) ([]DanmakuItem, error)
+	Danmaku(ctx context.Context, req DanmakuRequest) ([]DanmakuItem, error)
 	AISearch(ctx context.Context, prompt string, onDelta func(text string)) (AISearchResult, error)
 	AuthStatus(ctx context.Context) (AuthInfo, error)
 	ImportCookie(raw string) error
@@ -948,7 +957,7 @@ type Instance interface {
 // DanmakuStreamer is optionally implemented by Instance runtimes that emit
 // progressive danmaku batches (such as window 0 before remaining windows).
 type DanmakuStreamer interface {
-	DanmakuStream(ctx context.Context, episodeID string, onBatch func([]DanmakuItem)) ([]DanmakuItem, error)
+	DanmakuStream(ctx context.Context, req DanmakuRequest, onBatch func([]DanmakuItem)) ([]DanmakuItem, error)
 }
 
 // CommentItem is one comment row as returned by the plugin's comments hook.

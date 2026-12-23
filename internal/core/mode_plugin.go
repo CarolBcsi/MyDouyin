@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -2427,6 +2428,22 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 	return sess, nil
 }
 
+func (p *pluginMode) danmakuRequest(ctx context.Context, workID, epID string) plugin.DanmakuRequest {
+	req := plugin.DanmakuRequest{EpisodeID: epID}
+	if workID == "" {
+		return req
+	}
+	bundle, err := p.loadBundle(ctx, workID)
+	if err != nil {
+		return req // the plugin's own danmaku needs only the id
+	}
+	req.Title, req.ContentKind = bundle.Detail.Card.Title, bundle.Detail.Card.ContentKind
+	if i := pluginCardEpisode(bundle.Episodes, epID); i >= 0 {
+		req.EpisodeNumber = cmp.Or(bundle.Episodes[i].Number, i+1)
+	}
+	return req
+}
+
 func (p *pluginMode) Danmaku(ctx context.Context, id string, ep, seg int) ([]DanmakuItem, error) {
 	if !p.supportsDanmaku() {
 		return []DanmakuItem{}, nil
@@ -2434,9 +2451,9 @@ func (p *pluginMode) Danmaku(ctx context.Context, id string, ep, seg int) ([]Dan
 	if seg < 0 || seg > int((1<<63-1)/adaptDanmakuSeg)-1 {
 		return []DanmakuItem{}, nil
 	}
-	var realEpID string
-	if _, eid, ok := strings.Cut(strings.TrimSpace(id), "|"); ok && strings.TrimSpace(eid) != "" {
-		realEpID = strings.TrimSpace(eid)
+	var workID, realEpID string
+	if vid, eid, ok := strings.Cut(strings.TrimSpace(id), "|"); ok && strings.TrimSpace(eid) != "" {
+		workID, realEpID = strings.TrimSpace(vid), strings.TrimSpace(eid)
 	} else if eid, ok := strings.CutPrefix(strings.TrimSpace(id), "ep:"); ok && strings.TrimSpace(eid) != "" {
 		realEpID = strings.TrimSpace(eid)
 	} else {
@@ -2447,7 +2464,7 @@ func (p *pluginMode) Danmaku(ctx context.Context, id string, ep, seg int) ([]Dan
 		if ep < 0 || ep >= len(bundle.Episodes) {
 			return nil, errBadRequest("没有这一集")
 		}
-		realEpID = bundle.Episodes[ep].ID
+		workID, realEpID = strings.TrimSpace(id), bundle.Episodes[ep].ID
 	}
 	if realEpID == "" {
 		return []DanmakuItem{}, nil
@@ -2455,7 +2472,7 @@ func (p *pluginMode) Danmaku(ctx context.Context, id string, ep, seg int) ([]Dan
 	all, ok := p.danmaku.get(realEpID)
 	if !ok {
 		var err error
-		if all, err = p.inst.Danmaku(ctx, realEpID); err != nil {
+		if all, err = p.inst.Danmaku(ctx, p.danmakuRequest(ctx, workID, realEpID)); err != nil {
 			if errors.Is(err, plugin.ErrUnsupported) {
 				return []DanmakuItem{}, nil
 			}

@@ -78,7 +78,7 @@ type fakeDPPlugin struct {
 	detailCalls  []string
 	resolveCalls []pluginResolveCall
 	aiCalls      []string
-	danmakuCalls []string
+	danmakuCalls []plugin.DanmakuRequest
 	imported     string
 	loggedOut    int
 	auth         plugin.AuthInfo
@@ -438,10 +438,10 @@ func (f *fakeDPPlugin) ResolvePlayable(_ context.Context, episodeToken, preferre
 	}, nil
 }
 
-func (f *fakeDPPlugin) Danmaku(_ context.Context, episodeID string) ([]plugin.DanmakuItem, error) {
+func (f *fakeDPPlugin) Danmaku(_ context.Context, req plugin.DanmakuRequest) ([]plugin.DanmakuItem, error) {
 	f.mu.Lock()
 	f.calls++
-	f.danmakuCalls = append(f.danmakuCalls, episodeID)
+	f.danmakuCalls = append(f.danmakuCalls, req)
 	f.mu.Unlock()
 	return []plugin.DanmakuItem{
 		{TimeMs: 1200, Text: "韩天尊名场面来了", Color: 0xFFFFFF, Mode: 1},
@@ -1017,6 +1017,12 @@ func TestPluginDongpianPlayerChunkedEpisodesLineSwitchingVariantsAndHistory(t *t
 	if len(pl.danmaku) != 2 || pl.stream.ProviderID != "bytevod-lv3" {
 		t.Fatalf("initial stream/danmaku mismatch: provider=%q dm=%d", pl.stream.ProviderID, len(pl.danmaku))
 	}
+	// A third-party danmaku source is searched by the work and episode (#1454).
+	env.dp.mu.Lock()
+	if got := env.dp.danmakuCalls[0]; got.Title != "凡人修仙传" || got.ContentKind != "anime" || got.EpisodeNumber != 1 || got.EpisodeID == "" {
+		t.Errorf("danmaku asked for as %+v", got)
+	}
+	env.dp.mu.Unlock()
 
 	env.lastVideo().setPos(42 * time.Second)
 	if err := env.tt.Click("专享4K-Y"); err != nil {

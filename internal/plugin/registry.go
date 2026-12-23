@@ -79,7 +79,7 @@ func (b *BaseInstance) ResolveLine(context.Context, string) (LineOption, error) 
 func (b *BaseInstance) ResolvePlayable(context.Context, string, string) (ResolvedStream, error) {
 	return ResolvedStream{}, ErrUnsupported
 }
-func (b *BaseInstance) Danmaku(context.Context, string) ([]DanmakuItem, error) {
+func (b *BaseInstance) Danmaku(context.Context, DanmakuRequest) ([]DanmakuItem, error) {
 	return nil, nil
 }
 func (b *BaseInstance) AISearch(context.Context, string, func(string)) (AISearchResult, error) {

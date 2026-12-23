@@ -1154,6 +1154,12 @@ func (rt *pluginRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 			}
 			return nil, err
 		}
+	} else if ip, err := netip.ParseAddr(req.URL.Hostname()); err == nil && IsMetadataOrBlockedAddr(ip) {
+		// allowedHosts may be "*", for a source the user sets or one it redirects to.
+		if req.Body != nil {
+			req.Body.Close()
+		}
+		return nil, fmt.Errorf("plugin %s: address %s is blocked", rt.host.manifest.ID, ip)
 	}
 	_, _, baseHost, _ := rt.host.snapshotConfig()
 	outReq := req

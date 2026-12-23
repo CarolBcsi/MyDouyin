@@ -34,6 +34,7 @@ type fakeDongpianInstance struct {
 	episodesCalls int
 	resolveCalls  []string
 	aiSearchCalls []string
+	danmakuCalls  []plugin.DanmakuRequest
 	cdnBase       string
 	built         bool
 }
@@ -281,7 +282,10 @@ func (f *fakeDongpianInstance) ResolvePlayable(_ context.Context, episodeToken, 
 	}, nil
 }
 
-func (f *fakeDongpianInstance) Danmaku(_ context.Context, episodeID string) ([]plugin.DanmakuItem, error) {
+func (f *fakeDongpianInstance) Danmaku(_ context.Context, req plugin.DanmakuRequest) ([]plugin.DanmakuItem, error) {
+	f.mu.Lock()
+	f.danmakuCalls = append(f.danmakuCalls, req)
+	f.mu.Unlock()
 	return []plugin.DanmakuItem{
 		{TimeMs: 4500, Text: "韩天尊来了", Color: 0x00FF88, Mode: 1},
 		{TimeMs: 12000, Text: "名场面打卡", Color: 0, Mode: 5},
@@ -506,6 +510,12 @@ func TestModePluginDongpianVerticalSliceAndEndpoints(t *testing.T) {
 	if st := call(t, c, "GET", mp4Sess.Danmaku.Endpoint+"&seg=1", nil, &dm1); st != http.StatusOK || len(dm1.Items) != 1 || dm1.Items[0].Text != "第二段弹幕" {
 		t.Fatalf("danmaku seg 1: st=%d items=%+v", st, dm1.Items)
 	}
+	// A third-party danmaku source is searched by the work and episode (#1454).
+	fake.mu.Lock()
+	if want := (plugin.DanmakuRequest{EpisodeID: "av_ep_101", Title: "凡人修仙传", ContentKind: "anime", EpisodeNumber: 1}); len(fake.danmakuCalls) != 1 || fake.danmakuCalls[0] != want {
+		t.Errorf("danmaku asked for as %+v, want once as %+v", fake.danmakuCalls, want)
+	}
+	fake.mu.Unlock()
 
 	directSess, directBody := playAndFetch(t, c, PlayRequest{
 		Source:       ModeDongpian,

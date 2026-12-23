@@ -1292,11 +1292,11 @@ func (s *scriptInstance) ResolvePlayable(ctx context.Context, episodeToken, pref
 	return cloneResolvedStream(out), nil
 }
 
-func (s *scriptInstance) Danmaku(ctx context.Context, episodeID string) ([]DanmakuItem, error) {
-	return s.DanmakuStream(ctx, episodeID, nil)
+func (s *scriptInstance) Danmaku(ctx context.Context, req DanmakuRequest) ([]DanmakuItem, error) {
+	return s.DanmakuStream(ctx, req, nil)
 }
 
-func (s *scriptInstance) DanmakuStream(ctx context.Context, episodeID string, onBatch func([]DanmakuItem)) ([]DanmakuItem, error) {
+func (s *scriptInstance) DanmakuStream(ctx context.Context, req DanmakuRequest, onBatch func([]DanmakuItem)) ([]DanmakuItem, error) {
 	if !s.compiled.hooks.danmaku.ok {
 		return []DanmakuItem{}, nil
 	}
@@ -1325,7 +1325,11 @@ func (s *scriptInstance) DanmakuStream(ctx context.Context, episodeID string, on
 			}
 			return moejs.Bool(true), nil
 		}))
-		return []moejs.Value{moejs.String(episodeID), emitFn}, nil
+		work, err := rt.FromGo(req)
+		if err != nil {
+			return nil, err
+		}
+		return []moejs.Value{moejs.String(req.EpisodeID), emitFn, work}, nil
 	}, &out)
 	if err != nil {
 		if errors.Is(err, ErrUnsupported) {
