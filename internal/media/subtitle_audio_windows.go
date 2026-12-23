@@ -2,10 +2,8 @@ package media
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"log"
-	"math"
 	"runtime"
 	"time"
 	"unsafe"
@@ -65,9 +63,17 @@ func decodeSubtitlePCM(ctx context.Context, source string, at time.Duration, emi
 		var sample uintptr
 		hr := mfCall(reader, vtSRReadSample, mfFirstAudioStream, 0,
 			0, uintptr(unsafe.Pointer(&flags)), uintptr(unsafe.Pointer(&ts)), uintptr(unsafe.Pointer(&sample)))
-		if mfFailed(hr) || flags&(mfStreamFlagError|mfStreamFlagCurrentTypeChanged) != 0 {
+		if mfFailed(hr) || flags&mfStreamFlagError != 0 {
 			mfRelease(&sample)
 			return errSubtitleCodec
+		}
+		channels, rate := 2, sampleRate
+		if flags&mfStreamFlagCurrentTypeChanged != 0 {
+			var err error
+			if channels, rate, err = audioOutputChanged(reader); err != nil {
+				mfRelease(&sample)
+				return errSubtitleCodec
+			}
 		}
 		if sample != 0 {
 			var buffer uintptr
@@ -88,15 +94,7 @@ func decodeSubtitlePCM(ctx context.Context, source string, at time.Duration, emi
 				mfRelease(&buffer)
 				return errSubtitleCodec
 			}
-			raw := unsafe.Slice((*byte)(mfCPtr(ptr)), int(size))
-			n := (len(raw) / 4) &^ 1
-			if cap(stereo) < n {
-				stereo = make([]float32, n)
-			}
-			stereo = stereo[:n]
-			for i := range stereo {
-				stereo[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4:]))
-			}
+			stereo = audioSamples(stereo[:0], unsafe.Slice((*byte)(mfCPtr(ptr)), int(size)), channels, rate)
 			mfCall(buffer, vtBufUnlock)
 			mfRelease(&buffer)
 			if !downmix.emit(time.Duration(ts)*100, stereo, emit) {
