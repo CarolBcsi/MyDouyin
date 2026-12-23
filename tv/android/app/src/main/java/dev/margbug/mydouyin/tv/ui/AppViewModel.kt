@@ -1698,6 +1698,9 @@ class AppViewModel internal constructor(
         private set
     var toast by mutableStateOf<ToastUi?>(null)
         private set
+    /** The netdisk code a MyTV site waits to be scanned, null when none does (#1411). */
+    var tvboxQr by mutableStateOf<CoreEvent.TvboxQr?>(null)
+        private set
     internal var cloudSyncClockMs: () -> Long = { SystemClock.elapsedRealtime() }
     private var lastHongguoCloudSyncMs: Long = Long.MIN_VALUE
     private var hongguoCloudSyncJob: Job? = null
@@ -2064,6 +2067,7 @@ class AppViewModel internal constructor(
                 }
             }
             is CoreEvent.Toast -> showToast(event.message, event.level)
+            is CoreEvent.TvboxQr -> tvboxQr = event.takeIf { it.image.isNotEmpty() }
             is CoreEvent.DownloadUpdated -> downloads.onUpdated(event.download)
             is CoreEvent.Unknown -> Unit
         }

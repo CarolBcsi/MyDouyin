@@ -69,6 +69,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,7 +82,9 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.ChannelKind
+import dev.margbug.mydouyin.tv.core.CoreEvent
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
 import dev.margbug.mydouyin.tv.core.SavedAccount
@@ -158,6 +161,7 @@ fun AppRoot(vm: AppViewModel, onExit: () -> Unit = vm::exitForSleep) {
                     is CoreUi.Crashed -> CoreProblem("内核上次启动时崩溃了", core.report, vm::startCore, log = true)
                     CoreUi.Ready -> ReadyRoot(vm)
                 }
+                vm.tvboxQr?.let { TvboxQrOverlay(it, Modifier.align(Alignment.Center)) }
                 val overDock = compactTouch && vm.remote is RemoteState.Browse && !(vm.immersiveBrowseChrome && vm.page == Page.FEED)
                 ToastHost(
                     vm.toast,
@@ -1122,6 +1126,31 @@ private fun LoginModal(vm: AppViewModel) {
                 })
             }
         }
+    }
+}
+
+/**
+ * A netdisk code over the player that waits for it. It takes no focus: the request goes on by itself
+ * once scanned, and 返回 still gives the player up.
+ */
+@Composable
+internal fun TvboxQrOverlay(qr: CoreEvent.TvboxQr, modifier: Modifier) {
+    val isTv = LocalIsTv.current
+    Column(
+        modifier.widthIn(max = 380.dp).padding(24.dp).background(Color(0xF02A2A30), RoundedCornerShape(20.dp)).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(stringResource(R.string.tvbox_qr_title), style = MaterialTheme.typography.titleLarge, color = Color.White)
+        QrCode(qr.image, 220.dp)
+        Text(
+            qr.message.ifEmpty { stringResource(R.string.tvbox_qr_scan) },
+            style = MaterialTheme.typography.bodyMedium, color = Color.White, textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(if (isTv) R.string.tvbox_qr_hint_tv else R.string.tvbox_qr_hint_phone),
+            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center,
+        )
     }
 }
 

@@ -22,4 +22,8 @@
     <string name="dy_skip_commerce">抖音广告增强过滤</string>
     <string name="dy_skip_commerce_hint">还跳过挂车带货与星图商单；「App 推荐」没有这两种标记，只能跳过广告</string>
     <string name="dy_ads_in_picks">抖音精选页也跳过广告带货</string>
+    <string name="tvbox_qr_title">扫码登录网盘</string>
+    <string name="tvbox_qr_scan">请用对应的网盘 App 扫码</string>
+    <string name="tvbox_qr_hint_tv">扫码确认后自动继续播放，按返回键取消</string>
+    <string name="tvbox_qr_hint_phone">扫码确认后自动继续播放。用这台手机登录时，可截图后在网盘 App 里从相册识别</string>
 </resources>

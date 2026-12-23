@@ -17,6 +17,8 @@ sealed interface CoreEvent {
     @Serializable data class AuthUpdated(val mode: Mode, val signedIn: Boolean = false, val account: String = "") : CoreEvent
     @Serializable data class PluginSettingsUpdated(val mode: Mode, val reload: Boolean = false) : CoreEvent
     @Serializable data class Toast(val message: String, val level: ToastLevel = ToastLevel.INFO) : CoreEvent
+    /** The netdisk code the pending MyTV request waits to be scanned (#1411); an empty [image] takes it down. */
+    @Serializable data class TvboxQr(val image: String = "", val message: String = "") : CoreEvent
     /** The payload is the [DownloadItem] itself. */
     data class DownloadUpdated(val download: DownloadItem) : CoreEvent
     data class Unknown(val type: String) : CoreEvent
@@ -39,6 +41,7 @@ sealed interface CoreEvent {
                     "auth.updated" -> CoreJson.decodeFromJsonElement<AuthUpdated>(p)
                     "plugin.settings_updated" -> CoreJson.decodeFromJsonElement<PluginSettingsUpdated>(p)
                     "toast" -> CoreJson.decodeFromJsonElement<Toast>(p)
+                    "tvbox.qr" -> CoreJson.decodeFromJsonElement<TvboxQr>(p)
                     "download.updated" -> CoreJson.decodeFromJsonElement<DownloadItem>(p).let(::DownloadUpdated)
                     else -> Unknown(frame.type)
                 }

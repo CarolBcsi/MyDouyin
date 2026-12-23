@@ -75,7 +75,9 @@ func (t *tvboxMode) vodDetail(ctx context.Context, site tvbox.Site, vodID string
 	}
 	ctx, cancel := context.WithTimeout(ctx, siteTimeout(site))
 	defer cancel()
+	stopQR := t.relayQR(site)
 	d, err := t.svc.Detail(ctx, site, vodID)
+	stopQR()
 	if err == nil && d == nil {
 		err = tvbox.ErrNoPlayableURL
 	}
@@ -342,7 +344,9 @@ func (t *tvboxMode) resolve(ctx context.Context, site tvbox.Site, routes []tvbox
 func (t *tvboxMode) play(ctx context.Context, site tvbox.Site, route tvbox.PlayRoute, ei int) (*tvbox.PlayResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, siteTimeout(site))
 	defer cancel()
+	stopQR := t.relayQR(site)
 	res, err := t.svc.Play(ctx, site, route.Flag, route.Episodes[ei].URL)
+	stopQR()
 	if err == nil && res == nil {
 		err = tvbox.ErrNoPlayableURL
 	}

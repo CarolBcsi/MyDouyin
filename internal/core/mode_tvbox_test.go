@@ -279,9 +279,8 @@ func TestTVBoxLoopbackStreamSaysWhereItShouldComeFrom(t *testing.T) {
 }
 
 // A netdisk spider on a paired desktop's engine that gave up waiting for a
-// QR scan sends the user to the desktop, where the engine's dialog shows
-// (#312): the TV cannot show it.
-func TestTVBoxSpiderWaitingForAScanSendsTheUserToTheDesktop(t *testing.T) {
+// QR scan asks for another try, or the desktop for what is not a code (#312).
+func TestTVBoxSpiderThatGaveUpWaitingForAScanAsksToRetry(t *testing.T) {
 	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/engine/health" {
@@ -318,8 +317,119 @@ func TestTVBoxSpiderWaitingForAScanSendsTheUserToTheDesktop(t *testing.T) {
 	}
 	var env struct{ Error Error }
 	status := call(t, c, "POST", "/api/v1/play", PlayRequest{Source: ModeTVBox, ID: "kf::7"}, &env)
-	if status == http.StatusOK || env.Error.Action != ActionRetry || !strings.Contains(env.Error.Message, "二维码会在电脑上弹出") {
-		t.Fatalf("HTTP %d %+v, want the user sent to scan on the desktop", status, env.Error)
+	if status == http.StatusOK || env.Error.Action != ActionRetry || !strings.Contains(env.Error.Message, "在 30 秒内用对应的网盘 App 扫码") {
+		t.Fatalf("HTTP %d %+v, want the user asked to scan", status, env.Error)
+	}
+}
+
+// A netdisk spider on a paired engine waits for a QR scan while the play
+// request is open (#1411). The code reaches the client as an event, goes away
+// once scanned, and the same request then plays. Left unscanned, the error
+// says so.
+func TestTVBoxNetdiskQRReachesTheClientAndPlaysOnceScanned(t *testing.T) {
+	video := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "video") }))
+	defer video.Close()
+	lan := func(u string) string { return strings.Replace(u, "127.0.0.1", "localhost.", 1) }
+	const png = "iVBORw0KGgo="
+	scanned := make(chan struct{})
+	asked := make(chan struct{})
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/engine/health":
+			io.WriteString(w, `{"status":"ok"}`)
+			return
+		case "/engine/ui/events":
+			after, _ := strconv.Atoi(r.URL.Query().Get("after"))
+			switch {
+			case after == 0: // an earlier dialog, over by now
+				io.WriteString(w, `{"cursor":2,"events":[{"type":"show","seq":1,"dialog":{"id":1,"content":{"id":2,"kind":"image","png":"b2xk"}}},{"type":"dismiss","seq":2,"id":1}]}`)
+			case after == 2:
+				select {
+				case <-asked:
+				case <-r.Context().Done():
+					return
+				}
+				fmt.Fprintf(w, `{"cursor":4,"events":[{"type":"toast","seq":3,"text":"网盘源需使用夸克APP扫码登录"},{"type":"show","seq":4,"dialog":{"id":3,"content":{"id":4,"kind":"group","children":[{"id":5,"kind":"image","png":%q}]}}}]}`, png)
+			case after == 4:
+				select {
+				case <-scanned:
+				case <-r.Context().Done():
+					return
+				}
+				io.WriteString(w, `{"cursor":5,"events":[{"type":"dismiss","seq":5,"id":3}]}`)
+			default:
+				<-r.Context().Done()
+			}
+			return
+		}
+		var call map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&call)
+		switch {
+		case call["method"] != "playerContent":
+			io.WriteString(w, `{"code":0,"data":{"list":[{"vod_id":"7","vod_name":"巴拿马文件","vod_play_from":"夸父智","vod_play_url":"正片$pan/7#超时$pan/8"}]}}`)
+		case call["id"] == "pan/8":
+			io.WriteString(w, `{"code":0,"data":{"parse":0,"url":"","msg":"未扫码登录无法观看"}}`)
+		default:
+			close(asked)
+			<-scanned
+			fmt.Fprintf(w, `{"code":0,"data":{"parse":0,"url":%q}}`, lan(video.URL)+"/7.mp4")
+		}
+	}))
+	defer engine.Close()
+	sub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"sites":[{"key":"kf","name":"夸父智","type":3,"api":"csp_KuaFu"}]}`)
+	}))
+	defer sub.Close()
+
+	c := startCore(t, Config{})
+	a, err := c.mode(ModeTVBox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.(*tvboxMode).SetExternalEngine(lan(engine.URL) + "/engine"); err != nil {
+		t.Fatal(err)
+	}
+	var added struct{ Error Error }
+	if status := call(t, c, "POST", "/api/v1/tvbox/sources", TVSourceInput{Kind: "sub", URL: lan(sub.URL)}, &added); status != http.StatusOK {
+		t.Fatalf("adding the subscription: HTTP %d %+v", status, added.Error)
+	}
+	events, stop := c.env.events.subscribe()
+	defer stop()
+	next := func() TVBoxQR {
+		t.Helper()
+		for {
+			select {
+			case e := <-events:
+				if e.Type == EvTVBoxQR {
+					return e.Payload.(TVBoxQR)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("no QR event")
+			}
+		}
+	}
+
+	played := make(chan int, 1)
+	go func() {
+		var s struct{ Error Error }
+		played <- call(t, c, "POST", "/api/v1/play", PlayRequest{Source: ModeTVBox, ID: "kf::7"}, &s)
+	}()
+	if qr := next(); qr.Image != "data:image/png;base64,"+png || qr.Message != "网盘源需使用夸克APP扫码登录" {
+		t.Fatalf("QR = %+v", qr)
+	}
+	close(scanned)
+	if qr := next(); qr.Image != "" {
+		t.Fatalf("a scanned QR stayed: %+v", qr)
+	}
+	if status := <-played; status != http.StatusOK {
+		t.Fatalf("play after the scan: HTTP %d", status)
+	}
+
+	var env struct{ Error Error }
+	status := call(t, c, "POST", "/api/v1/play", PlayRequest{Source: ModeTVBox, ID: "kf::7", EpisodeIndex: 1}, &env)
+	if status == http.StatusOK || env.Error.Action != ActionRetry || !strings.Contains(env.Error.Message, "扫码") {
+		t.Fatalf("unscanned: HTTP %d %+v", status, env.Error)
 	}
 }
 

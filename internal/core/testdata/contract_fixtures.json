@@ -786,6 +786,13 @@
       "query": "三体"
     }
   },
+  "eventTVBoxQR": {
+    "type": "tvbox.qr",
+    "payload": {
+      "image": "data:image/png;base64,iVBORw0KGgo=",
+      "message": "网盘源需使用夸克APP扫码登录"
+    }
+  },
   "feedPage": {
     "hero": null,
     "shelves": [
