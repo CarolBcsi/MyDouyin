@@ -36,7 +36,7 @@ Android TV covers all ten built-in modes organized into six groups (Short Video,
 
 Download from the [website mirror](https://mydouyin.pages.dev/#install), or **[GitHub Mobile Latest (`mobile-latest`)](https://github.com/margbug01/MyDouyin/releases/tag/mobile-latest)**:
 
-- **Standard (Android 6.0+)**: If unsure of CPU ABI, install `mydouyin-tv-<version>-universal.apk`. If confirmed 64-bit OS, use the smaller `arm64-v8a`; for 32-bit OS, use `armeabi-v7a` (many TVs have 64-bit chips running 32-bit Android). x86 TV boxes are not supported.
+- **Standard (Android 6.0+)**: If unsure of CPU ABI, install `mydouyin-tv-<version>-universal.apk`. If confirmed 64-bit OS, use the smaller `arm64-v8a`; for 32-bit OS, use `armeabi-v7a` (many TVs have 64-bit chips running 32-bit Android). On `x86_64` devices, such as a PC running LineageOS, use `universal`. 32-bit x86 is not supported.
 - **Android 5.1 (API 22) legacy TVs**: Install `mydouyin-tv-api22-<version>-<abi>.apk` (separate package ID `dev.margbug.mydouyin.tv.legacy`, can coexist with standard builds). Because legacy system WebViews are outdated, web login and YouTube may be unavailable; use QR sign-in or companion sync instead.
 
 ### 2. Installation and TCL / Thunderbird China TV notes

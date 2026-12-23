@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build libmydouyin_core.so, the Android TV app's Go core (cmd/tvcore), for
-# arm64-v8a and armeabi-v7a, check that each is an ELF shared library
+# arm64-v8a, armeabi-v7a and x86_64, check that each is an ELF shared library
 # exporting the three CoreBridge JNI functions, and copy them into
 # tv/android/app/src/main/jniLibs/<abi>/.
 #
 # Usage:
-#   ./scripts/build-android-tv-core.sh [--abi arm64-v8a|armeabi-v7a]... [--out DIR] [--no-copy]
+#   ./scripts/build-android-tv-core.sh [--abi arm64-v8a|armeabi-v7a|x86_64]... [--out DIR] [--no-copy]
 #
 # Environment: GO (default: go on PATH, else ~/.local/bin/go), ANDROID_NDK_HOME
 # (default: the newest NDK under $ANDROID_HOME/ndk or
@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
 	*) echo "unknown option: $1" >&2; exit 2 ;;
 	esac
 done
-[[ ${#ABIS[@]} -gt 0 ]] || ABIS=(arm64-v8a armeabi-v7a)
+[[ ${#ABIS[@]} -gt 0 ]] || ABIS=(arm64-v8a armeabi-v7a x86_64)
 
 GO="${GO:-$(command -v go || true)}"
 [[ -n "$GO" ]] || GO="$HOME/.local/bin/go"
@@ -106,6 +106,7 @@ build() {
 		write_time32_overlay "$dir/go-overlay"
 		overlay=(-overlay "$dir/go-overlay/overlay.json")
 		;;
+	x86_64) goarch=amd64; cc="$TC/x86_64-linux-android${API}-clang" ;;
 	*) echo "unsupported ABI $abi" >&2; exit 2 ;;
 	esac
 	[[ -x "$cc" ]] || { echo "missing $cc" >&2; exit 1; }

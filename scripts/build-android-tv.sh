@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the Android TV APKs (tv/android): split arm64-v8a and armeabi-v7a APKs
-# plus a universal one. Unless --skip-core is given, first build the Go core
-# (libmydouyin_core.so) with scripts/build-android-tv-core.sh, which copies it
-# into tv/android/app/src/main/jniLibs/.
+# plus a universal one, which also runs on x86_64. Unless --skip-core is given,
+# first build the Go core (libmydouyin_core.so) with
+# scripts/build-android-tv-core.sh, which copies it into tv/android/app/src/main/jniLibs/.
 #
 # Usage:
 #   ./scripts/build-android-tv.sh [--api22] [--skip-core] [--test] [--release-dir DIR] [--version VER] [debug|release]
@@ -82,7 +82,6 @@ elif [[ ! -f "$ROOT/mobile-version.txt" ]]; then
 	gradle+=(-PmobileVersion="$VERSION")
 fi
 app_build="$APP/app/build"
-core_libs="$APP/app/src/main/jniLibs"
 asset_prefix=mydouyin-tv
 if [[ $API22 -eq 1 ]]; then
 	gradle+=(-Papi22=true)
@@ -100,14 +99,6 @@ if [[ $SKIP_CORE -eq 0 ]]; then
 	fi
 fi
 
-missing=()
-for abi in arm64-v8a armeabi-v7a; do
-	[[ -f "$core_libs/$abi/libmydouyin_core.so" ]] || missing+=("$abi")
-done
-if [[ ${#missing[@]} -gt 0 ]]; then
-	echo "warning: no libmydouyin_core.so for: ${missing[*]} — the app will show the missing-core screen there" >&2
-fi
-
 cd "$APP"
 tasks=()
 [[ $RUN_TESTS -eq 1 ]] && tasks+=(testDebugUnitTest)
@@ -118,10 +109,19 @@ echo "==> gradle ${tasks[*]}"
 out="$app_build/outputs/apk/$VARIANT"
 echo "==> APKs ($VARIANT)"
 found=0
+coreless=0
 for apk in "$out"/*.apk; do
 	[[ -f "$apk" ]] || continue
 	found=1
 	printf '  %6s MB  %s\n' "$(du -m "$apk" | cut -f1)" "${apk#"$ROOT"/}"
+	# A device runs the app as any ABI with a lib/ directory, core or not (#1424).
+	missing=$(unzip -Z1 "$apk" 'lib/*' | awk -F/ '
+		{ abis[$2] } $3 == "libmydouyin_core.so" { core[$2] }
+		END { for (abi in abis) if (!(abi in core)) printf " %s", abi }')
+	if [[ -n $missing ]]; then
+		coreless=1
+		echo "warning: ${apk##*/} has no libmydouyin_core.so for:$missing — the app will show the missing-core screen there" >&2
+	fi
 done
 [[ $found -eq 1 ]] || { echo "no APK produced in $out" >&2; exit 1; }
 if [[ $VARIANT == release ]] && ls "$out"/*-unsigned.apk >/dev/null 2>&1; then
@@ -131,6 +131,7 @@ fi
 if [[ -n $RELEASE_DIR ]]; then
 	[[ $VARIANT == release ]] || { echo "--release-dir takes a release build" >&2; exit 2; }
 	[[ -d $RELEASE_DIR ]] || { echo "no release directory $RELEASE_DIR" >&2; exit 1; }
+	[[ $coreless -eq 0 ]] || { echo "refusing to publish APKs without the Go core" >&2; exit 1; }
 	if ls "$out"/*-unsigned.apk >/dev/null 2>&1; then
 		echo "refusing to publish unsigned APKs: a TV cannot install them" >&2
 		exit 1

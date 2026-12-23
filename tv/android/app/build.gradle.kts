@@ -95,6 +95,9 @@ android {
         // 16 KB-aligned Go core cuts single-ABI APKs from ~27 MiB to ~11.5 MiB and universal
         // APKs from ~51 MiB to ~20.5 MiB while extracting cleanly on Android 5.1 through 15+.
         jniLibs.useLegacyPackaging = true
+        // AndroidX ships 32-bit x86 libraries and the Go core is not built for it. Android picks an
+        // app's ABI by which lib/ directories exist, so one without the core can't start (#1424).
+        jniLibs.excludes += "lib/x86/**"
     }
 
     testOptions {
