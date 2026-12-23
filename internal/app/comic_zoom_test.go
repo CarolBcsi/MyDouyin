@@ -62,23 +62,7 @@ func TestComicWheelZoom(t *testing.T) {
 	}
 	a := &app{}
 	a.loadSettings(file)
-	p := &pluginApp{id: "comic", img: &images{m: map[string]*picture{}}}
-	r := &pluginComicReaderState{jumpToPage: -1, toolbarVisible: true, bookTitle: "缩放测试"}
-	for i := range 6 {
-		name := fmt.Sprint(i)
-		im := image.NewRGBA(image.Rect(0, 0, 360, 480))
-		for y := range 480 {
-			for x := range 360 {
-				c := color.RGBA{uint8(60 + i*24), uint8(80 + x/3), uint8(100 + y/4), 255}
-				if x%120 < 3 || y%160 < 3 {
-					c = color.RGBA{245, 240, 210, 255}
-				}
-				im.SetRGBA(x, y, c)
-			}
-		}
-		p.img.m["@read:"+name] = &picture{bmp: ui.NewBitmap(im)}
-		r.chapter.Pages = append(r.chapter.Pages, plugin.ComicPage{Index: i, URL: name})
-	}
+	p, r := comicTestReader(360, 480)
 	pg := &pluginPage{kind: pluginPageComicReader, comicReader: r}
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.windowZoomKeys(c, false)
@@ -144,4 +128,26 @@ func TestComicWheelZoom(t *testing.T) {
 		tt.Key(0, ui.KeyLeft)
 		tt.Frame()
 	}
+}
+
+// comicTestReader is a reader open at the first of 6 pages w by h px.
+func comicTestReader(w, h int) (*pluginApp, *pluginComicReaderState) {
+	p := &pluginApp{id: "comic", img: &images{m: map[string]*picture{}}}
+	r := &pluginComicReaderState{jumpToPage: -1, toolbarVisible: true, bookTitle: "缩放测试"}
+	for i := range 6 {
+		name := fmt.Sprint(i)
+		im := image.NewRGBA(image.Rect(0, 0, w, h))
+		for y := range h {
+			for x := range w {
+				c := color.RGBA{uint8(60 + i*24), uint8(80 + x/3), uint8(100 + y/4), 255}
+				if x%120 < 3 || y%160 < 3 {
+					c = color.RGBA{245, 240, 210, 255}
+				}
+				im.SetRGBA(x, y, c)
+			}
+		}
+		p.img.m["@read:"+name] = &picture{bmp: ui.NewBitmap(im)}
+		r.chapter.Pages = append(r.chapter.Pages, plugin.ComicPage{Index: i, URL: name})
+	}
+	return p, r
 }
