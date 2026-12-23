@@ -1122,7 +1122,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 			yp.curAudioTrackID = selAudioID
 			yp.errMsg, yp.errHint = "", ""
 			yp.finished = false
-			speed := a.speedOf(modeYouTube)
+			speed := a.rateOf(modeYouTube)
 			if speed <= 0 {
 				speed = 1
 			}

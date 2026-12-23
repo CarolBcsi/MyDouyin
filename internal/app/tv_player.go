@@ -1399,7 +1399,7 @@ func (a *app) tvFinishStream(tp *tvPlayer, gen int, ctx context.Context, cancel 
 	tp.watch = pictureWatch{}
 	tp.errMsg, tp.finished, tp.lineTries = "", false, 0
 	a.tvSyncMKVTracks(tp)
-	tp.applySpeed(a.speedOf(modeTVBox))
+	tp.applySpeed(a.rateOf(modeTVBox))
 	tp.lastAt, tp.resume = 0, 0
 	tp.startAt, tp.startPending = max(0, resume), !tp.live
 	if !a.tvApplyStart(tp, tp.duration()) && resume > 0 && !tp.live {

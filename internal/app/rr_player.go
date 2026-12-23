@@ -1221,7 +1221,7 @@ func (a *app) rrFinishStreamLoad(
 		rp.skippedAd = true
 	}
 	startPos = a.dramaStart(&rp.skip, fresh, startPos, dur)
-	speed := a.speedOf(modeRenren)
+	speed := a.rateOf(modeRenren)
 	rp.applySpeed(speed)
 	if startPos > 0 {
 		rp.seekMedia(startPos)
