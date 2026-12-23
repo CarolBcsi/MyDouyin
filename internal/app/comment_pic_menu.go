@@ -188,31 +188,43 @@ func (a *app) pasteCommentImage(sh *sheet, pasted string) bool {
 	if sh == nil || sh.draft.sending {
 		return false
 	}
+	files := clipboardPictures(pasted, 1)
+	if len(files) == 0 {
+		return false
+	}
+	a.attachCommentImageBytes(sh, files[0].data, files[0].name, true)
+	return true
+}
+
+type pictureFile struct {
+	name string
+	data []byte
+}
+
+// clipboardPictures returns up to limit pictures of the clipboard, pasted
+// being its text.
+func clipboardPictures(pasted string, limit int) []pictureFile {
+	var out []pictureFile
 	// 1. Copied local image file(s) from Windows Explorer / macOS Finder / copyCommentPic.
 	if readClipboardFiles != nil {
 		if files, err := readClipboardFiles(); err == nil {
 			for _, f := range files {
-				if !isClipboardImageExt(filepath.Ext(f)) {
+				if len(out) == limit || !isClipboardImageExt(filepath.Ext(f)) {
 					continue
 				}
-				raw, rerr := os.ReadFile(f)
-				if rerr != nil || len(raw) == 0 {
-					continue
+				if raw, err := os.ReadFile(f); err == nil && len(raw) > 0 {
+					out = append(out, pictureFile{filepath.Base(f), raw})
 				}
-				a.attachCommentImageBytes(sh, raw, filepath.Base(f), true)
-				return true
 			}
 		}
 	}
 	// 2. Bitmap / PNG on clipboard (screenshots, browser "Copy image", WeChat/QQ).
 	// Allow image paste when clipboard text is empty or only an image URL/filename.
-	if pasted != "" && !isClipboardImageText(pasted) {
-		return false
+	if len(out) > 0 || pasted != "" && !isClipboardImageText(pasted) {
+		return out
 	}
-	raw := readClipboardImage()
-	if len(raw) == 0 {
-		return false
+	if raw := readClipboardImage(); len(raw) > 0 {
+		out = append(out, pictureFile{"clipboard.png", raw})
 	}
-	a.attachCommentImageBytes(sh, raw, "clipboard.png", true)
-	return true
+	return out
 }

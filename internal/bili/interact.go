@@ -401,11 +401,15 @@ func (c *Client) PostComment(ctx context.Context, aid, rootRPID, parentRPID int6
 }
 
 func (c *Client) PostCommentByType(ctx context.Context, commentType int, oid, rootRPID, parentRPID int64, message string) (Comment, error) {
+	return c.postComment(ctx, commentType, oid, rootRPID, parentRPID, message, nil)
+}
+
+func (c *Client) postComment(ctx context.Context, commentType int, oid, rootRPID, parentRPID int64, message string, pics []CommentPicture) (Comment, error) {
 	if err := c.requireLogin(); err != nil {
 		return Comment{}, err
 	}
 	message = strings.TrimSpace(message)
-	if commentType <= 0 || oid <= 0 || message == "" {
+	if commentType <= 0 || oid <= 0 || message == "" && len(pics) == 0 {
 		return Comment{}, errors.New("bili: 评论内容不能为空")
 	}
 	form := url.Values{
@@ -420,6 +424,13 @@ func (c *Client) PostCommentByType(ctx context.Context, commentType int, oid, ro
 			parentRPID = rootRPID
 		}
 		form.Set("parent", strconv.FormatInt(parentRPID, 10))
+	}
+	if len(pics) > 0 {
+		b, err := commentPicturesJSON(pics)
+		if err != nil {
+			return Comment{}, err
+		}
+		form.Set("pictures", b)
 	}
 	data, _, err := c.postAPI(ctx, "/x/v2/reply/add", form, defaultReferer)
 	if err != nil {
@@ -438,6 +449,9 @@ func (c *Client) PostCommentByType(ctx context.Context, commentType int, oid, ro
 	}
 	if cm.Content == "" {
 		cm.Content = message
+	}
+	if len(cm.Pictures) == 0 {
+		cm.Pictures = pics
 	}
 	if cm.Author == "" {
 		acc := c.CurrentAccount()

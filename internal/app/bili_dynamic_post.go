@@ -330,8 +330,13 @@ func (a *app) biliPostPictures(c *ui.Context, b *biliApp, urls []string) {
 					u := urls[i]
 					ratio := float32(1)
 					var bmp *ui.Bitmap
+					var player *ui.VideoPlayer // a GIF's
 					if cols == 1 {
-						bmp = b.img.getReadable(u)
+						if bili.IsGIFURL(u) {
+							bmp, player = b.img.getFull(u)
+						} else {
+							bmp = b.img.getReadable(u)
+						}
 						if bmp != nil {
 							w, h := bmp.Size()
 							if w > 0 && h > 0 {
@@ -340,11 +345,13 @@ func (a *app) biliPostPictures(c *ui.Context, b *biliApp, urls []string) {
 						}
 					} else {
 						edge := biliPostThumbEdge(cols)
-						bmp = b.img.getSized(bili.ResizeImageURL(u, edge, edge), edge)
+						bmp, player = biliThumb(b, u, edge, edge)
 					}
 					btn := ui.ButtonBase(c.Key(i)).Grow(1).Basis(0).MinWidth(0).AspectRatio(ratio).Radius(7).Clip().Background(pal.well).FocusRing(false).Label(fmt.Sprintf("%s %d", tl("查看原图"), i+1))
 					btn.Children(func() {
-						if bmp != nil {
+						if player != nil {
+							ui.Video(c, player).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover)
+						} else if bmp != nil {
 							ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover)
 						}
 					})

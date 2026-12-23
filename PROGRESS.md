@@ -1,5 +1,15 @@
 # PROGRESS
 
+## B 站评论发图片和 GIF（#1395，2026-12-23）
+
+- **接口**：图片先传 `POST /x/dynamic/feed/draw/upload_bfs`（`file_up`、`biz=new_dyn`、`category=daily`、`csrf`），再在 `POST /x/v2/reply/add` 带 `pictures`，是一段 JSON，每张有 `img_src`、`img_width`、`img_height`、`img_size`。用网页登录的 Cookie 和 `bili_jct`，不要 App 签名。依据是 B 站网页评论组件 `s1.hdslb.com/bfs/seed/jinkela/commentpc/bili-comments.js`（2026-12-23 读）。
+- **限制**：最多 9 张，单张小于 20 MB，GIF 小于 8 MB，宽高至少 10 像素，都来自同一个脚本。哪个账号、哪个评论区能发由 `control.upload_picture_icon_state` 决定，2 是置灰，3 是不显示。
+- **GIF**：网页评论框在前端写死只能选 jpg、jpeg、png，上传模块本身支持 GIF。`pskdje/bilibili-API-collect` 的 `docs/dynamic/publish.md` 写明上传接口收 jpg、png、gif。匿名抽样 138 条主评论，里面的 3 张 GIF 都在 `/bfs/new_dyn/`，19 到 119 帧，没有被压成静态图。
+- **没有验证**：没有用真实账号上传或发过评论，所以「网页登录带 GIF 发评论会被接受」还是推断。上传后返回的地址不是 `.gif` 时不发评论，并说明被转成了静态图。
+- **回复不能带图**：网页的回复框没有图片按钮，PiliPlus 也只在主评论放。抽样 389 条回复，没有一条带图。已选图片时点回复会保留图片，并停用「发布」。
+- **粘贴**：从文件管理器复制的 GIF 是原文件。从浏览器「复制图片」得到的只有静态图，预览下面会写 PNG。
+- **列表里的 GIF**：以前用 `@300w_300h_1c.jpg` 缩略图，只有第一帧。现在 GIF 用 `.webp`，CDN 会给动图。动态详情里的图同样处理。手机端没有改。
+
 ## 桌面本地收藏夹与视频/图文筛选（#1367，2026-12-23）
 
 - **数据**：收藏夹在 `hub.json` 的 `folders` 里，只记名称和作品的键（来源加 ID），不写进作品。手机端按原契约整条覆盖收藏时，作品仍在原来的收藏夹里。旧文件直接能读。旧版本能读到新文件里的全部收藏，但它一旦写盘，收藏夹就没有了，收藏还在。

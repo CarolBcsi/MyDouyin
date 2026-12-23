@@ -30,6 +30,9 @@ type biliCommentComposer struct {
 	cmReplyRoot, cmReplyParent int64
 	cmReplyToName              string
 	cmWantFocus                bool
+	cmPics                     []*biliDraftPicture
+	cmPicking                  bool
+	cmPicNote                  string // why a picture was not taken, or what came of sending
 }
 
 type biliCommentPanel struct {
@@ -310,7 +313,9 @@ func (a *app) biliCommentPictures(c *ui.Context, b *biliApp, bp *biliPlayer, cm 
 				Background(pal.press).FocusRing(false).Cursor(ui.CursorPointer).Label(tl("查看评论图片"))
 			btn.Children(func() {
 				if b != nil && b.img != nil {
-					if bmp := b.img.getSized(bili.ResizeImageURL(p.URL, 300, 300), commentPicEdge); bmp != nil {
+					if bmp, player := biliThumb(b, p.URL, 300, commentPicEdge); player != nil {
+						ui.Video(c, player).Size(w, h).Fit(ui.Cover)
+					} else if bmp != nil {
 						ui.Image(c, bmp).Size(w, h).Fit(ui.Cover)
 					}
 				}
@@ -323,7 +328,7 @@ func (a *app) biliCommentPictures(c *ui.Context, b *biliApp, bp *biliPlayer, cm 
 			if btn.Clicked() && b != nil {
 				pics := make([]dy.CommentPic, len(cm.Pictures))
 				for j, q := range cm.Pictures {
-					pics[j] = dy.CommentPic{Thumb: bili.ResizeImageURL(q.URL, 300, 300), Origin: q.URL}
+					pics[j] = dy.CommentPic{Thumb: bili.ThumbURL(q.URL, 300, 300), Origin: q.URL}
 				}
 				viewer := &a.picViewer
 				if bp != nil && bp.owner != nil {
