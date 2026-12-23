@@ -38,6 +38,7 @@ final class DouyinBlockAuthor1373Tests: XCTestCase {
             let image = UIGraphicsImageRenderer(bounds: sheet.view.bounds).image { sheet.view.layer.render(in: $0.cgContext) }
             try image.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("1373-ios-share.png"))
         }
+        XCTAssertEqual(sheet.utilityActionTitles.prefix(3), ["复制链接", "系统分享", title], "in sight without scrolling the row")
         XCTAssertTrue(sheet.triggerUtilityAction(id: id))
         await waitFor("the sheet to close", in: window) { swipe.presentedViewController == nil }
     }
