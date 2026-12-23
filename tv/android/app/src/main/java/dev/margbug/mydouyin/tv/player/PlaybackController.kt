@@ -134,6 +134,8 @@ class PlaybackController(
     private val onVodDecodeFailure: (failedLines: Int?) -> Boolean = { false },
     /** Re-resolves a TVBox stream after its pinned direct URL expires or returns malformed media. */
     private val onVodStreamError: (PlaybackException, Long) -> Boolean = { _, _ -> false },
+    /** Nothing decodes the title, live or not: the owner may move a feed on to its next card (#1451). */
+    private val onUndecodable: () -> Unit = {},
     /** YouTube 空降助手 (#758): whether playing into a sponsor, intro or outro SponsorBlock marked skips it. */
     private val youtubeSponsorBlock: () -> Boolean = { false },
     /** Whether this is a TV, whose old MediaTek decoders garble portrait 1080P without failing (#1030). */
@@ -609,9 +611,34 @@ class PlaybackController(
         }
         // Media3 already tried every decoder for this format, so the rebuild failing too means the
         // stream is beyond this device, as 1080P High@5.1 AVC on old Amlogic boxes (#763).
-        if (!onVodDecodeFailure(failed?.lines())) return false
-        diagnostics.record("quality_fallback $reason")
-        return true
+        if (onVodDecodeFailure(failed?.lines())) {
+            diagnostics.record("quality_fallback $reason")
+            return true
+        }
+        // Media3 falls back to another decoder only when one fails to start, not when it breaks mid-stream,
+        // as ChromeOS's c2.v4l2.avc.decoder does (#1451). With no lower quality left, software is.
+        if (beyondDevice || builtSoftwareVideo) return false
+        softwareVideoTitle = s.titleKey
+        return rebuildPlayer(s, "decoder_software_fallback $reason")
+    }
+
+    /**
+     * The hardware decoder broke on a live room, or takes its stream and shows nothing: the same stream
+     * goes to a software decoder (#1451, #1431). Taken for a cut-off stream, it was asked for again at one
+     * lower quality after another, each on the decoder that had just failed. False once software decodes:
+     * then a lower quality is what is left.
+     */
+    private fun onLiveDecodeFailure(s: PlaySession, reason: String): Boolean {
+        if (builtSoftwareVideo) return false
+        liveHardwareFailed += s.titleKey
+        return rebuildPlayer(s, "decoder_software_fallback $reason")
+    }
+
+    /** Stops on [message]: no decoder is left to try. */
+    private fun giveUpDecoding(message: String) {
+        error = message
+        syncAudioService()
+        onUndecodable()
     }
 
     /**
@@ -661,7 +688,16 @@ class PlaybackController(
     private var softwareVideoTitle: String? = null
     /** Whether the player was built with software video decoders first. */
     private var builtSoftwareVideo = false
-    internal val PlaySession?.decodesInSoftware: Boolean get() = this != null && softwareVideoTitle == titleKey
+    /** Live rooms ([titleKey]) the hardware decoder failed on: after two, every room starts in software. */
+    private val liveHardwareFailed = HashSet<String>()
+    internal val PlaySession?.decodesInSoftware: Boolean get() = this != null &&
+        (softwareVideoTitle == titleKey || isLive && (titleKey in liveHardwareFailed || liveHardwareFailed.size >= 2))
+    /**
+     * A video decoder broke here. A phone's feed then keeps no players warm: their decoders can be all a
+     * Chromebook has, which leaves the one on screen none (#1451).
+     */
+    var decoderBroke by mutableStateOf(false)
+        private set
     private val PlaySession.titleKey: String get() = "${source.id}|$id"
 
     /** Releases the player and its codecs and starts [s] again where it stopped. */
@@ -680,6 +716,7 @@ class PlaybackController(
             val seriesFrame = preserveSeriesFrame
             releasePlayer(p)
             player = null
+            closeLive() // resume opens the room's danmaku anew
             resume()
             preserveSeriesFrame = seriesFrame
         }
@@ -749,18 +786,26 @@ class PlaybackController(
             timeoutRecoveredSessionId = s.sessionId
             if (rebuildPlayer(s, "timeout_recovery")) return
         }
-        if (s != null && !s.isLive) {
-            when (e.errorCode) {
-                PlaybackException.ERROR_CODE_DECODING_FAILED,
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> {
-                    val video = (e as? ExoPlaybackException)
-                        ?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER && MimeTypes.isVideo(it.rendererFormat?.sampleMimeType) }
-                    val failed = video?.rendererFormat ?: player?.videoFormat
-                    val beyondDevice = video?.rendererFormatSupport == C.FORMAT_EXCEEDS_CAPABILITIES
-                    if (onVodCodecOrFreezeError(s, e.errorCodeName, failed, beyondDevice)) return
-                }
+        val undecodable = s != null && when (e.errorCode) {
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> true
+            else -> false
+        }
+        if (s != null && undecodable) {
+            val renderer = (e as? ExoPlaybackException)?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }
+            val video = renderer?.takeIf { MimeTypes.isVideo(it.rendererFormat?.sampleMimeType) }
+            // A sound decoder's failure is no reason to give up on the hardware's video.
+            if (renderer == null || video != null) decoderBroke = true
+            val recovered = when {
+                !s.isLive -> onVodCodecOrFreezeError(
+                    s, e.errorCodeName, video?.rendererFormat ?: player?.videoFormat,
+                    beyondDevice = video?.rendererFormatSupport == C.FORMAT_EXCEEDS_CAPABILITIES,
+                )
+                renderer == null || video != null -> onLiveDecodeFailure(s, e.errorCodeName)
+                else -> false
             }
+            if (recovered) return
         }
         if (s?.isLive == true) {
             if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -791,6 +836,7 @@ class PlaybackController(
                 return
             }
         }
+        if (undecodable) return giveUpDecoding("播放失败：${e.errorCodeName}")
         error = if (s != null && !s.isLive && interruptedStream(e)) {
             "播放中断：网络连接断开（${e.errorCodeName}），按确认键重试"
         } else {
@@ -1468,7 +1514,7 @@ class PlaybackController(
                         diagnostics.record(failure.first)
                         if (!onVodCodecOrFreezeError(s, failure.first)) {
                             p.pause()
-                            error = "播放失败：${failure.second}"
+                            giveUpDecoding("播放失败：${failure.second}")
                         }
                         continue
                     }

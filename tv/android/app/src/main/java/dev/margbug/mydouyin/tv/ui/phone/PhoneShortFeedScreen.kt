@@ -1469,10 +1469,11 @@ private fun rememberWarmPool(vm: AppViewModel, cards: List<MediaCard>?, index: I
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val coverOf = LocalCoverUrl.current
-    val pool = remember(vm) {
+    val decoderBroke = vm.playback.decoderBroke
+    val pool = remember(vm, decoderBroke) {
         PhoneFeedPlayerPool(
             context.applicationContext, scope, { vm.client },
-            feedPoolCapacity(false, context.isLowRamDevice()),
+            if (decoderBroke) 0 else feedPoolCapacity(false, context.isLowRamDevice()),
             sharedSession = vm::sharedPrefetch,
         )
     }

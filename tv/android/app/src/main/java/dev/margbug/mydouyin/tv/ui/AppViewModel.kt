@@ -1125,6 +1125,7 @@ internal fun liveListFor(card: MediaCard, list: List<MediaCard>): LiveList {
 
 internal const val MAX_LIVE_AUTO_DOWNGRADES = 4
 internal const val MAX_PREFETCHED = 2
+internal const val MAX_UNDECODABLE_SKIPS = 3
 
 /** Picks the next lower quality tier from a finest-first live quality list, or null at the lowest tier. */
 internal fun nextLowerLiveQuality(qualities: List<QualityOption>): QualityOption? {
@@ -1519,6 +1520,7 @@ class AppViewModel internal constructor(
         onSkip = ::skipFromNotification,
         onVodDecodeFailure = ::onVodDecodeFailure,
         onVodStreamError = ::onVodStreamError,
+        onUndecodable = ::skipUndecodable,
         youtubeSponsorBlock = { youtubeSponsorBlock },
         isTv = isTv,
     )
@@ -3950,6 +3952,7 @@ class AppViewModel internal constructor(
         }
         if (sleepTimer.onMediaEnded()) return
         val s = playback.session ?: return
+        undecodableRun = 0
         val inShortFeed = inShortFeed
         // With 自动连播 off, a phone short loops, as the apps it comes from (iOS), and so does every page of the
         // embedded feed, the next drama a swipe away (iOS `playbackEnded`). With it on, the feed moves on (#1144).
@@ -3975,6 +3978,19 @@ class AppViewModel internal constructor(
             EndOfPlaybackAction.ShortQueueNext -> stepQueue(+1)
             EndOfPlaybackAction.ShowLastEpisodeToast -> showToast("已经是最后一集")
         }
+    }
+
+    /** Cards in a row [skipUndecodable] left; a swipe or a card played to its end starts it over. */
+    private var undecodableRun = 0
+
+    /** With 自动连播 on, a feed goes on past a card nothing decodes instead of stopping on it (#1451). */
+    private fun skipUndecodable() {
+        if (!inShortFeed || !settings.autoplayNext || swipeStepsEpisodes || playbackQueue?.step(+1) == null) return
+        // Several in a row are the device's trouble, not theirs: stop with the error on screen.
+        if (undecodableRun >= MAX_UNDECODABLE_SKIPS) return
+        undecodableRun++
+        showToast("这条无法解码，已跳到下一条")
+        stepQueue(+1)
     }
 
     private fun advanceToNextCard(previous: PlaySession, next: MediaCard, inShortFeed: Boolean, seasonTransition: Boolean) {
@@ -4131,6 +4147,7 @@ class AppViewModel internal constructor(
 
     /** ↑/↓ in the vertical stage: a drama opened alone steps episodes, a feed steps videos. */
     private fun shortStep(delta: Int) {
+        undecodableRun = 0
         if (swipeStepsEpisodes) episodeStep(delta) else stepQueue(delta)
     }
 

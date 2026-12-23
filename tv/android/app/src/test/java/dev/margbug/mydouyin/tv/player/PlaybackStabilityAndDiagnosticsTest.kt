@@ -123,16 +123,18 @@ class PlaybackStabilityAndDiagnosticsTest {
                 val douyinLadder = req.source == Mode.DOUYIN && req.id.startsWith("dy-")
                 // A video Douyin serves in 1080P only, next to its 智能 pick.
                 val douyinOnly1080 = req.source == Mode.DOUYIN && req.id.startsWith("dy1080-")
-                val active = req.quality.ifEmpty { if (douyinLadder || douyinOnly1080) "智能" else "80" }
+                val live = req.id.startsWith("live:")
+                val active = req.quality.ifEmpty { if (douyinLadder || douyinOnly1080) "智能" else if (live) "原画" else "80" }
                 val qualities = when {
                     req.source == Mode.BILI ->
                         listOf("80" to "高清 1080P", "64" to "高清 720P", "32" to "清晰 480P").map { (id, label) -> QualityOption(id, label, id == active) }
                     douyinLadder -> listOf("智能", "1080P", "720P", "540P").map { QualityOption(it, it, it == active) }
+                    live -> listOf("原画", "高清", "标清").map { QualityOption(it, it, it == active) }
                     douyinOnly1080 -> listOf("智能", "1080P").map { QualityOption(it, it, it == active) }
                     else -> emptyList()
                 }
-                val sid = if (req.source == Mode.BILI || douyinLadder || douyinOnly1080) "sid-${req.id}-$active" else "sid-${req.id}"
-                val session = PlaySession(sid, req.source, req.id, streamUrl = server.url("/video").toString(), qualities = qualities)
+                val sid = if (req.source == Mode.BILI || douyinLadder || douyinOnly1080 || live) "sid-${req.id}-$active" else "sid-${req.id}"
+                val session = PlaySession(sid, req.source, req.id, streamUrl = server.url("/video").toString(), qualities = qualities, isLive = live)
                 return MockResponse().addHeader("Connection", "close").setBody(CoreJson.encodeToString(session))
             }
         }
@@ -247,9 +249,16 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertNotSame(original, replacement)
         assertEquals(31_234L, replacement.currentPosition)
         assertNull(pb.error)
+        // With no lower quality to go to, a software decoder is the last to try (#1451).
         pb.handlePlayerError(failure)
         ShadowLooper.idleMainLooper()
-        assertSame(replacement, pb.player)
+        val software = checkNotNull(pb.player)
+        assertNotSame(replacement, software)
+        assertTrue(with(pb) { pb.session.decodesInSoftware })
+        assertNull(pb.error)
+        pb.handlePlayerError(failure)
+        ShadowLooper.idleMainLooper()
+        assertSame(software, pb.player)
         assertTrue(pb.error.orEmpty().contains("ERROR_CODE_DECODING_FAILED"))
         val report = pb.diagnostics.report(RuntimeEnvironment.getApplication())
         assertEquals(1, report.lines().count { "codec_recovery" in it })
@@ -664,6 +673,83 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertFalse("no rebuild on software first", "codec_recovery" in report)
     }
 
+    /** What ChromeOS's decoder reports as it breaks mid-stream (#1451). */
+    private fun v4l2Broke() = ExoPlaybackException.createForRenderer(
+        IllegalStateException("Decoder failed: c2.v4l2.avc.decoder"), "MediaCodecVideoRenderer", 0, avc(720, 1280),
+        C.FORMAT_HANDLED, false, PlaybackException.ERROR_CODE_DECODING_FAILED,
+    )
+
+    @Test fun aLiveRoomTheHardwareDecoderBreaksOnPlaysTheSameStreamInSoftware() {
+        vm.play(PlayRequest(Mode.DOUYIN, "live:1"), live = true)
+        val pb = vm.playback
+        waitFor { pb.session?.sessionId == "sid-live:1-原画" }
+        val hardware = pb.player
+        pb.handlePlayerError(v4l2Broke())
+        val software = awaitSoftwarePlayer(hardware)
+        assertNull(pb.error)
+        assertEquals("the stream is not asked for again, nor at a lower quality", listOf("live:1"), plays.toList())
+        val report = pb.diagnostics.report(RuntimeEnvironment.getApplication())
+        assertTrue(report, "[直播 douyin live:1]" in report)
+
+        // Software failing too leaves a lower quality, still in software.
+        pb.handlePlayerError(v4l2Broke())
+        waitFor { pb.session?.sessionId == "sid-live:1-高清" }
+        assertSame(software, pb.player)
+
+        // The next room gives the hardware another chance; a second broken one has every later room start in software.
+        vm.play(PlayRequest(Mode.DOUYIN, "live:2"), live = true)
+        waitFor { pb.session?.id == "live:2" }
+        assertFalse(with(pb) { pb.session.decodesInSoftware })
+        pb.handlePlayerError(v4l2Broke())
+        awaitSoftwarePlayer(pb.player)
+        vm.play(PlayRequest(Mode.DOUYIN, "live:3"), live = true)
+        waitFor { pb.session?.id == "live:3" }
+        assertTrue(with(pb) { pb.session.decodesInSoftware })
+        // Videos are not live rooms: they start on hardware as before.
+        vm.play(PlayRequest(Mode.DOUYIN, "dy-1"), live = false)
+        waitFor { pb.session?.id == "dy-1" }
+        assertFalse(with(pb) { pb.session.decodesInSoftware })
+    }
+
+    @Test fun aCutOffLiveStreamStillStepsDownOnHardware() {
+        vm.play(PlayRequest(Mode.DOUYIN, "live:1"), live = true)
+        val pb = vm.playback
+        waitFor { pb.session?.sessionId == "sid-live:1-原画" }
+        pb.handlePlayerError(PlaybackException("cut", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+        waitFor { pb.session?.sessionId == "sid-live:1-高清" }
+        assertFalse(with(pb) { pb.session.decodesInSoftware })
+        assertFalse(pb.decoderBroke)
+    }
+
+    /** #1451: 自动连播 stopped for good on a card nothing decoded. */
+    @Test fun theFeedGoesOnPastACardNothingDecodesButNotForever() {
+        releaseB.countDown()
+        val cards = List(6) { MediaCard(Mode.DOUYIN, "item-$it") }
+        vm.openCard(cards.first(), cards)
+        val pb = vm.playback
+        fun failOutright(id: String) {
+            waitFor { !pb.switching && pb.session?.id == id }
+            repeat(3) {
+                pb.handlePlayerError(v4l2Broke())
+                ShadowLooper.idleMainLooper()
+            }
+        }
+        failOutright("item-0")
+        waitFor { pb.session?.id == "item-1" }
+        assertEquals("这条无法解码，已跳到下一条", vm.toast?.message)
+        assertTrue("the phone feed keeps no decoder warm after this", pb.decoderBroke)
+        failOutright("item-1")
+        failOutright("item-2")
+        failOutright("item-3")
+        ShadowLooper.idleMainLooper()
+        assertEquals("a fourth in a row stops with its error", "item-3", pb.session?.id)
+        assertTrue(pb.error.orEmpty().contains("ERROR_CODE_DECODING_FAILED"))
+        // A press of ↓ goes on and starts the count over.
+        vm.onKey(KeyInput(RemoteKey.DOWN))
+        failOutright("item-4")
+        waitFor { pb.session?.id == "item-5" }
+    }
+
     @Test fun softwareDecodeLagNeedsMostFramesDroppedOverAWindowAndSaysSoOnce() {
         val lag = SoftwareDecodeLag()
         val w = SoftwareDecodeLag.WINDOW_MS
@@ -778,8 +864,10 @@ class PlaybackStabilityAndDiagnosticsTest {
         openVod()
         val pb = vm.playback
         val failure = PlaybackException("decoder", null, PlaybackException.ERROR_CODE_DECODING_FAILED)
-        pb.handlePlayerError(failure)
-        ShadowLooper.idleMainLooper()
+        repeat(2) { // a fresh decoder, then a software one (#1451)
+            pb.handlePlayerError(failure)
+            ShadowLooper.idleMainLooper()
+        }
         val failed = checkNotNull(pb.player)
         failed.seekTo(45_000L)
         failed.pause()

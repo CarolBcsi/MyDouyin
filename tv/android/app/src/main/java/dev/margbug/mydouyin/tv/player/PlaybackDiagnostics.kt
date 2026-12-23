@@ -85,7 +85,10 @@ internal class PlaybackDiagnostics(private val currentSession: () -> PlaySession
         buffer = "$state  ${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0)} ms"
     }
 
-    fun record(error: PlaybackException) = record(formatPlaybackErrorRecord(error))
+    /** Live errors name their room: by the time of a report the last play is often another video (#1451). */
+    fun record(error: PlaybackException) = record(
+        formatPlaybackErrorRecord(error) + currentSession()?.takeIf { it.isLive }?.let { "  [直播 ${it.source.id} ${it.id}]" }.orEmpty(),
+    )
 
     private fun formatPlaybackErrorRecord(error: PlaybackException): String = buildString {
         append("${error.errorCodeName} (${error.errorCode})")
