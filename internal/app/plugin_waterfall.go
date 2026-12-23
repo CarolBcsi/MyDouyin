@@ -354,6 +354,8 @@ func pluginWaterfallDockIcon(id string) *ui.SVG {
 		return iconFilm
 	case "me":
 		return iconUser
+	case "follow":
+		return iconFollow
 	}
 	return iconGrid
 }

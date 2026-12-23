@@ -435,10 +435,12 @@ async function rawFetch(
   headers: Record<string, string>,
   body?: string,
   chain = false,
+  timeoutMs = 0,
 ): Promise<FetchResult> {
   const chainHost = chain ? new URL(url).host : "";
   if (chainHost && stalledHosts.has(chainHost)) throw new Error(`${chainHost} 没有响应`);
-  const signal = chainHost ? AbortSignal.timeout(CHAIN_TIMEOUT_MS) : undefined;
+  const limit = chainHost ? CHAIN_TIMEOUT_MS : timeoutMs;
+  const signal = limit ? AbortSignal.timeout(limit) : undefined;
   try {
     const resp = await fetch(url, {
       method,
@@ -451,7 +453,7 @@ async function rawFetch(
     const text = await resp.text();
     return { status: resp.status, text, headers: resp.headers, url: resp.url || url };
   } catch (e) {
-    if (signal && signal.aborted) stalledHosts.add(chainHost);
+    if (chainHost && signal?.aborted) stalledHosts.add(chainHost);
     throw e;
   }
 }
@@ -466,6 +468,7 @@ export async function signedRequest(
     data?: unknown;          // POST body（JSON）
     userId?: string;
     useXyw?: boolean;        // 强制 XYW_ 回退（遇 406）
+    timeoutMs?: number;
   } = {},
 ): Promise<any> {
   const hostBase = apiBase(opts.host || EDITH);
@@ -505,7 +508,7 @@ export async function signedRequest(
   const body = method.toUpperCase() === "GET" ? undefined
     : opts.data === undefined || opts.data === null ? undefined
     : JSON.stringify(opts.data);
-  const res = await rawFetch(method, url, hdr, body);
+  const res = await rawFetch(method, url, hdr, body, false, opts.timeoutMs);
   return parseApiResponse(api, res);
 }
 

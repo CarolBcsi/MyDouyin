@@ -1,6 +1,6 @@
 {
   "id": "xhs",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "name": "MyXHS",
   "label": "小红书",
   "aliases": [
@@ -105,6 +105,23 @@
             {
               "value": "fitness",
               "label": "健身"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "follow",
+      "title": "关注",
+      "kind": "grid",
+      "filters": [
+        {
+          "key": "author",
+          "label": "博主",
+          "options": [
+            {
+              "value": "",
+              "label": "关注的博主"
             }
           ]
         }

@@ -160,7 +160,7 @@ func TestXHSChannelsAndMyNotes(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(); len(got) != 2 || got[0] != "explore/发现" || got[1] != "video/视频" {
+	if got := ids(); len(got) != 3 || got[0] != "explore/发现" || got[1] != "follow/关注" || got[2] != "video/视频" {
 		t.Fatalf("signed-out channels = %q", got)
 	}
 	// A visitor's web_session (the site hands one to every guest) is not a
@@ -171,13 +171,13 @@ func TestXHSChannelsAndMyNotes(t *testing.T) {
 	if a, err := inst.AuthStatus(ctx); err != nil || a.SignedIn {
 		t.Fatalf("guest auth = %+v, %v", a, err)
 	}
-	if got := ids(); len(got) != 2 {
+	if got := ids(); len(got) != 3 {
 		t.Fatalf("guest channels = %q", got)
 	}
 	if err := inst.ImportCookie("a1=abc; web_session=s1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(); len(got) != 3 || got[2] != "me/我" {
+	if got := ids(); len(got) != 4 || got[3] != "me/我" {
 		t.Fatalf("signed-in channels = %q", got)
 	}
 	for page := 1; page <= 2; page++ {

@@ -39,6 +39,7 @@
 **小红书**（插件 ID `xhs`，CLI 别名 `xhs` / `xiaohongshu` / `red`）把小红书 Web 端（`edith.xiaohongshu.com` / `so.xiaohongshu.com`）的完整请求签名栈还原进了 `moejs` 插件，覆盖图文与视频笔记：
 
 - **信息流与频道**：推荐首页 cursor 翻页（含穿搭/美食/美妆/旅行/健身/职场/数码/宠物/直播频道），视频频道走沉浸式 `short_feed` 播单。
+- **关注**：登录后列出你关注的博主（小红书综合排序的前 30 位），点名字看 TA 的笔记。小红书网页版没有「关注的人最新笔记」的内容流，所以没有合在一起的时间线。
 - **搜索**：综合/最新/最热/评论最多/收藏最多 排序与全部/视频/图文类型筛选，搜索联想直达。
 - **详情**：视频笔记给多码率流（`video.media.stream.h264/h265/av1`，含 `origin_video_key` 兜底）；图文笔记按 `gallery` 图集打开，优先 `ci.xiaohongshu.com` 无水印原图。
 - **登录**：原生**扫码登录**（小红书 App 扫一扫 → `qrcode/create`+`status` 轮询 → `web_session` 落盘）与 Cookie 导入双通道；`a1`/`webId` 本地生成、`webSsk`（X25519+AES-256-GCM）激活、`_dsl`/`b1`/`gid` 会话材料在插件内自举。

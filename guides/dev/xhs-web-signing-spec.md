@@ -432,6 +432,7 @@ KEYSTREAM（mns0301，2048B）与 MNS0101_KEYSTREAM（160B）以 base64 形式�
 | GET | `/api/sns/web/v2/comment/sub/page` | `?note_id=&root_comment_id=&num=10|30&cursor=&image_formats=&top_comment_id=&xsec_token=` |
 | POST | `/api/sns/web/v1/comment/post` | `{note_id,content,target_comment_id?,at_users:[]}` 需 x-rap-param |
 | POST | `/api/sns/web/v1/note/like` `{note_oid}` · `/dislike` · `/collect` `{note_id}` · `/uncollect` `{note_ids}` | |
+| GET | `/api/sns/web/v1/user/followings/self` | 我关注的人。`?user_id=&cursor=&order=2&tab_type=all&source=user_profile`（order：2 综合、0 最新、1 最早）→ `{user_list:[{user_id,xsec_token,nickname,image}],total,cursor,has_more}`，进主页用 `xsec_source=pc_followed`。取自网页 `User` 分块源码，没有用真实账号请求过。网页版没有关注的人的笔记流接口（2026-12-24） |
 | POST | `/api/sns/web/v1/user/follow` / `unfollow` `{target_user_id}` | |
 | POST | `/api/sns/web/v1/note/metrics_report` | 停留时长上报 |
 | POST | `/api/sns/web/share/code` `{"share_code":{"id":note_id}}` | 分享码 |
