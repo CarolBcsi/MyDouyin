@@ -159,6 +159,9 @@ func buildAudioTrackInfo(tr mkvTrack, idx int) AudioTrack {
 	langTag := mkvEffectiveLang(tr.languageIETF, tr.language)
 	langLabel := mkvLangDisplay(langTag, false)
 	codec := mkvCodecDisplayName(tr.mp4Codec)
+	if tr.isPCM() {
+		codec = "PCM"
+	}
 	chLayout := mkvChannelLayout(int(tr.channels))
 
 	title := strings.TrimSpace(tr.name)

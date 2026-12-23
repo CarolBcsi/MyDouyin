@@ -31,10 +31,11 @@ type splitSource interface {
 }
 
 // splitAudio is the sound of a split stream (StreamOptions.SplitAudio):
-// mygo/audio plays it, time-stretched, while Media Foundation plays the
-// picture without sound, which then changes speed without a stall (#26).
-// The picture keeps the time: the sound follows it, a little faster or
-// slower while it is near, from where the picture is when it is not.
+// mygo/audio plays it, time-stretched at any speed but 1x, while Media
+// Foundation plays the picture without sound, which then changes speed
+// without a stall (#26). The picture keeps the time: the sound follows it, a
+// little faster or slower while it is near, from where the picture is when it
+// is not.
 type splitAudio struct {
 	split splitSource
 	base  string // the route's audio.ts
@@ -50,8 +51,11 @@ type splitAudio struct {
 	splitSync
 	lastA   time.Duration
 	lastAAt time.Time
-	speed   float64   // what p plays at
-	seekAt  time.Time // when p was last sent where the picture is
+	speed   float64 // what p plays at
+	// resampled: p was nudged at 1x since its last seek, which leaves it
+	// between two samples (splitSettledSpeed).
+	resampled bool
+	seekAt    time.Time // when p was last sent where the picture is
 	// pacedDiag records whether we already logged an adaptive-pace slowdown
 	// for the current slow stretch, to keep diag logs concise.
 	pacedDiag bool
@@ -136,7 +140,7 @@ func (s *splitAudio) enterParkedLocked(l *Live, now time.Time) {
 	s.parked = true
 	s.wakeUntil = time.Time{}
 	s.attachEnd(l)
-	s.setSpeed(l.speed)
+	s.setSpeed(l.speed, l.speed)
 	if !s.p.Playing() && !s.parkedEnded {
 		atEnd := (s.mp4 != nil && s.mp4.ended.Load()) || (s.p.Duration() > 0 && s.p.Position() >= s.p.Duration()-splitResync)
 		switch {
@@ -196,9 +200,8 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 	if s.p == nil {
 		s.dec = &splitDecoder{split: s.split, base: s.base}
 		s.p = newAudioPlayer(s.dec, &l.boost)
-		s.p.SetPreservesPitch(true)
+		s.setSpeed(l.speed, l.speed)
 		s.p.SetVolume(l.splitVolumeLocked())
-		s.speed = 0
 	}
 	s.attachEnd(l)
 	if s.split != nil {
@@ -214,7 +217,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 			if d := v - s.p.Position(); d >= -splitResync && d <= splitResync {
 				s.wakeUntil = time.Time{}
 			} else {
-				s.setSpeed(l.speed)
+				s.setSpeed(l.speed, l.speed)
 				return
 			}
 		} else {
@@ -256,7 +259,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		if a := s.p.Position(); a != s.lastA {
 			s.lastA, s.lastAAt = a, now
 		}
-		s.setSpeed(l.speed)
+		s.setSpeed(l.speed, l.speed)
 		return
 	}
 	s.tailSince = time.Time{}
@@ -275,7 +278,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 				if a := s.p.Position(); a != s.lastA {
 					s.lastA, s.lastAAt = a, now
 				}
-				s.setSpeed(l.speed)
+				s.setSpeed(l.speed, l.speed)
 			}
 			return
 		}
@@ -306,7 +309,7 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		if sought {
 			s.seek(v, now)
 		}
-		s.setSpeed(dec.speed)
+		s.setSpeed(dec.speed, l.speed)
 		s.p.Play()
 		s.playAt = now
 		s.resumed.resume(now, v, s.p.Position(), l.speed, sought)
@@ -322,12 +325,11 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		VideoDiagf("split sound hold at %v waiting for video %v", s.p.Position(), v)
 		s.p.Pause()
 		s.playAt = time.Time{}
+		return
 	case splitActionSeek:
 		s.seek(v, now)
-		s.setSpeed(dec.speed)
-	default:
-		s.setSpeed(dec.speed)
 	}
+	s.setSpeed(dec.speed, l.speed)
 }
 
 // checkSound also runs while the picture is parked and audio drives the clock.
@@ -366,7 +368,7 @@ func (s *splitAudio) waitForSound(v time.Duration, now time.Time, nearEnd bool, 
 	wait := active && stood > splitStall && gap >= -splitLeadResume
 	if wait && !s.waitingAudio {
 		s.resetPace()
-		s.setSpeed(speed)
+		s.setSpeed(speed, speed)
 	} else if !wait && s.waitingAudio {
 		s.lastV, s.lastVAt = v, now
 	}
@@ -380,14 +382,32 @@ func (s *splitAudio) seek(v time.Duration, now time.Time) {
 	s.audioEnded = false
 	s.tailSince = time.Time{}
 	s.p.Seek(v)
+	s.resampled = false
 	s.seekAt = now
 	s.lastA, s.lastAAt = s.p.Position(), time.Time{}
 }
 
-func (s *splitAudio) setSpeed(r float64) {
-	if d := r - s.speed; d > 0.002 || d < -0.002 {
-		s.p.SetSpeed(r)
-		s.speed = r
+// splitSettledSpeed is 1x for sound a nudge left between two samples. mygo/audio
+// interpolates with a spline up to 1x, which there takes up to 3 dB off the
+// treble (16 kHz) until the next seek, and over 1x with a sinc, which does
+// not. It gains a millisecond in eleven days.
+const splitSettledSpeed = 1 + 1e-9
+
+// setSpeed plays the sound at requested, on its way to target, the user's
+// speed.
+func (s *splitAudio) setSpeed(requested, target float64) {
+	before := s.speed
+	if speed := splitPlaybackSpeed(s.speed, requested, target); speed != s.speed {
+		s.speed = s.p.SetSpeed(speed).Speed()
+	}
+	pitch := splitPreservesPitch(target, s.speed)
+	if s.p.PreservesPitch() != pitch {
+		s.p.SetPreservesPitch(pitch)
+	}
+	if s.speed != 1 {
+		s.resampled = s.resampled || !pitch
+	} else if s.resampled && before != 1 {
+		s.p.SetSpeed(splitSettledSpeed)
 	}
 }
 
@@ -457,7 +477,7 @@ func openDASHSplit(original, base string, release func(), opts StreamOptions, p 
 	}
 	l := newLive(vp, release, true, opts)
 	l.split = &splitAudio{split: p, dec: dec, p: newAudioPlayer(dec, &l.boost), native: original}
-	l.split.p.SetPreservesPitch(true)
+	l.split.setSpeed(l.speed, l.speed)
 	l.split.attachEnd(l)
 	video.OnUnseen(vp, func() { l.onVideoUnseen(vp) })
 	vp.SetVolume(l.volumeLocked()) // l is not shared yet

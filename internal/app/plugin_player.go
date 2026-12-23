@@ -175,6 +175,7 @@ type pluginPlayer struct {
 	// or an episode, and the wait of the line playing for its picture.
 	autoTried map[string]bool
 	watch     pictureWatch
+	extOnly   *extOnlyError // the first of those only an external player plays
 
 	hud            hgStageHUD
 	skip           dramaSkip
@@ -343,6 +344,7 @@ func (a *app) openPluginLine(ctx context.Context, line plugin.LineOption, live, 
 	if err == nil {
 		return pl, line.URL, nil
 	}
+	ext := extOnly(err, line.URL, opts.Headers)
 	for _, backup := range line.BackupURLs[:min(2, len(line.BackupURLs))] {
 		if ctx.Err() != nil {
 			break
@@ -354,8 +356,44 @@ func (a *app) openPluginLine(ctx context.Context, line plugin.LineOption, live, 
 		if err == nil {
 			return pl, backup, nil
 		}
+		if ext == nil {
+			ext = extOnly(err, backup, opts.Headers)
+		}
+	}
+	if ext != nil {
+		err = ext
 	}
 	return players{}, line.URL, err
+}
+
+// extOnlyError is media.ErrNeedsExternalPlayer with the stream it is about,
+// to hand over: the line never played, so the player holds no stream.
+type extOnlyError struct {
+	error
+	url     string
+	headers map[string]string
+}
+
+func (e *extOnlyError) Unwrap() error { return e.error }
+
+func extOnly(err error, url string, headers map[string]string) *extOnlyError {
+	if !errors.Is(err, media.ErrNeedsExternalPlayer) {
+		return nil
+	}
+	return &extOnlyError{err, url, headers}
+}
+
+// pluginOpenFailed is what pl says once a line, or the last of n in a round,
+// failed with cause. That one of them only needs an external player says more
+// than the last error, or that a retry may help (#1354).
+func (a *app) pluginOpenFailed(pl *pluginPlayer, n int, cause string) string {
+	switch {
+	case pl.extOnly != nil:
+		return a.extOnlyText(pl.extOnly)
+	case n > 1:
+		return allLinesTried(n, cause)
+	}
+	return cause
 }
 
 func pluginSecDuration(sec float64) time.Duration {
@@ -505,7 +543,7 @@ func (pl *pluginPlayer) resetEpisodeLinesState() {
 	pl.switchingLineKey = ""
 	pl.resolvedLines = nil
 	pl.failedLines = nil
-	pl.autoTried = nil
+	pl.autoTried, pl.extOnly = nil, nil
 }
 
 func (pl *pluginPlayer) cacheResolvedLine(key string, resolved plugin.LineOption) {
@@ -1607,7 +1645,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 	pl.cancel = cancel
 	pl.loading = true
 	pl.loadGen++
-	pl.errMsg = ""
+	pl.errMsg, pl.extOnly = "", nil
 	pl.status = fmt.Sprintf("正在解析 %s 播放线路…", p.displayLabel())
 
 	gen := pl.loadGen
@@ -1715,6 +1753,9 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						candOpts := opts
 						candOpts.FilterAds = !candLive && !isAudioCard
 						candPl, openedURL, cerr := a.openPluginLine(ctx, cand, candLive, isAudioCard, candOpts, native)
+						if errors.Is(cerr, media.ErrNeedsExternalPlayer) && !errors.Is(err, media.ErrNeedsExternalPlayer) {
+							err = cerr
+						}
 						if cerr == nil {
 							mediaPlayers = candPl
 							err = nil
@@ -1756,10 +1797,8 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 			pl.autoTried = tried
 			if err != nil {
 				mediaPlayers.close()
-				pl.errMsg = err.Error()
-				if autoLine && len(tried) > 1 && !stream.IsLiveStream() && !isAudioCard {
-					pl.errMsg = allLinesTried(len(tried), err.Error())
-				}
+				pl.extOnly, _ = errors.AsType[*extOnlyError](err)
+				pl.errMsg = a.pluginOpenFailed(pl, onOff(autoLine && !stream.IsLiveStream() && !isAudioCard, len(tried), 1), err.Error())
 				return
 			}
 			pl.watch = pictureWatch{}
@@ -1842,7 +1881,7 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	if p == nil || pl == nil {
 		return
 	}
-	pl.autoTried = nil
+	pl.autoTried, pl.extOnly = nil, nil
 	a.pluginSwitchLine(p, pl, line, false)
 }
 
@@ -2075,6 +2114,9 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 					pl.failedLines = map[string]bool{}
 				}
 				pl.failedLines[lineKey] = true
+				if ext, ok := errors.AsType[*extOnlyError](err); ok && pl.extOnly == nil {
+					pl.extOnly = ext
+				}
 				playing := pl.pl.vp != nil && pl.pl.vp.Err() == nil
 				if (auto || !playing) && a.pluginAutoNextLine(p, pl, lineKey) {
 					return
@@ -2089,10 +2131,10 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 					// The round is over: stop on its error, not on a line
 					// that showed nothing.
 					pl.releasePlayer()
-					pl.errMsg = allLinesTried(len(pl.autoTried), err.Error())
+					pl.errMsg = a.pluginOpenFailed(pl, len(pl.autoTried), err.Error())
 				default:
 					pl.releasePlayer()
-					pl.errMsg = err.Error()
+					pl.errMsg = a.pluginOpenFailed(pl, 1, err.Error())
 				}
 				return
 			}
@@ -2371,7 +2413,7 @@ func (a *app) pluginTick(p *pluginApp, pl *pluginPlayer, at, dur time.Duration) 
 		}
 		if len(pl.autoTried) > 1 {
 			pl.releasePlayer()
-			pl.errMsg = allLinesTried(len(pl.autoTried), "都没有画面")
+			pl.errMsg = a.pluginOpenFailed(pl, len(pl.autoTried), "都没有画面")
 			return
 		}
 	}
@@ -2456,7 +2498,10 @@ func (a *app) pluginHandoffFor(p *pluginApp) {
 		return
 	}
 	pl := p.player
-	streamURL := strings.TrimSpace(pl.stream.StreamURL)
+	streamURL, headers := strings.TrimSpace(pl.stream.StreamURL), pl.stream.Headers
+	if pl.extOnly != nil && pl.pl.vp == nil {
+		streamURL, headers = pl.extOnly.url, pl.extOnly.headers
+	}
 	if streamURL == "" {
 		a.toast = "当前还没有可移交的播放地址"
 		return
@@ -2471,7 +2516,7 @@ func (a *app) pluginHandoffFor(p *pluginApp) {
 	}
 	a.extHandoff(extStream{
 		url:   streamURL,
-		opts:  media.StreamOptions{Headers: pl.stream.Headers, Client: mc, FilterAds: !pl.isLive()},
+		opts:  media.StreamOptions{Headers: headers, Client: mc, FilterAds: !pl.isLive()},
 		title: title,
 		at:    pl.at(),
 	}, func() {
@@ -3411,7 +3456,7 @@ func (a *app) pluginStageStatusOverlay(c *ui.Context, p *pluginApp, pl *pluginPl
 	if errMsg != "" {
 		ui.Column(c.Key(prefix + "-player-err")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Padding(24).Gap(12).
 			Background(ui.RGBA(0, 0, 0, 0.68)).ZIndex(14).Children(func() {
-			if errMsg == "暂无可播放的剧集源" || errMsg == "未解析到有效视频流地址" {
+			if errMsg == "暂无可播放的剧集源" || errMsg == "未解析到有效视频流地址" || pl.extOnly != nil && errMsg == pl.errMsg {
 				ui.Text(c, tl(errMsg)).FontSize(13.5).TextColor(white).MaxLines(4).TextAlign(ui.Center)
 			} else {
 				rawText(c, errMsg).FontSize(13.5).TextColor(white).MaxLines(4).TextAlign(ui.Center)
@@ -3419,6 +3464,11 @@ func (a *app) pluginStageStatusOverlay(c *ui.Context, p *pluginApp, pl *pluginPl
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				if ui.Button(c.Key(prefix+"-err-retry"), tl("重试")).Clicked() {
 					a.pluginRetryPlayback(p, pl)
+				}
+				if pl.extOnly != nil && pl.pl.vp == nil {
+					if ui.Button(c.Key(prefix+"-err-ext"), tl(a.tvHandoffLabel())).Clicked() {
+						a.pluginHandoffFor(p)
+					}
 				}
 				if len(pl.lines) > 1 {
 					if ui.Button(c.Key(prefix+"-err-switch-line"), tl("切换备用线路")).Clicked() {

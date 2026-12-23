@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -66,8 +67,11 @@ const (
 	ebmlIDSamplingFreq         uint32 = 0xB5
 	ebmlIDOutputSamplingFreq   uint32 = 0x78B5
 	ebmlIDChannels             uint32 = 0x9F
+	ebmlIDBitDepth             uint32 = 0x6264
 	ebmlIDContentEncodings     uint32 = 0x6D80
 	ebmlIDContentEncoding      uint32 = 0x6240
+	ebmlIDContentEncodingScope uint32 = 0x5032
+	ebmlIDContentEncodingType  uint32 = 0x5033
 	ebmlIDContentCompression   uint32 = 0x5034
 	ebmlIDContentCompAlgo      uint32 = 0x4254
 	ebmlIDContentCompSettings  uint32 = 0x4255
@@ -135,16 +139,21 @@ type mkvPlan struct {
 	pgs            *mkvPGSStore // nil without a PGS track
 	initMP4        []byte
 	segments       []mkvSegment
+	pcmOrigin      int64
+	pcmPacketSize  int64
 
 	cacheMu sync.Mutex
 	cache   []mkvFragment // least recently used first
 	pending map[int]*mkvRemux
+	pcmBusy <-chan struct{}
 }
 
 type mkvRemux struct {
-	done chan struct{}
-	data []byte
-	err  error
+	done    chan struct{}
+	data    []byte
+	err     error
+	cancel  context.CancelFunc
+	waiters int
 }
 
 type mkvFragment struct {
@@ -178,12 +187,14 @@ type mkvTrack struct {
 	// Audio fields
 	sampleRate   uint32
 	channels     uint16
+	bitDepth     uint16
 	frameSamples uint32
 	audioConfig  []byte // dac3/dec3 box read from the first frame
 
 	// Optional ContentCompression: header stripping (algo 3) or zlib (algo 0)
-	stripPrefix    []byte
-	zlibCompressed bool
+	stripPrefix         []byte
+	zlibCompressed      bool
+	unsupportedEncoding bool
 }
 
 type mkvCue struct {
@@ -208,6 +219,8 @@ type mkvVideoSample struct {
 
 type mkvAudioSample struct {
 	ptsSample int64
+	samples   uint32 // 0 for the track's frameSamples
+	lacing    byte   // PCM's: its frames' durations take decompressing
 	data      []byte
 }
 
@@ -443,7 +456,7 @@ func newMKVPlanWithAudio(ctx, life context.Context, client *http.Client, source 
 		}
 	}
 
-	segments := buildMKVSegments(cues, mediaEnd, durationSec)
+	segments := buildMKVSegments(cues, mediaEnd, durationSec, audioTrack)
 	if len(segments) == 0 {
 		return nil, errors.New("media: MKV produced no playable segments")
 	}
@@ -480,6 +493,18 @@ func newMKVPlanWithAudio(ctx, life context.Context, client *http.Client, source 
 		subs:           newMKVSubtitleStore(subInfos),
 		initMP4:        initMP4,
 		segments:       segments,
+	}
+	if audioTrack.isPCM() {
+		for _, s := range segments {
+			if s.end-s.start > mkvMaxSegBytes {
+				return nil, fmt.Errorf("%w: MKV with PCM audio has over %d MB between two keyframes", ErrNeedsExternalPlayer, mkvMaxSegBytes>>20)
+			}
+		}
+		if len(segments) > 1 {
+			if err := p.probePCM(ctx); err != nil {
+				return nil, err
+			}
+		}
 	}
 	p.pgs = newMKVPGSStore(sel.subtitleTracks, segments, func(off int64, size int) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(p.life, mkvProbeTimeout)
@@ -538,7 +563,9 @@ func (p *mkvPlan) masterPlaylist() string {
 	}
 	codecs := p.video.codecString()
 	if p.audio != nil {
-		codecs += "," + p.audio.codecString()
+		if ac := p.audio.codecString(); ac != "" {
+			codecs += "," + ac
+		}
 	}
 
 	var b strings.Builder
@@ -622,38 +649,76 @@ func (p *mkvPlan) serve(ctx context.Context, w http.ResponseWriter, r *http.Requ
 // the cache of the last few.
 func (p *mkvPlan) remuxSegment(ctx context.Context, idx int) ([]byte, error) {
 	p.cacheMu.Lock()
-	for i, f := range p.cache {
-		if f.idx == idx {
-			copy(p.cache[i:], p.cache[i+1:])
-			p.cache[len(p.cache)-1] = f
-			p.cacheMu.Unlock()
-			return f.data, nil
+	for {
+		for i, f := range p.cache {
+			if f.idx == idx {
+				copy(p.cache[i:], p.cache[i+1:])
+				p.cache[len(p.cache)-1] = f
+				p.cacheMu.Unlock()
+				return f.data, nil
+			}
 		}
+		// One PCM segment at a time: dragging the progress bar asks for many,
+		// each tens of MiB. Requests for the same one share it, and those the
+		// player gives up on while they wait download nothing.
+		if p.pcmBusy == nil || p.pending[idx] != nil {
+			break
+		}
+		busy := p.pcmBusy
+		p.cacheMu.Unlock()
+		select {
+		case <-busy:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		p.cacheMu.Lock()
 	}
 	job := p.pending[idx]
 	if job == nil {
+		if err := ctx.Err(); err != nil {
+			p.cacheMu.Unlock()
+			return nil, err
+		}
 		if p.pending == nil {
 			p.pending = make(map[int]*mkvRemux)
 		}
 		job = &mkvRemux{done: make(chan struct{})}
 		p.pending[idx] = job
-		go p.runRemux(idx, job)
+		jobCtx := p.life
+		if p.audio.isPCM() {
+			p.pcmBusy = job.done
+			jobCtx, job.cancel = context.WithCancel(p.life)
+		}
+		go p.runRemux(jobCtx, idx, job)
 	}
+	job.waiters++
 	p.cacheMu.Unlock()
 
 	select {
 	case <-job.done:
 		return job.data, job.err
 	case <-ctx.Done():
+		if job.cancel != nil {
+			p.cacheMu.Lock()
+			job.waiters--
+			if job.waiters == 0 && p.pending[idx] == job {
+				delete(p.pending, idx)
+				job.cancel()
+			}
+			p.cacheMu.Unlock()
+		}
 		return nil, ctx.Err()
 	}
 }
 
-func (p *mkvPlan) runRemux(idx int, job *mkvRemux) {
+func (p *mkvPlan) runRemux(ctx context.Context, idx int, job *mkvRemux) {
+	if job.cancel != nil {
+		defer job.cancel()
+	}
 	seg := p.segments[idx]
-	data, err := fetchMKVRange(p.life, p.client, p.source, p.headers, p.head, seg.start, seg.end)
+	data, err := fetchMKVRange(ctx, p.client, p.source, p.headers, p.head, seg.start, seg.end)
 	if err == nil {
-		job.data, err = p.remuxClustersToFMP4(data, uint32(idx+1))
+		job.data, err = p.remuxClustersToFMP4(ctx, data, uint32(idx+1))
 	}
 	if err == nil && p.pgs != nil {
 		p.pgs.addSegment(idx, seg.start, data, p.timestampScale)
@@ -662,6 +727,7 @@ func (p *mkvPlan) runRemux(idx int, job *mkvRemux) {
 	p.cacheMu.Lock()
 	defer p.cacheMu.Unlock()
 	delete(p.pending, idx)
+	p.pcmBusy = nil
 	defer close(job.done)
 	if err != nil {
 		return
@@ -901,6 +967,10 @@ func parseMKVTracks(data []byte) []mkvTrack {
 						if c := ebmlUint(ap); c > 0 {
 							tr.channels = uint16(c)
 						}
+					case ebmlIDBitDepth:
+						if b := ebmlUint(ap); b > 0 {
+							tr.bitDepth = uint16(b)
+						}
 					}
 				})
 			case ebmlIDContentEncodings:
@@ -908,26 +978,7 @@ func parseMKVTracks(data []byte) []mkvTrack {
 					if eid != ebmlIDContentEncoding {
 						return
 					}
-					iterEBMLChildren(ep, func(ceid uint32, cep []byte) {
-						if ceid != ebmlIDContentCompression {
-							return
-						}
-						var algo uint64
-						var settings []byte
-						iterEBMLChildren(cep, func(ccid uint32, ccp []byte) {
-							switch ccid {
-							case ebmlIDContentCompAlgo:
-								algo = ebmlUint(ccp)
-							case ebmlIDContentCompSettings:
-								settings = append([]byte(nil), ccp...)
-							}
-						})
-						if algo == 0 {
-							tr.zlibCompressed = true
-						} else if algo == 3 && len(settings) > 0 {
-							tr.stripPrefix = settings
-						}
-					})
+					tr.parseContentEncoding(ep)
 				})
 			}
 		})
@@ -943,6 +994,50 @@ func parseMKVTracks(data []byte) []mkvTrack {
 		}
 	})
 	return tracks
+}
+
+// parseContentEncoding reads one ContentEncoding of the track, noting one the
+// player cannot undo.
+func (tr *mkvTrack) parseContentEncoding(data []byte) {
+	scope := uint64(1)
+	var kind, algo uint64
+	var compression, settings []byte
+	iterEBMLChildren(data, func(id uint32, payload []byte) {
+		switch id {
+		case ebmlIDContentEncodingScope:
+			scope = ebmlUint(payload)
+		case ebmlIDContentEncodingType:
+			kind = ebmlUint(payload)
+		case ebmlIDContentCompression:
+			compression = payload
+		}
+	})
+	if scope == 2 { // CodecPrivate alone
+		return
+	}
+	if kind != 0 || (scope != 1 && scope != 3) || compression == nil {
+		tr.unsupportedEncoding = true
+		return
+	}
+	if tr.zlibCompressed || len(tr.stripPrefix) > 0 {
+		tr.unsupportedEncoding = true
+	}
+	iterEBMLChildren(compression, func(id uint32, payload []byte) {
+		switch id {
+		case ebmlIDContentCompAlgo:
+			algo = ebmlUint(payload)
+		case ebmlIDContentCompSettings:
+			settings = payload
+		}
+	})
+	switch {
+	case algo == 0:
+		tr.zlibCompressed = true
+	case algo == 3 && len(settings) > 0:
+		tr.stripPrefix = bytes.Clone(settings)
+	default:
+		tr.unsupportedEncoding = true
+	}
 }
 
 // parseMKVColour reads a Colour element: the colr description, unspecified
@@ -1021,6 +1116,10 @@ func (t *mkvTrack) codecString() string {
 			aot = cp[0] >> 3
 		}
 		return fmt.Sprintf("mp4a.40.%d", aot)
+	case "fLaC":
+		// AVFoundation plays the fLaC init.mp4 declares, but turns down a
+		// playlist whose CODECS names it (#1354).
+		return ""
 	}
 	return t.mp4Codec // ac-3, ec-3
 }
@@ -1130,6 +1229,12 @@ func planMKVTracks(tracks []mkvTrack, wantAudio uint64) (mkvTrackSelection, erro
 				bestVideo = &cp
 			}
 		case 2: // Audio
+			if tr.sampleRate == 0 {
+				tr.sampleRate = 48000
+			}
+			if tr.channels == 0 {
+				tr.channels = 2
+			}
 			switch {
 			case tr.codecID == "A_AAC" || strings.HasPrefix(tr.codecID, "A_AAC/"):
 				tr.mp4Codec = "mp4a"
@@ -1140,15 +1245,19 @@ func planMKVTracks(tracks []mkvTrack, wantAudio uint64) (mkvTrackSelection, erro
 			case tr.codecID == "A_EAC3":
 				tr.mp4Codec = "ec-3"
 				tr.frameSamples = ac3FrameSamples
+			case tr.isPCM():
+				if tr.bitDepth == 0 {
+					tr.bitDepth = 16
+				}
+				if tr.unsupportedEncoding || !isSupportedMKVPCM(tr.bitDepth, tr.channels, tr.sampleRate) {
+					otherAudio = append(otherAudio, tr.pcmName())
+					continue
+				}
+				tr.mp4Codec = "fLaC"
+				tr.frameSamples = flacPCMBlockSamples
 			default:
-				otherAudio = append(otherAudio, tr.codecID)
+				otherAudio = append(otherAudio, cmp.Or(tr.pcmName(), tr.codecID))
 				continue
-			}
-			if tr.sampleRate == 0 {
-				tr.sampleRate = 48000
-			}
-			if tr.channels == 0 {
-				tr.channels = 2
 			}
 			sel.audioTracks = append(sel.audioTracks, tr)
 			if wantAudio != 0 && tr.number == wantAudio {
@@ -1327,7 +1436,7 @@ func scanMKVClustersAsCues(data []byte, startOff int64, timestampScale uint64) [
 	return cues
 }
 
-func buildMKVSegments(cues []mkvCue, mediaEnd int64, totalDurSec float64) []mkvSegment {
+func buildMKVSegments(cues []mkvCue, mediaEnd int64, totalDurSec float64, audio *mkvTrack) []mkvSegment {
 	if len(cues) == 0 {
 		return nil
 	}
@@ -1340,6 +1449,16 @@ func buildMKVSegments(cues []mkvCue, mediaEnd int64, totalDurSec float64) []mkvS
 			spanBytes := cues[j].absOffset - startCue.absOffset
 			if elapsed >= mkvTargetSegSec || spanBytes >= mkvMaxSegBytes {
 				break
+			}
+			if audio.isPCM() {
+				nextOff, nextSec := mediaEnd, totalDurSec
+				if j+1 < len(cues) {
+					nextOff, nextSec = cues[j+1].absOffset, cues[j+1].timeSec
+				}
+				pcmBytes := (nextSec - startCue.timeSec) * float64(audio.sampleRate) * float64(audio.pcmSampleBytes())
+				if nextOff-startCue.absOffset > mkvMaxSegBytes || pcmBytes > mkvMaxSegBytes {
+					break
+				}
 			}
 			j++
 		}
@@ -1580,13 +1699,20 @@ func firstMKVFrame(data []byte, track *mkvTrack) []byte {
 	return frame
 }
 
-func (p *mkvPlan) remuxClustersToFMP4(data []byte, seqNum uint32) ([]byte, error) {
+func (p *mkvPlan) remuxClustersToFMP4(ctx context.Context, data []byte, seqNum uint32) ([]byte, error) {
 	var videoSamps []mkvVideoSample
 	var audioSamps []mkvAudioSample
 	var subBatch []mkvCollectedCue
+	pcm := p.audio.isPCM()
 	walkMKVBlocks(data, func(blk []byte, clusterTime uint64, isSimple, groupKey bool, blockDur uint64, hasDur bool) {
+		if pcm && len(audioSamps) >= mkvMaxPCMBlocks {
+			return
+		}
 		p.parseMKVBlock(blk, clusterTime, isSimple, groupKey, blockDur, hasDur, &videoSamps, &audioSamps, &subBatch)
 	})
+	if pcm && len(audioSamps) >= mkvMaxPCMBlocks {
+		return nil, errors.New("media: too many MKV PCM blocks")
+	}
 	if len(subBatch) > 0 && p.subs != nil {
 		p.subs.addBatch(subBatch)
 	}
@@ -1636,6 +1762,13 @@ func (p *mkvPlan) remuxClustersToFMP4(data []byte, seqNum uint32) ([]byte, error
 	var vPayloadLen, aPayloadLen int
 	for _, s := range videoSamps {
 		vPayloadLen += len(s.data)
+	}
+	if pcm {
+		var err error
+		audioSamps, err = p.repackMKVPCMToFLAC(ctx, audioSamps, int(seqNum)-1)
+		if err != nil {
+			return nil, err
+		}
 	}
 	useAudio := p.audio != nil && p.audio.sampleRate > 0 && len(audioSamps) > 0
 	if useAudio {
@@ -1696,7 +1829,11 @@ func (p *mkvPlan) remuxClustersToFMP4(data []byte, seqNum uint32) ([]byte, error
 			_ = binary.Write(&aTrun, binary.BigEndian, uint32(len(audioSamps)))
 			_ = binary.Write(&aTrun, binary.BigEndian, aDataOffset)
 			for _, s := range audioSamps {
-				_ = binary.Write(&aTrun, binary.BigEndian, frameDur)
+				dur := s.samples
+				if dur == 0 {
+					dur = frameDur
+				}
+				_ = binary.Write(&aTrun, binary.BigEndian, dur)
 				_ = binary.Write(&aTrun, binary.BigEndian, uint32(len(s.data)))
 			}
 			aTraf.Write(buildMP4FullBox("trun", 0, 0x000301, aTrun.Bytes()))
@@ -1743,6 +1880,10 @@ func (p *mkvPlan) parseMKVBlock(blk []byte, clusterTime uint64, isSimple, blockG
 		subSpec, isSub = p.subTrackSpecs[trackNum]
 	}
 	if !isVideo && !isAudio && !isSub {
+		return
+	}
+	if isAudio && p.audio.isPCM() {
+		*audioSamps = append(*audioSamps, p.pcmBlock(blk[tnLen:], clusterTime))
 		return
 	}
 
@@ -2011,14 +2152,25 @@ func buildMKVVideoTrak(trackID, timescale uint32, v mkvTrack) ([]byte, error) {
 }
 
 func buildMKVAudioTrak(trackID uint32, a mkvTrack) []byte {
+	sampleSize := uint16(16)
+	entryRate := a.sampleRate
+	if a.mp4Codec == "fLaC" {
+		sampleSize = a.bitDepth
+		// The entry's 16.16 rate holds up to 65535: "Encapsulation of FLAC in
+		// ISO BMFF" 3.3.1 has the rate halved until it fits, and dfLa the real one.
+		for entryRate > 65535 && entryRate%2 == 0 {
+			entryRate /= 2
+		}
+		entryRate = min(entryRate, 65535)
+	}
 	var entry bytes.Buffer
 	entry.Write(make([]byte, 6))                          // reserved
 	_ = binary.Write(&entry, binary.BigEndian, uint16(1)) // data_reference_index
 	entry.Write(make([]byte, 8))                          // reserved
 	_ = binary.Write(&entry, binary.BigEndian, a.channels)
-	_ = binary.Write(&entry, binary.BigEndian, uint16(16)) // samplesize
+	_ = binary.Write(&entry, binary.BigEndian, sampleSize) // samplesize
 	entry.Write(make([]byte, 4))                           // pre_defined + reserved
-	_ = binary.Write(&entry, binary.BigEndian, a.sampleRate<<16)
+	_ = binary.Write(&entry, binary.BigEndian, entryRate<<16)
 
 	switch {
 	case a.audioConfig != nil:
@@ -2033,6 +2185,8 @@ func buildMKVAudioTrak(trackID uint32, a mkvTrack) []byte {
 		entry.Write(buildDAC3(a.sampleRate, a.channels))
 	case a.mp4Codec == "ec-3":
 		entry.Write(buildDEC3(a.sampleRate, a.channels))
+	case a.mp4Codec == "fLaC":
+		entry.Write(buildDFLA(a.sampleRate, a.channels, a.bitDepth))
 	}
 
 	var minf bytes.Buffer

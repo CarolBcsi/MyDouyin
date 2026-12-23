@@ -743,7 +743,7 @@ func (l *Live) SetSpeed(speed float64) {
 		l.split.onSpeedChange(speed)
 		l.split.pacedDiag = false
 		if l.split.p != nil {
-			l.split.setSpeed(speed)
+			l.split.setSpeed(speed, speed)
 		}
 	}
 	// A paused player takes the speed when it plays: the preloaded ones
@@ -1794,7 +1794,8 @@ type AudioDecoder struct {
 	f       *File
 	reader  uintptr
 	at      time.Duration
-	pending []float32
+	pcm     []float32 // the last sample decoded
+	pending []float32 // what Read has not given of pcm
 	eos     bool
 	closed  bool
 	finish  func()
@@ -1845,7 +1846,11 @@ func (a *AudioDecoder) openLocked() error {
 func configureAudioReader(reader uintptr) error {
 	mfCall(reader, vtSRSetStreamSelection, mfAllStreams, 0)
 	mfCall(reader, vtSRSetStreamSelection, mfFirstAudioStream, 1)
+	return setAudioOutput(reader)
+}
 
+// setAudioOutput asks reader for float32 stereo PCM at sampleRate.
+func setAudioOutput(reader uintptr) error {
 	var mt uintptr
 	if hr, _, _ := procMFCreateMediaType.Call(uintptr(unsafe.Pointer(&mt))); mfFailed(hr) {
 		return fmt.Errorf("media: MFCreateMediaType failed (%#x)", uint32(hr))
@@ -1861,6 +1866,60 @@ func configureAudioReader(reader uintptr) error {
 		return fmt.Errorf("media: set float32 audio output failed (%#x)", uint32(hr))
 	}
 	return nil
+}
+
+// audioOutputChanged answers mfStreamFlagCurrentTypeChanged: the sound turned
+// out to be in another format than its header said, or changed on the way (an
+// AAC-LC track of 24 kHz, HE-AAC's SBR and PS coming and going), and reader
+// gives it unconverted from the sample that carries the flag on. It returns
+// that sample's channels and rate, and asks for ours again for the next ones.
+// The channels are 0 where that sample is not float32, to be left out: 16-bit
+// PCM read as float32 is a loud burst.
+func audioOutputChanged(reader uintptr) (channels, rate int, err error) {
+	var mt uintptr
+	if hr := mfCall(reader, vtSRGetCurrentMediaType, mfFirstAudioStream, uintptr(unsafe.Pointer(&mt))); mfFailed(hr) || mt == 0 {
+		return 0, 0, fmt.Errorf("media: read the changed audio format failed (%#x)", uint32(hr))
+	}
+	var ch, hz, bits uint32
+	mfCall(mt, vtAttrGetUINT32, uintptr(unsafe.Pointer(&mfMTAudioNumChannels)), uintptr(unsafe.Pointer(&ch)))
+	mfCall(mt, vtAttrGetUINT32, uintptr(unsafe.Pointer(&mfMTAudioSamplesPerSec)), uintptr(unsafe.Pointer(&hz)))
+	mfCall(mt, vtAttrGetUINT32, uintptr(unsafe.Pointer(&mfMTAudioBitsPerSample)), uintptr(unsafe.Pointer(&bits)))
+	mfRelease(&mt)
+	if ch == 0 || hz == 0 {
+		return 0, 0, errors.New("media: the changed audio format has no channels or rate")
+	}
+	if bits != 32 {
+		ch = 0
+	}
+	return int(ch), int(hz), setAudioOutput(reader)
+}
+
+// audioSamples reads the float32 PCM in raw as stereo at sampleRate. Only the
+// one sample a change of format comes with is not that already, too short for
+// more than linear interpolation to be heard.
+func audioSamples(dst []float32, raw []byte, channels, rate int) []float32 {
+	if channels == 0 {
+		return dst
+	}
+	at := func(i int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4:])) }
+	if channels == 2 && rate == sampleRate {
+		for i := range len(raw) / 8 * 2 {
+			dst = append(dst, at(i))
+		}
+		return dst
+	}
+	in := len(raw) / 4 / channels
+	right := min(1, channels-1)
+	for i := range in * sampleRate / rate {
+		pos := float64(i) * float64(rate) / sampleRate
+		k := int(pos)
+		next, t := min(k+1, in-1), float32(pos-float64(k))
+		for _, c := range [2]int{0, right} {
+			a := at(k*channels + c)
+			dst = append(dst, a+(at(next*channels+c)-a)*t)
+		}
+	}
+	return dst
 }
 
 func (a *AudioDecoder) seekLocked(at time.Duration) error {
@@ -1939,6 +1998,14 @@ func (a *AudioDecoder) Read(samples []float32) (int, error) {
 			mfRelease(&sample)
 			return 0, errors.New("media: the audio stream failed to decode")
 		}
+		channels, rate := 2, sampleRate
+		if flags&mfStreamFlagCurrentTypeChanged != 0 {
+			var err error
+			if channels, rate, err = audioOutputChanged(a.reader); err != nil {
+				mfRelease(&sample)
+				return 0, err
+			}
+		}
 		if flags&mfStreamFlagEOS != 0 {
 			if sample == 0 {
 				return 0, io.EOF
@@ -1961,30 +2028,14 @@ func (a *AudioDecoder) Read(samples []float32) (int, error) {
 			mfRelease(&buf)
 			continue
 		}
-		raw := unsafe.Slice((*byte)(mfCPtr(dataPtr)), int(curLen))
-		total := (len(raw) / 4) &^ 1
-		if total == 0 {
-			mfCall(buf, vtBufUnlock)
-			mfRelease(&buf)
-			continue
-		}
-		n := min(total, len(samples))
-		for i := 0; i < n; i++ {
-			samples[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4:]))
-		}
-		if total > n {
-			rem := total - n
-			if cap(a.pending) < rem {
-				a.pending = make([]float32, rem)
-			} else {
-				a.pending = a.pending[:rem]
-			}
-			for i := 0; i < rem; i++ {
-				a.pending[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[(n+i)*4:]))
-			}
-		}
+		a.pcm = audioSamples(a.pcm[:0], unsafe.Slice((*byte)(mfCPtr(dataPtr)), int(curLen)), channels, rate)
 		mfCall(buf, vtBufUnlock)
 		mfRelease(&buf)
+		if len(a.pcm) == 0 {
+			continue
+		}
+		n := copy(samples, a.pcm)
+		a.pending = a.pcm[n:]
 		return n, nil
 	}
 }
