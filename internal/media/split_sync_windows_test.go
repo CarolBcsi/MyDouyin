@@ -3,6 +3,7 @@
 package media
 
 import (
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -155,6 +156,8 @@ func TestWindowsLiveRatePendingAppliedOnReady(t *testing.T) {
 	}
 }
 
+// #1085: the player stretches only what splitPreservesPitch says, and goes
+// back to the user's speed exactly.
 func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
 	l, _ := reenteringLive(t)
 	l.paused = false
@@ -165,8 +168,8 @@ func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.split.syncVideoLocked(l, 67*time.Millisecond, 30*time.Second, false, false, time.Now())
-	if speed := ap.Speed(); speed <= 1 || speed > 1.08 || ap.PreservesPitch() {
-		t.Fatalf("启动校时速度 %.6f，保调 %v", speed, ap.PreservesPitch())
+	if speed := ap.Speed(); speed <= 1 || speed > 1.0101 || ap.PreservesPitch() {
+		t.Fatalf("starts 67 ms behind at %.6fx, preserving pitch %v", speed, ap.PreservesPitch())
 	}
 
 	for _, tc := range []struct {
@@ -179,13 +182,15 @@ func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
 		{0.920235, 1, 0.919770, true},
 		{1, 1, 1, false},
 		{0.920235, 0.920235, 0.920235, true},
-		{0.919770, 1, 0.920235, false},
+		{0.991, 1, 0.991, false},
+		{0.9905, 1, 0.991, false},
+		{1, 1, 1, false},
 		{2, 2, 2, true},
 		{1, 1, 1, false},
 	} {
 		l.split.setSpeed(tc.request, tc.target)
-		if speed, pitch := ap.Speed(), ap.PreservesPitch(); speed != tc.want || pitch != tc.pitch {
-			t.Errorf("请求 %.6f，目标 %.6f，播放器速度 %.6f、保调 %v，期望 %.6f、%v",
+		if speed, pitch := ap.Speed(), ap.PreservesPitch(); math.Abs(speed-tc.want) > 1e-6 || pitch != tc.pitch {
+			t.Errorf("asked for %.6fx on the way to %.6fx: plays at %.6fx, preserving pitch %v, want %.6fx, %v",
 				tc.request, tc.target, speed, pitch, tc.want, tc.pitch)
 		}
 	}

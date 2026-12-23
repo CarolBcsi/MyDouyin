@@ -293,7 +293,7 @@ func TestSplitSyncResumeAfterSlowVideo(t *testing.T) {
 	s.observe(0, 1, now)
 	s.observe(150*time.Millisecond, 1, now.Add(300*time.Millisecond))
 	if dec := s.decide(150*time.Millisecond, 190*time.Millisecond, 1, true, true, false); dec.speed >= 0.92 {
-		t.Fatalf("暂停前未跟随慢视频，速度 %.6f", dec.speed)
+		t.Fatalf("speed %.6f before the pause, want the slow video followed", dec.speed)
 	}
 	s.resetPace()
 	at := 180 * time.Millisecond
@@ -321,6 +321,7 @@ func TestSplitSyncForwardCatchupAndNearEnd(t *testing.T) {
 	}
 }
 
+// syncPlaying syncs the sound with the picture at v, both playing on.
 func (m *splitClockSim) syncPlaying(t *testing.T, at, v time.Duration) float64 {
 	t.Helper()
 	m.s.observe(v, m.speed, m.now.Add(at))
@@ -328,12 +329,14 @@ func (m *splitClockSim) syncPlaying(t *testing.T, at, v time.Duration) float64 {
 	a := m.aPos()
 	dec := m.s.decide(v, a, m.speed, playing, playing, false)
 	if dec.action != splitActionPlay {
-		t.Fatalf("%v 时画面 %v、音频 %v，意外的同步操作 %v", at, v, a, dec.action)
+		t.Fatalf("at %v, picture %v, sound %v: action %v, want play", at, v, a, dec.action)
 	}
 	m.setSpeed(dec.speed)
 	return dec.speed
 }
 
+// #1085: at 1x the sound goes back to exactly 1x, where it plays untouched,
+// and on the way there its pitch never moves by more than splitMaxResample.
 func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -342,15 +345,15 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 		offset  time.Duration
 		pinBy   time.Duration
 	}{
-		{"连续", 0, false, 0, 0},
+		{"continuous", 0, false, 0, 0},
 		{"24fps", time.Second / 24, false, 0, 0},
 		{"25fps", time.Second / 25, false, 0, 0},
 		{"30fps", time.Second / 30, false, 0, 0},
 		{"60fps", time.Second / 60, false, 0, 0},
-		{"24fps向下取整", time.Second / 24, true, 0, 4 * time.Second},
-		{"30fps启动偏差", time.Second / 30, true, 2 * (time.Second / 30), 6 * time.Second},
-		{"23.976fps音频领先", 1001 * time.Second / 24000, true, -120 * time.Millisecond, 6 * time.Second},
-		{"29.97fps音频领先", 1001 * time.Second / 30000, true, -120 * time.Millisecond, 6 * time.Second},
+		{"24fps rounded down", time.Second / 24, true, 0, 4 * time.Second},
+		{"30fps sound late to start", time.Second / 30, true, 2 * (time.Second / 30), 9 * time.Second},
+		{"23.976fps sound ahead", 1001 * time.Second / 24000, true, -120 * time.Millisecond, 6 * time.Second},
+		{"29.97fps sound ahead", 1001 * time.Second / 30000, true, -120 * time.Millisecond, 6 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := splitClockSim{speed: 1, aSpeed: 1, now: time.Unix(100, 0)}
@@ -367,13 +370,13 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 				}
 				requested := m.syncPlaying(t, at, v+max(0, tc.offset))
 				if at == 0 && tc.offset > 0 && m.aSpeed <= 1 {
-					t.Fatalf("启动偏差 %v 时音频未提速", tc.offset)
+					t.Fatalf("the sound does not catch up from %v behind", tc.offset)
 				}
-				if splitPreservesPitch(1, m.aSpeed) {
-					t.Fatalf("%v 时普通校时速度 %.6f 启用了保调", at, m.aSpeed)
+				if !splitPreservesPitch(1, m.aSpeed) && math.Abs(m.aSpeed-1) > 0.0101 {
+					t.Fatalf("at %v the sound is resampled at %.6fx, out of tune", at, m.aSpeed)
 				}
 				if (pinned || at >= tc.pinBy) && (requested != 1 || m.aSpeed != 1) {
-					t.Fatalf("%v 时请求 %.6f，实速 %.6f，期望稳定在 1×", at, requested, m.aSpeed)
+					t.Fatalf("at %v asked for %.6fx, plays at %.6fx, want 1x", at, requested, m.aSpeed)
 				}
 				if tc.offset > 0 && requested == 1 {
 					pinned = true
@@ -384,23 +387,23 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 	}
 }
 
+// #507: the sound follows a picture that stays slow, at its own pitch all
+// along, and goes back to 1x with it.
 func TestSplitSyncSlowVideoTracksUntilRecovery(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		pace, fps float64
-		pitch     bool
 	}{
-		{"连续", 0.90, 0, true},
-		{"30fps", 0.90, 30, true},
-		{"连续保调边界", 0.92, 0, false},
-		{"30fps保调边界", 0.92, 30, false},
-		{"30fps普通校时范围", 0.93, 30, false},
+		{"0.90x", 0.90, 0},
+		{"0.90x 30fps", 0.90, 30},
+		{"0.92x", 0.92, 0},
+		{"0.92x 30fps", 0.92, 30},
+		{"0.93x 30fps", 0.93, 30},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const hz = 60
 			m := splitClockSim{speed: 1, aSpeed: 1, now: time.Unix(100, 0)}
 			low, high := 1.0, 0.0
-			var switches int
 			var worst time.Duration
 			for i := range 40 * hz {
 				seconds := float64(i) / hz
@@ -408,24 +411,22 @@ func TestSplitSyncSlowVideoTracksUntilRecovery(t *testing.T) {
 				if tc.fps > 0 {
 					video = math.Floor(video*tc.fps) / tc.fps
 				}
-				before := splitPreservesPitch(1, m.aSpeed)
 				at := time.Duration(seconds * float64(time.Second))
 				m.syncPlaying(t, at, time.Duration(video*float64(time.Second)))
 				if seconds >= 5 && seconds < 30 {
-					if splitPreservesPitch(1, m.aSpeed) != before {
-						switches++
+					if !splitPreservesPitch(1, m.aSpeed) {
+						t.Fatalf("at %v the sound is out of tune at %.6fx", at, m.aSpeed)
 					}
 					low, high = min(low, m.aSpeed), max(high, m.aSpeed)
 					worst = max(worst, time.Duration(math.Abs(video-m.a)*float64(time.Second)))
 				}
-				if seconds >= 36 && m.aSpeed != 1 {
-					t.Fatalf("%v 时画面已恢复，音频仍为 %.6f×", at, m.aSpeed)
+				if seconds >= 38 && m.aSpeed != 1 {
+					t.Fatalf("at %v the picture is back at 1x, the sound at %.6fx", at, m.aSpeed)
 				}
 				m.a += m.aSpeed / hz
 			}
-			if switches != 0 || splitPreservesPitch(1, low) != tc.pitch || low < tc.pace-0.02 || high > tc.pace+0.02 || worst > 45*time.Millisecond {
-				t.Errorf("第 5 至 30 秒，画面 %.2f×，音频 %.6f 到 %.6f×，保调切换 %d 次，最大偏差 %v",
-					tc.pace, low, high, switches, worst)
+			if low < tc.pace-0.02 || high > tc.pace+0.02 || worst > 45*time.Millisecond {
+				t.Errorf("from 5 s to 30 s, picture at %.2fx: sound at %.6fx to %.6fx, up to %v off", tc.pace, low, high, worst)
 			}
 		})
 	}
@@ -437,10 +438,10 @@ func TestSplitPreservesPitchOnlyWhenNeeded(t *testing.T) {
 		want           bool
 	}{
 		{1.0, 1.0, false},
-		{1.0, 1.033, false},
-		{1.0, 1.08, false},
-		{1.0, 0.92, false},
-		{1.0, 0.919770, true},
+		{1.0, 1.01, false},
+		{1.0, 0.99, false},
+		{1.0, 1.033, true},
+		{1.0, 0.92, true},
 		{2.0, 2.0, true},
 		{0.75, 0.75, true},
 	}
