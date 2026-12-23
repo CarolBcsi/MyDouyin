@@ -8,8 +8,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.margbug.mydouyin.tv.core.CoreJson
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.PlayActions
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
+import dev.margbug.mydouyin.tv.core.RouteOption
+import dev.margbug.mydouyin.tv.player.TV_AUDIO_STAGE_TAG
 import dev.margbug.mydouyin.tv.remote.KeyInput
 import dev.margbug.mydouyin.tv.remote.RemoteKey
 import dev.margbug.mydouyin.tv.remote.RemoteState
@@ -101,6 +104,40 @@ class LocalBookmarks1195Test {
             press("加入本地收藏")
             core.await { cards.any { it.id == session.id && it.isLive } && vm.bookmarked(cards.last()) }
             press("取消本地收藏")
+            core.await { cards == listOf(film, clip) }
+        } finally {
+            compose.runMain { vm.playback.close() }
+        }
+    }
+
+    /** #1403: a station's player says it can be saved, and MENU then OK saves it. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvRadioStageOffersTheBookmarkAndMenuLandsOnIt() {
+        val vm = ready()
+        val radio = Mode.of("radio")
+        val station = PlaySession(
+            "s-cnr1", radio, "cnr1", "CNR-1 中国之声", isLive = true, streamUrl = core.server.url("/live").toString(),
+            routes = listOf(RouteOption("main", "主线路", active = true), RouteOption("backup", "备用线路")),
+            actions = PlayActions(canCollect = true),
+        )
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides true) { AppRoot(vm) } }
+        try {
+            compose.runMain {
+                vm.intent(UiIntent.PlayLong(live = true))
+                vm.playback.applyOpenedState(station, PlayRequest(radio, station.id), startAtSec = 0)
+            }
+            fun onStage(label: String) = compose.onNode(hasText(label, substring = true) and hasAnyAncestor(hasTestTag(TV_AUDIO_STAGE_TAG)), useUnmergedTree = true)
+            onStage("加入本地收藏").assertIsDisplayed()
+            compose.saveUiCapture("radio-tv-stage")
+
+            compose.runMain { vm.onKey(KeyInput(RemoteKey.MENU)) }
+            compose.waitForIdle()
+            compose.saveUiCapture("radio-tv-menu")
+            compose.onNode(hasText("加入本地收藏") and isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+            core.await { cards.any { it.source == radio && it.id == station.id && it.isLive } && vm.bookmarked(cards.last()) }
+            onStage("取消本地收藏").assertIsDisplayed()
+
+            compose.onNode(hasText("取消本地收藏") and isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
             core.await { cards == listOf(film, clip) }
         } finally {
             compose.runMain { vm.playback.close() }
