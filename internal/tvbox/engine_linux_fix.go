@@ -8,10 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -37,19 +40,81 @@ var (
 	}
 	// mavenRepos are tried in order; the hash decides what is accepted.
 	mavenRepos = []string{"https://maven.aliyun.com/repository/public/", "https://repo1.maven.org/maven2/"}
+	// mavenStall is how long a repository may send nothing before the next is
+	// tried, mavenRetry the wait after every one failed, doubling up to 32 times.
+	mavenStall = 30 * time.Second
+	mavenRetry = time.Minute
+
+	repairsUnidbg = runtime.GOOS == "linux"
 )
 
+// unidbgRepair is one background run of [Client.repairUnidbg].
+type unidbgRepair struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+func hasBrokenUnidbg(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, "lib-unidbg", brokenUnicorn))
+	return err == nil
+}
+
+// startUnidbgRepair mends the engine in dir in the background, unless that is
+// under way or not needed. Nothing waits for it: a NAS may take minutes for
+// these jars, or not reach Maven at all, and sources without a shell run
+// meanwhile. The engine starts a JVM on lib-unidbg/* for each shell it unpacks,
+// so a running one picks the new jars up. [Client.StopCompanion] ends it.
+func (m *companion) startUnidbgRepair(dir string) {
+	if !repairsUnidbg || !hasBrokenUnidbg(dir) {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.repair != nil {
+		select {
+		case <-m.repair.done:
+		default:
+			return
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &unidbgRepair{cancel: cancel, done: make(chan struct{})}
+	m.repair = r
+	go func() {
+		defer close(r.done)
+		defer cancel()
+		if err := m.c.repairUnidbg(ctx, dir); err != nil && ctx.Err() == nil {
+			log.Printf("tvbox: could not replace the engine's Linux unidbg: %v", err)
+		}
+	}()
+}
+
 // repairUnidbg replaces the unidbg jars of the engine in dir that cannot run
-// on Linux. An engine package without [brokenUnicorn] is left alone. The old
-// jars go only once every new one is in place, [brokenUnicorn] last, and jars
-// already fetched are kept, so an interrupted repair resumes.
+// on Linux, trying until ctx ends. An engine without [brokenUnicorn] is left
+// alone. The new jars wait under a name the engine does not load until all are
+// there, and [brokenUnicorn] goes last, so an interrupted repair resumes.
 func (c *Client) repairUnidbg(ctx context.Context, dir string) error {
-	lib := filepath.Join(dir, "lib-unidbg")
-	if _, err := os.Stat(filepath.Join(lib, brokenUnicorn)); err != nil {
+	if !hasBrokenUnidbg(dir) {
 		return nil
 	}
+	lib := filepath.Join(dir, "lib-unidbg")
+	halves, _ := filepath.Glob(filepath.Join(lib, ".fetch-*")) // of a process killed while fetching
+	for _, f := range halves {
+		_ = os.Remove(f)
+	}
+	const ready = ".new"
 	for _, j := range unidbgJars {
-		if err := c.fetchJar(ctx, j, filepath.Join(lib, path.Base(j.path))); err != nil {
+		dst := filepath.Join(lib, path.Base(j.path))
+		if j.at(dst) || j.at(dst+ready) {
+			continue
+		}
+		if err := c.fetchJar(ctx, j, dst+ready); err != nil {
+			return err
+		}
+	}
+	for _, j := range unidbgJars {
+		dst := filepath.Join(lib, path.Base(j.path))
+		if err := os.Rename(dst+ready, dst); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
@@ -76,42 +141,119 @@ func engineJarCache(dir string) string {
 	return filepath.Join(home, ".xiugou_tv_companion", "jars")
 }
 
-func (c *Client) fetchJar(ctx context.Context, j mavenJar, dst string) error {
-	if b, err := os.ReadFile(dst); err == nil {
-		if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) == j.sha256 {
-			return nil
-		}
+// at reports whether the whole of j is at p.
+func (j mavenJar) at(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
 	}
-	var last error
-	for _, repo := range mavenRepos {
-		if last = c.fetchJarFrom(ctx, repo+j.path, j.sha256, dst); last == nil || ctx.Err() != nil {
-			return last
-		}
-	}
-	return last
+	defer f.Close()
+	sum := sha256.New()
+	_, err = io.Copy(sum, f)
+	return err == nil && hex.EncodeToString(sum.Sum(nil)) == j.sha256
 }
 
-func (c *Client) fetchJarFrom(ctx context.Context, src, want, dst string) error {
-	f, err := os.CreateTemp(filepath.Dir(dst), ".fetch-*") // not .jar: the engine loads every jar here
+// fetchJar puts j at dst, asking each repository in turn, again and again
+// until ctx ends. A download that breaks off goes on where it stopped, from
+// whichever repository answers next, so a poor connection gets there too.
+func (c *Client) fetchJar(ctx context.Context, j mavenJar, dst string) error {
+	f, err := os.CreateTemp(filepath.Dir(dst), ".fetch-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	sum := sha256.New()
-	err = c.downloadTo(ctx, src, io.MultiWriter(f, sum), nil)
-	if cerr := f.Close(); err == nil {
-		err = cerr
+	defer f.Close()
+	have := int64(0)
+	for wait := mavenRetry; ; wait = min(2*wait, 32*mavenRetry) {
+		var failed error
+		for _, repo := range mavenRepos {
+			failed = c.fetchMore(ctx, repo+j.path, f)
+			if failed == nil {
+				if j.at(f.Name()) {
+					if err := errors.Join(f.Chmod(0o644), f.Close()); err != nil {
+						return err
+					}
+					return os.Rename(f.Name(), dst)
+				}
+				failed = errors.New("校验不符")
+				_ = f.Truncate(0)
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+		}
+		log.Printf("tvbox: fetching %s for the engine: %v; trying again", path.Base(j.path), failed)
+		if fi, err := f.Stat(); err == nil {
+			if fi.Size() > have {
+				wait = mavenRetry
+			}
+			have = fi.Size()
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
 	}
+}
+
+// fetchMore appends to f what it lacks of src, giving up once src has sent
+// nothing for mavenStall.
+func (c *Client) fetchMore(ctx context.Context, src string, f *os.File) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	silent := time.AfterFunc(mavenStall, func() { cancel(fmt.Errorf("%s 内没有收到数据", mavenStall)) })
+	defer silent.Stop()
+	have, err := f.Seek(0, io.SeekEnd)
 	if err != nil {
 		return err
 	}
-	if hex.EncodeToString(sum.Sum(nil)) != want {
-		return fmt.Errorf("tvbox: %s 校验不符", path.Base(dst))
-	}
-	if err := os.Chmod(f.Name(), 0o644); err != nil {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
+	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), dst)
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	req.Header.Set("Accept-Encoding", "identity")
+	if have > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
+	}
+	resp, err := (&http.Client{Transport: c.tr}).Do(req)
+	if err != nil {
+		return errors.Join(err, context.Cause(ctx))
+	}
+	defer resp.Body.Close()
+	resumed := resp.StatusCode == http.StatusPartialContent &&
+		strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", have))
+	if !resumed && resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+		return newStatusError(resp, req) // what is here stays for the next try
+	}
+	if !resumed {
+		if err := f.Truncate(0); err != nil {
+			return err
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		if resp.StatusCode != http.StatusOK {
+			return newStatusError(resp, req)
+		}
+	}
+	buf := make([]byte, 64<<10)
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			silent.Reset(mavenStall)
+			if _, err := f.Write(buf[:n]); err != nil {
+				return err
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return errors.Join(err, context.Cause(ctx))
+		}
+	}
 }
 
 // ---------------------------------------------------------------- engine logs
@@ -154,7 +296,8 @@ func (c *Client) ExplainEngineReply(reply []byte) []byte {
 // about when there is one.
 func (c *Client) explainShell(rep spiderReply) string {
 	detail := string(rep.Detail)
-	jars := engineJarCache(c.CompanionStatus().EngineDir)
+	dir := c.CompanionStatus().EngineDir
+	jars := engineJarCache(dir)
 	log := ""
 	if name := shellLogRe.FindString(detail); name != "" {
 		log = filepath.Join(jars, name)
@@ -163,12 +306,19 @@ func (c *Client) explainShell(rep spiderReply) string {
 		// nothing of the unpacking that failed before (#1058).
 		log = newestFile(filepath.Join(jars, "hardshell-*-unwrap.log"))
 	}
+	if needsDexLoader(rep) && c.keepsShell() {
+		return detail + "。引擎的 Linux 脱壳组件已经换好，但引擎还留着没脱壳的旧结果：请停止并重新启动安卓源引擎后再试"
+	}
 	reason := lastShellError(log)
 	if reason == "" {
 		return detail
 	}
 	if strings.Contains(reason, "libunicorn_java.so") {
-		detail += "。引擎的 Linux 脱壳组件无法加载，伴侣会在启动引擎时自动联网更换（约 15 MB）：请确认伴侣能上网，再停止并重新启动安卓源引擎"
+		if hasBrokenUnidbg(dir) {
+			detail += "。引擎的 Linux 脱壳组件无法加载，伴侣正在后台联网更换（约 15 MB），不用重启引擎，请过几分钟重试；一直不行请确认伴侣能上网"
+		} else {
+			detail += "。引擎的 Linux 脱壳组件刚刚换好，请直接重试"
+		}
 	}
 	reason = strings.ReplaceAll(reason, filepath.Dir(filepath.Dir(jars)), "~")
 	reason = shellURLRe.ReplaceAllString(reason, "[链接已隐藏]")
@@ -177,6 +327,17 @@ func (c *Client) explainShell(rep spiderReply) string {
 		reason = string(r[:maxShellReason]) + "…"
 	}
 	return detail + "。引擎日志：" + reason
+}
+
+// keepsShell reports an engine that has run since before its unidbg was
+// mended. It keeps an aowu spider that would not unpack loaded as it was, and
+// only a restart drops it: a reset would do too, but also cuts off what paired
+// devices are watching through it, which nothing here can tell.
+func (c *Client) keepsShell() bool {
+	m := c.companion()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.proc != nil && m.proc.brokenUnidbg && !hasBrokenUnidbg(m.status.EngineDir)
 }
 
 func newestFile(glob string) string {

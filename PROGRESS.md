@@ -12,9 +12,11 @@
 ## 伴侣上带壳 T3 源全部失败（#1413、#1058，2026-12-23）
 
 - **根因**：引擎 1.3.3 用 unidbg 0.9.9 脱壳，它依赖的 `com.github.zhkl0228:unicorn:1.0.15` 在 Maven 上发布的两个 Linux 库（x86_64、arm64）漏链了目标文件，加载时报 `undefined symbol: helper_div_i32`。Windows、macOS 的库是好的。这和容器无关，普通 Ubuntu 上同样失败。ftyguard（#1413）、aowu（#1058）、鱼壳和载荷加解密都要先建 unidbg 模拟器，所以一起坏。
-- **做法**：`internal/tvbox/engine_linux_fix.go` 在 Linux 上安装和启动引擎时，看到 `unicorn-1.0.15.jar` 就换成 unidbg 0.9.8、unicorn 1.0.14 和它们要的 commons-logging 1.2。unicorn 的 Java 类和原生库必须同版本，混用会在 `JNI_OnLoad` 失败。引擎调用的 124 处 unidbg 接口在 0.9.8 里都有。
+- **做法**：`internal/tvbox/engine_linux_fix.go` 在 Linux 上安装和启动引擎时，看到 `unicorn-1.0.15.jar` 就在后台换成 unidbg 0.9.8、unicorn 1.0.14 和它们要的 commons-logging 1.2。unicorn 的 Java 类和原生库必须同版本，混用会在 `JNI_OnLoad` 失败。引擎调用的 124 处 unidbg 接口在 0.9.8 里都有。
+- **下载不挡启动**：引擎启动完全不等它。同时只有一个更换任务，不跟着请求的 ctx，30 秒没有数据就换下一个仓库，都不行就隔 1 到 32 分钟再试，断了从断点接着下。四个文件都校验过才一起换上，之前用引擎不会加载的 `.new` 名字放着。`StopCompanion` 和 `Close` 会取消并等它收尾，空闲自动停引擎不会取消它。
+- **不用重启引擎**：引擎每脱一次壳就另起一个 JVM，classpath 是当时的 `lib-unidbg/*`。例外是 aowu：脱壳失败后引擎把原壳的类加载器留在内存里（`DexSpiderLoader.publishPayload`），要重启引擎才会再脱。`/spider/reset` 也能清，但会断掉正在看的片子，而伴侣转发给电视的播放没有计入使用中，判断不了有没有人在看，所以只在报错里提示重启。
 - **以后**：引擎包自己换掉 unicorn 1.0.15 后，这段代码不再触发，可以删。
-- **验证**：WSL 里用 `eclipse-temurin:21-jre-jammy` 的 rootfs 加 chroot、UID 10001、独立网络模拟容器。同一订阅 49 个站点，每站给 90 秒，从 4 个能加载变成 47 个。剩下两个是订阅自己的问题：「吃瓜」的爬虫抛空指针，「cc」要的 `XPathGuard` 类不在 JAR 里。
+- **验证**：WSL 里用 `eclipse-temurin:21-jre-jammy` 的 rootfs 加 chroot、UID 10001、独立网络模拟容器。同一订阅 49 个站点，每站给 90 秒，从 4 个能加载变成 47 个。剩下两个是订阅自己的问题：「吃瓜」的爬虫抛空指针，「cc」要的 `XPathGuard` 类不在 JAR 里。另测了 Maven 连接挂起：引擎 0.6 秒启动，放通 9 秒后换好，同一个引擎进程里管理台检测从 1 个变成 44 个。
 - **没验证**：arm64 只检查了库的符号和 glibc 版本，没有运行；aowu 没有样本，只确认它走同一段加载代码。
 - **已知局限**：管理台「检测」每站只给 5 秒，装好引擎后的第一次检测赶上脱壳，大多会报 `context deadline exceeded`，过十几秒再测就正常。JS 源（虎牙、斗鱼等）在 JVM 上首次加载要 20 到 40 秒，检测里总是超时，片库里能打开。
 

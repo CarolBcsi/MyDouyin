@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -89,6 +88,7 @@ type companion struct {
 	proc        *companionProc
 	starting    chan struct{}  // closed when the in-flight launch finishes
 	installing  chan struct{}  // closed when the engine directory is replaced
+	repair      *unidbgRepair  // the last one started, nil once stopped
 	extHealthy  bool           // external server answered /health
 	android     *androidSpider // optional fallback over the TV's authenticated native bridge
 
@@ -105,6 +105,8 @@ type companionProc struct {
 	port    int
 	health  companionHealth
 	done    chan struct{}
+	// brokenUnidbg is an engine launched before its unidbg was mended.
+	brokenUnidbg bool
 
 	inflight int
 	lastUse  time.Time
@@ -260,11 +262,15 @@ func (c *Client) StopCompanion() error {
 		<-ch
 		m.mu.Lock()
 	}
-	p := m.proc
-	m.proc = nil
+	p, r := m.proc, m.repair
+	m.proc, m.repair = nil, nil
 	m.extHealthy = false
 	m.setStoppedLocked("")
 	m.mu.Unlock()
+	if r != nil {
+		r.cancel()
+		<-r.done
+	}
 	if p == nil {
 		return nil
 	}
@@ -671,12 +677,8 @@ func (c *Client) launch(ctx context.Context, dir, jar, javaPath string, readyTim
 			javaPath = w
 		}
 	}
-	if runtime.GOOS == "linux" {
-		if err := c.repairUnidbg(ctx, dir); err != nil {
-			// Sources without a shell still run; the next launch tries again.
-			log.Printf("tvbox: could not replace the engine's Linux unidbg: %v", err)
-		}
-	}
+	brokenUnidbg := repairsUnidbg && hasBrokenUnidbg(dir)
+	c.companion().startUnidbgRepair(dir)
 	args := []string{
 		// The JVM flags of upstream xiugou-tv's own client: converted dex
 		// bytecode is verified on load, as a bad class let through can crash
@@ -732,7 +734,7 @@ func (c *Client) launch(ctx context.Context, dir, jar, javaPath string, readyTim
 		return nil, fmt.Errorf("tvbox: 启动 T3 引擎失败：%w", err)
 	}
 	pw.Close()
-	p := &companionProc{cmd: cmd, stdin: stdin, done: make(chan struct{})}
+	p := &companionProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), brokenUnidbg: brokenUnidbg}
 	portCh := make(chan int, 1)
 	go func() {
 		defer pr.Close()
@@ -1384,11 +1386,6 @@ func (c *Client) InstallCompanion(ctx context.Context, source string, onProgress
 	if err := validateEngine(staging); err != nil {
 		return c.CompanionStatus(), err
 	}
-	if runtime.GOOS == "linux" {
-		if err := c.repairUnidbg(ctx, staging); err != nil {
-			log.Printf("tvbox: could not replace the engine's Linux unidbg: %v", err) // a launch tries again
-		}
-	}
 	if err := ctx.Err(); err != nil {
 		return c.CompanionStatus(), err
 	}
@@ -1445,6 +1442,7 @@ func (c *Client) InstallCompanion(ctx context.Context, source string, onProgress
 	if !st.Installed {
 		return st, fmt.Errorf("tvbox: 安装后未在 %s 找到 %s", st.EngineDir, companionJar)
 	}
+	m.startUnidbgRepair(target)
 	return st, nil
 }
 
