@@ -62,7 +62,7 @@ func (a *app) applyIncognito() {
 
 // recordItem puts one played video or series on the cross-mode timeline.
 func (a *app) recordItem(it hub.Item) {
-	if a.hub == nil || it.ID == "" || a.hub.Paused() {
+	if a.hub == nil || it.ID == "" || a.hub.Paused() || (it.Source == hub.Live && a.liveAnonymous) {
 		return
 	}
 	a.hub.Record(it)

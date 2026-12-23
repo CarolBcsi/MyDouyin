@@ -40,6 +40,7 @@ type Client struct {
 	http         *http.Client
 	signer       *sign.Signer
 	configDir    string
+	ephemeral    bool
 	login        atomic.Pointer[login] // the cookies, which the app's page renews as it writes
 	anonMu       sync.Mutex
 	needAnon     atomic.Bool
@@ -823,6 +824,13 @@ func New() (*Client, error) {
 	return NewAt(dir, tr)
 }
 
+// NewGuest keeps the visitor device in memory and never loads a profile.
+func NewGuest(tr *http.Transport) *Client {
+	c := &Client{http: &http.Client{Timeout: 60 * time.Second, Transport: tr}, signer: sign.New(ua), ephemeral: true}
+	c.needAnon.Store(true)
+	return c
+}
+
 func NewAt(configDir string, tr *http.Transport) (*Client, error) {
 	tr.MaxIdleConns = 32
 	tr.MaxIdleConnsPerHost = 16
@@ -860,6 +868,9 @@ func cookieFile() (string, error) {
 }
 
 func (c *Client) cookieFilePath() (string, error) {
+	if c.ephemeral {
+		return "", os.ErrNotExist
+	}
 	if c.configDir != "" {
 		return filepath.Join(c.configDir, "cookies.json"), nil
 	}
@@ -927,6 +938,9 @@ type device struct {
 }
 
 func (c *Client) deviceFilePath() (string, error) {
+	if c.ephemeral {
+		return "", os.ErrNotExist
+	}
 	dir := c.configDir
 	if dir == "" {
 		var err error

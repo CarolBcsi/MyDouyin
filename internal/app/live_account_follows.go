@@ -162,7 +162,7 @@ func (a *app) liveResyncAccounts() {
 // Keep the selected account's sync state visible instead of describing a
 // failed request as a filter with no matching subscriptions.
 func (a *app) liveYouTubeEmptyFollowsText(l *liveApp, keyword string) (title, sub string, ok bool) {
-	if l.platformFilter != livepkg.PlatformYouTube || keyword != "" || l.groupFilter != "" && l.groupFilter != "全部" {
+	if a.liveAnonymous || l.platformFilter != livepkg.PlatformYouTube || keyword != "" || l.groupFilter != "" && l.groupFilter != "全部" {
 		return "", "", false
 	}
 	if !a.livePlatformLoggedIn(l, livepkg.PlatformYouTube) {
@@ -210,6 +210,8 @@ func (a *app) liveAccountNotices(c *ui.Context, l *liveApp) {
 func (a *app) liveEmptyFollowsText(l *liveApp) (title, sub string) {
 	synced := slices.ContainsFunc(l.account.results, func(f livepkg.AccountFollows) bool { return f.Sync == livepkg.FollowSynced })
 	switch {
+	case a.liveAnonymous:
+		return "还没有关注主播", "匿名观看中，可搜索主播或粘贴直播间链接添加本地关注"
 	case a.liveLoggedInCount(l) == 0:
 		return "还没有关注主播", "登录平台账号后，账号里关注的开播主播会自动显示在这里；也可以在上方输入主播/游戏名搜索全网直播，或粘贴直播间链接"
 	case !l.account.synced:

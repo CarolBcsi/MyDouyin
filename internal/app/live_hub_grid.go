@@ -1278,10 +1278,7 @@ func (a *app) liveStartStream(cell *liveCell, cands []liveStreamCand) {
 	if openFn == nil {
 		openFn = a.openLiveStreamDefault
 	}
-	var ytSvc yt.Service
-	if a.yt != nil {
-		ytSvc = a.yt.svc
-	}
+	ytSvc := l.ytSvc
 
 	go func() {
 		var err error
@@ -1709,7 +1706,7 @@ func (a *app) liveSendDanmakuForCell(cell *liveCell) {
 		return
 	}
 	txt := strings.TrimSpace(cell.chatDraft)
-	if txt == "" || cell.chatSending || !cell.hasRoom() || cell.platform == livepkg.PlatformYouTube || !svc.CanSendDanmaku(cell.platform) {
+	if a.liveAnonymous || txt == "" || cell.chatSending || !cell.hasRoom() || cell.platform == livepkg.PlatformYouTube || !svc.CanSendDanmaku(cell.platform) {
 		return
 	}
 	cell.chatSending = true
@@ -1717,7 +1714,7 @@ func (a *app) liveSendDanmakuForCell(cell *liveCell) {
 
 	go func() {
 		// Douyin may first load its signed-in room page to sign the send.
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(l.session, 30*time.Second)
 		sent, err := svc.SendDanmaku(ctx, plat, rid, txt)
 		cancel()
 		a.post(func() {
@@ -1907,6 +1904,12 @@ func (a *app) liveCheckCell(c *ui.Context, cell *liveCell, now time.Time) {
 func (a *app) liveTopRight(c *ui.Context) {
 	l := a.ml
 	if l == nil {
+		return
+	}
+	if a.liveAnonymous {
+		if ui.Button(c.Key("live-guest"), tl("匿名观看")).Clicked() {
+			a.openModeSettings(modeLive)
+		}
 		return
 	}
 	loggedCnt := a.liveLoggedInCount(l)
@@ -2151,13 +2154,15 @@ func (a *app) liveStageRow(c *ui.Context, l *liveApp) {
 func (a *app) liveCellChat(c *ui.Context, l *liveApp, cell *liveCell, closeChat func()) {
 	slotIdx := cell.idx
 	svc := l.service()
-	canSend := cell.hasRoom() && svc != nil && cell.platform != livepkg.PlatformYouTube && svc.CanSendDanmaku(cell.platform)
+	canSend := !a.liveAnonymous && cell.hasRoom() && svc != nil && cell.platform != livepkg.PlatformYouTube && svc.CanSendDanmaku(cell.platform)
 	readOnly := "当前未打开直播间"
 	var signIn func()
 	actionLabel := "去登录"
 	if cell.hasRoom() {
 		readOnly, signIn = a.liveChatReadOnly(l, cell)
-		if cell.platform == livepkg.PlatformYouTube {
+		if a.liveAnonymous {
+			readOnly, signIn = "匿名观看时弹幕只读", nil
+		} else if cell.platform == livepkg.PlatformYouTube {
 			readOnly = "YouTube 聊天只读，可实时接收消息"
 			signIn = func() { a.liveOpenBrowser(cell) }
 			actionLabel = "在浏览器中观看"
@@ -2625,7 +2630,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 						if ui.Button(c.Key(paneKey+"-browser"), tl("在浏览器中观看")).Clicked() {
 							a.liveOpenBrowser(cell)
 						}
-					} else if liveHasAccount(cell.platform) && !a.livePlatformLoggedIn(l, cell.platform) {
+					} else if !a.liveAnonymous && liveHasAccount(cell.platform) && !a.livePlatformLoggedIn(l, cell.platform) {
 						if ui.Button(c.Key(paneKey+"-err-login"), tl("账号登录")).Clicked() {
 							a.liveCellLogin(cell)
 						}

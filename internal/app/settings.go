@@ -160,6 +160,7 @@ type settings struct {
 	ClearScreen           bool          `json:"clearScreen,omitempty"`           // 清屏模式: video alone, no title/rail/danmaku or bar flash on switch (#247)
 	ClearDanmaku          bool          `json:"clearDanmaku,omitempty"`          // 清屏时保留弹幕, as the bar's 弹幕 or B left it in 清屏 (#902)
 	LiveChatHidden        bool          `json:"liveChatHidden,omitempty"`        // Douyin chat opens by default in existing settings (#952)
+	LiveAnonymous         bool          `json:"liveAnonymous,omitempty"`
 	LiveDanmakuOff        bool          `json:"liveDanmakuOff,omitempty"`        // MyLive's 全部弹幕 off (#1193); absent, as in older files, it is on
 	LiveHideGifts         bool          `json:"liveHideGifts,omitempty"`         // 屏蔽直播礼物消息: live chats leave out gifts (#1137)
 	TurnToastsOff         bool          `json:"turnToastsOff,omitempty"`         // 点赞 / 收藏操作提示 off (#976)
@@ -464,6 +465,7 @@ func (s settings) equal(other settings) bool {
 		s.ClearScreen == other.ClearScreen &&
 		s.ClearDanmaku == other.ClearDanmaku &&
 		s.LiveChatHidden == other.LiveChatHidden &&
+		s.LiveAnonymous == other.LiveAnonymous &&
 		s.LiveDanmakuOff == other.LiveDanmakuOff &&
 		s.LiveHideGifts == other.LiveHideGifts &&
 		s.TurnToastsOff == other.TurnToastsOff &&
@@ -837,6 +839,7 @@ func (a *app) loadSettings(file string) {
 	// Restoring tabs can create MyLive players.
 	a.startupVolPct = max(0, min(100, s.StartupVolumePct))
 	a.liveVolumes = s.LiveVolumes
+	a.liveAnonymous = s.LiveAnonymous
 	a.browser.layout = normalizeBrowserTabLayout(s.BrowserTabLayout)
 	a.browser.openPosition = normalizeBrowserTabOpenPosition(s.BrowserTabOpenPosition)
 	a.browser.wheelKey = normalizeBrowserWheelKey(s.BrowserWheelSwitchKey)
@@ -1342,6 +1345,7 @@ func (a *app) current() settings {
 		ClearDanmaku:          a.clearDanmaku,
 		LiveChatHidden:        a.liveChatHidden,
 		LiveDanmakuOff:        a.liveDanmakuOff,
+		LiveAnonymous:         a.liveAnonymous,
 		LiveHideGifts:         a.liveHideGifts,
 		TurnToastsOff:         a.turnToastsOff,
 		WorksStepOff:          a.worksStepOff,
@@ -2961,13 +2965,21 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 
 	case modeLive:
 		a.settingsModeCard(s, modeLive, "聚合直播（MyLive）", isCurrent, false, func() {
-			s.row("五平台直播状态", a.liveAccountsSummary(), func() {
-				if ui.Button(c.Key("live-manage-auth"), tl("管理直播登录")).Clicked() {
-					a.settingsOpen = false
-					a.switchMode(modeLive)
-					a.liveOpenAuthDialog("")
+			s.row("账号隔离（匿名观看）", "只显示本地关注，不使用平台登录信息，不记观看历史，弹幕只读。切换会停止所有 MyLive 播放", func() {
+				on := a.liveAnonymous
+				if ui.Switch(c.Key("live-anonymous"), &on).Label(tl("账号隔离开关")).Changed() {
+					a.setLiveAnonymous(on)
 				}
 			})
+			if !a.liveAnonymous {
+				s.row("五平台直播状态", a.liveAccountsSummary(), func() {
+					if ui.Button(c.Key("live-manage-auth"), tl("管理直播登录")).Clicked() {
+						a.settingsOpen = false
+						a.switchMode(modeLive)
+						a.liveOpenAuthDialog("")
+					}
+				})
+			}
 			s.row("直播默认清晰度", "打开直播间时默认优先选择的清晰度档位", func() {
 				cur := a.liveQuality
 				if cur == "" || !slices.Contains(liveQualityChoices, cur) {

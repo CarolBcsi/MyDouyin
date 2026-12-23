@@ -417,6 +417,10 @@ func (a *app) liveSelectAuthPlatform(p livepkg.Platform) {
 }
 
 func (a *app) liveOpenAuthDialog(p livepkg.Platform) {
+	if a.liveAnonymous {
+		a.openModeSettings(modeLive)
+		return
+	}
 	l := a.ensureLive()
 	l.auth.direct = liveHasAccount(p)
 	if !liveHasAccount(p) {

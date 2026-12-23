@@ -54,6 +54,13 @@ func init() {
 	enText["YouTube 订阅网络请求失败，请检查海外代理后刷新"] = "Could not load YouTube subscriptions. Check your overseas proxy and refresh"
 	enText["YouTube 订阅列表分页未完成，请稍后刷新"] = "The YouTube subscription list could not be fully checked. Refresh later"
 	enText["YouTube 登录已过期，请重新登录后刷新"] = "Your YouTube sign-in has expired. Sign in again and refresh"
+	enText["账号隔离开关"] = "Toggle account isolation"
+	enText["账号隔离（匿名观看）"] = "Account isolation (watch as guest)"
+	enText["只显示本地关注，不使用平台登录信息，不记观看历史，弹幕只读。切换会停止所有 MyLive 播放"] = "Use only local follows, skip account sign-in and watch history, and read chat without posting. Switching stops all MyLive playback."
+	enText["匿名观看"] = "Guest"
+	enText["匿名观看中，可搜索主播或粘贴直播间链接添加本地关注"] = "Watching as a guest. Search for a streamer or paste a room link to follow locally."
+	enText["匿名观看时弹幕只读"] = "Chat is read-only in guest mode"
+	enText["匿名观看时无法完成抖音登录或验证"] = "Douyin sign-in and verification are unavailable in guest mode"
 	enText["五平台直播状态"] = "Five-platform live account status"
 	enText["虎牙 / 斗鱼 / B站 / 抖音 / YouTube · 已登录 %d / 5 平台"] = "Huya / Douyu / Bilibili / Douyin / YouTube · %d / 5 signed in"
 }
