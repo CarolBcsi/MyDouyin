@@ -1491,6 +1491,14 @@ func (h *hongguoMode) Play(ctx context.Context, scope *PlayScope, req PlayReques
 	if codec := hg.UnsupportedCodec(pb); codec != "" {
 		return PlaySession{}, hgError(&hg.UnsupportedCodecError{Codec: codec})
 	}
+	if media.NoHEVC() {
+		// Hongguo serves nearly everything in HEVC alone. Without a decoder for it the
+		// player drops the picture and plays the sound over black (#1431, #1088).
+		pb.Streams = slices.DeleteFunc(slices.Clone(pb.Streams), func(st hg.Stream) bool { return hg.IsHEVC(st.Codec) || !hg.IsSupportedCodec(st.Codec) })
+		if len(pb.Streams) == 0 {
+			return PlaySession{}, ErrUnsupported("这台设备没有 HEVC（H.265）视频解码器，而红果的这部剧只有 HEVC 格式，所以放不出画面。请换一台设备观看")
+		}
+	}
 	var key []byte
 	if pb.Protected {
 		if key, err = hg.DecodeKeyHex(pb.KeyHex); err != nil {

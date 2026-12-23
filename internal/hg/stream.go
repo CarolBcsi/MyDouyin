@@ -281,6 +281,17 @@ func isH264Codec(codec string) bool {
 	return strings.Contains(c, "h264") || strings.Contains(c, "avc")
 }
 
+// IsHEVC reports whether codec names H.265, which Hongguo calls bytevc1.
+func IsHEVC(codec string) bool {
+	c := strings.NewReplacer(".", "", "-", "", "_", "", " ", "").Replace(strings.ToLower(strings.TrimSpace(codec)))
+	for _, name := range []string{"bytevc1", "hevc", "h265", "hvc1", "hev1"} {
+		if strings.Contains(c, name) {
+			return true
+		}
+	}
+	return false
+}
+
 func streamHeightRank(s Stream) int {
 	if s.Height > 0 {
 		return s.Height

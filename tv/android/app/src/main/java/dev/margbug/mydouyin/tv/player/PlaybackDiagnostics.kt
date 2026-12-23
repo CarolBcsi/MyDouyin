@@ -127,6 +127,7 @@ internal class PlaybackDiagnostics(private val currentSession: () -> PlaySession
         appendLine("视频解码器  $videoDecoder")
         appendLine("视频输出  $videoOutput")
         appendLine("音频解码器  $audioDecoder")
+        appendLine("本机 HEVC 解码器  ${hevcDecoders()?.joinToString()?.ifEmpty { "无" } ?: "未知"}")
         appendLine("分辨率  $resolution")
         appendLine("累计掉帧  $dropped")
         appendLine("缓冲  $buffer")

@@ -1622,6 +1622,18 @@ func TestPlayLiveGameRoomDefaultsToOriginOnHEVCAndNearestQualityFallback(t *test
 	if active := activeOf(s3.Qualities); active != "流畅" {
 		t.Fatalf("h264-only live active = %q, want 流畅 (qualities=%+v)", active, s3.Qualities)
 	}
+
+	// 4. There a remembered 原画 that is HEVC gives way too, instead of playing without a picture (#1431).
+	gameRoom.Live.Streams[0].Codec = "hevc"
+	scope4 := newScope(m.e)
+	t.Cleanup(scope4.release)
+	s4, err := m.Play(t.Context(), scope4, PlayRequest{Source: ModeDouyin, ID: "live:game1", Quality: "原画"})
+	if err != nil {
+		t.Fatalf("play remembered HEVC 原画 without HEVC: %v", err)
+	}
+	if active := activeOf(s4.Qualities); active != "流畅" {
+		t.Fatalf("remembered HEVC 原画 active = %q, want 流畅 (qualities=%+v)", active, s4.Qualities)
+	}
 }
 
 // #482: Cached live rooms older than 2 minutes proactively refresh LiveRoom, and

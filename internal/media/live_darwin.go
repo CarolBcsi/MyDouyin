@@ -38,7 +38,7 @@ const (
 
 // SupportsHEVCHardware reports whether VideoToolbox decodes HEVC in
 // hardware, as every Apple silicon Mac does.
-func SupportsHEVCHardware() bool { return hevcHardware() }
+func SupportsHEVCHardware() bool { return !noHEVC.Load() && hevcHardware() }
 
 // SupportsAV1Hardware reports whether VideoToolbox decodes AV1 in hardware,
 // as Macs from M3 on do. AVPlayer plays AV1 in fMP4 HLS there.

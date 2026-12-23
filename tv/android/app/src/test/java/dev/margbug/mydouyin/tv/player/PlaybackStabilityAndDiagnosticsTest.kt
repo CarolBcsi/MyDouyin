@@ -27,6 +27,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Size
 import androidx.media3.exoplayer.ExoPlaybackException
@@ -748,6 +750,66 @@ class PlaybackStabilityAndDiagnosticsTest {
         vm.onKey(KeyInput(RemoteKey.DOWN))
         failOutright("item-4")
         waitFor { pb.session?.id == "item-5" }
+    }
+
+    private fun videoTrack(mime: String, support: Int) = Tracks(
+        listOf(
+            Tracks.Group(
+                TrackGroup(Format.Builder().setSampleMimeType(mime).setWidth(1080).setHeight(1920).build()),
+                false, intArrayOf(support), booleanArrayOf(false),
+            ),
+        ),
+    )
+
+    /** #1431, #1088: 红果's HEVC on a Chromebook without a decoder for it played its sound over black, with no error. */
+    @Test fun aPictureNoDecoderTakesStopsWithTheReasonInsteadOfSoundOverBlack() {
+        vm.playback.open(
+            PlaySession("hg", Mode.HONGGUO, "drama", streamUrl = server.url("/video").toString(), videoCodec = "bytevc1",
+                qualities = listOf("1080p", "720p").map { QualityOption(it, it, it == "1080p") }),
+            PlayRequest(Mode.HONGGUO, "drama"),
+        )
+        val pb = vm.playback
+        pb.checkVideoDecodable(videoTrack(MimeTypes.VIDEO_H265, C.FORMAT_EXCEEDS_CAPABILITIES))
+        assertNull("a decoder may still manage what it does not declare", pb.error)
+        pb.checkVideoDecodable(videoTrack(MimeTypes.VIDEO_H265, C.FORMAT_UNSUPPORTED_SUBTYPE))
+        assertEquals("这台设备没有 HEVC（H.265）解码器，放不出这个视频的画面", pb.error)
+        assertFalse(checkNotNull(pb.player).playWhenReady)
+        assertTrue("no lower 红果 quality is asked for", plays.isEmpty())
+        assertTrue("video_undecodable video/hevc 1080×1920" in pb.diagnostics.report(RuntimeEnvironment.getApplication()))
+    }
+
+    /** #1431: a room whose decoder took the stream and showed nothing kept its spinner for good. */
+    @Test fun aLiveRoomBufferedButNeverShownGoesToSoftware() {
+        vm.play(PlayRequest(Mode.DOUYIN, "live:1"), live = true)
+        val pb = vm.playback
+        waitFor { pb.session?.sessionId == "sid-live:1-原画" && pb.player != null }
+        var ahead = 1_000L
+        val stuck = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(ExoPlayer::class.java)) { self, m, args ->
+            when (m.name) {
+                "getPlaybackState" -> Player.STATE_BUFFERING
+                "getPlayWhenReady" -> true
+                "getBufferedPosition" -> ahead
+                "equals" -> self === args[0]
+                "hashCode" -> 1
+                else -> when (m.returnType) {
+                    java.lang.Long.TYPE -> 0L
+                    java.lang.Integer.TYPE -> 0
+                    java.lang.Boolean.TYPE -> false
+                    java.lang.Float.TYPE -> 1f
+                    else -> null
+                }
+            }
+        } as ExoPlayer
+        pb.player!!.release()
+        PlaybackController::class.java.getDeclaredMethod("setPlayer", ExoPlayer::class.java).apply { isAccessible = true }.invoke(pb, stuck)
+        ShadowLooper.idleMainLooper(20, TimeUnit.SECONDS)
+        assertSame("still loading: the network's to wait for", stuck, pb.player)
+        ahead = 9_000L
+        ShadowLooper.idleMainLooper(12, TimeUnit.SECONDS)
+        assertNotSame(stuck, pb.player)
+        assertTrue(with(pb) { pb.session.decodesInSoftware })
+        assertNull(pb.error)
+        assertEquals("the same stream", listOf("live:1"), plays.toList())
     }
 
     @Test fun softwareDecodeLagNeedsMostFramesDroppedOverAWindowAndSaysSoOnce() {

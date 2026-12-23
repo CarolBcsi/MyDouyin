@@ -2870,7 +2870,7 @@ func playLive(ctx context.Context, scope *PlayScope, s *PlaySession, v dy.Video,
 
 	idx := matchLiveStreamIndex(l.Streams, quality)
 	if livePreferH264() {
-		if idx >= 0 {
+		if idx >= 0 && l.Streams[idx].Codec != "hevc" {
 			addStream(l.Streams[idx])
 		}
 		add(l.H264HLS)

@@ -39,6 +39,7 @@ type Config struct {
 	EnableRemoteWeb bool             `json:"enableRemoteWeb"`
 	APIPort         int              `json:"apiPort"`
 	RemotePort      int              `json:"remotePort"`
+	NoHEVC          bool             `json:"noHevc"` // the device has no HEVC decoder, hardware or software
 	ConfigDir       string           `json:"-"`
 	Plugins         *plugin.Registry `json:"-"`
 }
@@ -144,6 +145,7 @@ func Start(dataDir, cacheDir string, cfg Config) (*Core, error) {
 	if runtime.GOOS == "android" { // its default, /data/local/tmp, is not the app's to write
 		os.Setenv("TMPDIR", cacheDir)
 	}
+	media.SetHEVC(!cfg.NoHEVC)
 	if err := netproxy.SetRuntimeSystemProxy(cfg.SystemProxy); err != nil {
 		return nil, err
 	}

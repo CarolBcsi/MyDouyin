@@ -1495,6 +1495,8 @@ data class CoreStartConfig(
     val enableRemoteWeb: Boolean = true,
     val apiPort: Int = 0,
     val remotePort: Int = 0,
+    /** The device has no HEVC decoder, hardware or software (#1431): the core then picks H.264. */
+    val noHevc: Boolean = false,
 )
 
 /** `startCore` output (contract §3). */

@@ -16,8 +16,9 @@ const (
 )
 
 // SupportsHEVCHardware reports true: every Android TV SoC since 2015 and every
-// iOS 17+ device/simulator decodes hvc1 HEVC natively in AVFoundation/ExoPlayer.
-func SupportsHEVCHardware() bool { return true }
+// iOS 17+ device/simulator decodes hvc1 HEVC natively in AVFoundation/ExoPlayer,
+// unless the app said it has no decoder (SetHEVC).
+func SupportsHEVCHardware() bool { return !noHEVC.Load() }
 
 // SupportsAV1Hardware reports false: few TV boxes decode AV1 in hardware,
 // and a software AV1 decode stalls a 4K stream.

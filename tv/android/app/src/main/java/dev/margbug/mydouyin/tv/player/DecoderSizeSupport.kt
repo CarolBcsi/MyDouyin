@@ -31,6 +31,16 @@ internal fun decoderTakesSize(decoderName: String, mimeType: String, width: Int,
 }
 
 /**
+ * The HEVC decoders Media3 can use here, hardware or software; null when the platform cannot say. Some
+ * Chromebooks list none: Media3 then drops an HEVC title's picture without an error and plays its sound
+ * over black (#1431, #1088).
+ */
+@OptIn(UnstableApi::class)
+internal fun hevcDecoders(): List<String>? = runCatching {
+    MediaCodecSelector.DEFAULT.getDecoderInfos(MimeTypes.VIDEO_H265, false, false).map { it.name }
+}.getOrNull()
+
+/**
  * Whether [decoderName] is an old MediaTek TV OMX H.264 decoder on a portrait frame it lays out at the
  * wrong stride. Such a decoder's media_codecs.xml declares 1920×1920 or 4096×2160, so it says yes to
  * isSizeSupported(1080, 1920), yet a portrait frame 1080 wide or more than 1280 high comes out as two

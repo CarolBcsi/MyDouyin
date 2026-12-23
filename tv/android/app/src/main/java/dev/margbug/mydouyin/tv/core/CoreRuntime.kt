@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import dev.margbug.mydouyin.tv.BuildConfig
+import dev.margbug.mydouyin.tv.player.hevcDecoders
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ object CoreRuntime {
                 deviceName = deviceName(context),
                 appVersion = BuildConfig.VERSION_NAME,
                 systemProxy = systemProxy,
+                noHevc = hevcDecoders()?.isEmpty() == true,
             )
             val raw = runCatching {
                 CoreBridge.startCore(
