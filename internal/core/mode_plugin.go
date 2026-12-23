@@ -199,6 +199,7 @@ type pluginPlayMeta struct {
 	remarks      string
 	episodeID    string
 	episodeToken string
+	episodeKey   string // plugin.EpisodeItem.HistoryKey, which episodeID, the stream's, may differ from
 	episodeNum   int
 	episodeTitle string
 	providerID   string
@@ -1114,7 +1115,9 @@ func pluginCardEpisode(eps []plugin.EpisodeItem, id string) int {
 	return slices.IndexFunc(eps, func(e plugin.EpisodeItem) bool { return id != "" && e.ID == id })
 }
 
-func pluginEpisodes(items []plugin.EpisodeItem) []Episode {
+// pluginEpisodes is a work's episodes, those of watched marked as the plugin
+// itself marks others.
+func pluginEpisodes(items []plugin.EpisodeItem, watched map[string]bool) []Episode {
 	out := make([]Episode, 0, len(items))
 	for i, ep := range items {
 		title := strings.TrimSpace(ep.Title)
@@ -1140,7 +1143,7 @@ func pluginEpisodes(items []plugin.EpisodeItem) []Episode {
 			ID:          encodePluginEpisodeID(ep.Token, ep.ID),
 			Title:       title,
 			DurationSec: int(ep.DurationSec),
-			Watched:     ep.Watched,
+			Watched:     ep.Watched || watched[ep.HistoryKey()],
 			Extra:       extra,
 		})
 	}
@@ -1250,7 +1253,7 @@ func (p *pluginMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 		return Detail{}, err
 	}
 	det := bundle.Detail
-	eps := pluginEpisodes(bundle.Episodes)
+	eps := pluginEpisodes(bundle.Episodes, p.watchedEpisodes(det.Card.ID))
 	card := p.catalogCard(det.Card)
 	totalEps := max(det.TotalEpisodeCount, det.CurrentEpisodeCount, len(eps))
 	card.TotalEpisodes = totalEps
@@ -2103,6 +2106,12 @@ func (p *pluginMode) rememberPlay(variantID string, meta pluginPlayMeta) {
 	p.mu.Unlock()
 }
 
+// watchedEpisodes is the work's episodes played through, by HistoryKey.
+func (p *pluginMode) watchedEpisodes(variantID string) map[string]bool {
+	h, _ := p.hist().Get(variantID)
+	return h.Watched
+}
+
 // resumePosition is where the episode goes on from, by the newer of the plugin's own
 // history and the shared one when either was last on this episode.
 func (p *pluginMode) resumePosition(variantID, episodeID, token string, epIdx int) int {
@@ -2244,6 +2253,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 			contentKind:  "short_drama",
 			episodeID:    realEpID,
 			episodeToken: tokFromExtra,
+			episodeKey:   plugin.EpisodeItem{ID: epIDFromExtra, Token: tokFromExtra}.HistoryKey(),
 			episodeNum:   1,
 			episodeTitle: epTitle,
 			providerID:   res.ProviderID,
@@ -2304,7 +2314,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		eps     []Episode
 	)
 	if len(bundle.Episodes) > 0 {
-		eps = pluginEpisodes(bundle.Episodes)
+		eps = pluginEpisodes(bundle.Episodes, p.watchedEpisodes(variantID))
 		if token != "" || epID != "" {
 			if i := slices.IndexFunc(bundle.Episodes, func(e plugin.EpisodeItem) bool {
 				return (token != "" && e.Token == token) || (epID != "" && e.ID == epID)
@@ -2353,6 +2363,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		remarks:      card.Remarks,
 		episodeID:    realEpID,
 		episodeToken: token,
+		episodeKey:   plugin.EpisodeItem{ID: epID, Token: token}.HistoryKey(),
 		episodeNum:   idx + 1,
 		episodeTitle: subtitle,
 		providerID:   res.ProviderID,
@@ -2665,8 +2676,9 @@ func (p *pluginMode) Report(_ context.Context, r ProgressReport) error {
 	}
 
 	prev, _ := hStore.Get(variantID)
-	var epID, epToken, epTitle, providerID string
+	var epID, epToken, epKey, epTitle, providerID string
 	if meta.episodeNum == epNum {
+		epKey = meta.episodeKey
 		epID = meta.episodeID
 		epToken = meta.episodeToken
 		epTitle = meta.episodeTitle
@@ -2675,6 +2687,7 @@ func (p *pluginMode) Report(_ context.Context, r ProgressReport) error {
 	if (epID == "" || epToken == "") && p.bundles != nil {
 		if b, ok := p.bundles.get(variantID); ok && r.EpisodeIndex >= 0 && r.EpisodeIndex < len(b.Episodes) {
 			ep := b.Episodes[r.EpisodeIndex]
+			epKey = adaptFirst(epKey, ep.HistoryKey())
 			epID = adaptFirst(epID, ep.ID)
 			epToken = adaptFirst(epToken, ep.Token)
 			epTitle = adaptFirst(epTitle, ep.Title)
@@ -2693,6 +2706,10 @@ func (p *pluginMode) Report(_ context.Context, r ProgressReport) error {
 		posSec = 0
 		durSec = 0
 	}
+	var watched map[string]bool
+	if epKey != "" && !meta.isLive && (r.Finished || plugin.PlayedThrough(posSec, durSec)) {
+		watched = map[string]bool{epKey: true}
+	}
 	hStore.Put(plugin.HistoryEntry{
 		VariantID:    variantID,
 		Title:        adaptFirst(r.Card.Title, meta.title, prev.Title, variantID),
@@ -2708,6 +2725,7 @@ func (p *pluginMode) Report(_ context.Context, r ProgressReport) error {
 		PositionSec:  posSec,
 		DurationSec:  durSec,
 		UpdatedAt:    time.Now().UTC(),
+		Watched:      watched,
 	})
 	return hStore.Flush()
 }

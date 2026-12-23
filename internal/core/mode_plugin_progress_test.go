@@ -95,6 +95,9 @@ func TestDongpianProgressResumesAcrossRestart(t *testing.T) {
 	if got := hist.Items[0]; got.Source != ModeDongpian || got.ID != "av_fanren_s1" || got.Episode != 2 || got.ProgressSec != 315 {
 		t.Fatalf("继续观看 card = %+v", got)
 	}
+	if det.Routes[0].Episodes[1].Watched {
+		t.Fatal("ep 2, left at 315 of 1440 s, is marked watched")
+	}
 	if got := playResume(c, det, 1); got != 315 {
 		t.Fatalf("play ep 2 resumes at %d, want 315", got)
 	}
@@ -112,6 +115,10 @@ func TestDongpianProgressResumesAcrossRestart(t *testing.T) {
 	} {
 		report(c, card, 1, tc.pos, tc.dur)
 		det = awaitDetail(c, func(d Detail) bool { return d.ResumePositionSec == 0 })
+		played := det.Routes[0].Episodes
+		if tc.name == "last 5%" && (!played[1].Watched || played[0].Watched) {
+			t.Fatalf("%s: watched marks ep 1 %v, ep 2 %v, want ep 2 alone (#1432)", tc.name, played[0].Watched, played[1].Watched)
+		}
 		if det.ResumeEpisodeIndex != 1 || det.ResumePositionSec != 0 {
 			t.Fatalf("%s: detail resume = ep:%d pos:%d, want ep 2 from the start", tc.name, det.ResumeEpisodeIndex, det.ResumePositionSec)
 		}

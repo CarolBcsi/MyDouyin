@@ -145,7 +145,7 @@ type Episode struct {
 	DurationSec int            `json:"durationSec"`
 	URL         string         `json:"url"`
 	Extra       map[string]any `json:"extra"`
-	// Watched marks an episode played through (#773); only 红果 sets it.
+	// Watched marks an episode played through (#773): 红果's and a plugin's (#1432).
 	Watched bool `json:"watched,omitempty"`
 }
 

@@ -817,17 +817,7 @@ func (s *Server) restorePluginHistoryBackup(id string, payload []byte) error {
 	if err != nil {
 		return err
 	}
-	for _, e := range incoming {
-		vid := strings.TrimSpace(e.VariantID)
-		if vid == "" {
-			continue
-		}
-		if cur, ok := st.Get(vid); ok && cur.UpdatedAt.After(e.UpdatedAt) {
-			continue
-		}
-		st.Put(e)
-	}
-	return st.Flush()
+	return st.Restore(incoming)
 }
 
 func (s *Server) restorePluginSessionBackup(id string, payload []byte) error {

@@ -998,6 +998,11 @@ func (a *app) pluginCheckpointFor(p *pluginApp, force bool) {
 	remarks := pluginFirstNonEmpty(pl.detail.EpisodeProgressText, pl.detail.Card.Remarks, pl.card.Remarks)
 	providerID := pluginFirstNonEmpty(pl.stream.ProviderID, pl.wantProviderID)
 
+	var watched map[string]bool
+	if ep, ok := pl.currentEpisode(); ok && !isLive && ep.HistoryKey() != "" &&
+		(pl.finished || plugin.PlayedThrough(pos.Seconds(), dur.Seconds())) {
+		watched = map[string]bool{ep.HistoryKey(): true}
+	}
 	if p.hist != nil && (isLive || pos > 0 || pl.currentEpisodeToken() != "") {
 		p.hist.Put(plugin.HistoryEntry{
 			VariantID:    pl.card.ID,
@@ -1014,6 +1019,7 @@ func (a *app) pluginCheckpointFor(p *pluginApp, force bool) {
 			PositionSec:  pos.Seconds(),
 			DurationSec:  dur.Seconds(),
 			UpdatedAt:    now,
+			Watched:      watched,
 		})
 		if force {
 			_ = p.hist.Flush()
@@ -3122,6 +3128,10 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 			end := min(total, start+pluginPlayerEpisodeGroupSize)
 			cols := max(3, min(5, int((drawerW-24+8)/64)))
 			cellW := max(48, (drawerW-24-barGutter-float32(cols-1)*8)/float32(cols))
+			var saved plugin.HistoryEntry
+			if p.hist != nil {
+				saved, _ = p.hist.Get(pl.card.ID)
+			}
 
 			for i := start; i < end; i += cols {
 				rowEnd := min(end, i+cols)
@@ -3132,21 +3142,32 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 						active := pl.epIdx == epIdx
 						shortLbl := pluginEpisodeShort(ep, epIdx)
 						fullLbl := pluginEpisodeLabel(ep, epIdx)
-						if ep.Watched {
+						watched := ep.Watched || saved.Watched[ep.HistoryKey()]
+						if watched {
 							fullLbl += " · " + tl("已看")
 						} else if ep.ProgressPercent > 0 {
 							fullLbl += fmt.Sprintf(" · %.0f%%", ep.ProgressPercent)
 						}
 						eb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-ep:%d:%s", prefix, epIdx, ep.ID))).Width(cellW).Height(34).PaddingX(6).
 							Radius(8).Center().FocusRing(false).Label(rawStr(fullLbl)).Tooltip(rawStr(fullLbl))
-						if active {
+						switch {
+						case active:
 							eb.Background(pal.accent).Border(1, pal.accent)
-						} else {
+						case watched:
+							watchedEpisodeFill(eb)
+						default:
 							eb.Background(onOff(eb.Hovered(), pal.hover, pal.pillBg)).Border(1, pal.hairline)
 						}
 						eb.Children(func() {
-							rawText(c, shortLbl).FontSize(12.5).FontWeight(onOff(active, 700, 500)).
-								TextColor(onOff(active, white, pal.text)).SingleLine()
+							tc := pal.text
+							if active {
+								tc = white
+							} else if watched {
+								tc = pal.muted
+								watchedEpisodeDot(c)
+							}
+							rawText(c, shortLbl).FontSize(12.5).FontWeight(onOff(active || watched, 700, 500)).
+								TextColor(tc).SingleLine()
 						})
 						if eb.Clicked() {
 							a.pluginPlayEpisodeFor(p, epIdx)

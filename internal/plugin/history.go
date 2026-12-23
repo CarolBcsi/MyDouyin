@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -82,6 +83,8 @@ func (s *HistoryStore) Get(variantID string) (HistoryEntry, bool) {
 	return HistoryEntry{}, false
 }
 
+// Put records where e's work is now, in place of what was kept of it but for
+// the episodes watched, which add up.
 func (s *HistoryStore) Put(e HistoryEntry) {
 	if s == nil {
 		return
@@ -98,6 +101,7 @@ func (s *HistoryStore) Put(e HistoryEntry) {
 	replaced := false
 	for i := range s.entries {
 		if s.entries[i].VariantID == e.VariantID {
+			e.Watched = mergeWatched(s.entries[i].Watched, e.Watched)
 			s.entries[i] = e
 			replaced = true
 			break
@@ -108,6 +112,33 @@ func (s *HistoryStore) Put(e HistoryEntry) {
 	}
 	sortAndCapHistory(&s.entries)
 	_ = s.flushLocked()
+}
+
+// Restore takes in a backup's entries: a work played here since stays where
+// it is, and the episodes watched add up either way.
+func (s *HistoryStore) Restore(entries []HistoryEntry) error {
+	for _, e := range entries {
+		if cur, ok := s.Get(e.VariantID); ok && cur.UpdatedAt.After(e.UpdatedAt) {
+			cur.Watched = e.Watched
+			e = cur
+		}
+		s.Put(e)
+	}
+	return s.Flush()
+}
+
+// mergeWatched is the episodes in either, as a new map when both have some:
+// entries handed out by Get and List share theirs.
+func mergeWatched(a, b map[string]bool) map[string]bool {
+	if len(a) == 0 {
+		return b
+	}
+	if len(b) == 0 {
+		return a
+	}
+	out := maps.Clone(a)
+	maps.Copy(out, b)
+	return out
 }
 
 func (s *HistoryStore) Remove(variantID string) {

@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
@@ -900,6 +901,21 @@ type HistoryEntry struct {
 	PositionSec  float64   `json:"position_sec"`
 	DurationSec  float64   `json:"duration_sec"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	// Watched is the work's episodes played through, by EpisodeItem.HistoryKey.
+	// HistoryStore.Put adds to it and never takes away; read only.
+	Watched map[string]bool `json:"watched,omitempty"`
+}
+
+// HistoryKey names the episode in its work's history: its ID, or its token
+// for a plugin that gives none.
+func (e EpisodeItem) HistoryKey() string {
+	return cmp.Or(strings.TrimSpace(e.ID), strings.TrimSpace(e.Token))
+}
+
+// PlayedThrough reports whether an episode left at pos of dur seconds counts
+// as watched: in its last 5% or 5 seconds, where it no longer resumes.
+func PlayedThrough(pos, dur float64) bool {
+	return dur > 0 && dur-pos <= max(5, dur/20)
 }
 
 // Instance is one loaded plugin runtime ready to answer platform requests.
