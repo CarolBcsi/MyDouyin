@@ -341,7 +341,10 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private let immersiveSidebarButton = UIButton(type: .system)
     private var immersiveChannelCollectionView: UICollectionView!
     private let immersiveSearchButton = UIButton(type: .system)
-    private var inbox: DouyinDMInboxViewController?
+    private var cachedInbox: DouyinDMInboxViewController?
+    private var inbox: DouyinDMInboxViewController? {
+        cachedInbox?.parent === self ? cachedInbox : nil
+    }
     /// 抖音 private messages that came since the inbox was last looked at.
     private var dmUnread = 0 {
         didSet {
@@ -2404,8 +2407,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private func showInbox(_ visible: Bool) {
         if visible, inbox == nil {
             dmUnreadTask?.cancel()
-            let child = DouyinDMInboxViewController(store: store, router: router)
-            inbox = child
+            let child = cachedInbox ?? DouyinDMInboxViewController(store: store, router: router)
+            cachedInbox = child
             child.onUnreadChange = { [weak self] count in self?.dmUnread = count }
             addChild(child)
             child.view.translatesAutoresizingMaskIntoConstraints = false
@@ -2422,7 +2425,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             child.willMove(toParent: nil)
             child.view.removeFromSuperview()
             child.removeFromParent()
-            inbox = nil
         }
     }
 
@@ -2646,6 +2648,9 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         feedTasks.removeAll()
         feedStates.removeAll()
         showInbox(false)
+        cachedInbox = nil
+        dmUnreadTask?.cancel()
+        dmUnread = 0
         douyinFilters.removeAll()
         displayedGridKey = nil
         embeddedPageIndexByKey.removeAll()
