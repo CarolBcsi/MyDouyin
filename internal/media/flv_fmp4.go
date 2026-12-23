@@ -453,6 +453,13 @@ func fragInitConfig(video, audio *InitTrackMeta) ([]byte, *fmp4AudioConfig, erro
 			if int(idx) >= len(aacSampleRates) {
 				return nil, nil, errors.New("media: AAC sample rate index out of range")
 			}
+			if aot == 5 || aot == 29 {
+				// HE-AAC declared up front: its config goes on with the output's
+				// rate, which two bytes have no room for, and Media Foundation
+				// turns the stream down without it. As AAC-LC, players find the
+				// SBR and PS in the frames, as wrapAACWithADTS has them do.
+				aot = 2
+			}
 			audioCfg = &fmp4AudioConfig{
 				objectTypeIndication: 0x40,
 				sampleRate:           aacSampleRates[idx],
