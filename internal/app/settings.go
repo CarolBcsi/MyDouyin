@@ -1773,6 +1773,8 @@ var settingsKeyScopes = []struct {
 // does, or why it could not be taken.
 func (a *app) keyNote(id keyActionID) string {
 	switch id {
+	case actSpeedReset:
+		return "按一次恢复 1 倍速，再按一次回到当前模式上次使用的倍速"
 	case actBoss:
 		return onOff(a.bossErr != "", a.bossErr, "暂停并藏起窗口，再按一次回来；在别的程序里也能按")
 	case actStealth:
