@@ -24,6 +24,15 @@ struct DouyinHarness {
         router = AppRouter(store: store)
     }
 
+    func stubChannels() {
+        MockURLProtocol.route("/api/v1/modes/douyin/channels", 200, Data("""
+        {"channels":[{"id":"recommend","title":"推荐","kind":"short_feed"},
+                     {"id":"app","title":"App 推荐","kind":"short_feed"},
+                     {"id":"follow","title":"关注","kind":"grid"},
+                     {"id":"follow_live","title":"关注直播","kind":"live"}]}
+        """.utf8))
+    }
+
     func card(_ id: String, extra: [String: JSONValue] = [:]) -> MediaCard {
         repository.card(CoreMediaCard(
             source: .douyin, id: id, title: "作品 \(id)", author: "作者", authorId: "sec-u1",
@@ -84,6 +93,87 @@ extension UIView {
 
     func shows(_ text: String) -> Bool {
         shown(UILabel.self).contains { ($0.text ?? "").contains(text) }
+    }
+}
+
+@MainActor
+final class DouyinChannel1418Tests: XCTestCase {
+    private let feedPath = "/api/v1/modes/douyin/feed"
+    private var window: UIWindow?
+
+    override func tearDown() async throws {
+        window?.isHidden = true
+        window = nil
+        MockURLProtocol.reset()
+    }
+
+    func testReturningToGridAndLiveRestoresEachOffsetAndDoesNotReload() async throws {
+        let harness = try DouyinHarness()
+        harness.stubChannels()
+        harness.store.selectMode(.douyin)
+        harness.store.selectChannel("follow", for: .douyin)
+        let items = (1...60).map { #"{"id":"\#($0)","source":"douyin","title":"作品\#($0)","aspect":"9:16"}"# }
+        MockURLProtocol.route(feedPath, 200, Data(#"{"items":[\#(items.joined(separator: ","))]}"#.utf8))
+        let browse = BrowseViewController(store: harness.store, router: harness.router)
+        window = harness.show(browse)
+        func grid() -> UICollectionView? {
+            browse.view.shown(UICollectionView.self).first { $0.contentSize.height > 1500 }
+        }
+        await waitFor("following grid", in: window) { grid() != nil }
+        let list = try XCTUnwrap(grid())
+        list.contentOffset.y = 520
+        XCTAssertTrue(browse.stepChannel(by: 1))
+        await waitFor("followed live rooms", in: window) {
+            MockURLProtocol.captured(path: self.feedPath).count == 2 && grid() != nil
+        }
+        list.contentOffset.y = 340
+        let reads = MockURLProtocol.captured(path: feedPath).count
+        XCTAssertEqual(browse.handleChannelTabTap(at: 0), .switched)
+        browse.didReceiveMemoryWarning()
+        let follow = browse.immersiveChannelBar.numberOfItems(inSection: 0) - 2
+        XCTAssertEqual(browse.handleChannelTabTap(at: follow), .switched)
+        browse.view.layoutIfNeeded()
+        XCTAssertEqual(list.contentOffset.y, 520, accuracy: 1)
+        XCTAssertTrue(browse.stepChannel(by: 1))
+        browse.view.layoutIfNeeded()
+        XCTAssertEqual(list.contentOffset.y, 340, accuracy: 1)
+        await waitFor("recommendation loaded", in: window) { MockURLProtocol.captured(path: self.feedPath).count > reads }
+        XCTAssertEqual(MockURLProtocol.captured(path: feedPath).count, reads + 1)
+    }
+
+    func testVideoResumesAfterSwitchingThroughGridAndAnotherVideoChannel() async throws {
+        let harness = try DouyinHarness()
+        harness.stubChannels()
+        harness.store.selectMode(.douyin)
+        let clip = try await DouyinHarness.clip()
+        defer { try? FileManager.default.removeItem(at: clip) }
+        MockURLProtocol.route("/api/v1/play", 200, Data(#"{"sessionId":"s","source":"douyin","id":"b","streamUrl":"\#(clip.absoluteString)","streamType":"progressive","danmaku":{},"actions":{}}"#.utf8))
+        let items = ["a", "b", "c"].map { #"{"id":"\#($0)","source":"douyin","title":"\#($0)","durationSec":60,"isVertical":true}"# }
+        MockURLProtocol.route(feedPath, 200, Data(#"{"items":[\#(items.joined(separator: ","))]}"#.utf8))
+        let browse = BrowseViewController(store: harness.store, router: harness.router)
+        window = harness.show(browse)
+        func feed() -> ShortFeedViewController? { browse.children.compactMap { $0 as? ShortFeedViewController }.first }
+        func player() -> AVPlayer? {
+            guard let feed = feed() else { return nil }
+            return feed.view.shown(UIView.self).filter { feed.view.bounds.intersects($0.convert($0.bounds, to: feed.view)) }
+                .compactMap { ($0.layer as? AVPlayerLayer)?.player }.first
+        }
+        await waitFor("first video", in: window) { player()?.currentItem != nil }
+        try XCTUnwrap(feed()).scrollToPage(1, animated: false)
+        await waitFor("second video", in: window) { player()?.currentItem?.status == .readyToPlay }
+        let original = try XCTUnwrap(player())
+        await original.seek(to: CMTime(seconds: 18, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        XCTAssertEqual(original.currentTime().seconds, 18, accuracy: 0.5)
+        harness.store.selectChannel("follow", for: .douyin)
+        browse.syncWithStoreIfNeeded()
+        await waitFor("hidden player released", in: window) { original.currentItem == nil }
+        harness.store.selectChannel("app", for: .douyin)
+        browse.syncWithStoreIfNeeded()
+        await waitFor("app recommendations", in: window) { player()?.currentItem != nil }
+        XCTAssertEqual(feed()?.currentPageIndex, 0)
+        browse.handleChannelTabTap(at: 0)
+        XCTAssertEqual(feed()?.currentPageIndex, 1)
+        await waitFor("resumed second video", in: window) { (player()?.currentTime().seconds ?? 0) >= 17 }
     }
 }
 
