@@ -231,6 +231,16 @@ final class CoreContractTests: XCTestCase {
 
     // MARK: - Client
 
+    func testRemoveFanqieRecentRequest() async throws {
+        let client = try makeClient()
+        MockURLProtocol.respond(200, Data("{}".utf8))
+        try await client.removeFanqieRecent(bookId: "7200000000000000001")
+        let captured = try XCTUnwrap(MockURLProtocol.last)
+        XCTAssertEqual(captured.request.url?.path, "/api/v1/play/interact")
+        let sent = try JSONSerialization.jsonObject(with: captured.body) as? NSDictionary
+        XCTAssertEqual(sent, try JSONSerialization.jsonObject(with: fixtureData("fanqieRemoveRecent")) as? NSDictionary)
+    }
+
     func testClientSkipsSystemProxyAndSignsRequests() async throws {
         let client = try makeClient()
         XCTAssertEqual(client.session.configuration.connectionProxyDictionary?.isEmpty, true)

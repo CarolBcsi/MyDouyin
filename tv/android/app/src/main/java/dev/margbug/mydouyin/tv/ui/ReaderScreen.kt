@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +70,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -88,6 +91,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.InteractAction
 import dev.margbug.mydouyin.tv.core.InteractRequest
 import dev.margbug.mydouyin.tv.core.Mode
@@ -737,7 +741,7 @@ private fun ReaderImage(image: ReadImage, modifier: Modifier = Modifier, maxHeig
  * Dedicated continuous vertical scroll mode (`ReaderMode.SCROLL`) with optional frame-paced auto-scroll (#481).
  */
 @Composable
-private fun ScrollChapterBody(
+private fun BoxScope.ScrollChapterBody(
     vm: AppViewModel,
     r: ReaderUi,
     ch: ReadChapter,
@@ -852,8 +856,12 @@ private fun ScrollChapterBody(
         }
     }
 
+    var preview by remember(r.gen) { mutableIntStateOf(0) }
     val scrollGestureMod = if (!isTv && !overlayOpen) {
         Modifier.scrollTouchGestures(
+            list = list, ch = ch,
+            onPreview = { preview = it },
+            onTurn = { vm.turnChapter(it) },
             antiMistouch = antiMistouch,
             autoScrollActive = autoScrollSpeed != ReaderAutoScrollSpeed.OFF,
             onTouchHoldChange = { touchHolding = it },
@@ -927,6 +935,14 @@ private fun ScrollChapterBody(
                 }
             }
         }
+    }
+    if (preview != 0) {
+        Text(
+            stringResource(if (preview > 0) R.string.reader_release_next else R.string.reader_release_prev),
+            color = readerInkDim,
+            modifier = Modifier.align(if (preview > 0) Alignment.BottomCenter else Alignment.TopCenter)
+                .background(TvColors.readerPaper).padding(12.dp),
+        )
     }
 }
 
@@ -1072,7 +1088,7 @@ private fun PhonePageTurn(
                 }.background(paper), contentAlignment = Alignment.Center) {
                     val adjacent = pages.getOrNull(index + step)
                     if (adjacent != null) render(adjacent)
-                    else Text(if (step > 0) "松开进入下一章" else "松开返回上一章", color = TvColors.readerInkDim)
+                    else Text(stringResource(if (step > 0) R.string.reader_release_next else R.string.reader_release_prev), color = TvColors.readerInkDim)
                 }
             }
             Box(Modifier.fillMaxSize().graphicsLayer {
@@ -1113,6 +1129,10 @@ private fun PhoneReaderFooter(ch: ReadChapter, pages: String) {
  */
 @Composable
 private fun Modifier.scrollTouchGestures(
+    list: LazyListState,
+    ch: ReadChapter,
+    onPreview: (Int) -> Unit,
+    onTurn: (Int) -> Unit,
     antiMistouch: Boolean,
     autoScrollActive: Boolean,
     onTouchHoldChange: (Boolean) -> Unit,
@@ -1124,9 +1144,13 @@ private fun Modifier.scrollTouchGestures(
     val currentHoldChange by rememberUpdatedState(onTouchHoldChange)
     val currentToggleAutoScroll by rememberUpdatedState(onToggleAutoScroll)
     val currentOpenMenu by rememberUpdatedState(onOpenMenu)
-    return pointerInput(Unit) {
+    return pointerInput(ch) {
+        val threshold = 64.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            // A fling that reaches an edge must stop there. Only a new drag can turn.
+            val atEnd = !list.canScrollForward && ch.nextId.isNotEmpty()
+            val atStart = !list.canScrollBackward && ch.prevId.isNotEmpty()
             val startPos = down.position
             val zone = classifyReaderTapZone(startPos.x, startPos.y, size.width.toFloat(), size.height.toFloat())
             val slop = viewConfiguration.touchSlop
@@ -1152,8 +1176,23 @@ private fun Modifier.scrollTouchGestures(
                         } while (drain.changes.any { it.pressed })
                         return@awaitEachGesture
                     }
-                    val change = event.changes.firstOrNull { it.id == down.id }
-                    if (change == null || !change.pressed) break
+                    val change = event.changes.singleOrNull() ?: return@awaitEachGesture
+                    if (change.id != down.id) return@awaitEachGesture
+                    val drag = change.position - startPos
+                    val turn = when {
+                        abs(drag.y) <= abs(drag.x) -> 0
+                        atEnd && drag.y < -threshold && !list.canScrollForward -> 1
+                        atStart && drag.y > threshold && !list.canScrollBackward -> -1
+                        else -> 0
+                    }
+                    if (!change.pressed) {
+                        if (turn != 0) {
+                            onTurn(turn)
+                            return@awaitEachGesture
+                        }
+                        break
+                    }
+                    onPreview(turn)
                     lastUptimeMs = change.uptimeMillis
                     if (change.isConsumed || (change.position - startPos).getDistance() > slop) {
                         movedBeyondSlop = true
@@ -1170,6 +1209,7 @@ private fun Modifier.scrollTouchGestures(
                     }
                 }
             } finally {
+                onPreview(0)
                 currentHoldChange(false)
             }
             if (longPressFired || movedBeyondSlop) return@awaitEachGesture

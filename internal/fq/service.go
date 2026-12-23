@@ -1023,6 +1023,10 @@ func (s *Service) AddToShelf(item ShelfItem) (ShelfItem, error) {
 	return saved, err
 }
 
+func (s *Service) RemoveRecent(sourceID, bookID string) error {
+	return s.store.RemoveRecent(sourceID, bookID)
+}
+
 func (s *Service) RemoveFromShelf(sourceID, bookID string) error {
 	return s.store.RemoveFromShelf(sourceID, bookID)
 }

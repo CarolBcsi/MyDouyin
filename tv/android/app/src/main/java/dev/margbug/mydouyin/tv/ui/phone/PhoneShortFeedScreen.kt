@@ -444,8 +444,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         // A Douyin video turned to landscape on a phone starts on the picture alone with 横屏进入时自动隐藏作者信息; a tap
         // there shows or hides the author, caption and controls with a play/pause key (#1080). Portrait is unchanged.
         val douyinLandscape = turnedDouyin && !portrait
-        var landscapeInfo by rememberSaveable(douyinLandscape) { mutableStateOf(!vm.douyinLandscapeHidesInfo) }
-        val controlsHidden = if (douyinLandscape) !landscapeInfo else hidden
+        var landscapeControls by rememberSaveable(douyinLandscape) {
+            mutableStateOf(if (vm.douyinLandscapeHidesInfo) LandscapeControls.TURN_ONLY else LandscapeControls.ALL)
+        }
+        val controlsHidden = if (douyinLandscape) landscapeControls != LandscapeControls.ALL else hidden
         slide.height = constraints.maxHeight.toFloat()
         val topSafeInset = with(LocalDensity.current) {
             WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(this).toDp()
@@ -549,7 +551,12 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 vm, live,
                 onPause = ::playPause,
                 tapTogglesControls = douyinLandscape,
-                onToggleControls = { if (douyinLandscape && !clean) landscapeInfo = !landscapeInfo else toggleControls() },
+                onToggleControls = {
+                    if (douyinLandscape) {
+                        landscapeControls = if (clean || controlsHidden) LandscapeControls.ALL else LandscapeControls.TURN_ONLY
+                        if (clean) setClean(false)
+                    } else toggleControls()
+                },
                 onLike = ::likeAt,
                 quadrant = quadrantActions,
                 onSeek = ::seekTo,
@@ -567,13 +574,17 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         }
         hearts.toList().forEach { burst -> key(burst.id) { HeartBurstView(burst) { hearts.remove(burst) } } }
 
-        val chrome = !clean && !controlsHidden && !drawer && !options && !douyinShare && !listening && !inPip && !locked
-        // 自动隐藏控制栏 (#1118): a tap brings them back; pausing, scrubbing or a sheet keeps them.
-        val autoHide = !douyinLandscape && autoHidesControls(look.autoHideControls, session)
+        val canShowControls = !clean && !drawer && !options && !douyinShare && !listening && !inPip && !locked
+        val chrome = canShowControls && !controlsHidden
+        // Landscape always has a single tap to restore 竖屏, even on videos that accept likes (#1410).
+        val autoHide = if (douyinLandscape) landscapeControls != LandscapeControls.HIDDEN
+            else chrome && autoHidesControls(look.autoHideControls, session)
         AutoHideControlsEffect(
-            running = autoHide && chrome && pb.isPlaying && scrubMs == null && !pb.boosted,
+            running = autoHide && canShowControls && pb.isPlaying && scrubMs == null && !pb.boosted,
             restart = if (autoHide) touches to session?.sessionId else null,
-        ) { hidden = true }
+        ) {
+            if (douyinLandscape) landscapeControls = LandscapeControls.HIDDEN else hidden = true
+        }
         val controlsOpacity = look.effectiveControlsAlpha()
         if (douyinLandscape && chrome) {
             LandscapePlayPauseKey(
@@ -589,8 +600,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         }
         meters.shown?.let { (kind, value) -> MeterPill(kind, value, Modifier.align(Alignment.Center)) }
 
-        if (douyinLandscape && !landscapeInfo && !clean && !drawer && !options && !douyinShare && !listening && !inPip && !locked) {
-            // The picture alone still keeps 竖屏 and 锁定横屏 a tap away (#1021), and the hairline progress under them.
+        if (douyinLandscape && controlsHidden && canShowControls) {
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -598,8 +608,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                     .alpha(controlsOpacity),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TurnPills(TurnState(landscape = true, locked = pb.landscapeLocked, pill = true), pb)
+                if (landscapeControls == LandscapeControls.TURN_ONLY) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TurnPills(TurnState(landscape = true, locked = pb.landscapeLocked, pill = true), pb)
+                    }
                 }
                 if (hasProgress) {
                     HairlineScrubber(
@@ -1221,6 +1233,8 @@ private fun LandscapePlayPauseKey(paused: Boolean, onClick: () -> Unit, modifier
         PhoneIcon(if (paused) PhoneIcons.Play else PhoneIcons.Pause, null, Modifier.size(34.dp), tint = Color.White)
     }
 }
+
+private enum class LandscapeControls { ALL, TURN_ONLY, HIDDEN }
 
 /** Whether the feed is turned to landscape, whether that holds across videos, and whether 横屏 / 竖屏 is a pill here. */
 private data class TurnState(val landscape: Boolean, val locked: Boolean, val pill: Boolean)

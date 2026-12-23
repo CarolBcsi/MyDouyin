@@ -786,6 +786,13 @@
       "query": "三体"
     }
   },
+  "fanqieRemoveRecent": {
+    "source": "fanqie",
+    "id": "7200000000000000001",
+    "authorId": "",
+    "action": "removeRecent",
+    "on": true
+  },
   "feedPage": {
     "hero": null,
     "shelves": [

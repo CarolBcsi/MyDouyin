@@ -2143,7 +2143,7 @@ func (a *app) xmApplySpeed(rate float64) {
 }
 
 func (a *app) xmSetSpeed(rate float64) {
-	a.speeds[modeXimalaya] = clampSpeed(rate)
+	a.recordSpeed(modeXimalaya, rate)
 	a.xmApplySpeed(a.rateOf(modeXimalaya))
 	a.saveSettings()
 }

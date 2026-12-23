@@ -9,6 +9,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.viewModelScope
@@ -35,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 
 /**
@@ -50,10 +55,12 @@ class ReaderChapterTurn1012Test {
     private val book = MediaCard(Mode.FANQIE, "book-1012", title = "跨章小说")
     private val ids = listOf("c1", "c2", "c3")
 
+    private var shortSecond = false
+
     private fun chapter(i: Int) = ReadChapter(
         bookId = book.id, bookTitle = book.title, itemId = ids[i], title = "第${i + 1}章", index = i, total = ids.size,
         prevId = ids.getOrElse(i - 1) { "" }, nextId = ids.getOrElse(i + 1) { "" },
-        paragraphs = List(80) { p -> "第${i + 1}章第${p + 1}段，" + "山风穿过长街，灯火在青石板上拉出细长的影子。".repeat(3) },
+        paragraphs = List(if (shortSecond && i == 1) 1 else 80) { p -> "第${i + 1}章第${p + 1}段，" + "山风穿过长街，灯火在青石板上拉出细长的影子。".repeat(3) },
     )
 
     @Before fun setUp() {
@@ -167,6 +174,40 @@ class ReaderChapterTurn1012Test {
     @Test fun tapsWalkEveryPageAcrossThreeChaptersWithoutAnimation() {
         open(ReaderPageTransition.NONE)
         assertWalkedEveryPage(walk(next = { tap(0.9f) }, prev = { tap(0.1f) }))
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun scrollTurnsOnlyOnAnotherSwipeAtTheEdgeIncludingShortChapters() {
+        shortSecond = true
+        vm.selectReaderMode(ReaderMode.SCROLL)
+        open(ReaderPageTransition.NONE)
+        fun chapterVisible(id: String) {
+            await { vm.reader?.chapter?.valueOrNull?.itemId == id }
+            compose.idleMain()
+        }
+        chapterVisible("c1")
+        val body = compose.onNode(hasScrollToIndexAction())
+        val footer = hasText("本章完", substring = true)
+        body.performScrollToIndex(73)
+        compose.onNode(footer).assertDoesNotExist()
+        body.performTouchInput { swipeUp(durationMillis = 100) }
+        compose.idleMain()
+        compose.onNode(footer).assertExists()
+        assertEquals("c1", vm.reader?.chapter?.valueOrNull?.itemId)
+        body.performTouchInput {
+            down(center)
+            moveTo(center.copy(y = height * 0.3f), 150)
+        }
+        compose.saveUiCapture("reader-release")
+        body.performTouchInput { up() }
+        chapterVisible("c2")
+        body.performTouchInput { swipeUp() }
+        chapterVisible("c3")
+        body.performTouchInput { swipeDown() }
+        chapterVisible("c2")
+        body.performTouchInput { swipeDown() }
+        chapterVisible("c1")
+        compose.onNode(footer).assertExists()
     }
 
     @Test fun swipesWalkEveryPageAcrossThreeChapters() {

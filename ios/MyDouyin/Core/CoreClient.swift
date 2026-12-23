@@ -287,6 +287,10 @@ final class CoreClient: Sendable {
         try await send("POST", ["play", "interact"], body: interaction)
     }
 
+    func removeFanqieRecent(bookId: String) async throws {
+        _ = try await interactRaw(source: .fanqie, id: bookId, authorId: "", action: "removeRecent", on: true)
+    }
+
     func interactRaw(source: ModeID, id: String, authorId: String, action: String, on: Bool) async throws -> CorePlayActions {
         struct RawInteraction: Encodable {
             let source: ModeID

@@ -462,6 +462,29 @@ func (s *Store) AddToShelf(item ShelfItem) (ShelfItem, error) {
 	return item, nil
 }
 
+// RemoveRecent keeps the book's position and shelf membership through cloud sync.
+func (s *Store) RemoveRecent(sourceID, bookID string) error {
+	bookID = strings.TrimSpace(bookID)
+	if bookID == "" {
+		return ErrInvalidID
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := shelfBookKey(sourceID, bookID)
+	old := s.items[key]
+	if old.LastReadAt.IsZero() || old.RecentHidden {
+		return nil
+	}
+	updated := old
+	updated.RecentHidden = true
+	s.items[key] = updated
+	if err := s.saveLocked(); err != nil {
+		s.items[key] = old
+		return err
+	}
+	return nil
+}
+
 // RemoveFromShelf removes a book from the bookshelf while preserving recent
 // reading progress if the book has been read.
 func (s *Store) RemoveFromShelf(sourceID, bookID string) error {
@@ -683,6 +706,7 @@ func shelfItemEqual(a, b ShelfItem) bool {
 		a.ParagraphIndex == b.ParagraphIndex &&
 		a.ScrollOffset == b.ScrollOffset &&
 		a.InShelf == b.InShelf &&
+		a.RecentHidden == b.RecentHidden &&
 		a.AddedAt.Equal(b.AddedAt) &&
 		a.UpdatedAt.Equal(b.UpdatedAt) &&
 		a.LastReadAt.Equal(b.LastReadAt) &&
@@ -1026,6 +1050,7 @@ func (s *Store) SetProgress(item ShelfItem) (ShelfItem, error) {
 	if item.LastOrder > 0 || item.LastItemID != "" {
 		merged.LastOrder = item.LastOrder
 	}
+	merged.RecentHidden = false
 	merged.ParagraphIndex = item.ParagraphIndex
 	merged.ScrollOffset = item.ScrollOffset
 	if item.LastReadAt.IsZero() {
@@ -1224,7 +1249,7 @@ func (s *Store) ListRecent(limit int) []ShelfItem {
 	defer s.mu.RUnlock()
 	out := make([]ShelfItem, 0, len(s.items))
 	for _, it := range s.items {
-		if !it.LastReadAt.IsZero() && !IsExternalSource(it.SourceID) {
+		if !it.RecentHidden && !it.LastReadAt.IsZero() && !IsExternalSource(it.SourceID) {
 			out = append(out, cloneShelfItem(it))
 		}
 	}
@@ -1397,6 +1422,7 @@ func (s *Store) ImportJSON(data []byte) (importedItems, importedBookmarks int, e
 		}
 		if latestShelfTime(incoming).After(latestShelfTime(cur)) {
 			merged := incoming
+			merged.RecentHidden = cur.RecentHidden
 			if cur.InShelf && incoming.InShelf && !cur.AddedAt.IsZero() && (merged.AddedAt.IsZero() || cur.AddedAt.Before(merged.AddedAt)) {
 				merged.AddedAt = cur.AddedAt
 			}

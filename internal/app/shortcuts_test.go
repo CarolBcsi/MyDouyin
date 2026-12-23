@@ -222,6 +222,11 @@ func TestSpeedKeys(t *testing.T) {
 	if a.playSpeed() != 1 || !says("1x") {
 		t.Fatalf("\\: %gx, texts %q", a.playSpeed(), tt.Texts())
 	}
+	tt.Key(0, ui.KeyBackslash)
+	tt.Frame()
+	if a.playSpeed() != 1.3 || !says("1.3x") {
+		t.Fatalf("second backslash: %gx, texts %q", a.playSpeed(), tt.Texts())
+	}
 	a.speedStep = 0.5
 	for range 10 {
 		tt.Key(0, ui.KeyBracketLeft)
@@ -241,6 +246,44 @@ func TestSpeedKeys(t *testing.T) {
 	tt.Frame()
 	if a.playSpeed() != minSpeed || !tt.HasText("直播不能调倍速") {
 		t.Fatalf("] on a live room: %gx, texts %q", a.playSpeed(), tt.Texts())
+	}
+}
+
+func TestSpeedToggleRemembersLatestChoicePerModeAndWindow(t *testing.T) {
+	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
+	tt := newTesterSized(a, 400, 300)
+	tt.Frame()
+	a.bindKey(actSpeedReset, 0, keyCombo{0, ui.KeyHome})
+	toggle := func(want float64) {
+		t.Helper()
+		tt.Key(0, ui.KeyHome)
+		tt.Frame()
+		if a.playSpeed() != want {
+			t.Fatalf("rebound speed key: got %gx, want %gx", a.playSpeed(), want)
+		}
+	}
+	toggle(1)
+	a.setSpeed(modeDouyin, 1.5)
+	toggle(1)
+	a.setSpeed(modeDouyin, 1.75)
+	a.setSpeed(modeDouyin, 1)
+	a.mode = modeBili
+	a.setSpeed(modeBili, 0.75)
+	a.resetSpeed()
+	a.mode = modeDouyin
+	toggle(1.75)
+	a.cur().list[0].v.Album = &dy.PhotoAlbum{Photos: []dy.Photo{{}}}
+	toggle(1.75)
+	if !tt.HasText("图文不能调倍速") {
+		t.Fatal(tt.Texts())
+	}
+	bw := &biliWindow{app: a, speed: 2}
+	bw.resetSpeed()
+	a.mode = modeBili
+	a.resetSpeed()
+	bw.resetSpeed()
+	if a.playSpeed() != 0.75 || bw.speed != 2 {
+		t.Fatalf("main Bili %gx, child window %gx", a.playSpeed(), bw.speed)
 	}
 }
 

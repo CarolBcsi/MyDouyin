@@ -74,9 +74,10 @@ type biliWindow struct {
 	fwd         forward
 	blurClick   blurResumeClick
 
-	volume float64
-	muted  bool
-	speed  float64
+	volume        float64
+	muted         bool
+	speed         float64
+	previousSpeed float64
 
 	awayMin bool
 	awayOff bool
@@ -819,7 +820,11 @@ func (bw *biliWindow) applyRate() {
 }
 
 func (bw *biliWindow) setSpeed(sp float64) {
-	bw.speed = clampSpeed(sp)
+	sp = clampSpeed(sp)
+	if sp == 1 && bw.speed > 0 && bw.speed != 1 {
+		bw.previousSpeed = bw.speed
+	}
+	bw.speed = sp
 	bw.applyRate()
 	bw.invalidate()
 }
@@ -832,8 +837,8 @@ func (bw *biliWindow) nudgeSpeed(dir int) {
 }
 
 func (bw *biliWindow) resetSpeed() {
-	bw.setSpeed(1)
-	bw.indicate("倍速", "1x")
+	bw.setSpeed(toggledSpeed(bw.speed, bw.previousSpeed))
+	bw.indicate("倍速", strconv.FormatFloat(bw.speed, 'f', -1, 64)+"x")
 }
 
 func (bw *biliWindow) indicate(label, value string) {

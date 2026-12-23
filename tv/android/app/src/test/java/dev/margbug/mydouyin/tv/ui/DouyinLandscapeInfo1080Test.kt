@@ -3,6 +3,7 @@ package dev.margbug.mydouyin.tv.ui
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -22,6 +23,7 @@ import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
+import dev.margbug.mydouyin.tv.ui.phone.CONTROLS_HIDE_AFTER_MS
 import dev.margbug.mydouyin.tv.ui.phone.PhoneAccountsProxyPage
 import kotlinx.serialization.encodeToString
 import okhttp3.mockwebserver.MockResponse
@@ -36,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 
 /**
@@ -131,6 +134,39 @@ class DouyinLandscapeInfo1080Test {
 
         // 竖屏 from the picture alone turns the feed upright (#1021).
         compose.onNodeWithText("竖屏").performClick()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, compose.runMain { compose.activity.requestedOrientation })
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Suppress("UNCHECKED_CAST")
+    fun landscapePillsHideWhilePlayingAndOneTapRestoresPortraitEvenWhenLocked() {
+        val vm = open()
+        compose.runMain {
+            vm.playback.onFirstFrameRendered()
+            val field = vm.playback.javaClass.getDeclaredField("isPlaying\$delegate").apply { isAccessible = true }
+            (field.get(vm.playback) as MutableState<Boolean>).value = true
+        }
+        fun idle() {
+            compose.idleMain()
+            assertTrue(vm.playback.isPlaying)
+            compose.mainClock.advanceTimeBy(CONTROLS_HIDE_AFTER_MS + 200)
+            compose.idleMain()
+            compose.onNodeWithText("竖屏").assertDoesNotExist()
+            compose.onNodeWithText("锁定横屏").assertDoesNotExist()
+            compose.onNodeWithText("已锁定横屏").assertDoesNotExist()
+        }
+        idle()
+        compose.saveUiCapture("landscape-idle")
+        tapPicture()
+        compose.onNodeWithText("锁定横屏").performClick()
+        assertTrue(vm.playback.landscapeLocked)
+        idle()
+        tapPicture()
+        compose.onNodeWithText("已锁定横屏").assertExists()
+        compose.saveUiCapture("landscape-awake")
+        compose.onNodeWithText("竖屏").performClick()
+        assertFalse(vm.playback.landscapeLocked)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, compose.runMain { compose.activity.requestedOrientation })
     }
 

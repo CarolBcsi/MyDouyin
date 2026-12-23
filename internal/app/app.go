@@ -538,17 +538,18 @@ type app struct {
 
 	mentionSeq int // invalidates a pending mention lookup on another click or navigation
 
-	speeds         [modeCount]float64 // each mode's own speed (#217); 0 plays at 1x
-	defaultSpeeds  [modeCount]float64 // per-mode global default speed (#576); 0 remembers last speed
-	pluginSpeeds   map[string]float64 // per-plugin speeds keyed by plugin ID
-	speedStep      float64            // 调速步进, one of speedSteps; 0 for the default
-	volumeStepPct  int                // 音量步进 in percent; 0 defaults to 10
-	wheelStepPct   int                // 滚轮音量步进 in percent (#1000), apart from the keys'; 0 defaults to 10
-	seekStepSec    int                // 快进 / 快退步进 in seconds (#1046); 0 defaults to 5
-	holdForward    holdForward        // 长按前进键行为 (#1045)
-	volumeBoost    bool               // 超 100% 音量增益: the volume goes up to volumeMaxPct (#922)
-	volumeMaxPct   int                // that ceiling, one of volumeMaxSteps
-	keys           keyBindings        // every action's keys (shortcuts.go); zero for the defaults
+	speeds         [modeCount]float64  // each mode's own speed (#217); 0 plays at 1x
+	previousSpeeds map[appMode]float64 // last speed before returning to 1x, including dynamic plugin modes
+	defaultSpeeds  [modeCount]float64  // per-mode global default speed (#576); 0 remembers last speed
+	pluginSpeeds   map[string]float64  // per-plugin speeds keyed by plugin ID
+	speedStep      float64             // 调速步进, one of speedSteps; 0 for the default
+	volumeStepPct  int                 // 音量步进 in percent; 0 defaults to 10
+	wheelStepPct   int                 // 滚轮音量步进 in percent (#1000), apart from the keys'; 0 defaults to 10
+	seekStepSec    int                 // 快进 / 快退步进 in seconds (#1046); 0 defaults to 5
+	holdForward    holdForward         // 长按前进键行为 (#1045)
+	volumeBoost    bool                // 超 100% 音量增益: the volume goes up to volumeMaxPct (#922)
+	volumeMaxPct   int                 // that ceiling, one of volumeMaxSteps
+	keys           keyBindings         // every action's keys (shortcuts.go); zero for the defaults
 	keyOverrides   map[string]string
 	keyRec         *keyRecording      // 快捷键 waiting for a key, nil otherwise
 	speedBits      atomic.Uint64      // speed for the decoders
@@ -2702,7 +2703,19 @@ func fastestSpeed(goos string) float64 {
 // and the ones to come; the other modes keep their own (#217). What is not a
 // speed plays at 1x.
 func (a *app) setSpeed(m appMode, s float64) {
+	a.recordSpeed(m, s)
+	a.speedDue = time.Time{}
+	a.applyRate()
+}
+
+func (a *app) recordSpeed(m appMode, s float64) {
 	cs := clampSpeed(s)
+	if old := a.speedOf(m); cs == 1 && old != 1 {
+		if a.previousSpeeds == nil {
+			a.previousSpeeds = make(map[appMode]float64)
+		}
+		a.previousSpeeds[m] = old
+	}
 	if int(m) >= 0 && int(m) < modeCount {
 		a.speeds[m] = cs
 	}
@@ -2712,8 +2725,6 @@ func (a *app) setSpeed(m appMode, s float64) {
 		}
 		a.pluginSpeeds[a.resolvePluginID(m)] = cs
 	}
-	a.speedDue = time.Time{}
-	a.applyRate()
 }
 
 // defaultSpeedOf returns m's configured global default speed, or 0 when m
@@ -2762,16 +2773,7 @@ const speedSettle = 120 * time.Millisecond
 // keySpeed records the speed a key chose; settleSpeed plays it once the
 // presses stop.
 func (a *app) keySpeed(s float64) {
-	cs := clampSpeed(s)
-	if int(a.mode) >= 0 && int(a.mode) < modeCount {
-		a.speeds[a.mode] = cs
-	}
-	if a.mode.isPlugin() {
-		if a.pluginSpeeds == nil {
-			a.pluginSpeeds = map[string]float64{}
-		}
-		a.pluginSpeeds[a.resolvePluginID(a.mode)] = cs
-	}
+	a.recordSpeed(a.mode, s)
 	a.speedDue = time.Now().Add(speedSettle)
 }
 

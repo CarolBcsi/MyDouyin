@@ -21,4 +21,8 @@
     <string name="dy_skip_commerce">Enhanced Douyin ad filter</string>
     <string name="dy_skip_commerce_hint">Also skips shopping-cart and sponsored (Star Atlas) videos. App 推荐 has no such marks, so only ads are skipped there</string>
     <string name="dy_ads_in_picks">Skip Douyin ads in 精选 too</string>
+    <string name="reader_release_next">Release for the next chapter</string>
+    <string name="reader_release_prev">Release for the previous chapter</string>
+    <string name="fanqie_remove_recent">Remove from Recently Read</string>
+    <string name="fanqie_recent_removed">Removed. Reading progress saved.</string>
 </resources>

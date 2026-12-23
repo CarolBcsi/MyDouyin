@@ -333,6 +333,7 @@ func contractFixtures() map[string]any {
 			Finished:     false,
 			Card:         card,
 		},
+		"fanqieRemoveRecent": Interaction{Source: ModeFanqie, ID: "7200000000000000001", Action: "removeRecent", On: true},
 		"interaction": Interaction{
 			Source:   ModeBili,
 			ID:       "BV1xx411c7mD",

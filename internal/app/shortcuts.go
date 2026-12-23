@@ -233,7 +233,7 @@ var keyActions = [actCount]keyAction{
 	actVolumeDown: {"volumeDown", scopePlayer, "减小音量", []keyCombo{{ui.Shift, ui.KeyMinus}}, func(a *app, _ *slot) { a.nudgeVolume(-a.volumeKeyDelta()) }},
 	actSpeedUp:    {"speedUp", scopePlayer, "加速", key1(ui.KeyBracketRight), func(a *app, _ *slot) { a.nudgeSpeed(1) }},
 	actSpeedDown:  {"speedDown", scopePlayer, "减速", key1(ui.KeyBracketLeft), func(a *app, _ *slot) { a.nudgeSpeed(-1) }},
-	actSpeedReset: {"speedReset", scopePlayer, "恢复 1 倍速", key1(ui.KeyBackslash), func(a *app, _ *slot) { a.resetSpeed() }},
+	actSpeedReset: {"speedReset", scopePlayer, "切换 1 倍速与上次倍速", key1(ui.KeyBackslash), func(a *app, _ *slot) { a.resetSpeed() }},
 
 	actLike: {"like", scopeDouyin, "点赞", key1(ui.KeyZ), func(a *app, s *slot) {
 		if s.v.Live == nil {
@@ -1758,13 +1758,19 @@ func (a *app) nudgeSpeed(sign int) {
 	a.indicate("倍速", fmt.Sprintf("%gx", a.playSpeed()))
 }
 
-// resetSpeed plays at 1x again.
+func toggledSpeed(current, previous float64) float64 {
+	if current == 1 && previous > 0 {
+		return previous
+	}
+	return 1
+}
+
 func (a *app) resetSpeed() {
 	if a.noSpeed() {
 		return
 	}
-	a.keySpeed(1)
-	a.indicate("倍速", "1x")
+	a.keySpeed(toggledSpeed(a.playSpeed(), a.previousSpeeds[a.mode]))
+	a.indicate("倍速", fmt.Sprintf("%gx", a.playSpeed()))
 }
 
 const maxVolumeStep = 25

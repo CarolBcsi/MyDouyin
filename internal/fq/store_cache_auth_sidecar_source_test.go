@@ -22,6 +22,38 @@ import (
 	"time"
 )
 
+func TestRemovedRecentStaysHiddenAcrossRestartAndCloudSync(t *testing.T) {
+	dir := t.TempDir()
+	st, err := NewStore(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"1", "2"} {
+		if _, err := st.SetProgress(ShelfItem{BookID: id, LastItemID: "100"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RemoveRecent(BuiltinSourceID, "1"); err != nil {
+		t.Fatal(err)
+	}
+	st, err = NewStore(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := st.MergeCloudShelf([]ShelfItem{{BookID: "1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.MergeCloudProgress([]CloudProgress{{BookID: "1", ItemID: "200", UpdatedAt: time.Now().Add(time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.ListRecent(0); len(got) != 1 || got[0].BookID != "2" {
+		t.Fatalf("recent after sync = %+v", got)
+	}
+	if got := st.ListShelf(); len(got) != 1 || got[0].LastItemID != "200" {
+		t.Fatalf("shelf progress after sync = %+v", got)
+	}
+}
+
 func TestStoreAtomicBookmarksAndExportImportMerge(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
