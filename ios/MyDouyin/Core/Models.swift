@@ -30,6 +30,7 @@ enum ChannelKind: String, Hashable, Sendable {
     case books
     case audio
     case sources
+    case inbox
 
     var isImmersiveSwipe: Bool {
         self == .shortFeed || self == .dramaFeed

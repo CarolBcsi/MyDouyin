@@ -58,6 +58,11 @@ final class ShortFeedViewController: UIViewController {
     /// Toggled by single-tapping the video surface in Hongguo drama mode (#1304): hides/shows chrome without pausing playback.
     private(set) var isDramaControlsHidden: Bool = false
     var currentPageIndex: Int { currentIndex }
+    var currentVideoPosition: (id: String, seconds: Int)? {
+        guard poolEntries.indices.contains(currentIndex), !poolEntries[currentIndex].isLive else { return nil }
+        let seconds = pool.activeEngine?.currentSeconds ?? 0
+        return (poolEntries[currentIndex].key.id, seconds > 0 ? Int(seconds) : elapsedByIndex[currentIndex] ?? 0)
+    }
     var isCurrentPagePaused: Bool { pausedByIndex[currentIndex] ?? false }
     var isCurrentPageDrama: Bool {
         guard pages.indices.contains(currentIndex) else { return false }
@@ -236,6 +241,7 @@ final class ShortFeedViewController: UIViewController {
     init(
         items: [MediaCard],
         startIndex: Int = 0,
+        startAt: Int? = nil,
         kind: SwipeFeedKind = .shortVideo,
         embedded: Bool = false,
         store: AppStore,
@@ -246,7 +252,7 @@ final class ShortFeedViewController: UIViewController {
         self.store = store
         self.router = router
         super.init(nibName: nil, bundle: nil)
-        configureData(items: items, kind: kind, startIndex: startIndex)
+        configureData(items: items, kind: kind, startIndex: startIndex, startAt: startAt)
     }
 
     required init?(coder: NSCoder) {
@@ -257,14 +263,14 @@ final class ShortFeedViewController: UIViewController {
 
     // MARK: - Public API
 
-    func reload(items: [MediaCard], kind: SwipeFeedKind, startIndex: Int = 0) {
+    func reload(items: [MediaCard], kind: SwipeFeedKind, startIndex: Int = 0, startAt: Int? = nil) {
         self.kind = kind
         pausedByIndex.removeAll()
         elapsedByIndex.removeAll()
         requestedMoreAtCount = -1
         endSpeedBoost()
         endPullToRefresh()
-        configureData(items: items, kind: kind, startIndex: startIndex)
+        configureData(items: items, kind: kind, startIndex: startIndex, startAt: startAt)
         if isViewLoaded {
             pool.closeAll()
             playingIndex = nil
@@ -550,7 +556,7 @@ final class ShortFeedViewController: UIViewController {
 
     // MARK: - Data Preparation
 
-    private func configureData(items: [MediaCard], kind: SwipeFeedKind, startIndex: Int) {
+    private func configureData(items: [MediaCard], kind: SwipeFeedKind, startIndex: Int, startAt: Int? = nil) {
         switch kind {
         case .shortVideo, .mix:
             let sourceItems = items.isEmpty
@@ -593,6 +599,10 @@ final class ShortFeedViewController: UIViewController {
             elapsedByIndex[idx] = page.initialElapsedSec
         }
         poolEntries = pages.map(makePoolEntry)
+        if let startAt, poolEntries.indices.contains(currentIndex) {
+            elapsedByIndex[currentIndex] = startAt
+            poolEntries[currentIndex].startAt = startAt
+        }
     }
 
     private func makePoolEntry(for page: PageItem) -> FeedPoolEntry {

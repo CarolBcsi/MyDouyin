@@ -234,7 +234,14 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         let filter: [String: String]
     }
 
+    private struct GridPosition {
+        let offset: CGFloat
+        var anchor: (id: String, distance: CGFloat)?
+    }
+
     private struct FeedState {
+        var gridPosition: GridPosition?
+        var videoPosition: (id: String, seconds: Int)?
         var hero: MediaCard?
         var shelves: [MediaShelf] = []
         var items: [MediaCard] = []
@@ -283,6 +290,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// 跳过广告带货 as the lists here have it applied.
     private var adRules = DouyinAdRules()
     private var feedStates: [FeedKey: FeedState] = [:]
+    private var displayedGridKey: FeedKey?
+    private var douyinFilters: [String: [String: String]] = [:]
     private var feedTasks: [FeedKey: Task<Void, Never>] = [:]
     private var diskStack: [DiskLocation] = []
     private var diskTask: Task<Void, Never>?
@@ -310,7 +319,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private let browseRightActionsStack = UIStackView()
     private let browseQuickActionButton = FloatingHeaderActionButton()
     private let browseSearchButton = FloatingHeaderActionButton()
-    private let browseDMButton = FloatingHeaderActionButton()
     private var channelCollectionView: UICollectionView!
 
     private var collectionView: UICollectionView!
@@ -333,15 +341,20 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private let immersiveSidebarButton = UIButton(type: .system)
     private var immersiveChannelCollectionView: UICollectionView!
     private let immersiveSearchButton = UIButton(type: .system)
-    private let immersiveDMButton = UIButton(type: .system)
-    private let dmBadges = [DMUnreadBadge(), DMUnreadBadge()]
+    private var cachedInbox: DouyinDMInboxViewController?
+    private var inbox: DouyinDMInboxViewController? {
+        cachedInbox?.parent === self ? cachedInbox : nil
+    }
     /// 抖音 private messages that came since the inbox was last looked at.
     private var dmUnread = 0 {
         didSet {
             guard dmUnread != oldValue else { return }
-            dmBadges.forEach { $0.count = dmUnread }
-            for button in [browseDMButton, immersiveDMButton] { button.accessibilityLabel = DMTabView.label(unread: dmUnread) }
-            for strip in [channelCollectionView, immersiveChannelCollectionView] { visibleDMTab(in: strip)?.unread = dmUnread }
+            guard let index = channels.firstIndex(where: { $0.kind == .inbox }) else { return }
+            for strip in [channelCollectionView, immersiveChannelCollectionView] {
+                let cell = strip?.cellForItem(at: IndexPath(item: index, section: 0)) as? ChannelTabCell
+                cell?.setUnread(dmUnread)
+                if (oldValue == 0) != (dmUnread == 0) { strip?.collectionViewLayout.invalidateLayout() }
+            }
         }
     }
     private var dmUnreadTask: Task<Void, Never>?
@@ -374,7 +387,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private var channelSwipeRightGesture: UISwipeGestureRecognizer!
 
     private var activeChannel: ChannelTab? {
-        let activeId = store.activeChannelId(for: store.activeMode)
+        let activeId = store.activeChannelId(for: store.activeMode, among: channels)
         return channels.first(where: { $0.id == activeId }) ?? channels.first
     }
 
@@ -582,7 +595,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// Synchronizes active mode/channel from `AppStore` when switched externally (e.g. shortcuts / deep links).
     func syncWithStoreIfNeeded(animated: Bool = false) {
         let currentMode = store.activeMode
-        let currentChannelId = store.activeChannelId(for: currentMode)
+        let currentChannelId = store.activeChannelId(for: currentMode, among: channels)
         if renderedMode != currentMode || renderedChannelId != currentChannelId {
             reloadForActiveMode(scrollToTop: false)
         } else {
@@ -610,6 +623,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// to top or refreshes in browse grids.
     func scrollToTopOrRefreshActiveFeed() {
         guard isViewLoaded else { return }
+        if let inbox { return inbox.refreshFromTop() }
         if isShowingImmersiveSwipe {
             guard let swipeVC = embeddedSwipeVC else {
                 if let key = currentFeedKey {
@@ -698,14 +712,11 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
         browseSearchButton.configure(symbolName: "magnifyingglass", title: nil)
         browseSearchButton.accessibilityLabel = "搜索"
-        browseDMButton.configure(symbolName: "ellipsis.message", title: nil)
-        setupDMButton(browseDMButton, badge: dmBadges[0], badgeOffset: 0)
 
         browseRightActionsStack.axis = .horizontal
         browseRightActionsStack.alignment = .center
         browseRightActionsStack.spacing = 8
         browseRightActionsStack.addArrangedSubview(browseQuickActionButton)
-        browseRightActionsStack.addArrangedSubview(browseDMButton)
         browseRightActionsStack.addArrangedSubview(browseSearchButton)
         browseRightActionsStack.setContentHuggingPriority(.required, for: .horizontal)
         browseRightActionsStack.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -723,7 +734,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         channelCollectionView.dataSource = self
         channelCollectionView.delegate = self
         channelCollectionView.register(ChannelTabCell.self, forCellWithReuseIdentifier: ChannelTabCell.reuseId)
-        DMTabView.register(in: channelCollectionView)
         channelCollectionView.translatesAutoresizingMaskIntoConstraints = false
         browseHeaderView.addSubview(channelCollectionView)
 
@@ -843,8 +853,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         browseSidebarButton.updateOverlayProgress(clamped)
         browseQuickActionButton.updateOverlayProgress(clamped)
         browseSearchButton.updateOverlayProgress(clamped)
-        browseDMButton.updateOverlayProgress(clamped)
-        visibleDMTab(in: channelCollectionView)?.updateOverlayProgress(clamped)
         refreshControl.tintColor = (hasCinematicHero && clamped < 0.5) ? .white : Theme.textSecondary
 
         for cell in channelCollectionView.visibleCells {
@@ -868,6 +876,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
         let topInset: CGFloat = hasCinematicHero ? 0 : headerHeight
         let bottomInset = max(view.safeAreaInsets.bottom, mainShell?.compactTabBarClearance ?? 0) + 20
+        inbox?.additionalSafeAreaInsets.bottom = bottomInset - view.safeAreaInsets.bottom
 
         if abs(collectionView.contentInset.top - topInset) > 0.5 || abs(collectionView.contentInset.bottom - bottomInset) > 0.5 {
             let wasAtTop = collectionView.contentOffset.y <= -collectionView.contentInset.top + 1
@@ -952,26 +961,22 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         immersiveChannelCollectionView.dataSource = self
         immersiveChannelCollectionView.delegate = self
         immersiveChannelCollectionView.register(ChannelTabCell.self, forCellWithReuseIdentifier: ChannelTabCell.reuseId)
-        DMTabView.register(in: immersiveChannelCollectionView)
         immersiveChannelCollectionView.translatesAutoresizingMaskIntoConstraints = false
         immersiveTopBar.addSubview(immersiveChannelCollectionView)
 
         let searchCfg = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-        for (button, symbol) in [(immersiveSearchButton, "magnifyingglass"), (immersiveDMButton, "ellipsis.message")] {
-            button.setImage(UIImage(systemName: symbol, withConfiguration: searchCfg), for: .normal)
-            button.tintColor = .white
-            button.layer.shadowColor = UIColor.black.cgColor
-            button.layer.shadowOpacity = 0.45
-            button.layer.shadowRadius = 3
-            button.layer.shadowOffset = CGSize(width: 0, height: 1)
-            button.widthAnchor.constraint(equalToConstant: 44).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        }
+        immersiveSearchButton.setImage(UIImage(systemName: "magnifyingglass", withConfiguration: searchCfg), for: .normal)
+        immersiveSearchButton.tintColor = .white
+        immersiveSearchButton.layer.shadowColor = UIColor.black.cgColor
+        immersiveSearchButton.layer.shadowOpacity = 0.45
+        immersiveSearchButton.layer.shadowRadius = 3
+        immersiveSearchButton.layer.shadowOffset = CGSize(width: 0, height: 1)
+        immersiveSearchButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        immersiveSearchButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
         immersiveSearchButton.accessibilityLabel = "搜索"
         immersiveSearchButton.addTarget(self, action: #selector(didTapSearch), for: .touchUpInside)
-        setupDMButton(immersiveDMButton, badge: dmBadges[1], badgeOffset: 6)
 
-        let immersiveTrailingStack = UIStackView(arrangedSubviews: [immersiveDMButton, immersiveSearchButton])
+        let immersiveTrailingStack = UIStackView(arrangedSubviews: [immersiveSearchButton])
         immersiveTrailingStack.translatesAutoresizingMaskIntoConstraints = false
         immersiveTopBar.addSubview(immersiveTrailingStack)
 
@@ -1025,12 +1030,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         channelSwipeLeftGesture = UISwipeGestureRecognizer(target: self, action: #selector(handleBrowseChannelSwipe(_:)))
         channelSwipeLeftGesture.direction = .left
         channelSwipeLeftGesture.delegate = self
-        collectionView.addGestureRecognizer(channelSwipeLeftGesture)
+        view.addGestureRecognizer(channelSwipeLeftGesture)
 
         channelSwipeRightGesture = UISwipeGestureRecognizer(target: self, action: #selector(handleBrowseChannelSwipe(_:)))
         channelSwipeRightGesture.direction = .right
         channelSwipeRightGesture.delegate = self
-        collectionView.addGestureRecognizer(channelSwipeRightGesture)
+        view.addGestureRecognizer(channelSwipeRightGesture)
 
         collectionView.register(CinematicHeroCell.self, forCellWithReuseIdentifier: CinematicHeroCell.reuseId)
         collectionView.register(RankedPosterCardCell.self, forCellWithReuseIdentifier: RankedPosterCardCell.reuseId)
@@ -1432,9 +1437,9 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         refreshShellButtons()
         refreshDMUnread()
 
-        channels = store.channels(for: mode)
+        channels = browseTabs(store.channels(for: mode))
         channelsError = nil
-        selectedFilter = [:]
+        selectedFilter = mode == .douyin ? douyinFilters[activeChannel?.id ?? ""] ?? [:] : [:]
         lastSelectedChannelTap = nil
         filtersExpanded = Self.defaultFiltersExpanded(mode: mode, channelId: activeChannel?.id)
         diskStack = []
@@ -1449,8 +1454,9 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         channelsTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let tabs = try await self.store.loadChannels(for: mode)
+                let remote = try await self.store.loadChannels(for: mode)
                 guard !Task.isCancelled, self.store.activeMode == mode else { return }
+                let tabs = self.browseTabs(remote)
                 self.channelsError = nil
                 if tabs != self.channels {
                     self.channels = tabs
@@ -1465,8 +1471,42 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     }
 
     private var currentFeedKey: FeedKey? {
-        guard let channel = activeChannel else { return nil }
+        guard let channel = activeChannel, channel.kind != .inbox else { return nil }
         return FeedKey(mode: store.activeMode, channelId: channel.id, filter: selectedFilter)
+    }
+
+    private func currentGridPosition() -> GridPosition {
+        let offset = max(0, collectionView.contentOffset.y + collectionView.contentInset.top)
+        var position = GridPosition(offset: offset)
+        guard offset > 0 else { return position }
+        for path in collectionView.indexPathsForVisibleItems.sorted() {
+            guard sections.indices.contains(path.section), !sections[path.section].isHorizontallyScrollable,
+                  let card = sections[path.section].card(at: path.item),
+                  let frame = collectionView.layoutAttributesForItem(at: path)?.frame, frame.maxY > offset else { continue }
+            position.anchor = (card.id, frame.minY - offset)
+            break
+        }
+        return position
+    }
+
+    private func restoreGridPosition(_ position: GridPosition?) {
+        func scroll(to offset: CGFloat) {
+            let top = -collectionView.contentInset.top
+            let bottom = collectionView.contentSize.height - collectionView.bounds.height + collectionView.contentInset.bottom
+            collectionView.setContentOffset(CGPoint(x: 0, y: max(top, min(top + offset, bottom))), animated: false)
+        }
+        collectionView.layoutIfNeeded()
+        scroll(to: position?.offset ?? 0)
+        guard let anchor = position?.anchor else { return }
+        for (section, group) in sections.enumerated() where !group.isHorizontallyScrollable {
+            guard let item = group.playlist.firstIndex(where: { $0.id == anchor.id }) else { continue }
+            let path = IndexPath(item: item, section: section)
+            collectionView.layoutIfNeeded()
+            if let frame = collectionView.layoutAttributesForItem(at: path)?.frame {
+                scroll(to: frame.minY - anchor.distance)
+            }
+            break
+        }
     }
 
     private func reloadFeedContent(scrollToTop: Bool, forceEmbeddedReload: Bool = false) {
@@ -1475,10 +1515,18 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         let immersive = currentChannel?.kind.isImmersiveSwipe ?? (mode.isVerticalFeed || mode.content == .drama)
 
         if renderedMode != mode || renderedChannelId != currentChannel?.id {
-            selectedFilter = [:]
+            selectedFilter = mode == .douyin ? douyinFilters[currentChannel?.id ?? ""] ?? [:] : [:]
             filtersExpanded = Self.defaultFiltersExpanded(mode: mode, channelId: currentChannel?.id)
             diskStack = []
         }
+        let gridKey = immersive ? nil : currentFeedKey
+        let gridChanged = displayedGridKey != gridKey
+        if gridChanged, let previous = displayedGridKey, previous.mode == .douyin {
+            let position = currentGridPosition()
+            feedStates[previous]?.gridPosition = position
+            refreshControl.endRefreshing()
+        }
+        displayedGridKey = gridKey
         renderedMode = mode
         renderedChannelId = currentChannel?.id ?? store.activeChannelId(for: mode)
 
@@ -1510,6 +1558,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             loadFeed(key, reset: true)
         }
 
+        let showingInbox = currentChannel?.kind == .inbox
+        showInbox(showingInbox)
         if immersive {
             browseHeaderView.isHidden = true
             collectionView.isHidden = true
@@ -1549,17 +1599,19 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             immersiveTopScrim.isHidden = true
             immersiveTopBar.isHidden = true
             browseHeaderView.isHidden = false
-            collectionView.isHidden = false
+            collectionView.isHidden = showingInbox
             let activeCanvas = mode.isTimelineLayout ? XTimelinePalette.canvas : Theme.canvas
             view.backgroundColor = activeCanvas
             collectionView.backgroundColor = activeCanvas
             browseHeaderCanvasTint.backgroundColor = activeCanvas.withAlphaComponent(mode.isTimelineLayout ? 0.94 : 0.76)
 
-            sections = buildSections(mode: mode, channel: currentChannel)
+            sections = showingInbox ? [] : buildSections(mode: mode, channel: currentChannel)
 
             collectionView.reloadData()
             updateCollectionViewInsets()
-            if scrollToTop {
+            if gridChanged, let gridKey, gridKey.mode == .douyin {
+                restoreGridPosition(feedStates[gridKey]?.gridPosition)
+            } else if scrollToTop {
                 collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top), animated: false)
             }
             syncBrowseHeaderWithScroll(force: true)
@@ -1622,11 +1674,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             if self.refreshControl.isRefreshing, key == self.currentFeedKey {
                 self.refreshControl.endRefreshing()
             }
+            let wasExplicitReset = self.pendingEmbeddedResetKey == key
+            if wasExplicitReset {
+                self.pendingEmbeddedResetKey = nil
+                if loadError == nil { self.embeddedPageIndexByKey[key] = 0 }
+            }
             if key == self.currentFeedKey {
-                let wasExplicitReset = self.pendingEmbeddedResetKey == key
-                if wasExplicitReset {
-                    self.pendingEmbeddedResetKey = nil
-                }
                 if let loadError, self.isShowingImmersiveSwipe, let swipeVC = self.embeddedSwipeVC,
                    !(self.feedStates[key]?.items.isEmpty ?? true) {
                     swipeVC.endPullToRefresh()
@@ -1742,6 +1795,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         guard currentEffective != value else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         selectedFilter = Self.updatedFilter(selectedFilter, selecting: value, forKey: group.key, mode: store.activeMode)
+        if store.activeMode == .douyin, let id = activeChannel?.id { douyinFilters[id] = selectedFilter }
         reloadFeedContent(scrollToTop: false)
     }
 
@@ -1790,6 +1844,10 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             self?.stepChannel(by: delta)
         }
 
+        let position = forceReload || embeddedKey == key ? nil : feedStates[key]?.videoPosition
+        let savedIndex = position.flatMap { saved in items.firstIndex { $0.id == saved.id } }
+        let startAt = savedIndex == nil ? nil : position?.seconds
+        let targetStart = forceReload ? 0 : savedIndex ?? min(embeddedPageIndexByKey[key] ?? 0, max(0, items.count - 1))
         if let existing = embeddedSwipeVC {
             // Preserve current position when returning to or updating the exact same feed without reset.
             if embeddedKey == key, !forceReload, leadingKey == embeddedLeadingItemKey {
@@ -1800,18 +1858,13 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 existing.onCleanScreenChanged = cleanScreenChanged
                 existing.onChannelSwipe = channelSwipe
                 existing.bottomOverlayInset = clearance
-                if existing.parent !== self {
-                    attachEmbeddedSwipe(existing)
-                }
                 existing.appendItems(items)
                 existing.endPullToRefresh()
                 existing.ensureCurrentPageAligned()
                 return
             }
 
-            if let previousKey = embeddedKey, previousKey != key {
-                embeddedPageIndexByKey[previousKey] = existing.currentPageIndex
-            }
+            if embeddedKey != key { rememberEmbeddedPosition(existing) }
             existing.onNeedMoreItems = requestMore
             existing.onDropCards = dropCards
             existing.onPageChanged = pageChanged
@@ -1819,23 +1872,18 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             existing.onCleanScreenChanged = cleanScreenChanged
             existing.onChannelSwipe = channelSwipe
             existing.bottomOverlayInset = clearance
-            let targetStart = forceReload ? 0 : min(embeddedPageIndexByKey[key] ?? 0, max(0, items.count - 1))
             embeddedKey = key
             embeddedLeadingItemKey = leadingKey
             embeddedPageIndexByKey[key] = targetStart
-            existing.reload(items: items, kind: kind, startIndex: targetStart)
-            if existing.parent !== self {
-                attachEmbeddedSwipe(existing)
-                existing.ensureCurrentPageAligned()
-            }
+            existing.reload(items: items, kind: kind, startIndex: targetStart, startAt: startAt)
         } else {
-            let targetStart = forceReload ? 0 : min(embeddedPageIndexByKey[key] ?? 0, max(0, items.count - 1))
             embeddedKey = key
             embeddedLeadingItemKey = leadingKey
             embeddedPageIndexByKey[key] = targetStart
             let swipeVC = ShortFeedViewController(
                 items: items,
                 startIndex: targetStart,
+                startAt: startAt,
                 kind: kind,
                 embedded: true,
                 store: store,
@@ -1881,11 +1929,20 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         swipeVC.didMove(toParent: self)
     }
 
+    private func rememberEmbeddedPosition(_ feed: ShortFeedViewController) {
+        guard let key = embeddedKey else { return }
+        embeddedPageIndexByKey[key] = feed.currentPageIndex
+        if key.mode == .douyin, pendingEmbeddedResetKey != key {
+            feedStates[key]?.videoPosition = feed.currentVideoPosition
+        }
+    }
+
     private func detachEmbeddedSwipe() {
         guard let existing = embeddedSwipeVC else { return }
-        if let key = embeddedKey {
-            embeddedPageIndexByKey[key] = existing.currentPageIndex
-        }
+        rememberEmbeddedPosition(existing)
+        embeddedSwipeVC = nil
+        embeddedKey = nil
+        embeddedLeadingItemKey = nil
         if isEmbeddedCleanScreen {
             existing.setCleanScreen(false, showToast: false)
             applyEmbeddedCleanScreen(false, animated: false)
@@ -2321,8 +2378,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     // MARK: - Actions & Observers
 
     /// The top row's buttons for the shell's layout: the folded sidebar's way back, and the mode
-    /// pill and search only where no bottom tab bar offers them (#1342). 抖音's 私信 is a button
-    /// beside search there, and with a tab bar a tab that scrolls with the others (#1386).
+    /// pill and search only where no bottom tab bar offers them (#1342).
     func refreshShellButtons() {
         guard isViewLoaded else { return }
         let show = mainShell?.showsSidebarRevealButton == true
@@ -2332,9 +2388,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         for button in [browseModePill, browseSearchButton, immersiveModePill, immersiveSearchButton] {
             button.isHidden = hasTabBar
         }
-        for button in [browseDMButton, immersiveDMButton] {
-            button.isHidden = hasTabBar || !offersDMs
-        }
         for strip in [channelCollectionView, immersiveChannelCollectionView] {
             strip?.collectionViewLayout.invalidateLayout()
         }
@@ -2342,30 +2395,43 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     private var offersDMs: Bool { store.activeMode == .douyin && !store.usesMockData }
 
-    private func setupDMButton(_ button: UIControl, badge: DMUnreadBadge, badgeOffset: CGFloat) {
-        button.accessibilityLabel = DMTabView.label(unread: 0)
-        button.addTarget(self, action: #selector(didTapDMs), for: .touchUpInside)
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        button.addSubview(badge)
-        NSLayoutConstraint.activate([
-            badge.centerXAnchor.constraint(equalTo: button.trailingAnchor, constant: -4 - badgeOffset),
-            badge.centerYAnchor.constraint(equalTo: button.topAnchor, constant: 4 + badgeOffset),
-        ])
+    private func browseTabs(_ tabs: [ChannelTab]) -> [ChannelTab] {
+        guard offersDMs, !tabs.isEmpty else { return tabs }
+        var result = tabs
+        let index = tabs.firstIndex { $0.id == "recommend" }.map { $0 + 1 } ?? tabs.endIndex
+        let title = Locale.preferredLanguages.first?.hasPrefix("zh") == false ? "Messages" : "私信"
+        result.insert(ChannelTab(id: "ios:inbox", title: title, kind: .inbox), at: index)
+        return result
     }
 
-    @objc private func didTapDMs() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        router.openDouyinDMs(from: self)
-    }
-
-    private func visibleDMTab(in strip: UICollectionView?) -> DMTabView? {
-        strip?.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader).first as? DMTabView
+    private func showInbox(_ visible: Bool) {
+        if visible, inbox == nil {
+            dmUnreadTask?.cancel()
+            let child = cachedInbox ?? DouyinDMInboxViewController(store: store, router: router)
+            cachedInbox = child
+            child.onUnreadChange = { [weak self] count in self?.dmUnread = count }
+            addChild(child)
+            child.view.translatesAutoresizingMaskIntoConstraints = false
+            view.insertSubview(child.view, belowSubview: browseHeaderView)
+            NSLayoutConstraint.activate([
+                child.view.topAnchor.constraint(equalTo: browseHeaderView.bottomAnchor),
+                child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                child.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                child.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            ])
+            child.didMove(toParent: self)
+        } else if !visible, let child = inbox {
+            child.onUnreadChange = nil
+            child.willMove(toParent: nil)
+            child.view.removeFromSuperview()
+            child.removeFromParent()
+        }
     }
 
     /// One read of the inbox when 抖音 comes on screen: opened, returned to, or signed in. The core
     /// answers from its last read for 30 s; only the 私信 pages keep reading.
     @objc private func refreshDMUnread() {
-        guard isViewVisible, offersDMs else { return }
+        guard isViewVisible, offersDMs, inbox == nil else { return }
         dmUnreadTask?.cancel()
         guard store.modeStatuses[.douyin]?.signedIn == true, let client = store.coreClient else {
             dmUnread = 0
@@ -2581,6 +2647,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         feedTasks.values.forEach { $0.cancel() }
         feedTasks.removeAll()
         feedStates.removeAll()
+        showInbox(false)
+        cachedInbox = nil
+        dmUnreadTask?.cancel()
+        dmUnread = 0
+        douyinFilters.removeAll()
+        displayedGridKey = nil
         embeddedPageIndexByKey.removeAll()
         embeddedKey = nil
         embeddedLeadingItemKey = nil
@@ -2639,6 +2711,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     private func refreshActiveFeedAndScrollToTop() {
         guard isViewLoaded else { return }
+        if let inbox { return inbox.refreshFromTop() }
         if isShowingImmersiveSwipe {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             if let swipeVC = embeddedSwipeVC {
@@ -2663,9 +2736,9 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     }
 
     @objc private func handleBrowseChannelSwipe(_ gesture: UISwipeGestureRecognizer) {
-        guard !isShowingImmersiveSwipe else { return }
-        if collectionView.isDragging {
-            let v = collectionView.panGestureRecognizer.velocity(in: collectionView)
+        let list: UIScrollView = inbox?.tableView ?? collectionView
+        if list.isDragging {
+            let v = list.panGestureRecognizer.velocity(in: list)
             guard abs(v.x) > abs(v.y) * 1.25 else { return }
         }
         stepChannel(by: gesture.direction == .left ? 1 : -1)
@@ -2702,7 +2775,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     @objc private func handleSettingsDidChange() {
         applyAdRules()
         updateBrowseHeaderActions()
-        let tabs = store.channels(for: store.activeMode)
+        let tabs = browseTabs(store.channels(for: store.activeMode))
         if !tabs.isEmpty, tabs != channels {
             channels = tabs
             reloadFeedContent(scrollToTop: false)
@@ -2983,7 +3056,8 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
                 title: tab.title,
                 selected: isSelected,
                 accent: Theme.accent(for: store.activeMode),
-                style: style
+                style: style,
+                unread: tab.kind == .inbox ? dmUnread : 0
             )
             return cell
         }
@@ -3305,17 +3379,6 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
         viewForSupplementaryElementOfKind kind: String,
         at indexPath: IndexPath
     ) -> UICollectionReusableView {
-        if collectionView === channelCollectionView || collectionView === immersiveChannelCollectionView {
-            let tab = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: DMTabView.reuseId, for: indexPath)
-            if let tab = tab as? DMTabView {
-                tab.configure(
-                    unread: dmUnread,
-                    style: collectionView === immersiveChannelCollectionView
-                        ? .immersive : .browseAdaptive(overlayProgress: hasCinematicHero ? headerSolidProgress : 1.0)
-                ) { [weak self] in self?.didTapDMs() }
-            }
-            return tab
-        }
         guard collectionView === self.collectionView,
               kind == UICollectionView.elementKindSectionHeader,
               let header = collectionView.dequeueReusableSupplementaryView(
@@ -3482,24 +3545,12 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
         sizeForItemAt indexPath: IndexPath
     ) -> CGSize {
         guard channels.indices.contains(indexPath.item) else { return .zero }
-        let title = channels[indexPath.item].title as NSString
-        if collectionView === immersiveChannelCollectionView {
-            let width = ceil(title.size(withAttributes: [.font: UIFont.systemFont(ofSize: 16, weight: .semibold)]).width)
-            return CGSize(width: width + 8, height: 44)
-        }
-        let width = ceil(title.size(withAttributes: [.font: UIFont.systemFont(ofSize: 15, weight: .semibold)]).width)
-        return CGSize(width: width + 10, height: 44)
-    }
-
-    /// 私信, ahead of the channels where the row has no buttons.
-    func collectionView(
-        _ collectionView: UICollectionView,
-        layout collectionViewLayout: UICollectionViewLayout,
-        referenceSizeForHeaderInSection section: Int
-    ) -> CGSize {
-        guard collectionView === channelCollectionView || collectionView === immersiveChannelCollectionView,
-              offersDMs, mainShell?.hasBottomTabBar == true else { return .zero }
-        return CGSize(width: DMTabView.width, height: 44)
+        let tab = channels[indexPath.item]
+        let immersive = collectionView === immersiveChannelCollectionView
+        let font = UIFont.systemFont(ofSize: immersive ? 16 : 15, weight: .semibold)
+        let width = ceil((tab.title as NSString).size(withAttributes: [.font: font]).width)
+        let padding: CGFloat = tab.kind == .inbox && dmUnread > 0 ? 28 : (immersive ? 8 : 10)
+        return CGSize(width: width + padding, height: 44)
     }
 
     func collectionView(
@@ -3594,13 +3645,17 @@ extension BrowseViewController: UIGestureRecognizerDelegate {
         guard gestureRecognizer === channelSwipeLeftGesture || gestureRecognizer === channelSwipeRightGesture else {
             return true
         }
-        guard !isShowingImmersiveSwipe, channels.count > 1 else { return false }
+        guard channels.count > 1, let target = touch.view else { return false }
 
         if gestureRecognizer === channelSwipeRightGesture,
            (navigationController?.viewControllers.count ?? 0) > 1,
            touch.location(in: view).x <= 32 {
             return false
         }
+
+        if let inbox { return target.isDescendant(of: inbox.view) }
+        if isShowingImmersiveSwipe { return target.isDescendant(of: immersiveStatusView) }
+        guard target.isDescendant(of: collectionView) else { return false }
 
         // Ignore touches inside any orthogonal compositional shelf or nested horizontal scroll view (e.g. filter chips).
         var cursor: UIView? = touch.view
@@ -3628,7 +3683,7 @@ extension BrowseViewController: UIGestureRecognizerDelegate {
         guard gestureRecognizer === channelSwipeLeftGesture || gestureRecognizer === channelSwipeRightGesture else {
             return false
         }
-        return otherGestureRecognizer === collectionView.panGestureRecognizer
+        return otherGestureRecognizer === collectionView.panGestureRecognizer || otherGestureRecognizer === inbox?.tableView.panGestureRecognizer
     }
 }
 
@@ -3653,67 +3708,9 @@ private extension UIColor {
 // MARK: - Clean Text-Underline Channel Tab Cell (Browse Hero-Adaptive & Immersive Overlay)
 
 @MainActor
-private final class DMTabView: UICollectionReusableView {
-    static let reuseId = "DMTabView"
-    static let width: CGFloat = 54
-
-    private let tab = ChannelTabCell()
-    private let badge = DMUnreadBadge()
-    private let button = UIButton(type: .custom)
-    private var onTap: (() -> Void)?
-
-    static func register(in strip: UICollectionView) {
-        strip.register(self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: reuseId)
-    }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        tab.isUserInteractionEnabled = false
-        tab.accessibilityElementsHidden = true
-        button.addAction(UIAction { [weak self] _ in self?.onTap?() }, for: .touchUpInside)
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        for subview in [tab, badge, button] { addSubview(subview) }
-        NSLayoutConstraint.activate([
-            badge.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 42),
-            badge.centerYAnchor.constraint(equalTo: topAnchor, constant: 9),
-        ])
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        tab.frame = CGRect(x: 2, y: 0, width: 40, height: bounds.height)
-        button.frame = bounds
-    }
-
-    var unread = 0 {
-        didSet {
-            badge.count = unread
-            button.accessibilityLabel = Self.label(unread: unread)
-        }
-    }
-
-    static func label(unread: Int) -> String {
-        unread > 0 ? "私信，\(unread) 条未读" : "私信"
-    }
-
-    func configure(unread: Int, style: ChannelTabCell.Style, onTap: @escaping () -> Void) {
-        tab.configure(title: "私信", selected: false, accent: Theme.accent(for: .douyin), style: style)
-        self.unread = unread
-        self.onTap = onTap
-    }
-
-    func updateOverlayProgress(_ progress: CGFloat) {
-        tab.updateOverlayProgress(progress)
-    }
-}
-
-@MainActor
 private final class ChannelTabCell: UICollectionViewCell {
     static let reuseId = "ChannelTabCell"
+    private let badge = DMUnreadBadge()
 
     enum Style {
         case browseAdaptive(overlayProgress: CGFloat)
@@ -3742,6 +3739,10 @@ private final class ChannelTabCell: UICollectionViewCell {
         indicatorBar.layer.cornerCurve = .continuous
         indicatorBar.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(indicatorBar)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(badge)
+        badge.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: -3).isActive = true
+        badge.centerYAnchor.constraint(equalTo: contentView.topAnchor, constant: 9).isActive = true
 
         indicatorWidthConstraint = indicatorBar.widthAnchor.constraint(equalToConstant: 18)
         indicatorBottomConstraint = indicatorBar.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -3)
@@ -3765,8 +3766,18 @@ private final class ChannelTabCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(title: String, selected: Bool, accent: UIColor, style: Style) {
+    func setUnread(_ count: Int) {
+        badge.count = count
+        let title = titleLabel.text ?? ""
+        let unread = Locale.preferredLanguages.first?.hasPrefix("zh") == false ? ", \(count) unread" : "，\(count) 条未读"
+        accessibilityLabel = count > 0 ? title + unread : title
+    }
+
+    func configure(title: String, selected: Bool, accent: UIColor, style: Style, unread: Int) {
         titleLabel.text = title
+        isAccessibilityElement = true
+        accessibilityTraits = selected ? [.button, .selected] : .button
+        setUnread(unread)
         currentSelected = selected
         currentAccent = accent
         currentStyle = style

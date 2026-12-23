@@ -1383,8 +1383,8 @@ final class AppStore {
         NotificationCenter.default.post(name: .myDouyinSettingsDidChange, object: self)
     }
 
-    func activeChannelId(for mode: ModeID) -> String {
-        let tabs = channels(for: mode)
+    func activeChannelId(for mode: ModeID, among visibleTabs: [ChannelTab]? = nil) -> String {
+        let tabs = visibleTabs ?? channels(for: mode)
         if let saved = selectedChannelByMode[mode], tabs.isEmpty || tabs.contains(where: { $0.id == saved }) {
             return saved
         }
