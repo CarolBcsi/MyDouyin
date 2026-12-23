@@ -812,7 +812,8 @@
       }
     ],
     "nextCursor": "",
-    "hasMore": false
+    "hasMore": false,
+    "prevCursor": "newer-posts:sec-1#a1"
   },
   "health": {
     "companionOnline": false,

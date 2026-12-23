@@ -90,6 +90,7 @@ class ContractJsonTest {
         assertNull(feed.hero)
         assertEquals(Aspect.POSTER, feed.shelves.single().aspect)
         assertEquals("全部", feed.filters.single().options.single().label)
+        assertEquals("newer-posts:sec-1#a1", feed.prevCursor)
 
         val detail = fixture("detail", Detail.serializer())
         assertEquals("BV1xx411c7mD", detail.card!!.id)

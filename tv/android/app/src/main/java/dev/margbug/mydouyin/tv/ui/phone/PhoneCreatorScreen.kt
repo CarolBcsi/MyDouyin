@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,12 +48,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -74,6 +77,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.ErrorAction
 import dev.margbug.mydouyin.tv.core.ErrorDetail
@@ -215,6 +220,8 @@ private class CreatorPage(
     val hasMore: Boolean,
     val loadingMore: Boolean,
     val nextCursor: String,
+    /** Works newer than the first shown wait to be read. */
+    val hasNewer: Boolean,
     val nameSearch: Boolean,
     val feedKey: String,
     val accent: Color,
@@ -285,6 +292,7 @@ internal fun PhoneCreatorScreen(
             hasMore = page?.hasMore == true,
             loadingMore = !nameSearch && feed.loadingMore,
             nextCursor = page?.nextCursor.orEmpty(),
+            hasNewer = !nameSearch && !feed.load.valueOrNull?.prevCursor.isNullOrEmpty(),
             nameSearch = nameSearch,
             feedKey = key,
             accent = accent,
@@ -387,6 +395,75 @@ private fun LazyGridScope.creatorStatusItems(vm: AppViewModel, p: CreatorPage, l
     }
 }
 
+/** The rows above the works in [DouyinCreatorProfile]'s grid: the profile and the 作品 tab. */
+private const val DOUYIN_HEADER_ITEMS = 2
+
+/** 看最新, over a page that opened at a video while newer works wait above. */
+@Composable
+internal fun NewestWorksButton(modifier: Modifier, onClick: () -> Unit) {
+    PhoneText(
+        text = stringResource(R.string.dy_newest_works),
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(bottom = 20.dp)
+            .clip(CircleShape)
+            .background(DouyinRed)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        style = PhoneTypography.label.copy(fontWeight = FontWeight.SemiBold),
+        color = Color.White,
+        maxLines = 1,
+    )
+}
+
+/** 正在看, at the top right of the work the page was opened from. */
+@Composable
+internal fun PlayingWorkBadge(modifier: Modifier) {
+    PhoneText(
+        text = stringResource(R.string.dy_playing_work),
+        modifier = modifier.padding(6.dp).background(DouyinRed, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.5.dp),
+        style = PhoneTypography.badge.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+        color = Color.White,
+        maxLines = 1,
+    )
+}
+
+/**
+ * Keeps the grid still as works come in above (#1399). A page opened from a video shows it mid-screen until the
+ * first drag, whatever loads around it; from then on the works on screen stay, the profile above them giving way.
+ * Newer works load as the reader scrolls up, and one batch at once.
+ */
+@Composable
+internal fun AuthorWorksPosition(
+    works: List<MediaCard>, playingId: String, hasNewer: Boolean,
+    grid: LazyGridState, columns: Int, headerItems: Int, tileHeight: Int, viewport: Int, loadNewer: () -> Unit,
+) {
+    var staysAtPlaying by rememberSaveable(playingId) { mutableStateOf(true) }
+    LaunchedEffect(grid) { grid.interactionSource.interactions.collect { if (it is DragInteraction.Start) staysAtPlaying = false } }
+    val placed = remember { arrayOf(emptyList<MediaCard>()) }
+    // After the works changed and before the grid is measured with them.
+    SideEffect {
+        val before = placed[0]
+        if (before === works) return@SideEffect
+        placed[0] = works
+        val playing = works.indexOfFirst { it.id == playingId }
+        if (staysAtPlaying && playing >= 0) {
+            grid.requestScrollToItem(headerItems + playing, (tileHeight - viewport) / 2)
+            return@SideEffect
+        }
+        val added = before.firstOrNull()?.let { first -> works.indexOfFirst { it.id == first.id } } ?: 0
+        if (added <= 0) return@SideEffect
+        grid.layoutInfo.visibleItemsInfo.firstOrNull { it.index in headerItems until headerItems + before.size }
+            ?.let { grid.requestScrollToItem(it.index + added, -it.offset.y) }
+    }
+    if (!hasNewer) return
+    LaunchedEffect(playingId) { loadNewer() }
+    LaunchedEffect(grid, columns) {
+        snapshotFlow { grid.isScrollInProgress && grid.firstVisibleItemIndex < headerItems + columns * 2 }
+            .collect { near -> if (near) loadNewer() }
+    }
+}
+
 private fun navProgressOf(grid: LazyGridState, density: Float, start: Float, span: Float): Float =
     if (grid.firstVisibleItemIndex > 0) 1f
     else ((grid.firstVisibleItemScrollOffset / density - start) / span).coerceIn(0f, 1f)
@@ -450,7 +527,11 @@ private fun DouyinCreatorProfile(vm: AppViewModel, p: CreatorPage, actions: Crea
     val progress by remember(grid) { derivedStateOf { navProgressOf(grid, density, 96f, 68f) } }
     BoxWithConstraints(modifier) {
         val columns = if (maxWidth >= 680.dp) 4 else 3
-        CreatorPagination(p, grid, columns, headerItems = 2, loadMore = actions.loadMore)
+        CreatorPagination(p, grid, columns, headerItems = DOUYIN_HEADER_ITEMS, loadMore = actions.loadMore)
+        val tileHeight = (constraints.maxWidth / columns) * 4 / 3
+        AuthorWorksPosition(
+            p.works, p.ui.playingId, p.hasNewer, grid, columns, DOUYIN_HEADER_ITEMS, tileHeight, constraints.maxHeight, vm::loadNewerWorks,
+        )
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = grid,
@@ -469,11 +550,12 @@ private fun DouyinCreatorProfile(vm: AppViewModel, p: CreatorPage, actions: Crea
                 DouyinWorksTab(p.worksCountText, status)
             }
             itemsIndexed(p.works, key = { i, c -> "${c.source.id}:${c.id}:$i" }) { i, card ->
-                DouyinWorkTile(card, onClick = { actions.openWork(card) }, onLongClick = { actions.workMenu(card, i) })
+                DouyinWorkTile(card, playing = card.id == p.ui.playingId, onClick = { actions.openWork(card) }, onLongClick = { actions.workMenu(card, i) })
             }
             creatorStatusItems(vm, p, actions.loadMore)
         }
         CreatorNavBar(progress, p.name, overBanner = true, onBack = actions.back, onShare = actions.share)
+        if (p.hasNewer) NewestWorksButton(Modifier.align(Alignment.BottomCenter), vm::showNewestWorks)
     }
 }
 
@@ -689,7 +771,7 @@ private fun DouyinWorksTab(count: String, status: String?) {
 }
 
 @Composable
-private fun DouyinWorkTile(card: MediaCard, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun DouyinWorkTile(card: MediaCard, playing: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val tokens = MyDouyinColors.current
     val pinned = (card.extra["pinned"] as? JsonPrimitive)?.booleanOrNull == true
     val stat = creatorStatText(card.extra, "likes", "viewers")?.takeIf { it != "0" }
@@ -698,6 +780,7 @@ private fun DouyinWorkTile(card: MediaCard, onClick: () -> Unit, onLongClick: ()
             .fillMaxWidth()
             .aspectRatio(3f / 4f)
             .background(tokens.surfaceElevated)
+            .then(if (playing) Modifier.border(3.dp, DouyinRed) else Modifier)
             // The tile shows only artwork; its title is what TalkBack reads and what finds it.
             .semantics(mergeDescendants = true) { text = AnnotatedString(card.title) }
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
@@ -718,6 +801,7 @@ private fun DouyinWorkTile(card: MediaCard, onClick: () -> Unit, onLongClick: ()
                 maxLines = 1,
             )
         }
+        if (playing) PlayingWorkBadge(Modifier.align(Alignment.TopEnd))
         if (stat != null) {
             Row(Modifier.align(Alignment.BottomStart).padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
                 PhoneIcon(PhoneIcons.Heart, null, Modifier.size(12.dp), tint = Color.White)

@@ -327,6 +327,8 @@ data class FeedPage(
     val filters: List<FilterGroup> = emptyList(),
     val nextCursor: String = "",
     val hasMore: Boolean = false,
+    /** Reads the items before these, in a list opened part way down; "" at its top (#1399). */
+    val prevCursor: String = "",
 )
 
 @Serializable

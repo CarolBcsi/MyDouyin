@@ -323,8 +323,11 @@ data class CreatorUi(
     val initialSubtitle: String = "",
     val followedOverride: Boolean? = null,
     val followBusy: Boolean = false,
+    /** The 抖音 video this page was opened from: its works open at it, marked. "" opens at the newest (#1399). */
+    val playingId: String = "",
 ) {
     val channel: String get() = "author:$authorId"
+    val filter: Map<String, String> get() = if (playingId.isEmpty()) emptyMap() else mapOf("at" to playingId)
 }
 
 /** Reading position anchor within a chapter: paragraph index + character offset in normalized paragraph text. */
@@ -2280,12 +2283,12 @@ class AppViewModel internal constructor(
 
     fun feedKey(m: Mode, channel: String) = "${m.id}/$channel"
 
-    private fun ensureFeed(m: Mode, channel: String) {
+    private fun ensureFeed(m: Mode, channel: String, first: Map<String, String> = initialFilter(m, channel)) {
         val key = feedKey(m, channel)
         val st = feeds[key]
         val stale = staleOnEntry.remove(key)
         if (st == null || st.load is Load.Failed || stale || (m == Mode.HONGGUO && channel == "track") || (m == Mode.FANQIE && channel == "shelf")) {
-            loadFeed(m, channel, st?.filter ?: initialFilter(m, channel))
+            loadFeed(m, channel, st?.filter ?: first)
         }
     }
 
@@ -2480,10 +2483,12 @@ class AppViewModel internal constructor(
             val current = feeds[key] ?: return@launch
             val base = current.load.valueOrNull ?: return@launch
             // A dislike can remove cards while this one-use cursor is in flight.
+            // So can a page of newer works go above the ones shown.
             val additions = if (current === pending) {
                 next?.items.orEmpty()
             } else {
-                if (key !in douyinRecommendations || !current.loadingMore || base.nextCursor != pageNow.nextCursor) return@launch
+                val changes = key in douyinRecommendations || base.prevCursor != pageNow.prevCursor
+                if (!changes || !current.loadingMore || base.nextCursor != pageNow.nextCursor) return@launch
                 // Exclude repeats of the removed cards even if this page predates the write.
                 dedupCards(pageNow.items, next?.items.orEmpty()).drop(pageNow.items.size)
             }
@@ -2955,7 +2960,7 @@ class AppViewModel internal constructor(
             is PhoneRoute.Creator -> {
                 creator = top.ui
                 intent(UiIntent.OpenCreator)
-                ensureFeed(top.ui.source, top.ui.channel)
+                ensureCreatorFeed(top.ui)
             }
             is PhoneRoute.DynamicPost -> {
                 phoneNav.pop()
@@ -3093,6 +3098,7 @@ class AppViewModel internal constructor(
         avatar: String = "",
         subtitle: String = "",
         followed: Boolean? = null,
+        playingId: String = "",
     ) {
         val id = authorId.trim()
         if (id.isEmpty()) {
@@ -3106,12 +3112,19 @@ class AppViewModel internal constructor(
             initialAvatar = avatar,
             initialSubtitle = subtitle,
             followedOverride = followed,
+            playingId = playingId,
         )
         beginPhoneRoute()
         creator = ui
         if (touchRouting) phoneNav.push(PhoneRoute.Creator(ui))
         intent(UiIntent.OpenCreator)
-        ensureFeed(source, ui.channel)
+        ensureCreatorFeed(ui)
+    }
+
+    /** An author has one feed: one that opened at another video than [ui] is read again. */
+    private fun ensureCreatorFeed(ui: CreatorUi) {
+        val at = feeds[feedKey(ui.source, ui.channel)]?.filter?.get("at").orEmpty()
+        if (at == ui.playingId) ensureFeed(ui.source, ui.channel, ui.filter) else loadFeed(ui.source, ui.channel, ui.filter)
     }
 
     /** Plays [card] immediately from a context menu action, bypassing the detail sheet when possible. */
@@ -3224,12 +3237,54 @@ class AppViewModel internal constructor(
         val authorId = s?.let(::authorIdOf).orEmpty().ifEmpty { card?.creatorAuthorId.orEmpty() }
         val name = s?.author?.ifEmpty { null } ?: card?.author.orEmpty()
         val avatar = s?.authorAvatar?.ifEmpty { null } ?: card?.authorAvatarUrl.orEmpty()
-        openCreator(source, authorId, name, avatar, followed = s?.actions?.followed)
+        // On phones 抖音's page opens at the video (#1399). A live room, a 合集 card and a 私信 video
+        // (live:, mix:, dmvideo:) are not among the author's works.
+        val videoId = s?.takeIf { touchRouting && source == Mode.DOUYIN }?.let(::commentTargetId).orEmpty()
+        openCreator(source, authorId, name, avatar, followed = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty())
     }
 
     fun reloadCreator() {
         val ui = creator ?: return
-        loadFeed(ui.source, ui.channel, emptyMap())
+        loadFeed(ui.source, ui.channel, ui.filter)
+    }
+
+    /** 看最新: the works from the newest, on a page that opened at a video. */
+    internal fun showNewestWorks() {
+        val ui = creator?.copy(playingId = "") ?: return
+        creator = ui
+        if (phoneNav.top is PhoneRoute.Creator) phoneNav.replaceTop(PhoneRoute.Creator(ui))
+        reloadCreator()
+    }
+
+    /** The [FeedPage.prevCursor] being read. */
+    private var newerWorksCursor = ""
+
+    /** Puts one batch of the works newer than the first shown above it. A failure waits for the next scroll up. */
+    internal fun loadNewerWorks() {
+        val c = client ?: return
+        val ui = creator ?: return
+        val key = feedKey(ui.source, ui.channel)
+        val shown = feeds[key]?.load?.valueOrNull ?: return
+        val cursor = shown.prevCursor
+        if (cursor.isEmpty() || cursor == newerWorksCursor) return
+        newerWorksCursor = cursor
+        viewModelScope.launch {
+            var fetched = runCatching { c.feed(ui.source, ui.channel, cursor) }
+            if (fetched.exceptionOrNull().isCursorExpired()) {
+                // Trimmed in the background, as [loadMore]'s: the first work shown finds the way up again.
+                fetched = runCatching {
+                    val again = c.feed(ui.source, ui.channel, filter = mapOf("at" to shown.items.first().id))
+                    if (again.prevCursor.isEmpty()) throw fetched.exceptionOrNull()!!
+                    c.feed(ui.source, ui.channel, again.prevCursor)
+                }
+            }
+            if (newerWorksCursor == cursor) newerWorksCursor = ""
+            val newer = fetched.getOrNull() ?: return@launch
+            val current = feeds[key] ?: return@launch
+            // 看最新 or another video may have started the list over.
+            val page = current.load.valueOrNull?.takeIf { it.prevCursor == cursor } ?: return@launch
+            feeds[key] = current.copy(load = Load.Ready(page.copy(items = newer.items.filterNot { n -> page.items.any { it.id == n.id } } + page.items, prevCursor = newer.prevCursor)))
+        }
     }
 
     fun toggleCreatorFollow() {

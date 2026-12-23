@@ -31,6 +31,7 @@ final class CoreContractTests: XCTestCase {
         XCTAssertNil(feed.hero)
         XCTAssertEqual(feed.shelves.first?.aspect, "2:3")
         XCTAssertEqual(feed.filters.first?.options.first?.label, "全部")
+        XCTAssertEqual(feed.prevCursor, "newer-posts:sec-1#a1")
 
         let paged = try CoreJSON.decoder().decode(CoreFeedPage.self, from: Data("""
         {"hero":{"source":"hongguo","id":"s1","title":"短剧","cover":"https://x/c.heic","coverFormat":"heic",

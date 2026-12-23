@@ -12,4 +12,6 @@
     <string name="dy_blocked_authors_hint">Their videos stay out of 推荐 and App 推荐. Tap to unblock</string>
     <string name="dy_blocked_author">Blocked Douyin creator: %1$s</string>
     <string name="dy_unblock_author">Unblock</string>
+    <string name="dy_newest_works">Newest</string>
+    <string name="dy_playing_work">Watching</string>
 </resources>

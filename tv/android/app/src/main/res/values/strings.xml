@@ -13,4 +13,6 @@
     <string name="dy_blocked_authors_hint">「推荐」和「App 推荐」不出现他们的视频；点开可取消屏蔽</string>
     <string name="dy_blocked_author">抖音已屏蔽作者：%1$s</string>
     <string name="dy_unblock_author">取消屏蔽</string>
+    <string name="dy_newest_works">看最新</string>
+    <string name="dy_playing_work">正在看</string>
 </resources>
