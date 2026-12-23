@@ -229,16 +229,22 @@ func (w *webClient) fetchCloudShelfDetail(ctx context.Context, cachedMeta map[st
 		Code    flexInt `json:"code"`
 		Message string  `json:"message"`
 		Data    struct {
+			GroupData []struct {
+				ID   flexString `json:"group_id"`
+				Name string     `json:"group_name"`
+			} `json:"group_data"`
 			BookShelfInfo []struct {
-				BookID          flexString `json:"book_id"`
-				SeriesID        flexString `json:"series_id"`
-				BookType        flexInt    `json:"book_type"`
-				ContentType     flexInt    `json:"content_type"`
-				CollectTime     flexInt64  `json:"collect_time"`
-				AddShelfTime    flexInt64  `json:"add_shelf_time"`
-				LastOperateTime flexInt64  `json:"last_operate_time"`
-				ModifyTime      flexInt64  `json:"modify_time"`
-				Asterisked      flexBool   `json:"asterisked"`
+				BookID          flexString  `json:"book_id"`
+				GroupID         *flexString `json:"group_id"`
+				GroupName       string      `json:"group_name"`
+				SeriesID        flexString  `json:"series_id"`
+				BookType        flexInt     `json:"book_type"`
+				ContentType     flexInt     `json:"content_type"`
+				CollectTime     flexInt64   `json:"collect_time"`
+				AddShelfTime    flexInt64   `json:"add_shelf_time"`
+				LastOperateTime flexInt64   `json:"last_operate_time"`
+				ModifyTime      flexInt64   `json:"modify_time"`
+				Asterisked      flexBool    `json:"asterisked"`
 			} `json:"book_shelf_info"`
 		} `json:"data"`
 	}
@@ -267,6 +273,21 @@ func (w *webClient) fetchCloudShelfDetail(ctx context.Context, cachedMeta map[st
 			if cp, ok := parseMultiDetailCloudProgressRow(row); ok {
 				shelfProgress = append(shelfProgress, cp)
 			}
+		}
+	}
+
+	groupNames := make(map[string]string, len(env.Data.GroupData))
+	for _, group := range env.Data.GroupData {
+		groupNames[strings.TrimSpace(group.ID.String())] = strings.TrimSpace(group.Name)
+	}
+	groupsReported := env.Data.GroupData != nil
+	for _, entry := range env.Data.BookShelfInfo {
+		if entry.BookType.Int() != cloudBookTypeRead || entry.GroupID == nil {
+			continue
+		}
+		groupsReported = true
+		if name := strings.TrimSpace(entry.GroupName); name != "" {
+			groupNames[strings.TrimSpace(entry.GroupID.String())] = name
 		}
 	}
 
@@ -330,10 +351,21 @@ func (w *webClient) fetchCloudShelfDetail(ctx context.Context, cachedMeta map[st
 		if modAt.After(updatedAt) {
 			updatedAt = modAt
 		}
+		var gid string
+		if entry.GroupID != nil {
+			gid = strings.TrimSpace(entry.GroupID.String())
+		}
+		var group *ShelfGroup
+		if gid != "" && gid != "0" {
+			group = &ShelfGroup{ID: gid, Name: groupNames[gid]}
+		} else if groupsReported {
+			group = &ShelfGroup{}
+		}
 		idxByID[id] = len(items)
 		bookIDs = append(bookIDs, id)
 		items = append(items, ShelfItem{
 			BookID:    id,
+			Group:     group,
 			SourceID:  BuiltinSourceID,
 			InShelf:   true,
 			AddedAt:   addedAt,

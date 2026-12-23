@@ -862,6 +862,9 @@ type fqApp struct {
 	// Local store snapshots (refreshed synchronously via reloadLocal)
 	shelfTab          fqShelfTab
 	shelf             []fq.ShelfItem
+	shelfGroups       []fq.ShelfGroup
+	shelfGroupRows    map[string][]int
+	shelfGroupID      string
 	shelfList         ui.ListState
 	videoFavs         []fq.CloudVideoFavorite
 	videoShelfList    ui.ListState
@@ -966,12 +969,40 @@ func (f *fqApp) reloadLocal() {
 		return
 	}
 	f.shelf = f.svc.ListShelf()
+	f.indexShelfGroups()
 	f.videoFavs = f.svc.ListVideoFavorites()
 	f.videoRev++
 	f.recent = f.svc.ListRecent(fqRecentLimit)
 	f.sources = f.svc.ListSources()
 	f.authStatus = f.svc.AuthStatus()
 	f.cacheStats = f.svc.CacheStats()
+}
+
+const fqUngrouped = "0"
+
+func (f *fqApp) indexShelfGroups() {
+	f.shelfGroups = nil
+	f.shelfGroupRows = make(map[string][]int)
+	for i, it := range f.shelf {
+		id := fqUngrouped
+		if g := it.Group; g != nil && g.ID != "" && fqNormSource(it.SourceID) == fq.BuiltinSourceID {
+			id = g.ID
+			if f.shelfGroupRows[id] == nil {
+				f.shelfGroups = append(f.shelfGroups, *g)
+			}
+		}
+		f.shelfGroupRows[id] = append(f.shelfGroupRows[id], i)
+	}
+	if len(f.shelfGroups) == 0 || f.shelfGroupRows[f.shelfGroupID] == nil {
+		f.selectShelfGroup("")
+	}
+}
+
+func (f *fqApp) selectShelfGroup(id string) {
+	if f.shelfGroupID != id {
+		f.shelfGroupID = id
+		f.shelfList = ui.ListState{}
+	}
 }
 
 func (f *fqApp) shelfLookup(sourceID, bookID string) (fq.ShelfItem, bool) {

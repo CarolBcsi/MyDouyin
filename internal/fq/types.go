@@ -383,6 +383,12 @@ type CloudProgressUpload struct {
 	ReadAt         time.Time
 }
 
+// ShelfGroup records Fanqie membership. An empty ID means ungrouped, a nil group means unknown.
+type ShelfGroup struct {
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
 // ShelfItem tracks bookshelf membership and reading progress for one book.
 type ShelfItem struct {
 	BookID         string         `json:"book_id"`
@@ -399,6 +405,7 @@ type ShelfItem struct {
 	ParagraphIndex int            `json:"paragraph_index,omitempty"`
 	ScrollOffset   float64        `json:"scroll_offset,omitempty"`
 	InShelf        bool           `json:"in_shelf"`
+	Group          *ShelfGroup    `json:"group,omitempty"`
 	RecentHidden   bool           `json:"recent_hidden,omitempty"`
 	AddedAt        time.Time      `json:"added_at,omitempty"`
 	UpdatedAt      time.Time      `json:"updated_at,omitempty"`
