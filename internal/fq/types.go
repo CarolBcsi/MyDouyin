@@ -399,6 +399,7 @@ type ShelfItem struct {
 	ParagraphIndex int            `json:"paragraph_index,omitempty"`
 	ScrollOffset   float64        `json:"scroll_offset,omitempty"`
 	InShelf        bool           `json:"in_shelf"`
+	RecentHidden   bool           `json:"recent_hidden,omitempty"`
 	AddedAt        time.Time      `json:"added_at,omitempty"`
 	UpdatedAt      time.Time      `json:"updated_at,omitempty"`
 	LastReadAt     time.Time      `json:"last_read_at,omitempty"`

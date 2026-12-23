@@ -97,6 +97,41 @@ func TestFanqieReaderResumesWhereItWasLeft(t *testing.T) {
 	}
 }
 
+func TestFanqieRemoveRecentKeepsShelfAndResume(t *testing.T) {
+	const book, ch = "7200000000000000001", "7200000000000000101"
+	fakeFanqie(t, book, map[string][]string{ch: {"一", "二"}}, []string{ch})
+	c := startCore(t, Config{})
+	progress := ReadProgress{BookID: book, ItemID: ch, Paragraph: 1}
+	call(t, c, "POST", "/api/v1/fanqie/progress", progress, nil)
+	f, err := c.fanqie()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.AddToShelf(fq.ShelfItem{BookID: book, Title: "四季"}); err != nil {
+		t.Fatal(err)
+	}
+	in := Interaction{Source: ModeFanqie, ID: book, Action: "removeRecent", On: true}
+	if status := call(t, c, "POST", "/api/v1/play/interact", in, nil); status != http.StatusOK {
+		t.Fatalf("removeRecent: HTTP %d", status)
+	}
+	var recent, shelf FeedPage
+	call(t, c, "GET", "/api/v1/modes/fanqie/feed?channel=recent", nil, &recent)
+	call(t, c, "GET", "/api/v1/modes/fanqie/feed?channel=shelf", nil, &shelf)
+	if len(recent.Items) != 0 || len(shelf.Items) != 1 || shelf.Items[0].ID != book {
+		t.Fatalf("recent=%v shelf=%v", recent.Items, shelf.Items)
+	}
+	var again ReadChapter
+	call(t, c, "GET", "/api/v1/fanqie/chapter?book="+book, nil, &again)
+	if again.ItemID != ch || again.Paragraph != 1 {
+		t.Fatalf("lost reading position: %+v", again)
+	}
+	call(t, c, "POST", "/api/v1/fanqie/progress", progress, nil)
+	call(t, c, "GET", "/api/v1/modes/fanqie/feed?channel=recent", nil, &recent)
+	if len(recent.Items) != 1 || recent.Items[0].ID != book {
+		t.Fatalf("reopened book missing: %v", recent.Items)
+	}
+}
+
 func TestFanqieAuthImportCloudShelfProgressAndRemote(t *testing.T) {
 	const (
 		bookID = "7200000000000000001"

@@ -2759,6 +2759,21 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         key.mode == .hongguo && key.channelId == "track"
     }
 
+    private func removeFanqieRecent(_ card: MediaCard, from key: FeedKey) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await store.client().removeFanqieRecent(bookId: card.id)
+                store.dropCachedCards(mode: key.mode, channelId: key.channelId) { $0.id == card.id }
+                feedStates[key]?.items.removeAll { $0.id == card.id }
+                loadFeed(key, reset: true)
+                reloadFeedContent(scrollToTop: false)
+            } catch {
+                ToastPresenter.show(PlaybackEngine.message(for: error), in: self)
+            }
+        }
+    }
+
     private func deleteHongguoReservation(_ card: MediaCard) {
         let online = card.extra["reservationOnline"]?.boolValue == true
         let itemId = card.extra["subscribeItemId"]?.stringValue ?? card.id
@@ -2791,6 +2806,11 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             }
             refreshVisibleHeroCollectionStates()
         } else {
+            // Opening a novel records history while Browse is off screen.
+            for key in feedStates.keys where key.mode == .fanqie && key.channelId == "recent" {
+                feedTasks.removeValue(forKey: key)?.cancel()
+                feedStates[key] = nil
+            }
             needsLibraryRefreshOnAppear = true
         }
     }
@@ -3434,6 +3454,14 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
             }
 
             var children = [detailAction, collectAction, creatorAction]
+            if card.source == .fanqie, let key = self.currentFeedKey, key.mode == .fanqie, key.channelId == "recent" {
+                children.append(UIAction(
+                    title: Locale.preferredLanguages.first?.hasPrefix("zh") == false ? "Remove from Recently Read" : "从最近在读移除",
+                    image: UIImage(systemName: "trash"), attributes: .destructive
+                ) { [weak self] _ in
+                    self?.removeFanqieRecent(card, from: key)
+                })
+            }
             if card.source == .hongguo, card.extra["isReservation"]?.boolValue == true {
                 let online = card.extra["reservationOnline"]?.boolValue == true
                 children.append(UIAction(

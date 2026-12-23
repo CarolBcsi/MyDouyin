@@ -4663,6 +4663,7 @@ class AppViewModel internal constructor(
         InteractAction.TRIPLE -> "三连成功"
         InteractAction.DISLIKE -> getApplication<Application>().getString(R.string.dy_video_hidden)
         InteractAction.BLOCK -> "将不再推荐这个频道"
+        InteractAction.REMOVE_RECENT -> getApplication<Application>().getString(R.string.fanqie_recent_removed)
     }
 
     // --- live ---
@@ -5097,6 +5098,23 @@ class AppViewModel internal constructor(
         val page = st.load.valueOrNull ?: return
         val shelves = page.shelves.map { sh -> if (sh.id == shelfId) sh.copy(items = sh.items.filterNot { it.id == cardId }) else sh }
         feeds[key] = st.copy(load = Load.Ready(page.copy(shelves = shelves)))
+    }
+
+    fun removeFanqieRecent(card: MediaCard) {
+        val c = client ?: return
+        val request = InteractRequest(Mode.FANQIE, card.id, InteractAction.REMOVE_RECENT)
+        viewModelScope.launch {
+            runCatching { c.interact(request) }
+                .onSuccess {
+                    val key = feedKey(Mode.FANQIE, "recent")
+                    val st = feeds[key] ?: return@onSuccess
+                    val page = st.load.valueOrNull ?: return@onSuccess
+                    val items = page.items.filterNot { item -> item.id == card.id }
+                    feeds[key] = st.copy(load = Load.Ready(page.copy(items = items)), refreshing = false)
+                    showToast(actionToast(card.source, request.action, it))
+                }
+                .onFailure(::showError)
+        }
     }
 
     /** Whether [list] is the 观看记录 shelf of YouTube's 媒体库. */

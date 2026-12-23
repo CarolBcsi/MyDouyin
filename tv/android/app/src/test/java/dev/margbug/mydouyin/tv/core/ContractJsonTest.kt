@@ -147,6 +147,8 @@ class ContractJsonTest {
         val interact = fixture("interaction", InteractRequest.serializer())
         assertEquals(InteractAction.LIKE, interact.action)
         assertTrue(interact.on)
+        val remove = fixture("fanqieRemoveRecent", InteractRequest.serializer())
+        assertEquals(InteractRequest(Mode.FANQIE, "7200000000000000001", InteractAction.REMOVE_RECENT), remove)
 
         val comments = fixture("commentPage", CommentPage.serializer())
         val comment: Comment = comments.items.single()

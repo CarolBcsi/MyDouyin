@@ -24,4 +24,6 @@
     <string name="dy_ads_in_picks">抖音精选页也跳过广告带货</string>
     <string name="reader_release_next">松开进入下一章</string>
     <string name="reader_release_prev">松开返回上一章</string>
+    <string name="fanqie_remove_recent">从最近在读移除</string>
+    <string name="fanqie_recent_removed">已移除，阅读进度已保留</string>
 </resources>

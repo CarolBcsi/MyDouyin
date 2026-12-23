@@ -588,6 +588,7 @@ enum class InteractAction {
     @SerialName("triple") TRIPLE,
     /** 不看此频道 (YouTube, #758): the channel named by [InteractRequest.authorId] leaves the recommendations. */
     @SerialName("block") BLOCK,
+    @SerialName("removeRecent") REMOVE_RECENT,
 }
 
 @Serializable

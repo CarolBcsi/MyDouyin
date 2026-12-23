@@ -769,13 +769,14 @@ internal enum class PhoneCardAction(val icon: ImageVector, val destructive: Bool
     BLOCK_CHANNEL(PhoneIcons.User),
     /** A card in YouTube 媒体库's 观看记录 (#758). */
     REMOVE_YOUTUBE_HISTORY(PhoneIcons.Trash, destructive = true),
+    REMOVE_FANQIE_RECENT(PhoneIcons.Trash, destructive = true),
     REMOVE_RESERVATION(PhoneIcons.Trash, destructive = true),
     REMOVE_HISTORY(PhoneIcons.Trash, destructive = true),
 }
 
 internal fun phoneCardActionsFor(
     card: MediaCard, canDislike: Boolean, fromHistory: Boolean, youtubeRecommended: Boolean = false, youtubeHistory: Boolean = false,
-    canBlockAuthor: Boolean = false,
+    canBlockAuthor: Boolean = false, fanqieRecent: Boolean = false,
 ): List<PhoneCardAction> = buildList {
     val reservation = card.reservationOnly()
     if (!card.isUserCard && !card.isDynamicPostCard && !reservation) add(PhoneCardAction.PLAY)
@@ -791,10 +792,12 @@ internal fun phoneCardActionsFor(
         if (card.authorId.isNotEmpty()) add(PhoneCardAction.BLOCK_CHANNEL)
     }
     if (youtubeHistory) add(PhoneCardAction.REMOVE_YOUTUBE_HISTORY)
+    if (fanqieRecent) add(PhoneCardAction.REMOVE_FANQIE_RECENT)
     if (card.isHongguoReservation) add(PhoneCardAction.REMOVE_RESERVATION)
     if (fromHistory) add(PhoneCardAction.REMOVE_HISTORY)
 }
 
+@Composable
 internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, collected: Boolean, blockAuthor: String): String = when (action) {
     PhoneCardAction.PLAY -> when {
         card.source == Mode.FANQIE -> "立即阅读"
@@ -814,6 +817,7 @@ internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, coll
     PhoneCardAction.BLOCK_AUTHOR -> blockAuthor
     PhoneCardAction.BLOCK_CHANNEL -> if (card.author.isNotBlank()) "不看此频道 · ${card.author}" else "不看此频道"
     PhoneCardAction.REMOVE_YOUTUBE_HISTORY -> "删除这条记录"
+    PhoneCardAction.REMOVE_FANQIE_RECENT -> stringResource(R.string.fanqie_remove_recent)
     PhoneCardAction.REMOVE_RESERVATION -> if (card.hongguoReservationOnline) "从「已上线」移除" else "取消预约"
     PhoneCardAction.REMOVE_HISTORY -> "从历史记录移除"
 }
@@ -828,6 +832,7 @@ internal fun PhoneCardActionSheet(vm: AppViewModel, target: CardMenuTarget, onDi
         card, vm.canShowDouyinDislike(target.feedKey), fromHistory = vm.page == Page.HISTORY && target.feedKey == null,
         youtubeRecommended = vm.page != Page.HISTORY && vm.canHideYouTube(card, target.feedKey),
         youtubeHistory = card.source == Mode.YOUTUBE && vm.isYouTubeHistory(target.list),
+        fanqieRecent = card.source == Mode.FANQIE && target.feedKey == vm.feedKey(Mode.FANQIE, "recent"),
         canBlockAuthor = vm.canBlockDouyinAuthor(card.source, card.authorId, target.feedKey),
     )
     val blockAuthor = stringResource(R.string.dy_block_author) + if (card.author.isNotBlank()) " · ${card.author}" else ""
@@ -873,6 +878,7 @@ private fun runCardAction(vm: AppViewModel, action: PhoneCardAction, target: Car
         PhoneCardAction.NOT_INTERESTED -> vm.hideYouTube(card, channel = false)
         PhoneCardAction.BLOCK_CHANNEL -> vm.hideYouTube(card, channel = true)
         PhoneCardAction.REMOVE_YOUTUBE_HISTORY -> vm.removeYouTubeHistory(card)
+        PhoneCardAction.REMOVE_FANQIE_RECENT -> vm.removeFanqieRecent(card)
         PhoneCardAction.REMOVE_RESERVATION -> vm.deleteHongguoReservation(card)
         PhoneCardAction.REMOVE_HISTORY -> vm.deleteHistory(card)
     }

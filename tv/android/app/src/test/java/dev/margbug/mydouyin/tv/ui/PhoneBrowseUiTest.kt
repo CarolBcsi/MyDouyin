@@ -33,6 +33,7 @@ import dev.margbug.mydouyin.tv.core.CoreJson
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.remote.UiIntent
 import dev.margbug.mydouyin.tv.ui.phone.PhoneBrowseScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneBrowseSection
 import dev.margbug.mydouyin.tv.ui.phone.PhoneCardStyle
@@ -203,6 +204,41 @@ class PhoneBrowseUiTest {
         assertEquals(3, phoneGridColumns(PhoneCardStyle.DRAMA_POSTER, 358.dp))
         assertEquals(1, phoneGridColumns(PhoneCardStyle.BOOK_ROW, 358.dp))
         assertTrue(phoneGridColumns(PhoneCardStyle.DRAMA_POSTER, 900.dp) > 3)
+    }
+
+    @Test fun longPressRemovesOnlyTheSelectedRecentBook() = removeRecentBook(tv = false)
+
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    @Test fun tvMenuRemovesOnlyTheSelectedRecentBook() = removeRecentBook(tv = true)
+
+    private fun removeRecentBook(tv: Boolean) {
+        val books = listOf(MediaCard(Mode.FANQIE, "1", "春风"), MediaCard(Mode.FANQIE, "2", "夏雨"))
+        core.route = { req, _ ->
+            when (req.requestUrl!!.encodedPath) {
+                "/api/v1/modes/fanqie/channels" -> PhoneTestCore.json("""{"channels":[{"id":"recent","title":"最近在读","kind":"grid"}]}""")
+                "/api/v1/modes/fanqie/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = books)))
+                else -> null
+            }
+        }
+        val vm = core.readyVm(Mode.FANQIE)
+        val key = vm.feedKey(Mode.FANQIE, "recent")
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides tv) { AppRoot(vm) } }
+        core.await { vm.feeds[key]?.load is Load.Ready }
+        if (tv) {
+            compose.runMain {
+                vm.intent(UiIntent.EnterContent)
+                vm.openCardMenu(books.first(), "recent/1", books, key)
+            }
+        } else {
+            compose.onNodeWithText("春风").performTouchInput { longClick() }
+        }
+        val label = compose.activity.getString(dev.margbug.mydouyin.tv.R.string.fanqie_remove_recent)
+        compose.onNodeWithText(label).assertIsDisplayed()
+        compose.saveUiCapture(if (tv) "recent-tv" else "recent-phone")
+        compose.onNodeWithText(label).performClick()
+        core.await { vm.feeds[key]?.load?.valueOrNull?.items == books.drop(1) }
+        val body = core.requests.single { it.first.requestUrl!!.encodedPath == "/api/v1/play/interact" }.second
+        assertTrue(body, body.contains("\"action\":\"removeRecent\"") && body.contains("\"id\":\"1\""))
     }
 
     @Test

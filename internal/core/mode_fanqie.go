@@ -909,8 +909,14 @@ func chapterIndex(d fq.Directory, itemID string) int {
 
 // Interact's collect puts the book on the shelf or takes it off.
 func (f *fanqieMode) Interact(ctx context.Context, in Interaction) (PlayActions, error) {
+	if in.Action == "removeRecent" {
+		if strings.TrimSpace(in.ID) == "" {
+			return PlayActions{}, errBadRequest("缺少 bookId")
+		}
+		return PlayActions{}, f.svc.RemoveRecent(fq.BuiltinSourceID, in.ID)
+	}
 	if in.Action != "collect" {
-		return PlayActions{}, ErrUnsupported("番茄小说只能加入书架")
+		return PlayActions{}, ErrUnsupported("番茄小说不支持此操作")
 	}
 	if !in.On {
 		if err := f.svc.RemoveFromShelf(fq.BuiltinSourceID, in.ID); err != nil {
