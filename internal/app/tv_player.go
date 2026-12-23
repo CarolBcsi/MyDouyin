@@ -1383,8 +1383,7 @@ func (a *app) tvFinishStream(tp *tvPlayer, gen int, ctx context.Context, cancel 
 				a.tvHandoff(tp, true)
 				return
 			}
-			reason := strings.TrimPrefix(err.Error(), media.ErrNeedsExternalPlayer.Error()+": ")
-			tp.errMsg = "内置播放器暂不支持此片源（" + reason + "），请点击「" + a.tvHandoffLabel() + "」使用外部播放器"
+			tp.errMsg = a.extOnlyText(err)
 			return
 		}
 		if !tp.live && a.tvFallbackVOD(tp, resume) {
@@ -1954,6 +1953,16 @@ func (a *app) tvHandoffLabel() string {
 		return "用 " + p.Name + " 打开"
 	}
 	return "外部播放"
+}
+
+// extOnlyText is what a player says of a stream the built-in one cannot play
+// (media.ErrNeedsExternalPlayer), and what does.
+func (a *app) extOnlyText(err error) string {
+	reason := strings.TrimPrefix(err.Error(), media.ErrNeedsExternalPlayer.Error()+": ")
+	if codec, ok := strings.CutPrefix(reason, "MKV audio is "); ok {
+		reason = "声音格式是 " + codec
+	}
+	return "内置播放器暂不支持此片源（" + reason + "），请点击「" + a.tvHandoffLabel() + "」使用外部播放器"
 }
 
 // tvHandoff opens tp's stream in the player 设置 → 通用 chose, through the

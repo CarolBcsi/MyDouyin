@@ -41,6 +41,7 @@ var enTextTVBox = map[string]string{
 	"字幕加载失败：%s":            "Couldn't load subtitles: %s",
 	"字幕 %d":                "Subtitles %d",
 	"还没有可交给外部播放器的地址":       "No URL to hand to an external player yet",
+	"声音格式是 %s":             "its sound is %s",
 	"没有找到外部播放器，已改用内置播放器":   "No external player found, switched to the built-in player",
 	"没有找到 IINA / mpv / PotPlayer / VLC，已复制播放地址": "No IINA / mpv / PotPlayer / VLC found, copied the playback URL",
 	"外部播放器启动失败：%s":                              "External player failed to start: %s",

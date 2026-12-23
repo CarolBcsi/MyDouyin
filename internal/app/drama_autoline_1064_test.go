@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,6 +93,8 @@ func newPluginLineRig(t *testing.T, autoOff bool, how func(url string) string) *
 			switch how(rawURL) {
 			case "fail":
 				return players{}, errors.New("media: simulated dead line")
+			case "external":
+				return players{}, fmt.Errorf("%w: MKV audio is 32-bit PCM", media.ErrNeedsExternalPlayer)
 			case "dark":
 				return players{vp: darkPluginVideo{newFakePluginClockVideo(20 * time.Minute)}}, nil
 			}
@@ -200,6 +203,47 @@ func TestPluginAutoLineStopsAfterOneRoundWithNoPicture(t *testing.T) {
 	got := r.urls()
 	if len(got) != 3 || got[1] != dp4K || got[2] != dpMD || r.pl().pl.vp != nil || !strings.Contains(r.pl().errMsg, "条线路都试过了") {
 		t.Fatalf("opened %q, vp %v, error %q", got, r.pl().pl.vp, r.pl().errMsg)
+	}
+}
+
+// #1354: a round with a line only an external player can play ends on that,
+// not on "retry later", and hands that line over.
+func TestPluginAutoLineEndsOnTheLineForAnExternalPlayer(t *testing.T) {
+	for _, other := range []string{"fail", "dark"} {
+		t.Run(other, func(t *testing.T) {
+			r := newPluginLineRig(t, false, func(u string) string { return onOff(u == dp4K, "external", other) })
+			r.a.ext.players, r.a.ext.scanned = []tvbox.ExternalPlayer{{ID: "vlc", Name: "VLC"}}, true
+			handed := make(chan string, 1)
+			r.a.exposeStream = func(_ context.Context, src string, _ media.StreamOptions, _ bool) (string, func(), error) {
+				handed <- src
+				return src, func() {}, nil
+			}
+			r.a.launchExternalPlayer = func(tvbox.ExternalPlayer, string, string, map[string]string) error { return nil }
+			for deadline := time.Now().Add(5 * time.Second); (r.pl() == nil || r.pl().errMsg == "") && time.Now().Before(deadline); {
+				r.settle("line settled", func() bool { return !r.pl().loading })
+				r.step(0)
+				r.step(dramaLineWait)
+			}
+			msg := r.pl().errMsg
+			if !strings.Contains(msg, "声音格式是 32-bit PCM") || !strings.Contains(msg, "外部播放器") || strings.Contains(msg, "条线路都试过了") {
+				t.Fatalf("after %q: error %q", r.urls(), msg)
+			}
+			if en := english(msg); hasHan(en) {
+				t.Fatalf("English %q", en)
+			}
+			r.tt.Frame()
+			if err := r.tt.Click("用 VLC 打开"); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case src := <-handed:
+				if src != dp4K {
+					t.Fatalf("handed over %q, want %q", src, dp4K)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("nothing handed over")
+			}
+		})
 	}
 }
 
