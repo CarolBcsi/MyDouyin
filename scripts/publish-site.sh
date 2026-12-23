@@ -62,6 +62,11 @@ done
 printf 'Deploying site %s (v%s, was v%s) to Pages project %s\n' "$site_url" "$version" "$old" "$project"
 wrangler pages deploy "$stage" --project-name "$project" --branch main --commit-dirty=true
 
-live=$(curl -fsS -H 'Cache-Control: no-cache' "$site_url/?v=$version" | sed -n 's/.*"softwareVersion": "\([0-9.]*\)".*/\1/p' | head -n 1 || true)
+# Cloudflare may serve the page before this one for some seconds.
+for try in {1..12}; do
+  live=$(curl -fsS -H 'Cache-Control: no-cache' "$site_url/?v=$version&try=$try" | sed -n 's/.*"softwareVersion": "\([0-9.]*\)".*/\1/p' | head -n 1 || true)
+  if [[ $live == "$version" || $try -eq 12 ]]; then break; fi
+  sleep 5
+done
 [[ $live == "$version" ]] || die "site still reports v${live:-?} after deploy"
 printf 'Site live at %s (v%s)\n' "$site_url" "$live"
