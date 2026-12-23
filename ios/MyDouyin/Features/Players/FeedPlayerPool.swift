@@ -12,7 +12,7 @@ struct FeedPageKey: Hashable, Sendable {
 struct FeedPoolEntry: Sendable {
     let key: FeedPageKey
     let request: PlaybackRequest
-    let startAt: Int?
+    var startAt: Int?
     let isLive: Bool
     let isVertical: Bool
     let coverURL: URL?

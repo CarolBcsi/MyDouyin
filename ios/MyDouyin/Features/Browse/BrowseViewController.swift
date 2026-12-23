@@ -235,6 +235,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     }
 
     private struct FeedState {
+        var gridOffset: CGFloat = 0
+        var videoPosition: (id: String, seconds: Int)?
         var hero: MediaCard?
         var shelves: [MediaShelf] = []
         var items: [MediaCard] = []
@@ -283,6 +285,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// 跳过广告带货 as the lists here have it applied.
     private var adRules = DouyinAdRules()
     private var feedStates: [FeedKey: FeedState] = [:]
+    private var displayedGridKey: FeedKey?
     private var feedTasks: [FeedKey: Task<Void, Never>] = [:]
     private var diskStack: [DiskLocation] = []
     private var diskTask: Task<Void, Never>?
@@ -1479,6 +1482,13 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             filtersExpanded = Self.defaultFiltersExpanded(mode: mode, channelId: currentChannel?.id)
             diskStack = []
         }
+        let gridKey = immersive ? nil : currentFeedKey
+        let gridChanged = displayedGridKey != gridKey
+        if gridChanged, let previous = displayedGridKey, previous.mode == .douyin {
+            feedStates[previous]?.gridOffset = max(0, collectionView.contentOffset.y + collectionView.contentInset.top)
+            refreshControl.endRefreshing()
+        }
+        displayedGridKey = gridKey
         renderedMode = mode
         renderedChannelId = currentChannel?.id ?? store.activeChannelId(for: mode)
 
@@ -1559,7 +1569,13 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
             collectionView.reloadData()
             updateCollectionViewInsets()
-            if scrollToTop {
+            if gridChanged, let gridKey, gridKey.mode == .douyin {
+                collectionView.layoutIfNeeded()
+                let top = -collectionView.contentInset.top
+                let bottom = collectionView.contentSize.height - collectionView.bounds.height + collectionView.contentInset.bottom
+                let offset = top + (feedStates[gridKey]?.gridOffset ?? 0)
+                collectionView.setContentOffset(CGPoint(x: 0, y: max(top, min(offset, bottom))), animated: false)
+            } else if scrollToTop {
                 collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top), animated: false)
             }
             syncBrowseHeaderWithScroll(force: true)
@@ -1622,11 +1638,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             if self.refreshControl.isRefreshing, key == self.currentFeedKey {
                 self.refreshControl.endRefreshing()
             }
+            let wasExplicitReset = self.pendingEmbeddedResetKey == key
+            if wasExplicitReset {
+                self.pendingEmbeddedResetKey = nil
+                if loadError == nil { self.embeddedPageIndexByKey[key] = 0 }
+            }
             if key == self.currentFeedKey {
-                let wasExplicitReset = self.pendingEmbeddedResetKey == key
-                if wasExplicitReset {
-                    self.pendingEmbeddedResetKey = nil
-                }
                 if let loadError, self.isShowingImmersiveSwipe, let swipeVC = self.embeddedSwipeVC,
                    !(self.feedStates[key]?.items.isEmpty ?? true) {
                     swipeVC.endPullToRefresh()
@@ -1790,6 +1807,10 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             self?.stepChannel(by: delta)
         }
 
+        let position = forceReload || embeddedKey == key ? nil : feedStates[key]?.videoPosition
+        let savedIndex = position.flatMap { saved in items.firstIndex { $0.id == saved.id } }
+        let startAt = savedIndex == nil ? nil : position?.seconds
+        let targetStart = forceReload ? 0 : savedIndex ?? min(embeddedPageIndexByKey[key] ?? 0, max(0, items.count - 1))
         if let existing = embeddedSwipeVC {
             // Preserve current position when returning to or updating the exact same feed without reset.
             if embeddedKey == key, !forceReload, leadingKey == embeddedLeadingItemKey {
@@ -1800,18 +1821,13 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 existing.onCleanScreenChanged = cleanScreenChanged
                 existing.onChannelSwipe = channelSwipe
                 existing.bottomOverlayInset = clearance
-                if existing.parent !== self {
-                    attachEmbeddedSwipe(existing)
-                }
                 existing.appendItems(items)
                 existing.endPullToRefresh()
                 existing.ensureCurrentPageAligned()
                 return
             }
 
-            if let previousKey = embeddedKey, previousKey != key {
-                embeddedPageIndexByKey[previousKey] = existing.currentPageIndex
-            }
+            if embeddedKey != key { rememberEmbeddedPosition(existing) }
             existing.onNeedMoreItems = requestMore
             existing.onDropCards = dropCards
             existing.onPageChanged = pageChanged
@@ -1819,23 +1835,18 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             existing.onCleanScreenChanged = cleanScreenChanged
             existing.onChannelSwipe = channelSwipe
             existing.bottomOverlayInset = clearance
-            let targetStart = forceReload ? 0 : min(embeddedPageIndexByKey[key] ?? 0, max(0, items.count - 1))
             embeddedKey = key
             embeddedLeadingItemKey = leadingKey
             embeddedPageIndexByKey[key] = targetStart
-            existing.reload(items: items, kind: kind, startIndex: targetStart)
-            if existing.parent !== self {
-                attachEmbeddedSwipe(existing)
-                existing.ensureCurrentPageAligned()
-            }
+            existing.reload(items: items, kind: kind, startIndex: targetStart, startAt: startAt)
         } else {
-            let targetStart = forceReload ? 0 : min(embeddedPageIndexByKey[key] ?? 0, max(0, items.count - 1))
             embeddedKey = key
             embeddedLeadingItemKey = leadingKey
             embeddedPageIndexByKey[key] = targetStart
             let swipeVC = ShortFeedViewController(
                 items: items,
                 startIndex: targetStart,
+                startAt: startAt,
                 kind: kind,
                 embedded: true,
                 store: store,
@@ -1881,11 +1892,20 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         swipeVC.didMove(toParent: self)
     }
 
+    private func rememberEmbeddedPosition(_ feed: ShortFeedViewController) {
+        guard let key = embeddedKey else { return }
+        embeddedPageIndexByKey[key] = feed.currentPageIndex
+        if key.mode == .douyin, pendingEmbeddedResetKey != key {
+            feedStates[key]?.videoPosition = feed.currentVideoPosition
+        }
+    }
+
     private func detachEmbeddedSwipe() {
         guard let existing = embeddedSwipeVC else { return }
-        if let key = embeddedKey {
-            embeddedPageIndexByKey[key] = existing.currentPageIndex
-        }
+        rememberEmbeddedPosition(existing)
+        embeddedSwipeVC = nil
+        embeddedKey = nil
+        embeddedLeadingItemKey = nil
         if isEmbeddedCleanScreen {
             existing.setCleanScreen(false, showToast: false)
             applyEmbeddedCleanScreen(false, animated: false)
@@ -2581,6 +2601,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         feedTasks.values.forEach { $0.cancel() }
         feedTasks.removeAll()
         feedStates.removeAll()
+        displayedGridKey = nil
         embeddedPageIndexByKey.removeAll()
         embeddedKey = nil
         embeddedLeadingItemKey = nil
