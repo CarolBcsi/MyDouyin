@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -221,6 +222,13 @@ type Vod struct {
 	Content  string
 	Action   string // non-empty for TVBox config/login action cards (e.g. "LoginShow")
 	Folder   bool   // vod_tag "folder": a directory, listed by Category with ID as tid
+}
+
+// SearchOnly reports a recommendation wall's item: its title is to be searched
+// on the other sites, as its own has no detail for it. Walls leave the id
+// empty or write msearch:###title###cover (#1411).
+func (v Vod) SearchOnly() bool {
+	return v.ID == "" || v.ID == "msearchdetail" || v.ID == "no_data" || strings.HasPrefix(v.ID, "msearch:")
 }
 
 // HomeResult holds categories, filter definitions, and optional recommended items.

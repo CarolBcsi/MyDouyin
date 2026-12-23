@@ -235,6 +235,41 @@ func TestEngineRouteForwardsWithTheDeviceKey(t *testing.T) {
 	}
 }
 
+// #1413: a paired TV sees why the engine failed, which only the engine's
+// machine can tell; a catalog reaches it untouched.
+func TestEngineRouteExplainsAFailedSpiderCall(t *testing.T) {
+	catalog := `{"code":0,"data":"` + strings.Repeat("x", maxEngineFailure) + `"}`
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body := `{"code":500}`
+		if r.URL.Query().Get("ok") != "" {
+			body = catalog
+		}
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		io.WriteString(w, body)
+	}))
+	defer engine.Close()
+	_, c := startPair(t, Handlers{
+		EngineURL:   func(context.Context) (string, error) { return engine.URL, nil },
+		EngineReply: func(b []byte) []byte { return append(b, " explained"...) },
+	})
+	for path, want := range map[string]string{
+		"/spider/call":      `{"code":500} explained`,
+		"/spider/call?ok=1": catalog,
+		"/health":           `{"code":500}`,
+	} {
+		resp, err := http.Get(c.EngineURL() + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || string(body) != want {
+			t.Errorf("%s = %.60q, %v", path, body, err)
+		}
+	}
+}
+
 func TestMDNSAnswerRoundTrip(t *testing.T) {
 	b, err := mdnsAnswer(7, Peer{ID: "abc", Name: "书房 电脑", Version: Version, Host: "192.168.1.5", Port: 4321})
 	if err != nil {

@@ -127,6 +127,8 @@ class CoreClient(
     private val healthHttp by lazy { this.http.newBuilder().callTimeout(HEALTH_TIMEOUT_S, TimeUnit.SECONDS).build() }
     private val updateHttp by lazy { this.http.newBuilder().callTimeout(UPDATE_TIMEOUT_S, TimeUnit.SECONDS).build() }
     private val comicLongHttp by lazy { this.http.newBuilder().readTimeout(COMIC_INTERACTIVE_TIMEOUT_S, TimeUnit.SECONDS).build() }
+    /** A netdisk site holds the play request for some 40 s while its QR code waits to be scanned (#1411). */
+    private val tvboxPlayHttp by lazy { this.http.newBuilder().readTimeout(TVBOX_PLAY_TIMEOUT_S, TimeUnit.SECONDS).build() }
 
     /**
      * 重置内核连接: drops the calls still waiting for a slot and the idle sockets, so the next calls start on fresh
@@ -315,7 +317,8 @@ class CoreClient(
         val body = if (capped.source == Mode.HONGGUO && legacyHevcDecoder) {
             capped.copy(extra = JsonObject(capped.extra + ("legacyHevc" to JsonPrimitive(true))))
         } else capped
-        val call = http.newCall(Request.Builder().url(v1("play").build()).post(json(body)).build())
+        val playHttp = if (body.source == Mode.TVBOX) tvboxPlayHttp else http
+        val call = playHttp.newCall(Request.Builder().url(v1("play").build()).post(json(body)).build())
         // Cancelling stops the core resolving. A session it already answered with is closed here when the
         // caller is gone: dropped, it held one of the core's few session slots open.
         return suspendCancellableCoroutine { cont ->
@@ -734,6 +737,7 @@ class CoreClient(
         private const val HEALTH_TIMEOUT_S = 6L
         private const val UPDATE_TIMEOUT_S = 40L
         private const val COMIC_INTERACTIVE_TIMEOUT_S = 125L
+        private const val TVBOX_PLAY_TIMEOUT_S = 100L
         private const val CLIENT_DIAG_MAX = 25
 
         private fun diagActionFor(method: String, path: String): String? = when {

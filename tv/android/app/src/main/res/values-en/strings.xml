@@ -25,4 +25,8 @@
     <string name="reader_release_prev">Release for the previous chapter</string>
     <string name="fanqie_remove_recent">Remove from Recently Read</string>
     <string name="fanqie_recent_removed">Removed. Reading progress saved.</string>
+    <string name="tvbox_qr_title">Scan to sign in to the cloud drive</string>
+    <string name="tvbox_qr_scan">Scan with the cloud drive\'s own app</string>
+    <string name="tvbox_qr_hint_tv">Playback goes on once you confirm. Press Back to cancel</string>
+    <string name="tvbox_qr_hint_phone">Playback goes on once you confirm. To sign in with this phone, take a screenshot and open it in the drive app\'s scanner</string>
 </resources>

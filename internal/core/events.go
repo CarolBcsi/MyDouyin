@@ -95,6 +95,7 @@ const (
 	EvAuthUpdated           = "auth.updated"
 	EvPluginSettingsUpdated = "plugin.settings_updated"
 	EvToast                 = "toast"
+	EvTVBoxQR               = "tvbox.qr" // TVBoxQR
 	// EvDownloadUpdated is sent on every download state change and
 	// throttled progress step, with the DownloadItem as its payload.
 	EvDownloadUpdated = "download.updated"

@@ -408,6 +408,10 @@ func contractFixtures() map[string]any {
 			Type:    EvRemoteSearch,
 			Payload: map[string]any{"query": "三体", "mode": "all"},
 		},
+		"eventTVBoxQR": Event{
+			Type:    EvTVBoxQR,
+			Payload: TVBoxQR{Image: "data:image/png;base64,iVBORw0KGgo=", Message: "网盘源需使用夸克APP扫码登录"},
+		},
 		"bridgeRequest": bridgeRequest{
 			ID:     "req-1",
 			Method: "webview.eval",

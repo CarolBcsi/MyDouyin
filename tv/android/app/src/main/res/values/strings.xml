@@ -26,4 +26,8 @@
     <string name="reader_release_prev">松开返回上一章</string>
     <string name="fanqie_remove_recent">从最近在读移除</string>
     <string name="fanqie_recent_removed">已移除，阅读进度已保留</string>
+    <string name="tvbox_qr_title">扫码登录网盘</string>
+    <string name="tvbox_qr_scan">请用对应的网盘 App 扫码</string>
+    <string name="tvbox_qr_hint_tv">扫码确认后自动继续播放，按返回键取消</string>
+    <string name="tvbox_qr_hint_phone">扫码确认后自动继续播放。用这台手机登录时，可截图后在网盘 App 里从相册识别</string>
 </resources>

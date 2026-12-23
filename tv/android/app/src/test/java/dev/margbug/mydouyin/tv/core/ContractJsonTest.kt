@@ -374,6 +374,10 @@ class ContractJsonTest {
     @Test
     fun eventsAndBridgeFrames() {
         assertEquals(CoreEvent.RemoteSearch("三体", "all"), CoreEvent.parse(raw("eventRemoteSearch")))
+        assertEquals(
+            CoreEvent.TvboxQr("data:image/png;base64,iVBORw0KGgo=", "网盘源需使用夸克APP扫码登录"),
+            CoreEvent.parse(raw("eventTVBoxQR")),
+        )
         val req = fixture("bridgeRequest", BridgeRequest.serializer())
         assertEquals("webview.eval", req.method)
         val evalParams = CoreJson.decodeFromJsonElement(WebEvalParams.serializer(), req.params)
