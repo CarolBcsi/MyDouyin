@@ -1739,7 +1739,10 @@ func ExposePlaylist(titles []string, start int, at time.Duration, open func(cont
 	var mu sync.Mutex
 	var recent []entry
 	opening := make([]sync.Mutex, len(titles))
+	var reached sync.Once
 	handler := func(w http.ResponseWriter, r *http.Request) {
+		// Without this line in app.log, the player never got to the proxy (#1401).
+		reached.Do(func() { log.Printf("media: the external player asks for %s", path.Base(r.URL.Path)) })
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
@@ -1777,6 +1780,9 @@ func ExposePlaylist(titles []string, start int, at time.Duration, open func(cont
 		defer stopCancel()
 		u, closeStream, err := open(req, n-1)
 		if err != nil {
+			if req.Err() == nil {
+				log.Printf("media: episode %d for the external player: %v", n, err)
+			}
 			http.Error(w, "episode unavailable", http.StatusBadGateway)
 			return
 		}

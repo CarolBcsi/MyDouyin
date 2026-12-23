@@ -27,5 +27,11 @@ func (l *Live) SetLoudnessMeta(meta LoudnessMeta) {
 
 func (l *Live) applyVolumeLocked() {
 	l.appliedVol = l.leveler.EffectiveVolume(l.userVol, l.normEnabled)
+	if l.muted {
+		// Not SetMuted: MyGo takes a muted video for a moving background, and
+		// holds it still out of sight or with animations off (#595, #1381).
+		l.vp.SetVolume(0)
+		return
+	}
 	l.vp.SetVolume(l.appliedVol)
 }

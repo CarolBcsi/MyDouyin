@@ -691,7 +691,7 @@ func (l *Live) Play() {
 	vol := l.volumeLocked()
 	vp := l.unlockPinned()
 	defer l.unpin()
-	vp.SetMuted(muted)
+	vp.SetMuted(false)
 	vp.SetVolume(vol)
 	vp.SetRate(speed)
 	if !waiting {
@@ -769,7 +769,7 @@ func (l *Live) SetMuted(muted bool) {
 	vol := l.volumeLocked()
 	vp := l.unlockPinned()
 	defer l.unpin()
-	vp.SetMuted(muted)
+	vp.SetMuted(false)
 	vp.SetVolume(vol)
 }
 

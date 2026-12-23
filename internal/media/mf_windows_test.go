@@ -787,3 +787,34 @@ func TestSplitDecoderCanSeekBufferedAndLiveSeekUpdatesPlayhead(t *testing.T) {
 		t.Fatal("Live.Seek did not pause non-parked split audio")
 	}
 }
+
+// #1381: MyGo holds a video that is muted still where Windows' animation
+// effects are off, as it would a moving background. One the user plays
+// without sound must play all the same.
+func TestWindowsMutedVideoPlaysWithAnimationsOff(t *testing.T) {
+	isolatePlayback(t)
+	l, err := OpenVideo(t.Context(), "../../testdata/silent.mp4", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	view := ui.NewTesterWith(func(c *ui.Context) { ui.Video(c, l.Player()).Fill() }, 64, 64,
+		ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true, TextScale: 1}})
+	l.SetVolume(0.5)
+	l.SetMuted(true)
+	l.Play()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end) && l.Position() < 200*time.Millisecond; time.Sleep(10 * time.Millisecond) {
+		l.Sync()
+		view.Frame()
+	}
+	if at := l.Position(); at < 200*time.Millisecond {
+		t.Fatalf("the muted video stands at %v", at)
+	}
+	if v := l.Player().Volume(); v != 0 {
+		t.Fatalf("the muted video plays at volume %v", v)
+	}
+	l.SetMuted(false)
+	if v := l.Player().Volume(); v == 0 {
+		t.Fatal("no sound after unmuting")
+	}
+}
