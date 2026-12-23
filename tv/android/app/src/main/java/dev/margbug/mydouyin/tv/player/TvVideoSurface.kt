@@ -39,8 +39,8 @@ internal fun tvVideoSurfaceSize(width: Dp, height: Dp, aspect: Float, mode: Vide
 
 @Composable
 fun PlayerSurface(pb: PlaybackController, modifier: Modifier = Modifier) {
-    // Keep Hongguo HEVC on the direct video surface on legacy Amlogic (#734).
-    val texture = shouldUseTextureViewForTv() && !pb.session.needsAmlogicHevcWorkaround
+    // Keep Hongguo HEVC on the direct video surface on legacy Amlogic (#734) and MStar (#1422).
+    val texture = shouldUseTextureViewForTv() && !pb.session.needsLegacyHevcWorkaround
     key(texture) { VideoOutput(pb, modifier, texture) }
 }
 
@@ -51,6 +51,7 @@ private fun VideoOutput(pb: PlaybackController, modifier: Modifier, texture: Boo
     val sessionId = pb.session?.sessionId
     AndroidView<View>(
         factory = { context ->
+            pb.diagnostics.videoOutput = if (texture) "TextureView" else "SurfaceView"
             if (texture) TextureView(context) else SurfaceView(context).apply {
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(holder: SurfaceHolder) = refreshHole()

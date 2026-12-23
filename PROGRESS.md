@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 红果在老 MStar 电视上 HEVC 花屏的已知局限（2026-12-24，#1422）
+
+- **红果没有 H.264 可换**：匿名设备实测 6 部剧的首集，v5_player、v5、video_tab、legacy 四条线路，加上系统播放器兼容参数、Android 5 设备身份和两个旧版 App 版本号，全部档位都是 `bytevc1`（个别是 `bytevc2`）。`fallback_api` 换 `codec_type` 为 0、1、2、7 只是把同一份文件改叫 `h265`，ffprobe 看仍是 hevc；去掉 `force_fids` 回 `error check params`。H.264 优先的选流逻辑一直都在，服务端给了就会用。
+- **SurfaceView 能治好花屏是推断**：依据是同名解码器 `OMX.MS.HEVC.Decoder` 在 Android 8 投影仪上走 SurfaceView 画面正常（#1205），而 Android 6 及以下默认走 TextureView。没有 MStar Android 5 真机，诊断信息里的「视频输出」会写明实际走了哪种。`nBufferCountActual` 那几行是 AOSP 5.0.1 从多到少试缓冲区数量时的重试告警，不是花屏的原因。
+- **没有软解兜底**：这台电视的系统里没有软件 HEVC 解码器，App 也没带。SurfaceView 仍花屏的话，只能另外打包 HEVC 软解。
+- **SurfaceView 可能让竖屏画面变宽**：这是 #615 在 Amlogic 上见过的问题，MStar 上没验证过。
+
 ## Windows 刷久了内存涨到 700 多 MB（2026-12-23）
 
 - **根因**：所有视频共用一个 D3D11 视频设备（#342），它一直留着，驱动给解码器做的缓冲也就一直留着。MSI 上 0.3.34 刷了 18 分钟，主进程私有内存 724 MB，其中 373 MB 是这种缓冲，4 分多钟没人操作也不降。

@@ -3,6 +3,7 @@ package dev.margbug.mydouyin.tv.player
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaCrypto
 import android.media.MediaFormat
 import android.os.Handler
@@ -23,6 +24,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
+import dev.margbug.mydouyin.tv.core.legacyHevcDecoder
 import java.nio.ByteBuffer
 
 @OptIn(UnstableApi::class)
@@ -52,8 +54,18 @@ internal open class TvRenderersFactory(context: Context, private val checkMstar:
     }
 }
 
+private const val MSTAR_HEVC_DECODER = "OMX.MS.HEVC.Decoder"
+
+/**
+ * An MStar TV before Android 7, told by its decoder as its Build.HARDWARE varies. On a TextureView a
+ * Letv X3-55 drew 红果's HEVC as coloured stripes at every quality (#1422); the same decoder on an
+ * Android 8 projector draws it whole on a SurfaceView (#1205).
+ */
+internal val legacyMstar: Boolean
+    get() = legacyHevcDecoder && MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { it.name == MSTAR_HEVC_DECODER }
+
 internal fun mstarSurfaceRate(name: String, format: Format, hz: Float): Int {
-    if (name != "OMX.MS.HEVC.Decoder" || format.sampleMimeType != MimeTypes.VIDEO_H265 ||
+    if (name != MSTAR_HEVC_DECODER || format.sampleMimeType != MimeTypes.VIDEO_H265 ||
         format.drmInitData != null || format.width !in 1..1080 || format.height <= format.width ||
         format.height > 1924 || format.frameRate !in 23.9f..30.1f || hz !in 47f..240f
     ) return 0

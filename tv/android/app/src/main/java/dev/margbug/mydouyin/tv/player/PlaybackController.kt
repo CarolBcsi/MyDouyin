@@ -50,6 +50,7 @@ import dev.margbug.mydouyin.tv.core.SubtitleTrack
 import dev.margbug.mydouyin.tv.core.TvSettings
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
 import dev.margbug.mydouyin.tv.core.legacyAmlogic
+import dev.margbug.mydouyin.tv.core.legacyHevcDecoder
 import java.io.EOFException
 import java.net.ProtocolException
 import java.net.SocketException
@@ -78,10 +79,10 @@ internal fun PlaySession.keepingWatchedFrom(previous: PlaySession?): PlaySession
     if (previous == null || previous.source != source || previous.id != id) this
     else copy(episodes = episodes.withWatched(previous.watchedEpisodeIds))
 
-internal val PlaySession?.needsAmlogicHevcWorkaround: Boolean
-    get() = this != null && source == Mode.HONGGUO && legacyAmlogic &&
+internal val PlaySession?.needsLegacyHevcWorkaround: Boolean
+    get() = this != null && source == Mode.HONGGUO && legacyHevcDecoder &&
         when (videoCodec.trim().lowercase().replace("h.265", "h265").substringBefore('.')) {
-            "bytevc1", "hevc", "h265", "hvc1", "hev1" -> true
+            "bytevc1", "hevc", "h265", "hvc1", "hev1" -> legacyAmlogic || legacyMstar
             else -> false
         }
 
@@ -432,7 +433,7 @@ class PlaybackController(
     ) {
         if (!switching && !endedFired) reportProgress(flush = true)
         // Media3 fixes the codec selector when the player is built.
-        if (this.session.needsAmlogicHevcWorkaround != session.needsAmlogicHevcWorkaround ||
+        if (this.session.needsLegacyHevcWorkaround != session.needsLegacyHevcWorkaround ||
             useMstarRenderer(this.session) != useMstarRenderer(session) ||
             builtSoftwareVideo != session.decodesInSoftware
         ) {
@@ -1223,7 +1224,7 @@ class PlaybackController(
     private fun build(): ExoPlayer {
         val renderers = buildRenderersFactory()
         var selector = MediaCodecSelector.DEFAULT
-        if (session.needsAmlogicHevcWorkaround) selector = amlogicCodecSelector(selector)
+        if (session.needsLegacyHevcWorkaround) selector = amlogicCodecSelector(selector)
         builtSoftwareVideo = session.decodesInSoftware
         softwareLag.reset()
         if (builtSoftwareVideo) selector = softwareFirstVideoCodecSelector(selector)
