@@ -641,7 +641,6 @@ func (a *app) pluginDialogs(c *ui.Context) {
 // clipboard auto-sense banner, error, and 从剪贴板导入 / 从文件导入… / 保存会话,
 // with what more adds to their row.
 func (a *app) pluginCookieFields(c *ui.Context, p *pluginApp, prefix string, more func()) {
-	a.pluginPollClipboardSense(p)
 	if p.cookieWeb.clipDetected && p.cookieWeb.clipCookie != "" {
 		ui.Row(c.Key(prefix+"-clip-banner")).Padding(10, 12).Gap(10).Radius(10).AlignItems(ui.Center).
 			Background(pal.accent.Alpha(0.10)).Border(1, pal.accent.Alpha(0.35)).Children(func() {
@@ -657,8 +656,12 @@ func (a *app) pluginCookieFields(c *ui.Context, p *pluginApp, prefix string, mor
 		})
 	}
 
-	ui.TextInput(c.Key(prefix+"-cookie-input"), &p.cookieDraft).Bind(&p.cookieBox).Height(34).
+	input := ui.TextInput(c.Key(prefix+"-cookie-input"), &p.cookieDraft).Bind(&p.cookieBox).Height(34).
 		Placeholder(tl("粘贴会话 Cookie 请求头或 Copy as cURL")).Label(tl(p.displayLabel() + " Cookie 输入框"))
+	a.suggestClipboard(c, input, pluginClipboardText, func(raw string) {
+		st := &p.cookieWeb
+		st.clipCookie, st.clipSummary, st.clipDetected = pluginDetectClipboardCookie(p.manifest, raw)
+	})
 
 	if p.authErr != "" {
 		if _, ok := enText[p.authErr]; ok {
@@ -669,13 +672,13 @@ func (a *app) pluginCookieFields(c *ui.Context, p *pluginApp, prefix string, mor
 	}
 
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		if ui.Button(c.Key(prefix+"-cookie-clip"), tl("从剪贴板导入")).Disabled(p.importing).Clicked() {
-			clip := pluginClipboardText()
+		paste := ui.Button(c.Key(prefix+"-cookie-clip"), tl("从剪贴板导入")).Disabled(p.importing)
+		a.pasteButton(paste, pluginClipboardText, func(clip string) {
 			if strings.TrimSpace(clip) != "" {
 				p.cookieDraft = clip
 			}
 			a.pluginImportCookieFor(p, p.cookieDraft)
-		}
+		})
 		if ui.Button(c.Key(prefix+"-cookie-file"), tl("从文件导入…")).Disabled(p.importing || p.cookieWeb.fileBusy).Clicked() {
 			a.pluginImportCookieFileFor(p)
 		}

@@ -287,10 +287,9 @@ func (a *app) tvOpenPanLogin(providerID string) {
 	t.panCancel = cancel
 	gen := t.panGen
 
-	initial, _ := siteCookies(p.domain)
-	initialHeader := formatMygoCookies(initial)
-
 	go func() {
+		initial, _ := siteCookies(p.domain)
+		initialHeader := formatMygoCookies(initial)
 		ticker := time.NewTicker(1 * time.Second)
 		defer ticker.Stop()
 		deadline := time.Now().Add(5 * time.Minute)
@@ -348,16 +347,28 @@ func (a *app) tvSyncCurrentPanCookies() {
 		a.tvAfterPanLogin(t.player)
 		return
 	}
-	cs, err := siteCookies(p.domain)
-	if err != nil {
-		t.panErr = "读取 Cookie 失败：" + err.Error()
-		return
+	gen := t.panGen
+	current := func() bool {
+		return !a.quitting && a.tv == t && t.panGen == gen && t.panLoginOpen && !t.panSaving
 	}
-	if !hasAllCookies(cs, p.required) {
-		t.panErr = "尚未检测到 " + p.name + " 登录态，请先在下方网页完成登录"
-		return
-	}
-	a.tvPushPanCookie(p, formatMygoCookies(cs))
+	a.post(func() {
+		if !current() {
+			return
+		}
+		cs, err := siteCookies(p.domain)
+		if !current() { // The automatic login check may have completed during the read.
+			return
+		}
+		if err != nil {
+			t.panErr = "读取 Cookie 失败：" + err.Error()
+			return
+		}
+		if !hasAllCookies(cs, p.required) {
+			t.panErr = "尚未检测到 " + p.name + " 登录态，请先在下方网页完成登录"
+			return
+		}
+		a.tvPushPanCookie(p, formatMygoCookies(cs))
+	})
 }
 
 func (a *app) tvPushPanCookie(p tvPanProvider, cookie string) {
@@ -374,6 +385,7 @@ func (a *app) tvPushPanCookie(p tvPanProvider, cookie string) {
 	if hasFish && !tvIsFishConfigSite(fishSite) {
 		hasFish = false
 	}
+	gen := t.panGen
 	t.panSaving = true
 	t.panErr = ""
 	if t.store != nil {
@@ -393,7 +405,7 @@ func (a *app) tvPushPanCookie(p tvPanProvider, cookie string) {
 			}
 		}
 		a.post(func() {
-			if a.tv != t {
+			if a.tv != t || t.panGen != gen || a.quitting {
 				return
 			}
 			t.panSaving = false

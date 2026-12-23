@@ -1456,10 +1456,11 @@ func (a *app) biliLoginCookieBody(c *ui.Context, st *biliLoginState) {
 		}
 
 		ui.Row(c).Gap(8).Justify(ui.End).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c.Key("bili-cookie-paste"), tl("粘贴")).Disabled(st.cookieBusy).Clicked() {
-				st.cookieInput = strings.TrimSpace(biliReadClipboardFn())
+			paste := ui.Button(c.Key("bili-cookie-paste"), tl("粘贴")).Disabled(st.cookieBusy)
+			a.pasteButton(paste, biliReadClipboardFn, func(clip string) {
+				st.cookieInput = strings.TrimSpace(clip)
 				st.cookieErr = ""
-			}
+			})
 			if ui.Button(c.Key("bili-cookie-submit"), tl(onOff(st.cookieBusy, "验证中…", "导入并验证"))).
 				Disabled(st.cookieBusy).Clicked() {
 				a.biliSubmitCookieImport()

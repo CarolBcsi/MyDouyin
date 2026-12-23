@@ -758,12 +758,13 @@ func TestBrowserTabsMatchClipboardURL(t *testing.T) {
 }
 
 func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
-	origRead := browserReadClipboard
-	t.Cleanup(func() {
-		browserReadClipboard = origRead
-		browserResetClipboardCache()
-	})
-	browserResetClipboardCache()
+	origRead, origWatch := browserReadClipboard, watchClipboard
+	t.Cleanup(func() { browserReadClipboard, watchClipboard = origRead, origWatch })
+	var changed func()
+	watchClipboard = func(fn func()) func() {
+		changed = fn
+		return func() { changed = nil }
+	}
 
 	clipText := "https://youtu.be/dQw4w9WgXcQ"
 	readCount := 0
@@ -773,6 +774,7 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 	}
 
 	a := newBrowserOpenTestApp(t)
+	a.posted = make(chan func(), 16)
 	nt := a.openNewBrowserTab()
 
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -782,6 +784,10 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 	}, 1100, 760)
 	tt.Frame()
 	tt.Frame()
+	if readCount != 0 {
+		t.Fatal("read the clipboard while drawing the new tab")
+	}
+	drainPost(t, a)
 	tt.Frame()
 
 	// Clipboard should be cached rather than polled on every single frame.
@@ -824,8 +830,9 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 
 	// New link on clipboard re-shows the banner, and left-clicking opens it in foreground.
 	clipText = "BV1xx411c7mD"
-	browserClipCache.checkedAt = time.Time{} // force next poll
-	tt.Frame()
+	changed()
+	changed()
+	waitUntil(t, a, tt, "new clipboard link", func() bool { return readCount == 2 })
 	if !tt.HasText("从剪贴板打开链接") || !tt.HasText("哔哩哔哩") {
 		t.Fatal("expected clipboard banner to reappear for new Bilibili BV link")
 	}

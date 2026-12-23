@@ -315,7 +315,7 @@ func TestBiliLoginDialogCookieImportAndMultiAccount(t *testing.T) {
 	if err := tt.Click("粘贴"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	waitUntil(t, a, tt, "cookie pasted", func() bool { return biliLoginStateOf(b).cookieInput == clipVal })
 	if err := tt.Click("导入并验证"); err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestBiliLoginDialogCookieImportAndMultiAccount(t *testing.T) {
 	if err := tt.Click("粘贴"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	waitUntil(t, a, tt, "cookie pasted", func() bool { return biliLoginStateOf(b).cookieInput == clipVal })
 	if err := tt.Click("导入并验证"); err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestBiliLoginDialogCookieImportAndMultiAccount(t *testing.T) {
 	if err := tt.Click("粘贴"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	waitUntil(t, a, tt, "cookie pasted", func() bool { return biliLoginStateOf(b).cookieInput == clipVal })
 	if err := tt.Click("导入并验证"); err != nil {
 		t.Fatal(err)
 	}

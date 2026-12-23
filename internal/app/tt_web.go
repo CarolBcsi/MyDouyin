@@ -323,6 +323,18 @@ func (w *ttWeb) finishDialog(view *mygo.WebView, done func()) {
 // openTikTokLogin opens the TikTok login page inside the WebView and saves
 // cookies once a session cookie appears.
 func (a *app) openTikTokLogin() {
+	if a.win != nil {
+		a.post(func() {
+			if !a.quitting {
+				a.openTikTokLoginPage()
+			}
+		})
+		return
+	}
+	a.openTikTokLoginPage()
+}
+
+func (a *app) openTikTokLoginPage() {
 	tt := a.ensureTikTokClient()
 	if tt == nil {
 		return

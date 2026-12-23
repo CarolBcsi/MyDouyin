@@ -3615,13 +3615,19 @@ func (a *app) settingsNetworkBody(s *settingsUI) {
 				ui.TextInput(c.Key("proxyUrl"), &a.proxyDraft).Width(172).Height(28).
 					Placeholder(tl("自动（系统代理）")).Label(tl("海外网络代理"))
 				if ui.Button(c.Key("proxyApply"), tl("应用")).Clicked() {
-					if err := a.applyProxySetting(a.proxyDraft); err != nil {
-						a.toast = err.Error()
-					} else if a.proxyURL == "" {
-						a.toast = "海外代理改回自动检测系统代理"
-					} else {
-						a.toast = "海外代理已生效：" + a.proxyURL
-					}
+					draft := a.proxyDraft
+					a.post(func() {
+						if a.quitting || draft != a.proxyDraft {
+							return
+						}
+						if err := a.applyProxySetting(draft); err != nil {
+							a.toast = err.Error()
+						} else if a.proxyURL == "" {
+							a.toast = "海外代理改回自动检测系统代理"
+						} else {
+							a.toast = "海外代理已生效：" + a.proxyURL
+						}
+					})
 				}
 			})
 		})

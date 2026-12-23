@@ -539,7 +539,11 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 			if allowImage && !d.sending && !in.Focused() && !c.FocusTakesText() {
 				wrap.OnShortcut(ui.Cmd, ui.KeyV, func() {
 					if !c.ShortcutRepeated() {
-						a.pasteCommentImage(sh, "")
+						a.post(func() {
+							if a.sheet == sh && !d.sending && !a.quitting {
+								a.pasteCommentImage(sh, "")
+							}
+						})
 					}
 				})
 			}
