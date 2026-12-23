@@ -133,6 +133,7 @@ type biliCommentFeed struct {
 	threads      map[int64]*biliReplyThread
 	unfolded     map[int64]bool // long comments shown whole
 	list         ui.ListState
+	windowScroll ui.ScrollState
 }
 
 func newBiliCommentFeed(oid int64) *biliCommentFeed {
@@ -159,6 +160,7 @@ func (f *biliCommentFeed) reset() {
 	f.threads = map[int64]*biliReplyThread{}
 	f.unfolded = nil
 	f.list = ui.ListState{}
+	f.windowScroll = ui.ScrollState{}
 }
 
 func (f *biliCommentFeed) appendUnique(items []bili.Comment) {
@@ -2398,7 +2400,7 @@ func (a *app) biliStage(c *ui.Context, b *biliApp, bp *biliPlayer, attachFooter 
 	box.Children(func() {
 		picture := ui.Box(c.Key("bili-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
 		if !pipActive {
-			picture.HandleInput(a.biliPictureInput(bp))
+			picture.HandleInput(a.biliPictureInput(bp, attachFooter))
 		}
 
 		bounds := box.Bounds()
@@ -3873,8 +3875,7 @@ func (a *app) biliCommentsDrawerBody(c *ui.Context, b *biliApp, bp biliCommentPa
 		return f.items[row].RPID
 	}
 
-	a.scrollables.addList(&f.list)
-	ui.List(c.Key(fmt.Sprintf("bili-cm-list:%d:%d:%d", f.commentType, f.oid, f.sortMode)), &f.list, totalRows, func(row int) {
+	list := ui.List(c.Key(fmt.Sprintf("bili-cm-list:%d:%d:%d", f.commentType, f.oid, f.sortMode)), &f.list, totalRows, func(row int) {
 		if row >= nItems-2 && f.hasMore && !f.loading && f.err == "" {
 			a.biliLoadComments(f, false)
 		}
@@ -3900,6 +3901,11 @@ func (a *app) biliCommentsDrawerBody(c *ui.Context, b *biliApp, bp biliCommentPa
 		}
 		a.biliCommentItem(c, b, bp, f.items[row])
 	}).Grow(1)
+	if bp.player != nil && bp.player.owner != nil {
+		list.TrackScroll(&f.windowScroll)
+	} else {
+		a.scrollables.addList(&f.list)
+	}
 	composer()
 }
 
@@ -4043,12 +4049,29 @@ const biliRightDoubleWait = 500 * time.Millisecond
 // double click do what 设置 chose (#361). Without a double-click action a
 // right click acts at once; with none at all it is 播放画面鼠标右键单击's
 // (#963), as the middle button always is.
-func (a *app) biliPictureInput(bp *biliPlayer) func(ui.InputEvent) bool {
+func (a *app) biliPictureInput(bp *biliPlayer, footer bool) func(ui.InputEvent) bool {
 	left := a.videoInput(func() { a.biliTogglePlayFor(bp) })
 	if bw := bp.owner; bw != nil {
 		left = bw.pictureInput(bp)
 	}
 	return func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputScroll && a.settingsSave.biliWheelVolumeOff {
+			if bp.owner == nil && a.windowWheel(ev) {
+				return true
+			}
+			// The picture and the two scroll areas are siblings, so the wheel
+			// cannot bubble from the picture to the description or comments.
+			if (footer || bp.drawerOpen && bp.drawerTab == biliDrawerTabDetail) && biliScrollBy(&bp.footScroll, ev.DY) {
+				return true
+			}
+			if !bp.drawerOpen || bp.drawerTab != biliDrawerTabComments || bp.comments == nil {
+				return false
+			}
+			if bp.owner != nil {
+				return biliScrollBy(&bp.comments.windowScroll, ev.DY)
+			}
+			return a.biliScrollList(&bp.comments.list, ev.DY)
+		}
 		if ev.Button != 1 || ev.Kind != ui.InputPointerDown && ev.Kind != ui.InputPointerUp {
 			return left(ev)
 		}
@@ -4077,6 +4100,17 @@ func (a *app) biliPictureInput(bp *biliPlayer) func(ui.InputEvent) bool {
 		}
 		return true
 	}
+}
+
+func (a *app) biliScrollList(list *ui.ListState, dy float32) bool {
+	track := a.scrollables.tracks[list]
+	return track != nil && biliScrollBy(&track.ScrollState, dy)
+}
+
+func biliScrollBy(s *ui.ScrollState, dy float32) bool {
+	before := s.Y
+	s.Y = max(0, min(s.Y+dy, s.MaxY))
+	return s.Y != before
 }
 
 // biliRightDo does act over bp, if bp still plays.

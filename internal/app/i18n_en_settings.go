@@ -812,6 +812,10 @@ var enTextSettings = map[string]string{
 	"切换全屏":                       "Toggle full screen",
 	"切换网页全屏":                     "Toggle web full screen",
 
+	"B 站播放画面滚轮调音量":   "Adjust volume by scrolling over Bilibili videos",
+	"B 站播放画面滚轮调音量开关": "Scroll over Bilibili videos to adjust volume toggle",
+	"关闭后，在 B 站画面上滚动可查看简介或评论，喇叭上的滚轮仍能调音量": "When off, scroll over the video to read the description or comments. Scroll over the speaker to adjust volume",
+
 	// 播放画面鼠标滚轮 (#972)
 	"播放画面鼠标滚轮": "Mouse wheel on the video",
 	"抖音与 TikTok 播放画面上滚动滚轮的作用，左右分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动": "What turning the wheel over a Douyin or TikTok video does; the split choices divide the picture at its middle. Hold Alt while turning to do the other action for the moment. The comments and everything else outside the picture scroll as usual",

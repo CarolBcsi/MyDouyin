@@ -1041,7 +1041,13 @@ func (a *app) biliLiveStage(c *ui.Context, b *biliApp, lp *biliLivePlayer, attac
 	box.Children(func() {
 		picture := ui.Box(c.Key("bili-live-pic")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
 		if !a.pipOn {
-			picture.HandleInput(a.videoInput(a.biliToggleLivePlay))
+			input := a.videoInput(a.biliToggleLivePlay)
+			picture.HandleInput(func(ev ui.InputEvent) bool {
+				if ev.Kind == ui.InputScroll && a.settingsSave.biliWheelVolumeOff {
+					return a.windowWheel(ev) || lp.drawerOpen && a.biliScrollList(&lp.chatList, ev.DY)
+				}
+				return input(ev)
+			})
 		}
 
 		bounds := box.Bounds()
@@ -1339,6 +1345,7 @@ func (a *app) biliLiveDrawer(c *ui.Context, b *biliApp, lp *biliLivePlayer, show
 			})
 		}
 	}
+	a.scrollables.addList(&lp.chatList)
 	a.liveChatDrawer(c, liveChatDrawerSpec{
 		Key:       "bili-live-drawer",
 		Width:     332,

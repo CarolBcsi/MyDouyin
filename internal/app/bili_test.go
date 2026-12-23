@@ -2359,6 +2359,54 @@ func TestBiliDescLinkOpensOnly(t *testing.T) {
 	}
 }
 
+func TestBiliPictureWheelSetting(t *testing.T) {
+	svc := &stubBiliService{commentsFn: func(context.Context, int64, string, int) (bili.CommentPage, error) {
+		var page bili.CommentPage
+		for i := range 36 {
+			page.Items = append(page.Items, bili.Comment{RPID: int64(i + 1), Author: "观众", Content: fmt.Sprintf("滚轮评论 %d", i)})
+		}
+		return page, nil
+	}}
+	a, tt := newBiliPlayingApp(t, svc)
+	bp := a.bili.player
+	a.setVolume(0.5, false)
+	tt.Wheel(420, 320, 0, 40)
+	tt.Frame()
+	if a.volume != 0.4 {
+		t.Fatalf("default wheel volume = %v", a.volume)
+	}
+	a.openSettings(settingsWatch)
+	tt.Frame()
+	tvClickScrolled(t, a, tt, "B 站播放画面滚轮调音量开关")
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	shot(t, tt, "bili-wheel.png")
+	flushTestSettings(t, a)
+	next := &app{}
+	next.loadSettings(a.settingsFile)
+	if !next.settingsSave.biliWheelVolumeOff || next.stageWheel != stageWheelVideo {
+		t.Fatal("Bilibili wheel setting was lost or changed the short-video wheel")
+	}
+	a.settingsOpen = false
+	bp.drawerOpen, bp.drawerTab = true, biliDrawerTabComments
+	bp.video.Desc = strings.Repeat("长简介\n", 60)
+	bp.descOpen = true
+	tt.Frame()
+	tt.Frame()
+	tt.Wheel(420, 320, 0, 40)
+	tt.Frame()
+	if bp.footScroll.Y <= 0 || a.volume != 0.4 {
+		t.Fatalf("description offset = %v, volume = %v", bp.footScroll.Y, a.volume)
+	}
+	bp.footScroll.Y = bp.footScroll.MaxY
+	tt.Frame()
+	tt.Scroll(420, 320, 0, 400)
+	tt.Frame()
+	if first, _ := bp.comments.list.Visible(); first == 0 || a.volume != 0.4 || a.bili.player != bp {
+		t.Fatalf("first comment = %d, volume = %v", first, a.volume)
+	}
+}
+
 // A long 简介 opened scrolls under the stage rather than growing past the
 // window: the page below the video stays its height, the stage keeps its
 // room, and 收起 at its end folds it.
