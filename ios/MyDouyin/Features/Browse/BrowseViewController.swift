@@ -234,8 +234,13 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         let filter: [String: String]
     }
 
+    private struct GridPosition {
+        let offset: CGFloat
+        var anchor: (id: String, distance: CGFloat)?
+    }
+
     private struct FeedState {
-        var gridOffset: CGFloat = 0
+        var gridPosition: GridPosition?
         var videoPosition: (id: String, seconds: Int)?
         var hero: MediaCard?
         var shelves: [MediaShelf] = []
@@ -286,6 +291,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private var adRules = DouyinAdRules()
     private var feedStates: [FeedKey: FeedState] = [:]
     private var displayedGridKey: FeedKey?
+    private var douyinFilters: [String: [String: String]] = [:]
     private var feedTasks: [FeedKey: Task<Void, Never>] = [:]
     private var diskStack: [DiskLocation] = []
     private var diskTask: Task<Void, Never>?
@@ -1430,7 +1436,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
         channels = browseTabs(store.channels(for: mode))
         channelsError = nil
-        selectedFilter = [:]
+        selectedFilter = mode == .douyin ? douyinFilters[activeChannel?.id ?? ""] ?? [:] : [:]
         lastSelectedChannelTap = nil
         filtersExpanded = Self.defaultFiltersExpanded(mode: mode, channelId: activeChannel?.id)
         diskStack = []
@@ -1466,20 +1472,55 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         return FeedKey(mode: store.activeMode, channelId: channel.id, filter: selectedFilter)
     }
 
+    private func currentGridPosition() -> GridPosition {
+        let offset = max(0, collectionView.contentOffset.y + collectionView.contentInset.top)
+        var position = GridPosition(offset: offset)
+        guard offset > 0 else { return position }
+        for path in collectionView.indexPathsForVisibleItems.sorted() {
+            guard sections.indices.contains(path.section), !sections[path.section].isHorizontallyScrollable,
+                  let card = sections[path.section].card(at: path.item),
+                  let frame = collectionView.layoutAttributesForItem(at: path)?.frame, frame.maxY > offset else { continue }
+            position.anchor = (card.id, frame.minY - offset)
+            break
+        }
+        return position
+    }
+
+    private func restoreGridPosition(_ position: GridPosition?) {
+        func scroll(to offset: CGFloat) {
+            let top = -collectionView.contentInset.top
+            let bottom = collectionView.contentSize.height - collectionView.bounds.height + collectionView.contentInset.bottom
+            collectionView.setContentOffset(CGPoint(x: 0, y: max(top, min(top + offset, bottom))), animated: false)
+        }
+        collectionView.layoutIfNeeded()
+        scroll(to: position?.offset ?? 0)
+        guard let anchor = position?.anchor else { return }
+        for (section, group) in sections.enumerated() where !group.isHorizontallyScrollable {
+            guard let item = group.playlist.firstIndex(where: { $0.id == anchor.id }) else { continue }
+            let path = IndexPath(item: item, section: section)
+            collectionView.layoutIfNeeded()
+            if let frame = collectionView.layoutAttributesForItem(at: path)?.frame {
+                scroll(to: frame.minY - anchor.distance)
+            }
+            break
+        }
+    }
+
     private func reloadFeedContent(scrollToTop: Bool, forceEmbeddedReload: Bool = false) {
         let mode = store.activeMode
         let currentChannel = activeChannel
         let immersive = currentChannel?.kind.isImmersiveSwipe ?? (mode.isVerticalFeed || mode.content == .drama)
 
         if renderedMode != mode || renderedChannelId != currentChannel?.id {
-            selectedFilter = [:]
+            selectedFilter = mode == .douyin ? douyinFilters[currentChannel?.id ?? ""] ?? [:] : [:]
             filtersExpanded = Self.defaultFiltersExpanded(mode: mode, channelId: currentChannel?.id)
             diskStack = []
         }
         let gridKey = immersive ? nil : currentFeedKey
         let gridChanged = displayedGridKey != gridKey
         if gridChanged, let previous = displayedGridKey, previous.mode == .douyin {
-            feedStates[previous]?.gridOffset = max(0, collectionView.contentOffset.y + collectionView.contentInset.top)
+            let position = currentGridPosition()
+            feedStates[previous]?.gridPosition = position
             refreshControl.endRefreshing()
         }
         displayedGridKey = gridKey
@@ -1566,11 +1607,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             collectionView.reloadData()
             updateCollectionViewInsets()
             if gridChanged, let gridKey, gridKey.mode == .douyin {
-                collectionView.layoutIfNeeded()
-                let top = -collectionView.contentInset.top
-                let bottom = collectionView.contentSize.height - collectionView.bounds.height + collectionView.contentInset.bottom
-                let offset = top + (feedStates[gridKey]?.gridOffset ?? 0)
-                collectionView.setContentOffset(CGPoint(x: 0, y: max(top, min(offset, bottom))), animated: false)
+                restoreGridPosition(feedStates[gridKey]?.gridPosition)
             } else if scrollToTop {
                 collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top), animated: false)
             }
@@ -1755,6 +1792,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         guard currentEffective != value else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         selectedFilter = Self.updatedFilter(selectedFilter, selecting: value, forKey: group.key, mode: store.activeMode)
+        if store.activeMode == .douyin, let id = activeChannel?.id { douyinFilters[id] = selectedFilter }
         reloadFeedContent(scrollToTop: false)
     }
 
@@ -2608,6 +2646,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         feedTasks.removeAll()
         feedStates.removeAll()
         showInbox(false)
+        douyinFilters.removeAll()
         displayedGridKey = nil
         embeddedPageIndexByKey.removeAll()
         embeddedKey = nil

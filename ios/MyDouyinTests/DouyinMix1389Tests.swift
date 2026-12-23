@@ -107,7 +107,7 @@ final class DouyinChannel1418Tests: XCTestCase {
         MockURLProtocol.reset()
     }
 
-    func testReturningToGridAndLiveRestoresEachOffsetAndDoesNotReload() async throws {
+    func testReturningToGridAndLiveRestoresVisibleCardsAndDoesNotReload() async throws {
         let harness = try DouyinHarness()
         harness.stubChannels()
         harness.store.selectMode(.douyin)
@@ -121,22 +121,35 @@ final class DouyinChannel1418Tests: XCTestCase {
         }
         await waitFor("following grid", in: window) { grid() != nil }
         let list = try XCTUnwrap(grid())
+        func visibleCard() throws -> (path: IndexPath, y: CGFloat) {
+            list.layoutIfNeeded()
+            let cell = try XCTUnwrap(list.visibleCells.min {
+                abs($0.frame.midY - list.bounds.midY) < abs($1.frame.midY - list.bounds.midY)
+            })
+            return (try XCTUnwrap(list.indexPath(for: cell)), cell.convert(.zero, to: window).y)
+        }
         list.contentOffset.y = 520
+        let work = try visibleCard()
         XCTAssertTrue(browse.stepChannel(by: 1))
         await waitFor("followed live rooms", in: window) {
             MockURLProtocol.captured(path: self.feedPath).count == 2 && grid() != nil
         }
         list.contentOffset.y = 340
+        let room = try visibleCard()
         let reads = MockURLProtocol.captured(path: feedPath).count
         XCTAssertEqual(browse.handleChannelTabTap(at: 0), .switched)
         browse.didReceiveMemoryWarning()
         let follow = browse.immersiveChannelBar.numberOfItems(inSection: 0) - 2
         XCTAssertEqual(browse.handleChannelTabTap(at: follow), .switched)
         browse.view.layoutIfNeeded()
-        XCTAssertEqual(list.contentOffset.y, 520, accuracy: 1)
+        let restoredWork = try visibleCard()
+        XCTAssertEqual(restoredWork.path, work.path)
+        XCTAssertEqual(restoredWork.y, work.y, accuracy: 1)
         XCTAssertTrue(browse.stepChannel(by: 1))
         browse.view.layoutIfNeeded()
-        XCTAssertEqual(list.contentOffset.y, 340, accuracy: 1)
+        let restoredRoom = try visibleCard()
+        XCTAssertEqual(restoredRoom.path, room.path)
+        XCTAssertEqual(restoredRoom.y, room.y, accuracy: 1)
         await waitFor("recommendation loaded", in: window) { MockURLProtocol.captured(path: self.feedPath).count > reads }
         XCTAssertEqual(MockURLProtocol.captured(path: feedPath).count, reads + 1)
     }
