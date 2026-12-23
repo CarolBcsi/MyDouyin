@@ -381,6 +381,42 @@ func TestCompanionProxyOnlyFillsEmptyDevice(t *testing.T) {
 	apply(snap, desktop, "JP")
 }
 
+// A desktop that no longer has a Douyin login takes back the one it brought,
+// never one made on this device since (#1440).
+func TestCompanionCleanupKeepsTheLoginMadeHere(t *testing.T) {
+	c := startCore(t, Config{DeviceID: "phone-login"})
+	file := filepath.Join(c.env.profileDir, "cookies.json")
+	brought := companionSnapshot{PeerID: "A", Files: []companion.File{
+		{Path: "Douyin/cookies.json", Data: []byte(`[{"name":"sessionid","value":"desktop"}]`)},
+	}}
+	sync := func(s companionSnapshot) {
+		t.Helper()
+		if err := c.applyCompanionSnapshot(s); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.saveCompanionSnapshot(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	signedOut := companionSnapshot{PeerID: "A"}
+
+	sync(brought)
+	sync(signedOut)
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("the desktop's own login stayed: %v", err)
+	}
+
+	sync(brought)
+	const local = `[{"name":"sessionid","value":"phone","localWeb":true}]`
+	if err := os.WriteFile(file, []byte(local), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sync(signedOut)
+	if b, err := os.ReadFile(file); err != nil || string(b) != local {
+		t.Fatalf("the login made here is gone: %q, %v", b, err)
+	}
+}
+
 func TestCompanionMultiHistoryOfflineSnapshotSwitchAndRemove(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 

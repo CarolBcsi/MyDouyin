@@ -66,9 +66,13 @@ func (c *Client) SetWeb(w Web) { c.web = w }
 
 // SaveCookies keeps cs as the client's login, in cookies.json too.
 func (c *Client) SaveCookies(cs []Cookie) error {
-	b, _ := json.Marshal(cs)
 	c.cookieSaveMu.Lock()
 	defer c.cookieSaveMu.Unlock()
+	return c.saveCookiesLocked(cs)
+}
+
+func (c *Client) saveCookiesLocked(cs []Cookie) error {
+	b, _ := json.Marshal(cs)
 	if bytes.Equal(b, c.savedCookies) && c.login.Load() != nil {
 		return nil
 	}
@@ -91,8 +95,8 @@ func (c *Client) SaveCookies(cs []Cookie) error {
 // client goes on anonymous.
 func (c *Client) Logout() error {
 	c.cookieSaveMu.Lock()
+	defer c.cookieSaveMu.Unlock()
 	c.savedCookies = nil
-	c.cookieSaveMu.Unlock()
 	for _, f := range []func() (string, error){c.cookieFilePath, c.guardFilePath} {
 		if p, err := f(); err == nil {
 			if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -469,10 +473,18 @@ func (c *Client) SyncCookies() {
 }
 
 // syncCookies saves the page's cookies, which it renews as it goes, while
-// they hold the login.
+// they hold the login. A new login or a logout that finished while the page
+// was read stays: what was read is the login before's (#1440).
 func (c *Client) syncCookies() {
-	if cs, err := c.web.Cookies(); err == nil && LoggedIn(cs) {
-		c.SaveCookies(cs)
+	before := imSession(c.cookies())
+	cs, err := c.web.Cookies()
+	if err != nil || !LoggedIn(cs) {
+		return
+	}
+	c.cookieSaveMu.Lock()
+	defer c.cookieSaveMu.Unlock()
+	if imSession(c.cookies()) == before {
+		_ = c.saveCookiesLocked(cs) // not kept, the next read saves them
 	}
 }
 

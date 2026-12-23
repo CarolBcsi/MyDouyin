@@ -1705,6 +1705,8 @@ func (c *Client) getJSON(path, extra string, v interface{ code() int }) error {
 // is answered empty, refused by Douyin's gateway for a signed-in login lacking
 // page cookies (e.g. Android WebView sign-in without UIFID, #862/#1324), or
 // held back for Douyin's verification while reads go through the page (onPage).
+// A signed-in client told it is not (status 8) has the page confirm it too: the
+// page may still be signed in, on cookies it renewed (#1440).
 func (c *Client) getJSONOrPage(path, q string, v interface{ code() int }) error {
 	_, err := c.getJSONOrPageTracked(path, q, v)
 	return err
@@ -1738,7 +1740,13 @@ func (c *Client) getJSONOrPageTracked(path, q string, v interface{ code() int })
 	if err == nil && path == videoDetailPath && len(b) == 0 {
 		return usedPage, ErrVerify
 	}
-	return usedPage, decodeReply(path, b, err, v)
+	err = decodeReply(path, b, err, v)
+	if errors.Is(err, ErrNeedLogin) && l.signedIn && !usedPage && c.web != nil {
+		if pb, perr := c.pageGet(path, q); perr == nil {
+			return true, decodeReply(path, pb, nil, v)
+		}
+	}
+	return usedPage, err
 }
 
 // callJSON calls an endpoint with a form body, if any, and decodes the reply into v.
@@ -1757,11 +1765,18 @@ func decodeReply(path string, b []byte, err error, v interface{ code() int }) er
 	if err := json.Unmarshal(b, v); err != nil {
 		return fmt.Errorf("dy: %s: %w", path, err)
 	}
-	if s := v.code(); s != 0 {
+	switch s := v.code(); s {
+	case 0:
+		return nil
+	case statusNeedsLogin:
+		return ErrNeedLogin
+	default:
 		return fmt.Errorf("dy: %s: status %d", path, s)
 	}
-	return nil
 }
+
+// statusNeedsLogin is Douyin's 用户未登录.
+const statusNeedsLogin = 8
 
 type status struct {
 	Code int `json:"status_code"`
@@ -2645,7 +2660,7 @@ func (c *Client) Self() (User, error) {
 		status
 		User profile // the same profile another account's is read from
 	}
-	if err := c.getJSON("/aweme/v1/web/user/profile/self/", "", &r); err != nil {
+	if err := c.getJSONOrPage("/aweme/v1/web/user/profile/self/", "", &r); err != nil {
 		return User{}, err
 	}
 	if r.User.SecUID == "" {
