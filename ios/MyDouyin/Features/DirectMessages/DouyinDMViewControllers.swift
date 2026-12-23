@@ -171,6 +171,12 @@ class DouyinDMPageController: UIViewController {
 @MainActor
 final class DouyinDMInboxViewController: DouyinDMPageController, UITableViewDataSource, UITableViewDelegate {
     private var conversations: [CoreDMConversation] = []
+    var onUnreadChange: ((Int) -> Void)?
+
+    func refreshFromTop() {
+        tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: false)
+        tableView.refreshControl?.sendActions(for: .valueChanged)
+    }
 
     override var isEmpty: Bool { conversations.isEmpty }
     override var emptyText: String { "还没有私信" }
@@ -191,7 +197,9 @@ final class DouyinDMInboxViewController: DouyinDMPageController, UITableViewData
 
     override func read(refresh: Bool) async throws {
         let inbox = try await client().dmInbox(refresh: refresh)
-        guard !Task.isCancelled, inbox.conversations != conversations else { return }
+        guard !Task.isCancelled else { return }
+        onUnreadChange?(inbox.conversations.reduce(0) { $0 + $1.unread })
+        guard inbox.conversations != conversations else { return }
         conversations = inbox.conversations
         tableView.reloadData()
     }

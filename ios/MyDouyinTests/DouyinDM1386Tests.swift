@@ -105,11 +105,18 @@ final class DouyinDM1386Tests: XCTestCase {
             guard #available(iOS 17.0, *) else { throw XCTSkip("needs traitOverrides") }
             shell.traitOverrides.horizontalSizeClass = sizeClass
             window = harness.show(shell)
-            let browse = try XCTUnwrap(shell.activeNavigationController.topViewController as? BrowseViewController)
-            func entry(_ label: String = "私信") -> UICollectionViewCell? {
-                browse.view.shown(UICollectionViewCell.self).first { $0.accessibilityLabel == label && $0.bounds.width > 0 }
+            if sizeClass == .regular {
+                window?.frame = CGRect(x: 0, y: 0, width: 1024, height: 1366)
+                window?.layoutIfNeeded()
             }
-            await waitFor("the entry", in: window) { entry() != nil }
+            let browse = try XCTUnwrap(shell.activeNavigationController.topViewController as? BrowseViewController)
+            func entry(unread: Bool = false) -> UICollectionViewCell? {
+                let labels = unread ? ["私信，2 条未读", "Messages, 2 unread"] : ["私信", "Messages"]
+                return browse.view.shown(UICollectionViewCell.self).first { labels.contains($0.accessibilityLabel ?? "") && $0.bounds.width > 0 }
+            }
+            await waitFor("the entry in \(sizeClass.rawValue)", in: window) { entry() != nil }
+            let bar = browse.immersiveChannelBar
+            XCTAssertEqual(bar.indexPath(for: try XCTUnwrap(entry()))?.item, 1)
             XCTAssertEqual(reads(inboxPath), 0, "signed out, nothing to count")
             MockURLProtocol.route(inboxPath, 401, Data(#"{"error":{"code":"need_login","message":"登录抖音后才能查看私信","action":"login"}}"#.utf8))
             XCTAssertTrue(browse.stepChannel(by: 1))
@@ -127,8 +134,8 @@ final class DouyinDM1386Tests: XCTestCase {
             MockURLProtocol.route("/api/v1/auth/status", 200, Data(#"{"modes":{"douyin":{"signedIn":true}}}"#.utf8))
             MockURLProtocol.route(inboxPath, 200, Data(#"{"conversations":[\#(conversation)]}"#.utf8))
             await harness.store.refreshModeStatuses()
-            await waitFor("the unread count", in: window) { entry("私信，2 条未读") != nil }
-            let tab = try XCTUnwrap(entry("私信，2 条未读"))
+            await waitFor("the unread count", in: window) { entry(unread: true) != nil }
+            let tab = try XCTUnwrap(entry(unread: true))
             let strip = browse.immersiveChannelBar
             let index = try XCTUnwrap(strip.indexPath(for: tab))
             strip.delegate?.collectionView?(strip, didSelectItemAt: index)
@@ -138,7 +145,7 @@ final class DouyinDM1386Tests: XCTestCase {
             MockURLProtocol.route(threadPath, 200, thread(#"{"kind":"text","text":"在吗","at":1765763900000}"#))
             let nav = shell.activeNavigationController
             await waitFor("the conversation", in: window) { nav.view.shows("小明") }
-            XCTAssertTrue(try XCTUnwrap(entry("私信，2 条未读")).accessibilityTraits.contains(.selected))
+            XCTAssertTrue(try XCTUnwrap(entry(unread: true)).accessibilityTraits.contains(.selected))
             let inbox = try XCTUnwrap(nav.topViewController?.view.shown(UITableView.self).first)
             inbox.delegate?.tableView?(inbox, didSelectRowAt: IndexPath(row: 0, section: 0))
             await waitFor("its messages", in: window) { nav.topViewController is DouyinDMThreadViewController && nav.view.shows("在吗") }
