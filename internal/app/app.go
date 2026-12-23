@@ -641,6 +641,7 @@ type app struct {
 	lastMinW       int           // last modeMinSize width seen by syncMinSize
 	regularSize    [2]int        // the window's size as the regular layout last had it
 	minSize        [2]int        // the least size last given the window
+	winFrame       [2]int        // what a normal window's frame adds to its content, as last seen
 	windowBounds   *windowBounds // last normal native frame mirrored in settings.json (#1114)
 	barMoreOpen    bool          // the bar's menus
 	qualityOpen    bool

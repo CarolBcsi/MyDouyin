@@ -4135,9 +4135,16 @@ type sizedWindow interface {
 	IsMaximized() bool
 	IsFullScreen() bool
 	IsMinimized() bool
+	Bounds() mygo.Rectangle
+	ContentBounds() mygo.Rectangle
 	SetMinimumSize(width, height int)
-	SetSize(width, height int)
+	SetContentSize(width, height int)
 }
+
+// leastSizeSlack is how far under its least size, in the window's units, a
+// view may be at the window's own: the frame, the sizes and their pixels are
+// each rounded to whole ones.
+const leastSizeSlack = 2
 
 // syncWindowSize is syncMinSize for win, nil without a window, whose view
 // is w by h, zoomed by z. Only a normal window has a size of the layout's:
@@ -4145,7 +4152,11 @@ type sizedWindow interface {
 // neither kept as the regular size nor sized (#1007). Kept, a maximized
 // frame came back as the bounds of a normal window too small for the
 // layout, out of 网页全屏, its edges past the screen where no drag could
-// reach them; sized, a maximized window lost its maximized state.
+// reach them; sized, a maximized window lost its maximized state. The least
+// size counts the window's frame, which on Windows has invisible borders
+// that the view, w by h, does not: without them the view was too small at
+// the window's least size, and sized back every frame of a drag, so that
+// the window followed the pointer (#1417).
 func (a *app) syncWindowSize(win sizedWindow, w, h, z float32) {
 	player := a.showsPlayer()
 	minW, minH := a.modeMinSize()
@@ -4155,7 +4166,7 @@ func (a *app) syncWindowSize(win sizedWindow, w, h, z float32) {
 	if win != nil {
 		normal = !win.IsMaximized() && !win.IsFullScreen() && !win.IsMinimized()
 	}
-	small := w < float32(minW) || h < float32(minH)
+	small := w*z < float32(minW)*z-leastSizeSlack || h*z < float32(minH)*z-leastSizeSlack
 	switch {
 	case a.autoTheater && !a.theater: // left by hand
 		a.autoTheater = false
@@ -4180,13 +4191,18 @@ func (a *app) syncWindowSize(win sizedWindow, w, h, z float32) {
 	if player {
 		least = zoomed(theaterMinW, theaterMinH)
 	}
+	if normal {
+		b, cb := win.Bounds(), win.ContentBounds()
+		a.winFrame = [2]int{b.Width - cb.Width, b.Height - cb.Height}
+	}
+	least[0], least[1] = least[0]+a.winFrame[0], least[1]+a.winFrame[1]
 	if least != a.minSize {
 		a.minSize = least
 		win.SetMinimumSize(least[0], least[1])
 	}
 	if !videoOnly && small && normal {
 		size := zoomed(max(a.regularSize[0], minW), max(a.regularSize[1], minH))
-		win.SetSize(size[0], size[1])
+		win.SetContentSize(size[0], size[1])
 	}
 }
 
