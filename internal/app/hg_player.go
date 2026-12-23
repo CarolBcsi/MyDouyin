@@ -45,8 +45,11 @@ const (
 	// by from asking for the one after it.
 	hgPrefetchLeft  = 20 * time.Second
 	hgPrefetchAfter = 2 * time.Second
-	// hgAheadLeft is when the next episode, resolved, is opened too.
-	hgAheadLeft = 10 * time.Second
+	// hgAheadLeft is when the next episode, resolved, is opened too. Source
+	// Reader downloads the whole file first, up to 12s seen for 4 MB, but its
+	// second decoder holds some 290 MB meanwhile: no earlier than this.
+	hgAheadLeft       = 10 * time.Second
+	hgAheadReaderLeft = 20 * time.Second
 )
 
 // hgClockPlayer is an optional interface implemented by test doubles for
@@ -2196,7 +2199,7 @@ func (a *app) hgTickAt(hp *hgPlayer, at, dur time.Duration, now time.Time) {
 			if hp.prefetchCh == nil && (at >= dur*3/4 || at >= hgPrefetchAfter && left <= hgPrefetchLeft) {
 				a.hgPrefetchEpisode(hp, nextEp)
 			}
-		} else if a.hgOpenAhead && hp.prefetchPB != nil && hp.prefetchAhead == nil && (left <= hgAheadLeft || a.hgSourceReader) {
+		} else if a.hgOpenAhead && hp.prefetchPB != nil && hp.prefetchAhead == nil && left <= onOff(a.hgSourceReader, hgAheadReaderLeft, hgAheadLeft) {
 			a.hgOpenEpisodeAhead(hp, nextEp)
 		}
 	}
