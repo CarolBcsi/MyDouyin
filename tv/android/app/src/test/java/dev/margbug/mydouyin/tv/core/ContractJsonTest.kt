@@ -453,6 +453,8 @@ class ContractJsonTest {
         assertEquals(listOf("picks"), s.hiddenDouyinChannels)
         assertEquals(listOf(0), s.hiddenDouyinPickTabs)
         assertEquals(listOf(BlockedAuthor("sec-ad", "9", "官方号")), s.douyinFilter.blockedAuthors)
+        assertTrue(s.skipAds && s.douyinFilter.skipCommerce && s.douyinFilter.adsInPicks)
+        assertFalse(CoreJson.decodeFromString(TvSettings.serializer(), "{}").skipAds)
         assertEquals(listOf(0, 100000), s.douyinPickTabs.map { it.pickId })
         assertEquals("wget.la", s.releaseSource)
         assertEquals(listOf("github.com", "wget.la"), s.releaseSources)

@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+// SkippedAsAd reports whether 跳过广告带货 leaves v out: what Douyin marks an
+// ad, and with enhanced (增强过滤, #909) 挂车带货 and 商单 too. App 推荐's
+// entries carry the first mark only.
+func (v Video) SkippedAsAd(enhanced bool) bool { return v.Ad || v.Commerce && enhanced }
+
 // commerceMarks are an aweme's 带货 and 商单 marks beyond is_ads (#909): a
 // product anchor, promotions, 星图. Each is kept raw, so a field Douyin sends
 // in a shape not expected here never fails the aweme around it; most videos

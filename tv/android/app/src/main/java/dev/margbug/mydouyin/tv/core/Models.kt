@@ -1217,9 +1217,18 @@ enum class TapToPause(val label: String) {
     @SerialName("single") SINGLE("单击暂停"),
 }
 
-/** 已屏蔽作者 (#1373): Douyin 推荐 and App 推荐 leave their videos out, as the desktop's rule does. */
+/**
+ * What Douyin 推荐 and App 推荐 leave out, as the desktop's rules of the same names do (#1373): 已屏蔽作者's videos,
+ * and how far [TvSettings.skipAds] goes.
+ */
 @Serializable
-data class DouyinFilter(val blockedAuthors: List<BlockedAuthor> = emptyList()) {
+data class DouyinFilter(
+    val blockedAuthors: List<BlockedAuthor> = emptyList(),
+    /** 增强过滤: shopping and sponsored videos too, not only what Douyin marks an ad. */
+    val skipCommerce: Boolean = false,
+    /** 精选 as well. */
+    val adsInPicks: Boolean = false,
+) {
     fun rejects(card: MediaCard) =
         card.source == Mode.DOUYIN && card.authorId.isNotEmpty() && blockedAuthors.any { it.secUid == card.authorId }
 }
@@ -1246,6 +1255,8 @@ data class TvSettings(
     val hiddenDouyinChannels: List<String> = emptyList(),
     val hiddenDouyinPickTabs: List<Int> = emptyList(),
     val douyinPickTabs: List<FilterOption> = emptyList(),
+    /** 跳过广告带货, off until turned on; see [skipsAd]. */
+    val skipAds: Boolean = false,
     val douyinFilter: DouyinFilter = DouyinFilter(),
     /** 抖音's search shows no 热搜 (#753). */
     val hideDouyinHot: Boolean = false,
@@ -1302,6 +1313,12 @@ data class TvSettings(
     /** Empty until the user sets one: bsbsb.top stopped in 2026-12 (#1108). */
     val biliSponsorServer: String = "",
 )
+
+/** Whether 跳过广告带货 leaves [card] out of 推荐 and App 推荐, by the marks the core put on it. */
+fun TvSettings.skipsAd(card: MediaCard): Boolean {
+    fun marked(key: String) = card.extra[key]?.jsonPrimitive?.booleanOrNull == true
+    return skipAds && card.source == Mode.DOUYIN && (marked("ad") || douyinFilter.skipCommerce && marked("commerce"))
+}
 
 /** What 继续观看 / 观看记录 say while [TvSettings.incognito] hides them (#1151). */
 const val INCOGNITO_HISTORY_NOTE = "无痕模式已开启：不再记录观看进度，已有记录暂时隐藏，在设置里关闭后恢复显示"

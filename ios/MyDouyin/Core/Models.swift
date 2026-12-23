@@ -801,6 +801,20 @@ enum LiveGridLayout: String, CaseIterable, Sendable {
     case quad = "2×2 四宫格"
 }
 
+/// 跳过广告带货 (#1373), as the desktop has it: whether 推荐 and App 推荐 leave out ads, shopping and sponsored
+/// videos too, and whether 精选 does as well.
+struct DouyinAdRules: Hashable, Sendable {
+    var skips = false
+    var enhanced = false
+    var inPicks = false
+
+    /// Whether the 抖音 list `channelId` leaves `card` out, by the marks the core put on it.
+    func leavesOut(_ card: MediaCard, of channelId: String) -> Bool {
+        guard skips, card.source == .douyin, ["recommend", "app"].contains(channelId) || inPicks && channelId == "picks" else { return false }
+        return card.extra["ad"]?.boolValue == true || enhanced && card.extra["commerce"]?.boolValue == true
+    }
+}
+
 struct AppSettings: Hashable, Sendable {
     var appearance: AppAppearanceMode = .system
     var oledAmbientGlow: Bool = true
@@ -829,6 +843,7 @@ struct AppSettings: Hashable, Sendable {
     var hiddenDouyinChannels: [String] = []
     /// Authors 推荐 and App 推荐 leave out (#1373).
     var douyinBlockedAuthors: [CoreBlockedAuthor] = []
+    var douyinAds = DouyinAdRules()
     var tiktokRegion: String = "US"
     var overseasProxyURL: String = "http://127.0.0.1:7890"
     var tvboxUseProxy: Bool = false

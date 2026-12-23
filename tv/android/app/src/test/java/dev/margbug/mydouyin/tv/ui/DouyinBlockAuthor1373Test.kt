@@ -29,8 +29,11 @@ import dev.margbug.mydouyin.tv.core.TvSettings
 import dev.margbug.mydouyin.tv.ui.phone.PhoneAccountsProxyPage
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,7 +62,7 @@ class DouyinBlockAuthor1373Test {
         Mode.DOUYIN, id, "视频$id", author = author, authorId = "sec-$author", aspect = Aspect.VERTICAL, isVertical = true, durationSec = 15,
     )
 
-    private val cards = listOf(card("a1", "官方号"), card("a2", "官方号"), card("b1", "别人"), card("a3", "官方号"), card("c1", "路人"))
+    private var cards = listOf(card("a1", "官方号"), card("a2", "官方号"), card("b1", "别人"), card("a3", "官方号"), card("c1", "路人"))
 
     @Before fun setUp() {
         core.start()
@@ -144,6 +147,7 @@ class DouyinBlockAuthor1373Test {
         val vm = core.readyVm(Mode.DOUYIN).also { vms += it }
         core.await { vm.feeds["douyin/recommend"]?.load is Load.Ready }
         core.setState(vm, "settings", saved.get())
+        compose.runMain { vm.setTouchRouting(true) } // as [AppRoot] does, not composed here
         assertEquals(listOf("b1", "c1"), shown(vm, "recommend"))
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { PhoneAccountsProxyPage(vm, {}, {}) } }
         val list = compose.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
@@ -154,5 +158,73 @@ class DouyinBlockAuthor1373Test {
         compose.onNodeWithText("官方号").performClick()
         core.await { saved.get().douyinFilter.blockedAuthors.isEmpty() }
         core.await { shown(vm, "recommend") == cards.map { it.id } }
+    }
+
+    /** 推荐 of an ad, a shopping video, a plain one and two ads more. */
+    private fun withAds() {
+        cards = listOf("ad1" to "ad", "cart" to "commerce", "plain" to "", "ad2" to "ad").map { (id, mark) ->
+            card(id, "官方号").copy(extra = buildJsonObject { if (mark.isNotEmpty()) put(mark, true) })
+        }
+    }
+
+    private fun toggle(id: Int) {
+        val list = compose.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        list.performScrollToNode(hasText(text(id)))
+        compose.onNodeWithText(text(id)).performScrollTo().performClick()
+    }
+
+    @Test fun skippingAdsFiltersWhatIsLoadedAndBlockingAnAuthorKeepsIt() {
+        withAds()
+        val vm = core.readyVm(Mode.DOUYIN).also { vms += it }
+        core.await { vm.feeds["douyin/recommend"]?.load is Load.Ready }
+        compose.runMain {
+            vm.feeds["douyin/app"] = FeedState(Load.Ready(FeedPage(items = cards)))
+            vm.feeds["douyin/picks"] = FeedState(Load.Ready(FeedPage(items = cards)))
+        }
+        assertEquals("off at first", cards.map { it.id }, shown(vm, "recommend"))
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { PhoneAccountsProxyPage(vm, {}, {}) } }
+        compose.onNodeWithText(text(R.string.dy_skip_commerce)).assertDoesNotExist()
+        compose.runMain { vm.setTouchRouting(true) }
+
+        toggle(R.string.dy_skip_ads)
+        core.await { saved.get().skipAds }
+        for (channel in listOf("recommend", "app")) assertEquals(listOf("cart", "plain"), shown(vm, channel))
+        assertEquals(cards.map { it.id }, shown(vm, "picks"))
+        toggle(R.string.dy_skip_commerce)
+        core.await { saved.get().douyinFilter.skipCommerce }
+        assertEquals(listOf("plain"), shown(vm, "recommend"))
+        toggle(R.string.dy_ads_in_picks)
+        core.await { saved.get().douyinFilter.adsInPicks }
+        assertEquals(listOf("plain"), shown(vm, "picks"))
+        compose.saveUiCapture("ads-android-settings")
+
+        compose.runMain { vm.blockDouyinAuthor(card("x", "别人")) }
+        core.await { saved.get().douyinFilter.blockedAuthors.size == 1 }
+        assertTrue(saved.get().douyinFilter.run { skipCommerce && adsInPicks })
+
+        toggle(R.string.dy_skip_ads)
+        core.await { !saved.get().skipAds }
+        assertEquals("back at once", cards.map { it.id }, shown(vm, "recommend"))
+    }
+
+    /** A backup restored on a TV can turn it on: its settings show and turn it off, and 推荐 is read again. */
+    @Config(sdk = [35], qualifiers = "zh-rCN-w960dp-h540dp-land-mdpi")
+    @Test fun theTvShowsAndTurnsOffWhatABackupTurnedOn() {
+        withAds()
+        saved.set(TvSettings(skipAds = true))
+        val vm = core.readyVm(Mode.DOUYIN).also { vms += it }
+        core.await { vm.feeds["douyin/recommend"]?.load is Load.Ready }
+        core.setState(vm, "settings", saved.get())
+        fun reads() = core.paths().count { it == "/api/v1/modes/douyin/feed" }
+        val before = reads()
+        compose.runMain { vm.openSettingsCategory(SettingsCategory.PLATFORM_ACCOUNTS) }
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides true) { SettingsPane(vm) } }
+        compose.idleMain()
+        val rows = compose.onAllNodes(hasScrollToNodeAction())[1]
+        rows.performScrollToNode(hasText(text(R.string.dy_ads_in_picks)))
+        rows.performScrollToNode(hasText(text(R.string.dy_skip_ads)))
+        compose.saveUiCapture("ads-android-tv")
+        compose.onNodeWithText(text(R.string.dy_skip_ads)).performClick()
+        core.await { !saved.get().skipAds && reads() > before }
     }
 }

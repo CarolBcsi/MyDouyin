@@ -2001,6 +2001,36 @@ final class ShortFeedViewController: UIViewController {
         let card = page.card
         var extraActions: [DouyinShareUtilityAction] = []
 
+        // First, right after 系统分享: the row shows five at a time, and nothing tells that it goes on (#1373).
+        if !card.isLive, !store.usesMockData,
+           case .shortVideo = page,
+           let actions = actionsById[card.id],
+           PlayAction.dislike.isOffered(by: actions, source: card.source) {
+            extraActions.append(DouyinShareUtilityAction(
+                id: "dislike",
+                title: "不感兴趣",
+                systemImage: "hand.thumbsdown",
+                isDestructive: true
+            ) { [weak self] in
+                self?.interact(.dislike, card: card, fallback: {}) { [weak self] _ in
+                    guard let self else { return }
+                    self.dropPages { $0.id == card.id }
+                    ToastPresenter.show(PlayAction.dislike.toast(on: true), in: self)
+                }
+            })
+        }
+
+        if canBlockAuthor(of: card) {
+            extraActions.append(DouyinShareUtilityAction(
+                id: "block_author",
+                title: "屏蔽作者",
+                systemImage: "person.crop.circle.badge.xmark",
+                isDestructive: true
+            ) { [weak self] in
+                self?.blockAuthor(of: card)
+            })
+        }
+
         if let session = pool.activeEngine?.state.session, session.qualities.count > 1 {
             let activeLabel = session.qualities.first(where: \.active)?.label ?? session.qualities.first?.label ?? "默认"
             extraActions.append(DouyinShareUtilityAction(
@@ -2038,35 +2068,6 @@ final class ShortFeedViewController: UIViewController {
                 systemImage: "arrow.down.circle"
             ) { [weak self] in
                 self?.download(page)
-            })
-        }
-
-        if !card.isLive, !store.usesMockData,
-           case .shortVideo = page,
-           let actions = actionsById[card.id],
-           PlayAction.dislike.isOffered(by: actions, source: card.source) {
-            extraActions.append(DouyinShareUtilityAction(
-                id: "dislike",
-                title: "不感兴趣",
-                systemImage: "hand.thumbsdown",
-                isDestructive: true
-            ) { [weak self] in
-                self?.interact(.dislike, card: card, fallback: {}) { [weak self] _ in
-                    guard let self else { return }
-                    self.dropPages { $0.id == card.id }
-                    ToastPresenter.show(PlayAction.dislike.toast(on: true), in: self)
-                }
-            })
-        }
-
-        if canBlockAuthor(of: card) {
-            extraActions.append(DouyinShareUtilityAction(
-                id: "block_author",
-                title: "屏蔽作者",
-                systemImage: "person.crop.circle.badge.xmark",
-                isDestructive: true
-            ) { [weak self] in
-                self?.blockAuthor(of: card)
             })
         }
 

@@ -98,6 +98,9 @@ type Settings struct {
 	HiddenDouyinChannels []string `json:"hiddenDouyinChannels,omitempty"`
 	// HiddenDouyinPickTabs only affects the categories within 精选 (#790).
 	HiddenDouyinPickTabs []int `json:"hiddenDouyinPickTabs,omitempty"`
+	// SkipAds is 跳过广告带货 (#1373), off until turned on: 推荐 and App 推荐
+	// leave out ads, as far as DouyinFilter says. Both have the desktop's names.
+	SkipAds bool `json:"skipAds"`
 	// DouyinFilter is the part of the desktop's douyinFilter this core applies (#1373).
 	DouyinFilter DouyinFilter `json:"douyinFilter"`
 	// HideDouyinHot leaves 热搜 out of 抖音's search (#753).
@@ -137,6 +140,8 @@ type Settings struct {
 // DouyinFilter is what 推荐 and App 推荐 leave out, under the desktop's names
 // for it (dyFilter in internal/app).
 type DouyinFilter struct {
+	Commerce       bool               `json:"skipCommerce"` // 增强过滤: SkipAds leaves out 挂车带货 and 商单 too
+	AdsInPicks     bool               `json:"adsInPicks"`   // SkipAds applies to 精选 as well
 	BlockedAuthors []dy.BlockedAuthor `json:"blockedAuthors"`
 }
 
@@ -308,14 +313,17 @@ func (st *settingsStore) Patch(patch []byte) (old, cur Settings, err error) {
 	}
 	old = cloneSettings(st.s)
 	next := cloneSettings(st.s)
-	// A list decodes over the entries it replaces, and a field the patch leaves
-	// out of one would keep the uid of another author.
-	next.DouyinFilter.BlockedAuthors = nil
 	if err := json.Unmarshal(patch, &next); err != nil {
 		return old, old, errBadRequest("设置格式不对：" + err.Error())
 	}
-	if next.DouyinFilter.BlockedAuthors == nil {
-		next.DouyinFilter = cloneSettings(old).DouyinFilter
+	// douyinFilter is taken whole: the desktop leaves out of it what is off or
+	// empty, which over the old one would stay on, and an author's missing uid
+	// would be the one of the entry decoded over.
+	var whole struct {
+		DouyinFilter *DouyinFilter `json:"douyinFilter"`
+	}
+	if json.Unmarshal(patch, &whole) == nil && whole.DouyinFilter != nil {
+		next.DouyinFilter = *whole.DouyinFilter
 	}
 	if next.DefaultMode != "" {
 		if _, ok := parseModeIn(string(next.DefaultMode), all); !ok {

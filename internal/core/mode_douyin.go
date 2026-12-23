@@ -427,22 +427,24 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 }
 
 // feedCards is vs as channel's cards. 推荐, App 推荐 and 精选 leave out 不感兴趣's
-// videos, one by one, and live rooms where 跳过直播 is on; the first two also
-// leave out 已屏蔽作者's, as on the desktop (#908, #1373).
+// videos, one by one, and live rooms where 跳过直播 is on. As on the desktop
+// (#908, #909), the first two also leave out 已屏蔽作者's and, where 跳过广告带货
+// is on, ads, which 精选 does only when asked to (#1373).
 func (m *dyMode) feedCards(ctx context.Context, channel string, vs []dy.Video) []MediaCard {
-	set, skipLive := m.settings(), false
-	switch channel {
-	case "", "recommend", "app":
-		vs = slices.DeleteFunc(slices.Clone(vs), set.DouyinFilter.rejects)
-		fallthrough
-	case "picks":
-		m.mu.Lock()
-		disliked := m.disliked
-		m.mu.Unlock()
-		vs = slices.DeleteFunc(slices.Clone(vs), func(v dy.Video) bool { return slices.Contains(disliked, cardID(v)) })
-		skipLive = set.SkipLive
+	feed := channel == "" || channel == "recommend" || channel == "app"
+	if !feed && channel != "picks" {
+		return m.cards(ctx, vs, false)
 	}
-	return m.cards(ctx, vs, skipLive)
+	set := m.settings()
+	skipAds := set.SkipAds && (feed || set.DouyinFilter.AdsInPicks)
+	m.mu.Lock()
+	disliked := m.disliked
+	m.mu.Unlock()
+	vs = slices.DeleteFunc(slices.Clone(vs), func(v dy.Video) bool {
+		return feed && set.DouyinFilter.rejects(v) || skipAds && v.SkippedAsAd(set.DouyinFilter.Commerce) ||
+			slices.Contains(disliked, cardID(v))
+	})
+	return m.cards(ctx, vs, set.SkipLive)
 }
 
 // cards is vs as the client asking is to see them: 图文 posts only where it
@@ -2561,6 +2563,13 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	}
 	if v.IsAlbum() {
 		extra["photoCount"] = len(v.Album.Photos)
+	}
+	// For a client to apply 跳过广告带货 to what it has loaded (#1373).
+	if v.Ad {
+		extra["ad"] = true
+	}
+	if v.Commerce {
+		extra["commerce"] = true
 	}
 	c := MediaCard{
 		Source: mode, ID: cardID(v), Title: v.Desc, Author: v.Author, AuthorID: v.AuthorID,

@@ -14,8 +14,11 @@ final class DouyinBlockAuthor1373Tests: XCTestCase {
         MockURLProtocol.reset()
     }
 
-    private func feed(_ works: [(id: String, author: String)]) -> Data {
-        let items = works.map { #"{"source":"douyin","id":"\#($0.id)","title":"\#($0.id)","author":"\#($0.author)","authorId":"sec-\#($0.author)","aspect":"9:16","isVertical":true}"# }
+    private func feed(_ works: [(id: String, author: String)], marks: [String: String] = [:]) -> Data {
+        let items = works.map { work in
+            let extra = marks[work.id].map { #""\#($0)":true"# } ?? ""
+            return #"{"source":"douyin","id":"\#(work.id)","title":"\#(work.id)","author":"\#(work.author)","authorId":"sec-\#(work.author)","aspect":"9:16","isVertical":true,"extra":{\#(extra)}}"#
+        }
         return Data(#"{"items":[\#(items.joined(separator: ","))],"hasMore":false}"#.utf8)
     }
 
@@ -35,6 +38,7 @@ final class DouyinBlockAuthor1373Tests: XCTestCase {
             let image = UIGraphicsImageRenderer(bounds: sheet.view.bounds).image { sheet.view.layer.render(in: $0.cgContext) }
             try image.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("1373-ios-share.png"))
         }
+        XCTAssertEqual(sheet.utilityActionTitles.prefix(3), ["复制链接", "系统分享", title], "in sight without scrolling the row")
         XCTAssertTrue(sheet.triggerUtilityAction(id: id))
         await waitFor("the sheet to close", in: window) { swipe.presentedViewController == nil }
     }
@@ -70,5 +74,72 @@ final class DouyinBlockAuthor1373Tests: XCTestCase {
         try await store.saveSettingsToCore()
         let undo = try XCTUnwrap(MockURLProtocol.captured(path: "/api/v1/settings").last { $0.request.httpMethod == "PUT" })
         XCTAssertTrue(try CoreJSON.decoder().decode(CoreSettings.self, from: undo.body).douyinFilter.blockedAuthors.isEmpty)
+    }
+
+    /// 跳过广告带货, off at first, takes the ads out of what 推荐 has loaded and of the next cold start, 增强过滤 the
+    /// shopping videos too; turned off, what was loaded shows again.
+    func testSkippingAdsFiltersWhatIsLoaded() async throws {
+        let harness = try DouyinHarness()
+        let store = harness.store
+        MockURLProtocol.route("/api/v1/modes/douyin/channels", 200, Data(#"{"channels":[{"id":"recommend","title":"推荐","kind":"short_feed"}]}"#.utf8))
+        MockURLProtocol.route(
+            "/api/v1/modes/douyin/feed", 200,
+            feed([("ad", "甲"), ("cart", "乙"), ("plain", "丙"), ("more", "丁")], marks: ["ad": "ad", "cart": "commerce"])
+        )
+        MockURLProtocol.route("/api/v1/settings", 200, Data("{}".utf8))
+        store.selectMode(.douyin)
+        let browse = BrowseViewController(store: store, router: harness.router)
+        window = harness.show(browse)
+        await waitFor("推荐", in: window) { browse.children.contains { $0 is ShortFeedViewController } }
+        await store.refreshAll()
+        XCTAssertFalse(store.settings.douyinAds.skips)
+        let swipe = try XCTUnwrap(browse.children.compactMap { $0 as? ShortFeedViewController }.first)
+        let works = try XCTUnwrap(swipe.view.shown(UICollectionView.self).first)
+        func set(_ rules: DouyinAdRules, saving json: String) async throws {
+            MockURLProtocol.route("/api/v1/settings", 200, Data(json.utf8))
+            store.settings.douyinAds = rules
+            window?.layoutIfNeeded()
+            try await store.saveSettingsToCore()
+        }
+        XCTAssertEqual(works.numberOfItems(inSection: 0), 4)
+
+        try await set(DouyinAdRules(skips: true), saving: #"{"skipAds":true}"#)
+        XCTAssertEqual(works.numberOfItems(inSection: 0), 3)
+        await waitFor("the next one in the ad's place", in: window) { works.visibleCells.contains { $0.shows("cart") } }
+        XCTAssertEqual(cached(store), ["cart", "plain", "more"])
+        let put = try XCTUnwrap(MockURLProtocol.captured(path: "/api/v1/settings").last { $0.request.httpMethod == "PUT" })
+        XCTAssertTrue(try CoreJSON.decoder().decode(CoreSettings.self, from: put.body).skipAds)
+
+        try await set(DouyinAdRules(skips: true, enhanced: true), saving: #"{"skipAds":true,"douyinFilter":{"skipCommerce":true}}"#)
+        XCTAssertEqual(works.numberOfItems(inSection: 0), 2)
+        XCTAssertTrue(store.settings.douyinAds.enhanced)
+        try await set(DouyinAdRules(), saving: "{}")
+        XCTAssertEqual(works.numberOfItems(inSection: 0), 4, "turned off, they are back")
+    }
+
+    /// How far it goes shows in 设置 only while it is on.
+    func testSettingsOfferTheAdSwitches() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/settings", 200, Data("{}".utf8))
+        await harness.store.refreshAll()
+        let page = AccountAndProxyViewController(store: harness.store)
+        window = harness.show(UINavigationController(rootViewController: page))
+        let table = try XCTUnwrap(page.view.shown(UITableView.self).first)
+        func rows() -> Int { table.numberOfRows(inSection: 1) }
+        func last() -> UISwitch? {
+            let at = IndexPath(row: rows() - 1, section: 1)
+            table.scrollToRow(at: at, at: .middle, animated: false)
+            table.layoutIfNeeded()
+            return table.cellForRow(at: at)?.shown(UISwitch.self).first
+        }
+        await waitFor("the row", in: window) { last() != nil }
+        let off = rows()
+        let toggle = try XCTUnwrap(last())
+        XCTAssertFalse(toggle.isOn)
+        MockURLProtocol.route("/api/v1/settings", 200, Data(#"{"skipAds":true}"#.utf8))
+        toggle.isOn = true
+        toggle.sendActions(for: .valueChanged)
+        XCTAssertTrue(harness.store.settings.douyinAds.skips)
+        XCTAssertEqual(rows(), off + 2)
     }
 }
