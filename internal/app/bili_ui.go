@@ -1329,10 +1329,8 @@ func (a *app) biliVideoGrid(c *ui.Context, b *biliApp, key string, l *biliVideoL
 		spec.coverRadius = 6
 	}
 	items := l.items
-	nCardRows := 0
-	if len(items) > 0 {
-		nCardRows = (len(items) + cols - 1) / cols
-	}
+	n := l.find.count(len(items))
+	nCardRows := (n + cols - 1) / cols
 	totalRows := nCardRows + 1
 	l.list.KeepOffset = true
 	l.list.Key = func(row int) any {
@@ -1344,7 +1342,7 @@ func (a *app) biliVideoGrid(c *ui.Context, b *biliApp, key string, l *biliVideoL
 
 	a.registerBackToTopList(&l.list)
 	ui.List(c.Key("bili-grid:"+key), &l.list, totalRows, func(row int) {
-		if row >= nCardRows-2 && l.hasMore && !l.loading && l.err == "" && onMore != nil {
+		if l.find.hits == nil && row >= nCardRows-2 && l.hasMore && !l.loading && l.err == "" && onMore != nil {
 			onMore()
 		}
 		if row == nCardRows {
@@ -1357,6 +1355,8 @@ func (a *app) biliVideoGrid(c *ui.Context, b *biliApp, key string, l *biliVideoL
 				switch {
 				case l.loading:
 					text = "载入中…"
+				case l.find.hits != nil && n == 0:
+					text = "已加载的内容中没有匹配结果"
 				case l.loaded && len(items) == 0:
 					text = emptyText
 				case l.loaded && !l.hasMore:
@@ -1373,7 +1373,8 @@ func (a *app) biliVideoGrid(c *ui.Context, b *biliApp, key string, l *biliVideoL
 		ui.Row(c).Padding(0, inset+barGutter, spec.rowGap, inset).Gap(spec.gap).AlignItems(onOff(spec.framed, ui.Stretch, ui.Start)).Children(func() {
 			for j := range cols {
 				idx := start + j
-				if idx < len(items) {
+				if idx < n {
+					idx = l.find.index(idx)
 					v := items[idx]
 					var openFn func()
 					if l.onOpen != nil && v.Link == "" {

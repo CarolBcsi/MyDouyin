@@ -1551,7 +1551,7 @@ func (a *app) mineHeader(c *ui.Context) {
 				a.historyFindField(c)
 			})
 		}
-		if p := a.mine[a.mineTab]; (a.mineTab == "喜欢" || a.mineTab == "收藏") && p != nil && len(p.list) > 0 {
+		if p := a.mine[a.mineTab]; (a.mineTab == "喜欢" || a.mineTab == "收藏") && p != nil && len(p.list) > 0 && p.find.hits == nil {
 			ui.Box(c).Grow(1)
 			if ui.Button(c.Key("mine-download-all"), tl(onOff(a.dl.batch != nil, "批量下载中…", "下载全部"))).Clicked() {
 				a.downloadAll(a.mineTab)
@@ -1562,6 +1562,9 @@ func (a *app) mineHeader(c *ui.Context) {
 		if p := a.mine["收藏"]; p != nil {
 			a.savesFoldersBar(c, p)
 		}
+	}
+	if p := a.mine[a.mineTab]; !a.isTikTok() && p != nil && (a.mineTab == "喜欢" || a.mineTab == "收藏") {
+		a.mineFindBar(c, p)
 	}
 }
 
@@ -1902,8 +1905,8 @@ func (a *app) grid(c *ui.Context, p *page) {
 		if rem := len(p.list) - 1 - 2*side; rem > 0 {
 			nCardRows += (rem + cols - 1) / cols
 		}
-	} else if len(p.list) > 0 {
-		nCardRows = (lead + len(p.list) + cols - 1) / cols
+	} else if n := p.find.count(len(p.list)); n > 0 {
+		nCardRows = (lead + n + cols - 1) / cols
 	}
 	totalRows := nCardRows + 1 // trailing status/footer row
 	if p == a.picks {
@@ -1926,7 +1929,7 @@ func (a *app) grid(c *ui.Context, p *page) {
 	a.registerBackToTopList(&p.gridList)
 	var viewport ui.Element
 	viewport = ui.List(c.Key("grid:"+p.title), &p.gridList, totalRows, func(row int) {
-		if row >= nCardRows-2 && !p.done && p.msg == "" {
+		if p.find.hits == nil && row >= nCardRows-2 && !p.done && p.msg == "" {
 			a.more(p)
 		}
 		if row == nCardRows {
@@ -1936,6 +1939,8 @@ func (a *app) grid(c *ui.Context, p *page) {
 				text = p.msg
 			case p.fetching:
 				text = "载入中…"
+			case p.find.hits != nil && len(p.find.hits) == 0:
+				text = "已加载的内容中没有匹配结果"
 			case p.done && len(p.list) == 0:
 				text = "没有结果"
 			case p.done:
@@ -1978,7 +1983,8 @@ func (a *app) grid(c *ui.Context, p *page) {
 		ui.Row(c).Padding(0, barGutter, 26, 24).Gap(16).AlignItems(ui.Start).Children(func() {
 			for j := range cols {
 				idx := start + j
-				if idx >= 0 && idx < len(p.list) {
+				if idx >= 0 && idx < p.find.count(len(p.list)) {
+					idx = p.find.index(idx)
 					a.card(c.Key(fmt.Sprint(idx)), p, idx, p.list[idx], viewport).Grow(1).Basis(0).MinWidth(0)
 				} else {
 					ui.Box(c).Grow(1).Basis(0).MinWidth(0)

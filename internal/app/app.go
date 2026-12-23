@@ -247,6 +247,7 @@ type page struct {
 	allowLive    bool   // keep live rooms even when skipLive is on (e.g. 观看历史)
 	sheetAway    *sheet // the panel the live room at idx put away: the next video opens it again (#29)
 	gridList     ui.ListState
+	find         mineFind
 	idx          int
 	fetching     bool
 	emptyBatches int  // consecutive upstream batches emptied by what the page skips
@@ -4897,6 +4898,7 @@ func (a *app) empty(p *page) {
 	}
 	p.list, p.idx, p.playing, p.done, p.msg, p.paused = nil, 0, false, false, "", false
 	p.gridList = ui.ListState{}
+	p.find = mineFind{}
 	p.dramas = nil
 }
 

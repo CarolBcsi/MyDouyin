@@ -213,16 +213,20 @@ func (a *app) dyDramaGrid(c *ui.Context, p *page) {
 		inner -= 360 + 16
 	}
 	cols := max(2, int((inner+16)/(portraitCovers.minWidth()+16)))
-	nRows := (len(dl.items) + cols - 1) / cols
+	n := p.find.count(len(dl.items))
+	nRows := (n + cols - 1) / cols
 	a.registerBackToTopList(&dl.gridList)
 	dl.gridList.KeepOffset = true
 	ui.List(c.Key("dy-drama-grid:"+p.title), &dl.gridList, nRows+1, func(row int) {
-		if row >= nRows-1 && !dl.done && dl.msg == "" {
+		if p.find.hits == nil && row >= nRows-1 && !dl.done && dl.msg == "" {
 			a.moreDramas(p)
 		}
 		if row == nRows {
 			ui.Row(c.Key("dy-drama-foot")).Padding(24, 0, 32, 0).Justify(ui.Center).Gap(10).AlignItems(ui.Center).Children(func() {
 				text := onOff(dl.fetching, "载入中…", onOff(dl.done, onOff(len(dl.items) == 0, firstNonEmptyStr(dl.emptyText, "暂无短剧"), "没有更多了"), ""))
+				if p.find.hits != nil && n == 0 && !dl.fetching {
+					text = "已加载的内容中没有匹配结果"
+				}
 				if dl.msg != "" {
 					text = dl.msg
 					if ui.Button(c.Key("retry-dramas"), tl("重试")).Clicked() {
@@ -238,10 +242,10 @@ func (a *app) dyDramaGrid(c *ui.Context, p *page) {
 		}
 		ui.Row(c).Padding(0, barGutter, 24, 24).Gap(16).AlignItems(ui.Start).Children(func() {
 			for j := range cols {
-				if idx := row*cols + j; idx >= len(dl.items) {
+				if idx := row*cols + j; idx >= n {
 					ui.Box(c).Grow(1).Basis(0).MinWidth(0)
 				} else {
-					a.dyDramaCard(c, dl.items[idx], dl.collectedMode)
+					a.dyDramaCard(c, dl.items[p.find.index(idx)], dl.collectedMode)
 				}
 			}
 		})

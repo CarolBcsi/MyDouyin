@@ -93,6 +93,7 @@ func (a *app) selectSavesFolder(p *page, folderID string) {
 	same := st.activeID == folderID
 	st.activeID = folderID
 	if folderID == savesMixesTabID {
+		p.find = mineFind{}
 		p.playing = false
 		a.sheet, a.paused = nil, false
 		p.dramas = a.newCollectedMixesList("暂无收藏的合集")

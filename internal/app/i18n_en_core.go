@@ -2,6 +2,11 @@ package app
 
 // enTextCore: Core app chrome, mode switcher, hub, orbit, and shared runtime strings.
 var enTextCore = map[string]string{
+	"搜索当前列表":             "Search this list",
+	"搜索标题、作者或简介":         "Search title, creator or description",
+	"匹配 %d 条 · 已加载 %d 条": "%d matches · %d loaded",
+	"已加载的内容中没有匹配结果":      "No matches in loaded items",
+
 	// app.go
 	"视频":            "Videos",
 	"作品":            "Posts",

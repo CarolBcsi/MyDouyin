@@ -144,7 +144,15 @@ func TestDouyinSavesFolderFilter(t *testing.T) {
 		t.Fatalf("folder grid not restored after back: %q", tt.Texts())
 	}
 
-	// Switch back to 全部.
+	if err := tt.Click("搜索当前列表"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("小舟")
+	if tt.HasText("云南vlog") || !tt.HasText("川西自驾") {
+		t.Fatalf("folder search: %q", tt.Texts())
+	}
+
+	// Switching back to 全部 clears the previous folder's query.
 	if err := tt.Click("全部"); err != nil {
 		t.Fatal(err)
 	}

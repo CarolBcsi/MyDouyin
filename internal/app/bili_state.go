@@ -70,6 +70,7 @@ const (
 
 // biliVideoList holds a paginated, BVID-deduplicated slice of Bilibili videos.
 type biliVideoList struct {
+	find    mineFind
 	items   []bili.Video
 	seen    map[string]bool
 	page    int // next 1-based cursor / fresh_idx to request
@@ -92,6 +93,7 @@ func newBiliVideoList() *biliVideoList {
 }
 
 func (l *biliVideoList) reset() {
+	l.find = mineFind{}
 	l.gen++
 	l.items = nil
 	l.seen = map[string]bool{}

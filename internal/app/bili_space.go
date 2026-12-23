@@ -929,7 +929,13 @@ func (a *app) biliMineFavoritesBody(c *ui.Context, b *biliApp, m *biliMineState)
 				break
 			}
 		}
-		if len(fl.items) > 0 || m.favBatch.active {
+		if !m.favBatch.active {
+			fl.find.bar(c, inset, &fl.list, len(fl.items), fl.hasMore, fl.loading, func(i int, words []string) bool {
+				v := &fl.items[i]
+				return matchesHistory(words, v.Title+"\n"+v.Desc+"\n"+v.TName, v.Owner.Name)
+			}, func() { a.biliLoadFavFolderVideos(folderID, false) })
+		}
+		if (len(fl.items) > 0 && fl.find.hits == nil) || m.favBatch.active {
 			a.biliFavFolderActionBar(c, m, folderID, folderTitle, folderCount, fl, inset)
 		}
 		if m.favBatch.active {
