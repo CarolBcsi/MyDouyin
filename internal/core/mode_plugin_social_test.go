@@ -425,8 +425,8 @@ func TestPluginNoteDetailAndPlayCarrySocialState(t *testing.T) {
 	if st := call(t, c, "POST", "/api/v1/play", PlayRequest{Source: notes, ID: "v1"}, &sess); st != http.StatusOK {
 		t.Fatalf("play status = %d", st)
 	}
-	if sess.Author != "小红" || sess.AuthorID != "u1" {
-		t.Fatalf("session author = %q / %q", sess.Author, sess.AuthorID)
+	if sess.Author != "小红" || sess.AuthorID != "u1" || sess.AuthorToken != "tk_u1" {
+		t.Fatalf("session author = %q / %q / %q", sess.Author, sess.AuthorID, sess.AuthorToken)
 	}
 	wantProxied(t, "session avatar", sess.AuthorAvatar, "https://cdn.example/u1.jpg", notes)
 	if want := (PlayActions{CanLike: true, Liked: true, LikeCount: 10, CanCollect: true, Collected: true, FavoriteCount: 3, CanFollow: true, Followed: true, ShareCount: 2, CommentCount: 7}); sess.Actions != want {

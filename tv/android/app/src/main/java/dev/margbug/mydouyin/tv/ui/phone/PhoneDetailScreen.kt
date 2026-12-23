@@ -85,6 +85,7 @@ import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.Route
 import dev.margbug.mydouyin.tv.core.ToastLevel
+import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
 import dev.margbug.mydouyin.tv.core.episodeLabel
 import dev.margbug.mydouyin.tv.core.hasSeason
@@ -764,7 +765,11 @@ internal fun PhoneDetailScreen(
                             else -> "主演"
                         },
                         members = cast,
-                        onTap = { member -> vm.openCreator(source, castCreatorAuthorId(baseCard, member.name), member.name) },
+                        onTap = { member ->
+                            val authorId = castCreatorAuthorId(baseCard, member.name)
+                            val token = if (authorId == baseCard.creatorAuthorId) baseCard.authorToken else ""
+                            vm.openCreator(source, authorId, member.name, authorToken = token)
+                        },
                     )
                 }
 

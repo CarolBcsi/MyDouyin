@@ -493,6 +493,8 @@ data class PlaySession(
     val subtitle: String = "",
     val author: String = "",
     val authorId: String = "",
+    /** [MediaCard.authorToken] of the playing work. */
+    val authorToken: String = "",
     val authorAvatar: String = "",
     val cover: String = "",
     /** The uploader's description (Bili videos, #811). */
@@ -872,6 +874,10 @@ val MediaCard.isPhotoNote: Boolean
 /** Creator identifier (`sec_uid` for Douyin) carried by a video, live, or user card. */
 val MediaCard.creatorAuthorId: String
     get() = authorId.ifEmpty { if (id.startsWith("user:")) id.removePrefix("user:") else "" }
+
+/** What a plugin's site asks for to open the author's page (小红书's xsec_token); a plugin that sends one has author pages. */
+val MediaCard.authorToken: String
+    get() = extra["authorToken"]?.jsonPrimitive?.contentOrNull.orEmpty()
 
 /** Proxied avatar URL carried by a user card or a video card's extra metadata. */
 val MediaCard.authorAvatarUrl: String

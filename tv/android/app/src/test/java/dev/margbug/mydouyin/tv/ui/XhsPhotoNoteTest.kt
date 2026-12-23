@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -18,6 +19,7 @@ import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.CoreEndpoint
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.remote.OpenAction
 import dev.margbug.mydouyin.tv.remote.openActionFor
 import dev.margbug.mydouyin.tv.ui.phone.PhoneCardAction
@@ -56,6 +58,7 @@ class XhsPhotoNoteTest {
 
     private lateinit var server: MockWebServer
     private val paths = CopyOnWriteArrayList<String>()
+    private val authorChannels = CopyOnWriteArrayList<String>()
     private val xhs = Mode.of("xhs")
 
     private fun note(kind: String) = MediaCard(
@@ -66,6 +69,7 @@ class XhsPhotoNoteTest {
     @Before
     fun setUp() {
         paths.clear()
+        authorChannels.clear()
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -78,10 +82,20 @@ class XhsPhotoNoteTest {
                     )
                     "/api/v1/modes/xhs/detail" -> if (url.queryParameter("id") != "n1") MockResponse().addHeader("Connection", "close").setResponseCode(404) else MockResponse().addHeader("Connection", "close").setBody(
                         """{"card":{"source":"xhs","id":"n1","title":"春日穿搭","author":"小红","authorId":"u1",
-                             "extra":{"contentKind":"gallery","likeCount":10,"collectCount":3,"commentCount":7,"pubTime":"2026-12-01"}},
+                             "extra":{"contentKind":"gallery","authorToken":"tk=","likeCount":10,"collectCount":3,"commentCount":7,"pubTime":"2026-12-01"}},
                            "postBody":{"title":"春日穿搭","images":["http://127.0.0.1/a.jpg","http://127.0.0.1/b.jpg"],
                              "blocks":[{"kind":"image","imageIndex":0,"ratio":0.75},{"kind":"image","imageIndex":1},
                                        {"kind":"paragraph","runs":[{"text":"第一行正文"}]}]}}""",
+                    )
+                    "/api/v1/modes/xhs/feed" -> {
+                        authorChannels += url.queryParameter("channel").orEmpty()
+                        MockResponse().addHeader("Connection", "close").setBody(
+                            """{"hero":{"source":"xhs","id":"author:u1","title":"小红","authorId":"u1"},
+                               "items":[{"source":"xhs","id":"n2","title":"小红的另一篇","authorId":"u1","extra":{"contentKind":"gallery"}}]}""",
+                        )
+                    }
+                    "/api/v1/play" -> MockResponse().addHeader("Connection", "close").setBody(
+                        """{"sessionId":"s1","source":"xhs","id":"v1","title":"春日穿搭","author":"小红","authorId":"u1","authorToken":"tk=","streamUrl":"http://127.0.0.1/v.mp4"}""",
                     )
                     "/api/v1/modes/xhs/comments" -> MockResponse().addHeader("Connection", "close").setBody(
                         """{"items":[{"id":"c1","author":"甲","text":"好看"}],"total":1,"hasMore":false}""",
@@ -176,5 +190,48 @@ class XhsPhotoNoteTest {
         }
         pumpFrames()
         composeRule.onNodeWithText("好看").assertIsDisplayed()
+    }
+
+    private fun showXhs(): AppViewModel {
+        val vm = createReadyVm()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalIsTv provides false) {
+                Box(Modifier.size(412.dp, 900.dp)) { AppRoot(vm) }
+            }
+        }
+        composeRule.runMain { vm.reloadModes() }
+        waitFor { "comments" in vm.modeInfo(xhs).capabilities }
+        return vm
+    }
+
+    private fun waitFor(ready: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 60_000) {
+        ShadowLooper.idleMainLooper()
+        ready()
+    }
+
+    private fun assertAuthorsWorksShown() {
+        waitFor { composeRule.onAllNodesWithText("小红的另一篇").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("the author's page is asked for with the site's token", listOf("author:u1:tk="), authorChannels.filter { it.startsWith("author:") })
+        assertFalse("the author's page is not a search for their name", "/api/v1/search" in paths)
+    }
+
+    @Test
+    fun aPhotoNotesAuthorOpensTheirOwnNotes() {
+        val vm = showXhs()
+        composeRule.runMain { vm.openCard(note("gallery")) }
+        waitFor { vm.dynamicPost?.body != null }
+        pumpFrames()
+        composeRule.onNodeWithText("小红").performClick()
+        assertAuthorsWorksShown()
+    }
+
+    /** A note opened from 历史 has no token on its card: the playing session brings it. */
+    @Test
+    fun aVideoNotesAuthorOpensTheirOwnNotes() {
+        val vm = showXhs()
+        composeRule.runMain { vm.play(PlayRequest(xhs, "v1"), live = false) }
+        waitFor { vm.playback.session?.id == "v1" }
+        composeRule.runMain { vm.openCurrentPlayerCreator() }
+        assertAuthorsWorksShown()
     }
 }

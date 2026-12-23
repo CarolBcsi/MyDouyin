@@ -140,12 +140,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Modes with an `author:<id>` creator feed and a follow (iOS `creatorFeedSources`); a creator elsewhere searches their name. */
+/** Built-in modes with an `author:<id>` creator feed and a follow (iOS `creatorFeedSources`). */
 internal val CreatorFeedModes: Set<Mode> = setOf(Mode.DOUYIN, Mode.BILI, Mode.YOUTUBE, Mode.TIKTOK)
 
-/** A cast member tapped on a detail page, or any creator outside [CreatorFeedModes], lists works by a name search. */
+/** A cast member tapped on a detail page, or a creator outside [CreatorFeedModes] without an author token, lists works by a name search. */
 internal fun creatorUsesNameSearch(ui: CreatorUi): Boolean =
-    ui.source !in CreatorFeedModes || ui.authorId.startsWith(CAST_AUTHOR_PREFIX)
+    ui.authorId.startsWith(CAST_AUTHOR_PREFIX) || ui.source !in CreatorFeedModes && ui.authorToken.isEmpty()
 
 private val DouyinRed = Color(0xFFFE2C55)
 private val Emerald = Color(0xFF10B981)

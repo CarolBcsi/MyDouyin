@@ -68,6 +68,7 @@ import coil3.compose.AsyncImage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PostBlock
+import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.isPhotoNote
 import dev.margbug.mydouyin.tv.image.downloadImages
 import dev.margbug.mydouyin.tv.ui.AppViewModel
@@ -329,7 +330,7 @@ private fun AuthorRow(vm: AppViewModel, post: DynamicPostContent) {
     val openCreator = post.authorId.takeIf { it.isNotEmpty() }?.let { id ->
         {
             vm.closeDynamicPost()
-            vm.openCreator(ui.card.source, id, name = post.author, avatar = post.authorAvatar)
+            vm.openCreator(ui.card.source, id, name = post.author, avatar = post.authorAvatar, authorToken = ui.card.authorToken)
         }
     }
     Row(

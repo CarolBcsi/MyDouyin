@@ -93,6 +93,7 @@ import dev.margbug.mydouyin.tv.core.WebDavPatch
 import dev.margbug.mydouyin.tv.core.WebDavView
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.authorAvatarUrl
+import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
 import dev.margbug.mydouyin.tv.core.episodeIndex
 import dev.margbug.mydouyin.tv.core.hongguoReservationOnline
@@ -325,8 +326,10 @@ data class CreatorUi(
     val followBusy: Boolean = false,
     /** The 抖音 video this page was opened from: its works open at it, marked. "" opens at the newest (#1399). */
     val playingId: String = "",
+    /** [MediaCard.authorToken], for a plugin's author. */
+    val authorToken: String = "",
 ) {
-    val channel: String get() = "author:$authorId"
+    val channel: String get() = if (authorToken.isEmpty()) "author:$authorId" else "author:$authorId:$authorToken"
     val filter: Map<String, String> get() = if (playingId.isEmpty()) emptyMap() else mapOf("at" to playingId)
 }
 
@@ -3108,6 +3111,7 @@ class AppViewModel internal constructor(
         subtitle: String = "",
         followed: Boolean? = null,
         playingId: String = "",
+        authorToken: String = "",
     ) {
         val id = authorId.trim()
         if (id.isEmpty()) {
@@ -3122,6 +3126,7 @@ class AppViewModel internal constructor(
             initialSubtitle = subtitle,
             followedOverride = followed,
             playingId = playingId,
+            authorToken = authorToken,
         )
         beginPhoneRoute()
         creator = ui
@@ -3236,6 +3241,7 @@ class AppViewModel internal constructor(
             avatar = card.authorAvatarUrl,
             subtitle = if (card.isUserCard) card.subtitle else "",
             followed = card.extra["followed"]?.jsonPrimitive?.booleanOrNull,
+            authorToken = card.authorToken,
         )
     }
 
@@ -3246,10 +3252,14 @@ class AppViewModel internal constructor(
         val authorId = s?.let(::authorIdOf).orEmpty().ifEmpty { card?.creatorAuthorId.orEmpty() }
         val name = s?.author?.ifEmpty { null } ?: card?.author.orEmpty()
         val avatar = s?.authorAvatar?.ifEmpty { null } ?: card?.authorAvatarUrl.orEmpty()
+        val authorToken = s?.authorToken?.ifEmpty { null } ?: card?.authorToken.orEmpty()
         // On phones 抖音's page opens at the video (#1399). A live room, a 合集 card and a 私信 video
         // (live:, mix:, dmvideo:) are not among the author's works.
         val videoId = s?.takeIf { touchRouting && source == Mode.DOUYIN }?.let(::commentTargetId).orEmpty()
-        openCreator(source, authorId, name, avatar, followed = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty())
+        openCreator(
+            source, authorId, name, avatar, followed = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
+            authorToken = authorToken,
+        )
     }
 
     fun reloadCreator() {

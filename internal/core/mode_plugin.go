@@ -2392,7 +2392,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 	}
 	if s := bundle.Detail.Social; s != nil {
 		sess.Author = adaptFirst(s.AuthorName, author)
-		sess.AuthorID = s.AuthorID
+		sess.AuthorID, sess.AuthorToken = s.AuthorID, s.AuthorToken
 		sess.AuthorAvatar = p.e.ImageURL(p.mode, s.AuthorAvatar)
 		sess.Actions = p.noteActions(*s)
 	}

@@ -344,6 +344,7 @@ type PlaySession struct {
 	Subtitle            string            `json:"subtitle"`
 	Author              string            `json:"author"`
 	AuthorID            string            `json:"authorId,omitempty"`
+	AuthorToken         string            `json:"authorToken,omitempty"` // a plugin's site asks for it to open the author's page
 	AuthorAvatar        string            `json:"authorAvatar,omitempty"`
 	Cover               string            `json:"cover"`
 	Description         string            `json:"description,omitempty"` // the uploader's description (Bili videos)
