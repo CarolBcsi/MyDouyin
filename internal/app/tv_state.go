@@ -3357,7 +3357,7 @@ func (p tvHubProvider) Search(ctx context.Context, q string) ([]hub.Item, error)
 	if len(sites) > 0 && p.svc != nil {
 		for _, h := range p.svc.SearchSites(ctx, sites, q, nil) {
 			for _, v := range h.Items {
-				if v.ID == "" {
+				if v.SearchOnly() {
 					continue
 				}
 				out = append(out, hub.Item{

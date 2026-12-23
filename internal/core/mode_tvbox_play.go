@@ -120,7 +120,7 @@ func (t *tvboxMode) find(ctx context.Context, title string) (tvbox.Vod, error) {
 	exact := false
 	t.svc.SearchSites(ctx, t.searchSites(cfg), title, func(h tvbox.SearchHit) {
 		for _, v := range h.Items {
-			if exact || v.ID == "" || v.Action != "" || v.Folder {
+			if exact || v.SearchOnly() || v.Action != "" || v.Folder {
 				continue
 			}
 			v.SiteKey = tvFirst(v.SiteKey, h.SiteKey)

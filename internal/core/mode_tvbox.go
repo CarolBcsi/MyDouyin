@@ -540,7 +540,7 @@ func tvJoin(vals ...string) string {
 // recommendation wall's) opens by searching its title.
 func (t *tvboxMode) vodCard(v tvbox.Vod) MediaCard {
 	id := tvboxID(v.SiteKey, v.ID)
-	if v.ID == "" || v.ID == "msearchdetail" || v.ID == "no_data" {
+	if v.SearchOnly() {
 		id = tvboxID(tvboxSearchPrefix+"site", v.Title)
 	}
 	c := MediaCard{
@@ -1083,6 +1083,7 @@ func (t *tvboxMode) SearchFiltered(ctx context.Context, q, cursor string, filter
 		site := tvbox.Site{Key: h.SiteKey, Name: h.SiteName}
 		for _, c := range t.vodCards(h.Items, site) {
 			if !strings.HasPrefix(c.ID, tvboxSearchPrefix) && c.Extra["folder"] == nil {
+				c.Subtitle = tvJoin(c.Author, c.Subtitle) // which site it is from, on phones' posters too (#1411)
 				out.Items = append(out.Items, c)
 			}
 		}

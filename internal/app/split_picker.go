@@ -333,7 +333,7 @@ func (a *app) splitFeed(m appMode) (items []hub.Item, loading bool, errText stri
 // tvPlayable reports whether v opens a player: not a folder, an action card
 // or a wall entry that only searches.
 func tvPlayable(v tvbox.Vod) bool {
-	return v.SiteKey != "" && v.ID != "" && v.ID != "msearchdetail" && v.ID != "no_data" && !v.Folder && v.Action == ""
+	return v.SiteKey != "" && !v.SearchOnly() && !v.Folder && v.Action == ""
 }
 
 // sidePicker fills the side's stage, w wide, with the picker: the search box,

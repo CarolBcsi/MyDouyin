@@ -1026,9 +1026,9 @@ func (c *Client) Detail(ctx context.Context, site Site, vodID string) (*VodDetai
 		return nil, fmt.Errorf("tvbox: %s returned no detail for %s", site.Name, vodID)
 	}
 	d := &VodDetail{Vod: r.items[0], Routes: r.routes[0]}
-	if d.Vod.ID == "" {
-		d.Vod.ID = vodID
-	}
+	// A site may answer under another id that it does not accept back, such as
+	// the last segment of the share link asked for (#1411).
+	d.Vod.ID = vodID
 	return d, nil
 }
 
