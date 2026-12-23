@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -670,6 +671,12 @@ func (c *Client) launch(ctx context.Context, dir, jar, javaPath string, readyTim
 			javaPath = w
 		}
 	}
+	if runtime.GOOS == "linux" {
+		if err := c.repairUnidbg(ctx, dir); err != nil {
+			// Sources without a shell still run; the next launch tries again.
+			log.Printf("tvbox: could not replace the engine's Linux unidbg: %v", err)
+		}
+	}
 	args := []string{
 		// The JVM flags of upstream xiugou-tv's own client: converted dex
 		// bytecode is verified on load, as a bad class let through can crash
@@ -1060,6 +1067,9 @@ func (c *Client) spiderCall(ctx context.Context, site Site, method string, field
 		if rep.Code.v == 0 {
 			return rep.payload(site)
 		}
+		if engine == t3Desktop {
+			rep.Detail = flexString(c.explainShell(rep))
+		}
 		if engine == t3Paired && android != nil && needsDexLoader(rep) {
 			// The TV's own runtime has the class loader the paired JVM lacks (#1058).
 			if data, err := android.call(ctx, site, method, fields); err == nil || ctx.Err() != nil {
@@ -1373,6 +1383,11 @@ func (c *Client) InstallCompanion(ctx context.Context, source string, onProgress
 	}
 	if err := validateEngine(staging); err != nil {
 		return c.CompanionStatus(), err
+	}
+	if runtime.GOOS == "linux" {
+		if err := c.repairUnidbg(ctx, staging); err != nil {
+			log.Printf("tvbox: could not replace the engine's Linux unidbg: %v", err) // a launch tries again
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return c.CompanionStatus(), err

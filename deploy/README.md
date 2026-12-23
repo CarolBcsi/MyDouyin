@@ -116,6 +116,10 @@ curl -fsSL https://mydouyin.pages.dev/mydouyin/install-companion.sh | sudo sh
 > 安装完成后在管理台 TVBox 页点击一键安装引擎即可自动拉取 Linux/JVM 引擎包并启动。
 >
 > 引擎默认有 60 秒启动就绪时间。低功耗 NAS（如 Celeron J4025）仍报「T3 引擎 … 内未就绪」时，可设置环境变量 `MYDOUYIN_TVBOX_READY_TIMEOUT=120`（秒，也可写 `2m`）。
+>
+> 带壳的影视源要先由引擎脱壳。引擎 1.3.3 自带的 Linux 脱壳组件无法加载，伴侣会在安装或启动引擎时自动换成可用版本（约 15 MB，先从阿里云 Maven 镜像下载，不通时用 Maven 中央仓库，并校验 SHA-256）。换不成时不影响没有壳的源，原因写在容器日志里，下次启动引擎会再试。
+>
+> 脱壳失败时，电视、手机和管理台的报错会带上引擎日志里的关键一行。完整日志在数据卷的隐藏目录 `.xiugou_tv_companion/jars/` 下（容器内是 `/data/.xiugou_tv_companion/jars/`），文件名是 `guarddecrypt-*.log` 和 `hardshell-*-unwrap.log`，用 `ls -a` 才看得到。
 
 ### 方式三：本地源码构建（支持大陆镜像加速）
 
