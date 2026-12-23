@@ -154,3 +154,39 @@ func TestWindowsLiveRatePendingAppliedOnReady(t *testing.T) {
 		t.Fatalf("vp.Rate() = %v, want 2.0", got)
 	}
 }
+
+func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
+	l, _ := reenteringLive(t)
+	l.paused = false
+	ap := audio.NewPlayer(&silentPCMDecoder{frames: int64(sampleRate) * 30})
+	ap.SetVolume(0)
+	l.split = &splitAudio{split: fakeSplitSource{dur: 30 * time.Second}, p: ap}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.split.syncVideoLocked(l, 67*time.Millisecond, 30*time.Second, false, false, time.Now())
+	if speed := ap.Speed(); speed <= 1 || speed > 1.08 || ap.PreservesPitch() {
+		t.Fatalf("启动校时速度 %.6f，保调 %v", speed, ap.PreservesPitch())
+	}
+
+	for _, tc := range []struct {
+		request, target, want float64
+		pitch                 bool
+	}{
+		{1.0015, 1, 1.0015, false},
+		{1, 1, 1, false},
+		{0.919770, 1, 0.919770, true},
+		{0.920235, 1, 0.919770, true},
+		{1, 1, 1, false},
+		{0.920235, 0.920235, 0.920235, true},
+		{0.919770, 1, 0.920235, false},
+		{2, 2, 2, true},
+		{1, 1, 1, false},
+	} {
+		l.split.setSpeed(tc.request, tc.target)
+		if speed, pitch := ap.Speed(), ap.PreservesPitch(); speed != tc.want || pitch != tc.pitch {
+			t.Errorf("请求 %.6f，目标 %.6f，播放器速度 %.6f、保调 %v，期望 %.6f、%v",
+				tc.request, tc.target, speed, pitch, tc.want, tc.pitch)
+		}
+	}
+}

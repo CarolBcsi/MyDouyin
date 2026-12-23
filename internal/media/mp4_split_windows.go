@@ -160,7 +160,7 @@ func openMP4Split(original, base string, release func(), opts StreamOptions, s *
 	}
 	l := newLive(vp, release, true, opts)
 	l.split = &splitAudio{mp4: d, p: newAudioPlayer(d, &l.boost), native: original}
-	l.split.p.SetPreservesPitch(true)
+	l.split.setSpeed(l.speed, l.speed)
 	l.split.attachEnd(l)
 	video.OnUnseen(vp, func() { l.onVideoUnseen(vp) })
 	vp.SetVolume(l.volumeLocked()) // l is not shared yet

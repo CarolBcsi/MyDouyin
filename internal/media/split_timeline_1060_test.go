@@ -251,14 +251,8 @@ func TestDASHSplitTimelineAcrossSeams1060(t *testing.T) {
 	}
 }
 
-// splitClockSim plays a split stream through splitSync the way
-// splitAudio.syncVideoLocked drives mygo/audio (split_windows.go): the
-// picture's clock is Media Foundation's (system time, positions in frames),
-// the sound's the audio device's, which runs skew faster, heard only
-// latency after each Play or seek, with speed changes under 0.2% ignored
-// (splitAudio.setSpeed).
+// Media Foundation 按帧报告画面位置，声卡时钟独立运行，播放或定位后有输出延迟。
 type splitClockSim struct {
-	t                *testing.T
 	s                splitSync
 	now              time.Time
 	speed            float64 // the user's
@@ -289,9 +283,7 @@ func (m *splitClockSim) aPos() time.Duration {
 }
 
 func (m *splitClockSim) setSpeed(r float64) {
-	if d := r - m.aSpeed; d > 0.002 || d < -0.002 {
-		m.aSpeed = r
-	}
+	m.aSpeed = splitPlaybackSpeed(m.aSpeed, r, m.speed)
 }
 
 func (m *splitClockSim) play() {
@@ -335,64 +327,56 @@ func (m *splitClockSim) step() {
 	if a := m.aPos(); a != m.lastA {
 		m.lastA, m.lastAAt = a, m.now
 	}
-	if !m.aPlaying {
-		dec := m.s.decide(v, m.aPos(), m.speed, false, false, false)
-		if dec.action == splitActionPause {
-			return
-		}
-		if dec.action == splitActionSeek {
-			m.seeks++
-			m.seekSound(v)
-		}
-		m.setSpeed(dec.speed)
-		m.play()
-		return
-	}
 	m.s.observe(v, m.speed, m.now)
-	sounds := m.now.Sub(m.lastAAt) < 100*time.Millisecond
-	switch dec := m.s.decide(v, m.lastA, m.speed, true, sounds, false); dec.action {
+	sounds := m.aPlaying && m.now.Sub(m.lastAAt) < 100*time.Millisecond
+	dec := m.s.decide(v, m.lastA, m.speed, m.aPlaying, sounds, false)
+	switch dec.action {
 	case splitActionPause:
 		m.aPlaying = false
+		return
 	case splitActionSeek:
 		m.seeks++
-		m.playSeeks++
+		if m.aPlaying {
+			m.playSeeks++
+		}
 		m.seekSound(v)
-		m.setSpeed(dec.speed)
-	default:
-		m.setSpeed(dec.speed)
+	}
+	m.setSpeed(dec.speed)
+	if !m.aPlaying {
+		m.play()
 	}
 }
 
-// #1060 audit: the sound of a split stream keeps with the picture over six
-// minutes of a device clock 300 ppm fast (108 ms apart unchecked), long
-// pauses, and speed changes, with nothing accumulating: past each change's
-// settling, picture minus sound stays within lip-sync tolerance, the
-// last minute no wider than the second, and continuous playback never
-// seeks the sound.
+// 声卡时钟快 300 ppm，六分钟连续播放会多走 108 ms（#1060）。
 func TestSplitSyncLongPlaybackDoesNotAccumulateDrift1060(t *testing.T) {
-	m := &splitClockSim{t: t, now: time.Date(2026, 12, 18, 20, 0, 0, 0, time.UTC), speed: 1, aSpeed: 1, v: 12.3, a: 12.3}
-	m.s.onSeek() // the stream opened at its resume position
-	events := map[time.Duration]func(){
-		60 * time.Second:  m.pause,
-		72 * time.Second:  m.resume,
-		120 * time.Second: func() { m.setUserSpeed(1.5) },
-		150 * time.Second: func() { m.setUserSpeed(2) },
-		180 * time.Second: func() { m.setUserSpeed(1) },
-		200 * time.Second: m.pause,
-		201 * time.Second: m.resume,
-		240 * time.Second: func() { m.setUserSpeed(0.75) },
-		270 * time.Second: func() { m.setUserSpeed(1) },
+	m := &splitClockSim{now: time.Date(2026, 12, 18, 20, 0, 0, 0, time.UTC), speed: 1, aSpeed: 1, v: 12.3, a: 12.3}
+	m.s.onSeek()
+	events := []struct {
+		at  time.Duration
+		run func()
+	}{
+		{60 * time.Second, m.pause},
+		{72 * time.Second, m.resume},
+		{120 * time.Second, func() { m.setUserSpeed(1.5) }},
+		{150 * time.Second, func() { m.setUserSpeed(2) }},
+		{180 * time.Second, func() { m.setUserSpeed(1) }},
+		{200 * time.Second, m.pause},
+		{201 * time.Second, m.resume},
+		{240 * time.Second, func() { m.setUserSpeed(0.75) }},
+		{270 * time.Second, func() { m.setUserSpeed(1) }},
 	}
 	const settle = 4 * time.Second
 	var lastEvent time.Duration
-	var worst [7]time.Duration // per minute, past settling
+	var fired int
+	var worst [6]time.Duration
 	for at := time.Duration(0); at < 6*time.Minute; at += simTick {
-		if ev, ok := events[at]; ok {
-			ev()
+		for fired < len(events) && at >= events[fired].at {
+			events[fired].run()
+			fired++
 			lastEvent = at
 		}
 		m.step()
-		if m.paused || at-lastEvent < settle || at < settle {
+		if m.paused || at-lastEvent < settle {
 			continue
 		}
 		d := m.vPos() - time.Duration(m.a*float64(time.Second))
@@ -402,13 +386,16 @@ func TestSplitSyncLongPlaybackDoesNotAccumulateDrift1060(t *testing.T) {
 			t.Fatalf("at %v (%.2fx): picture minus sound %v, past lip-sync tolerance", at, m.speed, m.vPos()-time.Duration(m.a*float64(time.Second)))
 		}
 	}
+	if fired != 9 {
+		t.Fatalf("实际执行了 %d 个暂停、恢复和变速事件，期望 9 个", fired)
+	}
 	if worst[5] > worst[1]+5*time.Millisecond {
 		t.Fatalf("drift grows: worst %v in minute 2, %v in minute 6", worst[1], worst[5])
 	}
 	if m.playSeeks != 0 {
 		t.Fatalf("the sound was sought %d times while playing on", m.playSeeks)
 	}
-	t.Logf("worst |picture − sound| per minute past settling: %v; seeks on resume %d", worst[:6], m.seeks)
+	t.Logf("已执行 %d 个事件，各分钟稳定后最大音画偏差 %v，恢复播放时定位 %d 次", fired, worst, m.seeks)
 }
 
 // #922 audit: the boost over 100% changes neither how many samples the

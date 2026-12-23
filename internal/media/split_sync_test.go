@@ -292,8 +292,8 @@ func TestSplitSyncResumeAfterSlowVideo(t *testing.T) {
 	now := time.Now()
 	s.observe(0, 1, now)
 	s.observe(150*time.Millisecond, 1, now.Add(300*time.Millisecond))
-	if _, slow := s.effectiveRate(1); !slow {
-		t.Fatal("expected slow video before interruption")
+	if dec := s.decide(150*time.Millisecond, 190*time.Millisecond, 1, true, true, false); dec.speed >= 0.92 {
+		t.Fatalf("暂停前未跟随慢视频，速度 %.6f", dec.speed)
 	}
 	s.resetPace()
 	at := 180 * time.Millisecond
@@ -318,5 +318,135 @@ func TestSplitSyncForwardCatchupAndNearEnd(t *testing.T) {
 	// Near video end with audio 500ms ahead -> keep playing at targetSpeed (#398).
 	if dec := s.decide(76*time.Second+800*time.Millisecond, 77*time.Second+300*time.Millisecond, 1.5, true, true, true); dec.action != splitActionPlay || dec.speed != 1.5 {
 		t.Fatalf("nearVideoEnd ahead decision = %+v, want play@1.5", dec)
+	}
+}
+
+func (m *splitClockSim) syncPlaying(t *testing.T, at, v time.Duration) float64 {
+	t.Helper()
+	m.s.observe(v, m.speed, m.now.Add(at))
+	playing := at > 0
+	a := m.aPos()
+	dec := m.s.decide(v, a, m.speed, playing, playing, false)
+	if dec.action != splitActionPlay {
+		t.Fatalf("%v 时画面 %v、音频 %v，意外的同步操作 %v", at, v, a, dec.action)
+	}
+	m.setSpeed(dec.speed)
+	return dec.speed
+}
+
+func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		frame   time.Duration
+		floored bool
+		offset  time.Duration
+		pinBy   time.Duration
+	}{
+		{"连续", 0, false, 0, 0},
+		{"24fps", time.Second / 24, false, 0, 0},
+		{"25fps", time.Second / 25, false, 0, 0},
+		{"30fps", time.Second / 30, false, 0, 0},
+		{"60fps", time.Second / 60, false, 0, 0},
+		{"24fps向下取整", time.Second / 24, true, 0, 4 * time.Second},
+		{"30fps启动偏差", time.Second / 30, true, 2 * (time.Second / 30), 6 * time.Second},
+		{"23.976fps音频领先", 1001 * time.Second / 24000, true, -120 * time.Millisecond, 6 * time.Second},
+		{"29.97fps音频领先", 1001 * time.Second / 30000, true, -120 * time.Millisecond, 6 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := splitClockSim{speed: 1, aSpeed: 1, now: time.Unix(100, 0)}
+			m.a = max(0, -tc.offset.Seconds())
+			pinned := false
+			for i := range 600 {
+				at := time.Duration(i) * time.Second / 60
+				v := at
+				if tc.frame > 0 {
+					if !tc.floored {
+						v += tc.frame / 2
+					}
+					v = v / tc.frame * tc.frame
+				}
+				requested := m.syncPlaying(t, at, v+max(0, tc.offset))
+				if at == 0 && tc.offset > 0 && m.aSpeed <= 1 {
+					t.Fatalf("启动偏差 %v 时音频未提速", tc.offset)
+				}
+				if splitPreservesPitch(1, m.aSpeed) {
+					t.Fatalf("%v 时普通校时速度 %.6f 启用了保调", at, m.aSpeed)
+				}
+				if (pinned || at >= tc.pinBy) && (requested != 1 || m.aSpeed != 1) {
+					t.Fatalf("%v 时请求 %.6f，实速 %.6f，期望稳定在 1×", at, requested, m.aSpeed)
+				}
+				if tc.offset > 0 && requested == 1 {
+					pinned = true
+				}
+				m.a += m.aSpeed / 60
+			}
+		})
+	}
+}
+
+func TestSplitSyncSlowVideoTracksUntilRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		pace, fps float64
+		pitch     bool
+	}{
+		{"连续", 0.90, 0, true},
+		{"30fps", 0.90, 30, true},
+		{"连续保调边界", 0.92, 0, false},
+		{"30fps保调边界", 0.92, 30, false},
+		{"30fps普通校时范围", 0.93, 30, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const hz = 60
+			m := splitClockSim{speed: 1, aSpeed: 1, now: time.Unix(100, 0)}
+			low, high := 1.0, 0.0
+			var switches int
+			var worst time.Duration
+			for i := range 40 * hz {
+				seconds := float64(i) / hz
+				video := min(seconds, 30)*tc.pace + max(seconds-30, 0)
+				if tc.fps > 0 {
+					video = math.Floor(video*tc.fps) / tc.fps
+				}
+				before := splitPreservesPitch(1, m.aSpeed)
+				at := time.Duration(seconds * float64(time.Second))
+				m.syncPlaying(t, at, time.Duration(video*float64(time.Second)))
+				if seconds >= 5 && seconds < 30 {
+					if splitPreservesPitch(1, m.aSpeed) != before {
+						switches++
+					}
+					low, high = min(low, m.aSpeed), max(high, m.aSpeed)
+					worst = max(worst, time.Duration(math.Abs(video-m.a)*float64(time.Second)))
+				}
+				if seconds >= 36 && m.aSpeed != 1 {
+					t.Fatalf("%v 时画面已恢复，音频仍为 %.6f×", at, m.aSpeed)
+				}
+				m.a += m.aSpeed / hz
+			}
+			if switches != 0 || splitPreservesPitch(1, low) != tc.pitch || low < tc.pace-0.02 || high > tc.pace+0.02 || worst > 45*time.Millisecond {
+				t.Errorf("第 5 至 30 秒，画面 %.2f×，音频 %.6f 到 %.6f×，保调切换 %d 次，最大偏差 %v",
+					tc.pace, low, high, switches, worst)
+			}
+		})
+	}
+}
+
+func TestSplitPreservesPitchOnlyWhenNeeded(t *testing.T) {
+	cases := []struct {
+		target, actual float64
+		want           bool
+	}{
+		{1.0, 1.0, false},
+		{1.0, 1.033, false},
+		{1.0, 1.08, false},
+		{1.0, 0.92, false},
+		{1.0, 0.919770, true},
+		{2.0, 2.0, true},
+		{0.75, 0.75, true},
+	}
+	for _, tc := range cases {
+		if got := splitPreservesPitch(tc.target, tc.actual); got != tc.want {
+			t.Errorf("splitPreservesPitch(%.3f, %.3f) = %v, want %v", tc.target, tc.actual, got, tc.want)
+		}
 	}
 }
