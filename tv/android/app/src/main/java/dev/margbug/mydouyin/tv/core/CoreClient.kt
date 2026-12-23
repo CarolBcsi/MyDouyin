@@ -84,6 +84,9 @@ class CoreClient(
     /** The quality cap [play] asks for when a request names no quality: 0 for none (#875). */
     @Volatile var playMaxHeight: () -> Int = { 0 }
 
+    /** Whether the screens show 图文 posts: the core lists and plays them only for a client that says so (#1388). */
+    @Volatile var showsPhotos: () -> Boolean = { false }
+
     /**
      * OkHttp client that signs every request to the core's own host:port. It only talks to the core on
      * loopback, so it skips the system proxy (a Wi-Fi or VPN proxy cannot reach this device's 127.0.0.1).
@@ -93,7 +96,9 @@ class CoreClient(
         .addInterceptor { chain ->
             val req = chain.request()
             if (isCoreUrl(req.url) && req.header("Authorization") == null) {
-                chain.proceed(req.newBuilder().header("Authorization", "Bearer ${endpoint.token}").build())
+                val signed = req.newBuilder().header("Authorization", "Bearer ${endpoint.token}")
+                if (showsPhotos()) signed.header("X-MyDouyin-Photos", "1")
+                chain.proceed(signed.build())
             } else {
                 chain.proceed(req)
             }

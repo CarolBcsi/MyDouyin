@@ -612,7 +612,7 @@ internal fun PhoneShortMoreSheet(
                     session.qualities.forEach { q -> PhoneChip(q.label, q.active, { sheet.dismiss { if (!q.active) actions.onQuality(q) } }) }
                 }
             }
-            if (!session.isLive) {
+            if (!session.isLive && session.photos.isEmpty()) {
                 SheetSection("倍速")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlaybackController.SPEEDS.forEach { s -> PhoneChip("${s}×", s == speed, { sheet.dismiss { actions.onSpeed(s) } }) }

@@ -529,6 +529,8 @@ data class PlaySession(
     val skipSegments: List<SkipSegment> = emptyList(),
     /** 红果: which season of how many and the score, beside the title (#1122); 追剧 is [actions]. */
     val drama: DramaInfo? = null,
+    /** A 图文 post's pictures (#1388), [streamUrl] being the music under them; only for [CoreClient.showsPhotos]. */
+    val photos: List<SessionPhoto> = emptyList(),
 ) {
     val streamKind: StreamType
         get() = when (streamType.lowercase()) {
@@ -545,6 +547,10 @@ data class PlaySession(
             }
         }
 }
+
+/** One picture of a 图文 post, its size 0 where unknown (internal/core SessionPhoto). */
+@Serializable
+data class SessionPhoto(val url: String, val width: Int = 0, val height: Int = 0)
 
 /** A drama's place among its seasons, [seasonCount] 0 for a single season, and its score (internal/core DramaInfo). */
 @Serializable

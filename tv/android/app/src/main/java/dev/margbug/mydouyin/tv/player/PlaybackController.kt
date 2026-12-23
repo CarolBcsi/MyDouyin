@@ -176,7 +176,12 @@ class PlaybackController(
     /** A held 2× (long press, held →) plays over [speed] and hands back to it on release. */
     var boosted by mutableStateOf(false)
         private set
-    internal val rate: Float get() = if (boosted) BOOST_SPEED else speed
+    internal val rate: Float
+        get() = when {
+            !session?.photos.isNullOrEmpty() -> 1f // music under pictures (#1388)
+            boosted -> BOOST_SPEED
+            else -> speed
+        }
     private var placeholderAspect by mutableFloatStateOf(16f / 9f)
     internal var measuredAspect by mutableStateOf<Float?>(null)
         private set
@@ -1159,7 +1164,7 @@ class PlaybackController(
     }
 
     fun boost(on: Boolean) {
-        boosted = on && session?.isLive != true
+        boosted = on && session?.isLive != true && session?.photos.isNullOrEmpty()
         player?.setPlaybackSpeed(rate)
     }
 

@@ -166,6 +166,9 @@ struct MediaCard: Hashable, Sendable {
         return measured > 0 ? CGFloat(min(max(measured, 0.5), 2)) : aspect.widthToHeight
     }
 
+    /// A 抖音 图文 post, which the short feed shows (#1388).
+    var isPhotoPost: Bool { extra["photoCount"] != nil }
+
     /// A plugin's photo note (contentKind "gallery"), read through the detail's post body.
     var isGalleryNote: Bool { extra["contentKind"]?.stringValue == "gallery" }
 
@@ -721,6 +724,8 @@ struct PlaySessionData: Hashable, Sendable {
     let danmaku: DanmakuSourceInfo
     var actions: PlayActionState
     let nextCard: MediaCard?
+    /// A 图文 post's pictures (#1388); the stream is the music under them.
+    var photoURLs: [URL] = []
 }
 
 struct CompanionStatusSnapshot: Hashable, Sendable {

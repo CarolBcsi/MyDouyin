@@ -191,7 +191,7 @@ final class PlaybackEngine: NSObject {
     /// The actual playback rate applied to `AVPlayer` (live streams always play at 1.0x;
     /// temporary boost overrides `rate` for VOD).
     var activeRate: Float {
-        if isCurrentStreamLive {
+        if isCurrentStreamLive || state.session?.photoURLs.isEmpty == false { // music under pictures
             return 1.0
         }
         return temporaryBoostRate ?? rate

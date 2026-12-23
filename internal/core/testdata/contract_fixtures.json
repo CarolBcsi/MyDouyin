@@ -1120,7 +1120,14 @@
       "seasonNumber": 2,
       "seasonCount": 3,
       "score": "9.1"
-    }
+    },
+    "photos": [
+      {
+        "url": "http://127.0.0.1:43210/api/v1/image?source=douyin\u0026url=p1",
+        "width": 1080,
+        "height": 1440
+      }
+    ]
   },
   "pluginMarketResponse": {
     "plugins": [

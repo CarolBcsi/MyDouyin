@@ -1060,6 +1060,11 @@ final class ShortFeedViewController: UIViewController {
         collectionView.cellForItem(at: IndexPath(item: currentIndex, section: 0)) as? ShortFeedCell
     }
 
+    /// Whether a sideways swipe is for the pictures of the 图文 post on screen, still loading or not (#1388).
+    private var turnsPictures: Bool {
+        pages.indices.contains(currentIndex) && (pages[currentIndex].card.extra["photoCount"]?.intValue ?? 0) > 1
+    }
+
     private func playbackRequest(for page: PageItem) -> PlaybackRequest {
         switch page {
         case .shortVideo(let card), .dramaRecommend(let card):
@@ -1185,6 +1190,7 @@ final class ShortFeedViewController: UIViewController {
         }
         guard index == currentIndex, let cell = activeCell else { return }
         let duration = state.durationSec > 0 ? Int(state.durationSec) : pages[index].durationSec
+        cell.showPhotos(state.session?.photoURLs ?? [], playing: state.isPlaying)
         cell.updatePlaybackTime(elapsed: Int(state.currentSec), duration: duration)
         cell.setVideoReady(state.isReadyForDisplay, animated: !state.isReadyForDisplay)
         cell.setBuffering(state.isLoading || state.isBuffering)
@@ -1333,7 +1339,7 @@ final class ShortFeedViewController: UIViewController {
     private func setSpeedBoost(_ active: Bool) {
         guard active != isSpeedBoostActive else { return }
         if active {
-            guard pages.indices.contains(currentIndex), !pages[currentIndex].card.isLive else { return }
+            guard pages.indices.contains(currentIndex), !pages[currentIndex].card.isLive, activeCell?.showsPhotos != true else { return }
             isSpeedBoostActive = true
             pool.activeEngine?.setTemporaryBoostRate(2.0)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -2005,7 +2011,7 @@ final class ShortFeedViewController: UIViewController {
             })
         }
 
-        if !card.isLive {
+        if !card.isLive, activeCell?.showsPhotos != true {
             let speedText = Self.formatSpeed(pool.playbackRate)
             extraActions.append(DouyinShareUtilityAction(
                 id: "speed",
@@ -2024,7 +2030,7 @@ final class ShortFeedViewController: UIViewController {
             self?.toggleCleanScreen()
         })
 
-        if !card.isLive && !store.usesMockData {
+        if !card.isLive && !card.isPhotoPost && !store.usesMockData {
             extraActions.append(DouyinShareUtilityAction(
                 id: "download",
                 title: "离线下载",
@@ -2210,7 +2216,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                     elapsedSec: elapsed,
                     isCleanScreen: isCleanScreen,
                     showBilingualCaption: showBilingual,
-                    showDanmakuToggle: card.source == .douyin,
+                    showDanmakuToggle: card.source == .douyin && !card.isPhotoPost,
                     danmakuEnabled: store.settings.danmakuEnabled
                 )
             }
@@ -2461,6 +2467,10 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         return cell
     }
 
+    func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        (cell as? ShortFeedCell)?.leavePhotos()
+    }
+
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let feedCell = cell as? ShortFeedCell, pages.indices.contains(indexPath.item) else { return }
         let index = indexPath.item
@@ -2660,11 +2670,13 @@ extension ShortFeedViewController: UIGestureRecognizerDelegate {
             guard !embedded, !isCleanScreen else { return false }
             let loc = dismissPan.location(in: view)
             guard !isPointInBottomScrubberZone(loc) else { return false }
+            if turnsPictures, loc.x > 44 { return false } // turns to the picture before
             let v = dismissPan.velocity(in: view)
             return v.x > 0 && abs(v.x) > abs(v.y) * 1.2
         }
 
         if gestureRecognizer === creatorSwipePanGesture {
+            guard !turnsPictures else { return false }
             let loc = creatorSwipePanGesture.location(in: view)
             guard !isPointInBottomScrubberZone(loc) else { return false }
             let v = creatorSwipePanGesture.velocity(in: view)
@@ -2724,6 +2736,7 @@ private final class ShortFeedCell: UICollectionViewCell {
 
     // Stage
     private let stageArtwork = MediaArtworkView()
+    private let photoStage = ShortPhotoStageView()
     /// Holds the feed's `PlayerVideoView` while this cell is the page being watched.
     private let playerHost = UIView()
     private let danmakuHost = UIView()
@@ -2907,6 +2920,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         ambientPulseView.isHidden = true
         playerHost.subviews.forEach { $0.removeFromSuperview() }
         danmakuHost.subviews.forEach { $0.removeFromSuperview() }
+        showPhotos([], playing: false)
         liveChatStreamView.clear()
         setVideoReady(false, animated: false)
         setBuffering(false)
@@ -2952,6 +2966,20 @@ private final class ShortFeedCell: UICollectionViewCell {
             stageArtwork.alpha = coverAlpha
             ambientPulseView.alpha = coverAlpha
         }
+    }
+
+    var showsPhotos: Bool { !photoStage.urls.isEmpty }
+
+    /// A 图文 post's pictures, in place of the video and its scrubber; none for a video.
+    func showPhotos(_ urls: [URL], playing: Bool) {
+        photoStage.show(urls)
+        photoStage.isPlaying = playing
+        hairlineScrubber.isHidden = !urls.isEmpty
+    }
+
+    func leavePhotos() {
+        photoStage.isPlaying = false
+        photoStage.restart()
     }
 
     func setBuffering(_ buffering: Bool) {
@@ -3042,6 +3070,11 @@ private final class ShortFeedCell: UICollectionViewCell {
         errorStack.addArrangedSubview(retryButton)
         errorStack.translatesAutoresizingMaskIntoConstraints = false
 
+        photoStage.isUserInteractionEnabled = false
+        photoStage.frame = contentView.bounds
+        photoStage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentView.insertSubview(photoStage, aboveSubview: stageArtwork)
+
         ambientPulseView.isUserInteractionEnabled = false
         ambientPulseView.backgroundColor = UIColor(white: 1.0, alpha: 0.035)
         ambientPulseView.layer.cornerRadius = 150
@@ -3074,6 +3107,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         stageLongPress.minimumPressDuration = 0.3
         tapSurface.addGestureRecognizer(stageTap)
         tapSurface.addGestureRecognizer(stageLongPress)
+        tapSurface.addSubview(photoStage.scrollView)
 
         pauseIndicator.image = ShortFeedRailGlyphs.playIndicator
         pauseIndicator.alpha = 0
@@ -3231,6 +3265,8 @@ private final class ShortFeedCell: UICollectionViewCell {
         scrubClockPill.addSubview(timeLabel)
 
         scrubberContainer.addSubview(hairlineScrubber)
+        photoStage.progress.translatesAutoresizingMaskIntoConstraints = false
+        scrubberContainer.addSubview(photoStage.progress)
 
         scrubberLeadingConstraint = scrubberContainer.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 14)
         scrubberTrailingConstraint = scrubberContainer.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -14)
@@ -3241,6 +3277,9 @@ private final class ShortFeedCell: UICollectionViewCell {
             scrubberTrailingConstraint,
             scrubberBottomConstraint,
             scrubberContainer.heightAnchor.constraint(equalToConstant: 18),
+            photoStage.progress.leadingAnchor.constraint(equalTo: scrubberContainer.leadingAnchor),
+            photoStage.progress.trailingAnchor.constraint(equalTo: scrubberContainer.trailingAnchor),
+            photoStage.progress.centerYAnchor.constraint(equalTo: scrubberContainer.centerYAnchor),
 
             hairlineScrubber.leadingAnchor.constraint(equalTo: scrubberContainer.leadingAnchor),
             hairlineScrubber.trailingAnchor.constraint(equalTo: scrubberContainer.trailingAnchor),
@@ -4685,6 +4724,7 @@ private final class ShortFeedCell: UICollectionViewCell {
             }
             self.isPaused.toggle()
             self.updatePauseVisual(animated: true)
+            if !self.isPaused { self.photoStage.playOn() }
             self.onTogglePause?(self.isPaused)
         }
     }

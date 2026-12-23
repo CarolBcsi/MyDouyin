@@ -155,6 +155,8 @@ import kotlinx.coroutines.launch
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import kotlin.math.abs
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /** The video's own pieces, which stay in PlayerScreens: the stage (surface, cover, danmaku, captions) and the wheel. */
 internal class ShortStageSlots(
@@ -236,7 +238,7 @@ internal fun EmbeddedPhoneShortFeed(vm: AppViewModel, mode: Mode, cards: List<Me
     val playing = vm.embeddedFeedKey == feedKey && vm.playbackQueue?.feedKey == feedKey
     // Douyin 推荐 turns for its 横屏 pill, or with 横屏视频自动横屏播放 for a wide video; never in a shared window (#1021, #969).
     if (mode == Mode.DOUYIN && onTop) {
-        val auto = vm.douyinAutoLandscape && playing && vm.playback.session?.isDouyinShortVideo == true
+        val auto = vm.douyinAutoLandscape && playing && vm.playback.session?.let { it.isDouyinShortVideo && it.photos.isEmpty() } == true
         TouchPlayerOrientation(vm.playback, autoLandscape = auto, orientationPref = vm.touchOrientation)
     }
     val refreshing = vm.feeds[feedKey]?.load is Load.Loading
@@ -342,7 +344,12 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     val locked = lock.locked
     val mode = shortCellMode(session, card, embedded = host.embedded)
     val live = session?.isLive == true
-    val canShowProgress = session != null && !live
+    val slides = rememberPhotoSlides(session, pb.isPlaying && !pb.switching, with(LocalDensity.current) { 40.dp.toPx() }, vm::onPlaybackEnded)
+    // One picture has nowhere to turn: sideways swipes stay the feed's.
+    val turning = slides?.takeIf { it.pager.pageCount > 1 }
+    // Nor do they leave a post whose pictures are still to come.
+    val picturesComing = turning == null && ((card?.extra?.get("photoCount") as? JsonPrimitive)?.intOrNull ?: 0) > 1
+    val canShowProgress = session != null && !live && slides == null
     var seekRevision by remember(session?.sessionId) { mutableIntStateOf(0) }
     val (positionMs, durationMs) = rememberShortProgress(pb, session?.sessionId, seekRevision)
     val hasProgress = canShowProgress && durationMs > 0L
@@ -409,7 +416,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         PhoneSwipeBackRulesEffect(
             blocked = clean || scrubMs != null || drawer || options || douyinShare || !gestures,
             shouldBegin = outsideScrubber,
-            allowFullWidth = outsideScrubber,
+            allowFullWidth = { turning == null && !picturesComing && outsideScrubber(it) },
         )
     }
 
@@ -427,7 +434,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         setClean(out)
                     },
-                    onCreator = if (canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null,
+                    onCreator = if (turning == null && !picturesComing && canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null,
                     // The swipe-back container moves the page with the finger instead.
                     onBack = if (swipeBack) null else host.back,
                 ),
@@ -475,6 +482,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         slots.stage(coverUrl, stageOffset, !clean, layout)
         WarmFrame(pool, vm, stageOffset)
         EpisodeLoadingCover(vm, coverUrl, slid = page?.key != null && page.key == slide.slidIn, stageOffset)
+        if (slides != null && !pb.switching) PhotoStage(session!!.photos, slides, stageOffset)
 
         // Landscape playback hides the status bar, so pulling the shade down from the top edge reaches the
         // stage; a swipe that starts in the top bar band never steps the feed (#882).
@@ -488,6 +496,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         val sideways = if (session?.source != Mode.DOUYIN) null else { zone: SidewaysZone, leftward: Boolean ->
             val swipeTab = host.swipeTab
             when {
+                picturesComing -> Unit
                 zone == SidewaysZone.TOP && swipeTab != null -> swipeTab(if (leftward) 1 else -1)
                 leftward -> openCreator?.invoke()
             }
@@ -495,6 +504,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         fun playPause() {
             val pausing = pb.player?.playWhenReady == true
             pb.togglePlayPause()
+            if (!pausing) slides?.playOn()
             userPaused = pausing
         }
         fun likeAt(at: Offset) {
@@ -551,6 +561,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 verticalPan = if (portrait || !phoneFullWindow) null else { at, stage ->
                     feedMeterAt(at.x / stage.width.coerceAtLeast(1))?.let { meters.begin(it, stage.height.toFloat()) }
                 },
+                photos = turning,
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -643,6 +654,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                     scrubMs = target
                 },
                 onSeek = ::seekTo,
+                slides = slides,
                 look = look,
                 onRailHold = ::railHold,
                 onRailRelease = {
@@ -842,6 +854,7 @@ private fun StageGestures(
     slide: ShortSlide,
     onSideways: ((SidewaysZone, Boolean) -> Unit)?,
     verticalPan: ((Offset, IntSize) -> VerticalPan?)?,
+    photos: PhotoSlides?,
     modifier: Modifier,
 ) {
     val pb = vm.playback
@@ -906,7 +919,7 @@ private fun StageGestures(
             previousEpisodeDurationMs = prevEpisode?.durationMs ?: 0L,
             onRewindPreviousEpisode = if (prevEpisode != null) vm::rewindToPreviousEpisode else null,
             stepsFrom = stepsFrom, slide = slide, onSideways = onSideways,
-            verticalPan = verticalPan,
+            verticalPan = verticalPan, sidewaysPan = photos,
         )
     }
 }
@@ -924,6 +937,7 @@ private fun ShortBottomChrome(
     scrubMs: Long?,
     onScrub: (Long?) -> Unit,
     onSeek: (Long) -> Unit,
+    slides: PhotoSlides?,
     /** 界面显隐与防烧屏: whether and how strongly the rail, the caption, the pills and the progress show (#1032, #1120). */
     look: OverlayAppearance,
     /** A hold on the rail, with where it is in the window. */
@@ -1025,7 +1039,7 @@ private fun ShortBottomChrome(
                 onCollect = vm::collectFromPlayer,
                 onEpisodes = { host.openDrawer(ShortDrawerTab.EPISODES) },
                 onShare = host.openOptions,
-                onListen = if (card != null && listenTitleFor(card) != null) vm::startFeedListening else null,
+                onListen = if (slides == null && card != null && listenTitleFor(card) != null) vm::startFeedListening else null,
                 // The rail is the side of the picture: a hold on it, on a button or between them, is 2× too (#1070).
                 modifier = Modifier.padding(bottom = 8.dp).testTag(SHORT_RAIL_TAG).alpha(look.railAlpha).holdOverButtons(
                     enabled = !session.isLive,
@@ -1037,6 +1051,7 @@ private fun ShortBottomChrome(
                 ),
             )
         }
+        if (slides != null) PhotoProgressRow(slides, Modifier.alpha(controlsOpacity))
         if (durationMs > 0L) FeedProgressRow(positionMs, durationMs, scrubMs, onScrub, onSeek, look)
     }
 }
@@ -1398,7 +1413,7 @@ private fun moreActions(
     onToggleClean = toggleClean,
     autoplayNext = vm.settings.autoplayNext.takeIf { session.source == Mode.HONGGUO && vm.swipeStepsEpisodes },
     onAutoplayNext = { enabled -> vm.updateSettings { it.copy(autoplayNext = enabled) } },
-    onDownload = if (session.isLive) null else ({ enqueueDownload(vm, session, card) }),
+    onDownload = if (session.isLive || session.photos.isNotEmpty()) null else ({ enqueueDownload(vm, session, card) }),
     onDownloadCover = vm.sessionCoverUrl(session).takeIf { it.isNotBlank() }?.let { url -> { vm.downloadCover(url) } },
     onShare = if (session.source == Mode.DOUYIN) onDouyinShare else ({ share(context, session, card) }),
     onRefresh = if (canDislike(session)) ({ vm.refreshDouyinRecommend() }) else null,

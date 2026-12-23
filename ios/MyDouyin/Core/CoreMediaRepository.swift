@@ -1030,7 +1030,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
                 shareCount: Int(clamping: wire.actions.shareCount),
                 commentCount: Int(clamping: wire.actions.commentCount)
             ),
-            nextCard: wire.nextCard.map(card)
+            nextCard: wire.nextCard.map(card),
+            photoURLs: wire.photos.compactMap { client.tokenizedURL($0.url) }
         )
     }
 

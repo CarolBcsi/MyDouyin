@@ -1168,6 +1168,14 @@ class AppViewModel internal constructor(
         private set
     var client: CoreClient? = null
         private set
+    /**
+     * True while [AppRoot] composes a touch layout: card taps follow iOS tap-to-play
+     * ([openCardForPhone]) and detail/creator pages stack in [phoneNav]. TV keeps [openActionFor].
+     * Up here for [startCore], whose first requests read it while the rest is still being constructed (#1388).
+     */
+    internal var touchRouting by mutableStateOf(false)
+        private set
+
     var imageLoader by mutableStateOf<ImageLoader?>(null)
         private set
     var remoteWebUrl by mutableStateOf("")
@@ -1719,6 +1727,7 @@ class AppViewModel internal constructor(
                 is CoreStart.Ready -> {
                     val c = CoreClient(r.endpoint)
                     c.playMaxHeight = { mobileDataCap(mobileDataMaxHeight, onMobileData(app)) }
+                    c.showsPhotos = { touchRouting }
                     client = c
                     imageLoader = CoverImages.loader(app, c)
                     remoteWebUrl = r.endpoint.remoteWebUrl
@@ -2683,13 +2692,6 @@ class AppViewModel internal constructor(
 
     // ---------------------------------------------------------------- touch navigation
 
-    /**
-     * True while [AppRoot] composes a touch layout: card taps follow iOS tap-to-play
-     * ([openCardForPhone]) and detail/creator pages stack in [phoneNav]. TV keeps [openActionFor].
-     */
-    internal var touchRouting by mutableStateOf(false)
-        private set
-
     internal val phoneNav = PhoneNavStack()
 
     internal fun setTouchRouting(on: Boolean) {
@@ -3594,7 +3596,8 @@ class AppViewModel internal constructor(
         if (remote is RemoteState.LongPlayer || inShortFeed) {
             playback.open(s, request, startAtSec, playOrigin, seekFromEndMs)
             // A short that looped ([onPlaybackEnded]) left its player repeating; each item starts plain.
-            playback.player?.repeatMode = Player.REPEAT_MODE_OFF
+            // A 图文 post's music goes on under its pictures, which end the post (#1388).
+            playback.player?.repeatMode = if (s.photos.isEmpty()) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
             if (s.source == Mode.XIMALAYA) audioOrigin = playOrigin
             resetComments()
             if (inShortFeed) {

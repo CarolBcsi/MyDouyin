@@ -580,6 +580,14 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     var danmaku: CoreDanmakuInfo = CoreDanmakuInfo()
     var actions: CorePlayActions = CorePlayActions()
     var nextCard: CoreMediaCard? = nil
+    /// A 图文 post's pictures; `streamUrl` is the music under them.
+    @Lenient var photos: [CoreSessionPhoto] = []
+}
+
+struct CoreSessionPhoto: Codable, Sendable, Hashable {
+    @Lenient var url: String = ""
+    @Lenient var width: Int = 0
+    @Lenient var height: Int = 0
 }
 
 struct CoreProgressReport: Codable, Sendable, Hashable {
