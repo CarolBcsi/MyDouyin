@@ -3,7 +3,6 @@ package dev.margbug.mydouyin.tv.player
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.MediaCodec
-import android.media.MediaCodecList
 import android.media.MediaCrypto
 import android.media.MediaFormat
 import android.os.Handler
@@ -28,29 +27,34 @@ import dev.margbug.mydouyin.tv.core.legacyHevcDecoder
 import java.nio.ByteBuffer
 
 @OptIn(UnstableApi::class)
-internal open class TvRenderersFactory(context: Context, private val checkMstar: Boolean) :
-    DefaultRenderersFactory(context) {
+internal open class TvRenderersFactory(
+    context: Context, private val checkMstar: Boolean, private val hisilicon: Boolean,
+) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
         context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
         enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
         allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
     ) {
-        if (!checkMstar || extensionRendererMode != EXTENSION_RENDERER_MODE_OFF) {
+        if ((!checkMstar && !hisilicon) || extensionRendererMode != EXTENSION_RENDERER_MODE_OFF) {
             return super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector,
                 enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
         }
-        val displays = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-        val hz = displays?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f
-        val factory = MstarAdapterFactory(getCodecAdapterFactory())
+        val codecs = getCodecAdapterFactory()
         val builder = MediaCodecVideoRenderer.Builder(context)
-            .setCodecAdapterFactory(factory)
             .setMediaCodecSelector(mediaCodecSelector)
             .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
             .setEnableDecoderFallback(enableDecoderFallback)
             .setEventHandler(eventHandler)
             .setEventListener(eventListener)
             .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
-        out.add(MstarHevcRenderer(builder, factory, hz))
+        if (hisilicon) {
+            out.add(HisiliconVideoRenderer(builder.setCodecAdapterFactory { EndWatchingAdapter(codecs.createAdapter(it)) }))
+            return
+        }
+        val displays = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        val hz = displays?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f
+        val factory = MstarAdapterFactory(codecs)
+        out.add(MstarHevcRenderer(builder.setCodecAdapterFactory(factory), factory, hz))
     }
 }
 
@@ -62,7 +66,7 @@ private const val MSTAR_HEVC_DECODER = "OMX.MS.HEVC.Decoder"
  * Android 8 projector draws it whole on a SurfaceView (#1205).
  */
 internal val legacyMstar: Boolean
-    get() = legacyHevcDecoder && MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { it.name == MSTAR_HEVC_DECODER }
+    get() = legacyHevcDecoder && hasDecoder { it == MSTAR_HEVC_DECODER }
 
 internal fun mstarSurfaceRate(name: String, format: Format, hz: Float): Int {
     if (name != MSTAR_HEVC_DECODER || format.sampleMimeType != MimeTypes.VIDEO_H265 ||

@@ -3646,6 +3646,8 @@ class AppViewModel internal constructor(
         }
         if (r.source == Mode.DOUYIN) rememberDouyinQuality(id, isLive)
         if (r.source == Mode.HONGGUO && !isLive) rememberHongguoQuality(id)
+        // Later titles follow the pick, not the step down before it (#1278).
+        if (!isLive) decodableQualityBySource.remove(r.source)
         val resumeSec = if (isLive) null else (playback.positionMs() / 1000).toInt()
         resolve(r.copy(quality = id), resumeSec)
     }

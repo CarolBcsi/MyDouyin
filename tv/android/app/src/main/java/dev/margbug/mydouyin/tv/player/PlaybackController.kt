@@ -310,6 +310,7 @@ class PlaybackController(
             syncAudioService()
         }
         override fun onRenderedFirstFrame() {
+            player?.videoFormat?.let { playedFormats += it.decodeKey }
             onFirstFrameRendered()
         }
         override fun onPlayerError(e: PlaybackException) {
@@ -576,6 +577,8 @@ class PlaybackController(
 
     internal val diagnostics = PlaybackDiagnostics { session }
     private var recoveredSessionId: String? = null
+    /** The [decodeKey]s that have put a frame on screen, whatever the decoder declares. */
+    private val playedFormats = HashSet<String>()
     private var timeoutRecoveredSessionId: String? = null
     /** True once the current VOD stream became ready or painted a frame, so a later error means mid-play failure (#1127). */
     private var vodStreamReady = false
@@ -596,8 +599,11 @@ class PlaybackController(
         // Software decoding was the way to keep the quality (#1030); failing too, the quality goes.
         if (builtSoftwareVideo && s.decodesInSoftware) return softwareDecodeFailed(s, reason, failed)
         // A format past every decoder's declared profile or level fails the same way on a fresh
-        // player, as High@5.2 AVC on MTK tablets (#930): step down at once instead.
-        if (!beyondDevice && recoveredSessionId != s.sessionId) {
+        // player, as High@5.2 AVC on MTK tablets (#930): step down at once instead. Not one that has
+        // played here: 红果 declares Level 5.1 at every quality, past what old TV decoders claim, so a
+        // single failure between episodes took 1080P to 720P, and the next one to 540P (#1278).
+        val beyondDecoders = beyondDevice && failed?.decodeKey !in playedFormats
+        if (!beyondDecoders && recoveredSessionId != s.sessionId) {
             recoveredSessionId = s.sessionId
             return rebuildPlayer(s, "codec_recovery $reason")
         }
@@ -1204,7 +1210,7 @@ class PlaybackController(
         isTv && android.os.Build.VERSION.SDK_INT == 26 && s != null && !s.isLive &&
             s.source == Mode.HONGGUO && s.streamKind == StreamType.PROGRESSIVE
 
-    private fun buildRenderersFactory() = object : TvRenderersFactory(context, useMstarRenderer(session)) {
+    private fun buildRenderersFactory() = object : TvRenderersFactory(context, useMstarRenderer(session), isTv && hasHisiliconDecoder) {
         override fun getCodecAdapterFactory() = super.getCodecAdapterFactory().startingIn { videoScaling }
 
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enablePlaybackParams: Boolean): DefaultAudioSink {
@@ -1758,6 +1764,9 @@ internal class LiveStallTracker(
         const val COOLDOWN_MS = 20_000L
     }
 }
+
+/** What a decoder's declared support is judged by, the same for every episode at one quality. */
+private val Format.decodeKey: String get() = "$sampleMimeType $codecs ${lines()}"
 
 /** A video format's lines (its short side: 1080 for 1922×1080), or null when it has no size. */
 private fun Format.lines(): Int? = minOf(width, height).takeIf { it > 0 }

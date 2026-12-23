@@ -9,6 +9,10 @@ import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
+/** Whether the device has a decoder whose name [matches]. */
+internal fun hasDecoder(matches: (String) -> Boolean): Boolean =
+    MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { !it.isEncoder && matches(it.name) }
+
 /**
  * Whether the device's [decoderName] decodes [mimeType] at [width]×[height] exactly as given, the
  * height being the height, or null when the platform does not say.
