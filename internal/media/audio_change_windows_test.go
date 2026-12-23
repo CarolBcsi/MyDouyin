@@ -69,3 +69,11 @@ func TestWindowsAudioDecoderFollowsFormatChange(t *testing.T) {
 		}
 	}
 }
+
+// The sample a change comes with is left out where it is not float32: 16-bit
+// PCM read as such is a loud burst.
+func TestWindowsAudioSamplesLeavesOutOtherFormats(t *testing.T) {
+	if got := audioSamples(nil, []byte{0xff, 0x7f, 0xff, 0x7f, 0xff, 0x7f, 0xff, 0x7f}, 0, 48000); len(got) != 0 {
+		t.Fatalf("got %v, want nothing", got)
+	}
+}

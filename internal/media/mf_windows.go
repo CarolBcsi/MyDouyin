@@ -1873,17 +1873,23 @@ func setAudioOutput(reader uintptr) error {
 // AAC-LC track of 24 kHz, HE-AAC's SBR and PS coming and going), and reader
 // gives it unconverted from the sample that carries the flag on. It returns
 // that sample's channels and rate, and asks for ours again for the next ones.
+// The channels are 0 where that sample is not float32, to be left out: 16-bit
+// PCM read as float32 is a loud burst.
 func audioOutputChanged(reader uintptr) (channels, rate int, err error) {
 	var mt uintptr
 	if hr := mfCall(reader, vtSRGetCurrentMediaType, mfFirstAudioStream, uintptr(unsafe.Pointer(&mt))); mfFailed(hr) || mt == 0 {
 		return 0, 0, fmt.Errorf("media: read the changed audio format failed (%#x)", uint32(hr))
 	}
-	var ch, hz uint32
+	var ch, hz, bits uint32
 	mfCall(mt, vtAttrGetUINT32, uintptr(unsafe.Pointer(&mfMTAudioNumChannels)), uintptr(unsafe.Pointer(&ch)))
 	mfCall(mt, vtAttrGetUINT32, uintptr(unsafe.Pointer(&mfMTAudioSamplesPerSec)), uintptr(unsafe.Pointer(&hz)))
+	mfCall(mt, vtAttrGetUINT32, uintptr(unsafe.Pointer(&mfMTAudioBitsPerSample)), uintptr(unsafe.Pointer(&bits)))
 	mfRelease(&mt)
 	if ch == 0 || hz == 0 {
 		return 0, 0, errors.New("media: the changed audio format has no channels or rate")
+	}
+	if bits != 32 {
+		ch = 0
 	}
 	return int(ch), int(hz), setAudioOutput(reader)
 }
@@ -1892,6 +1898,9 @@ func audioOutputChanged(reader uintptr) (channels, rate int, err error) {
 // one sample a change of format comes with is not that already, too short for
 // more than linear interpolation to be heard.
 func audioSamples(dst []float32, raw []byte, channels, rate int) []float32 {
+	if channels == 0 {
+		return dst
+	}
 	at := func(i int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4:])) }
 	if channels == 2 && rate == sampleRate {
 		for i := range len(raw) / 8 * 2 {
