@@ -1,6 +1,7 @@
 package companion
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -45,6 +46,9 @@ type Handlers struct {
 	// EngineURL starts the desktop's TVBox T3 engine if needed and gives its
 	// base URL.
 	EngineURL func(ctx context.Context) (string, error)
+	// EngineReply, if set, may add to the engine's reply to a spider call what
+	// only this machine can tell of a failure.
+	EngineReply func(reply []byte) []byte
 }
 
 // ServerConfig names the desktop and where it keeps its pairings.
@@ -569,6 +573,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// maxEngineFailure bounds the engine replies [Handlers.EngineReply] sees.
+const maxEngineFailure = 16 << 10
+
 // engine forwards a TV's TVBox engine call to the desktop's engine, and
 // under LoopbackSegment relays the desktop loopback URLs the engine handed
 // out. The tvbox package calls it as plain HTTP, so the device's engine key
@@ -619,6 +626,18 @@ func (s *Server) engine(w http.ResponseWriter, r *http.Request) {
 			pr.Out.Header.Set("Accept-Encoding", "identity")
 		},
 		ModifyResponse: func(resp *http.Response) error {
+			// Only a short reply can be a failure; a catalog streams on.
+			if s.h.EngineReply != nil && rest == "/spider/call" && resp.ContentLength > 0 && resp.ContentLength <= maxEngineFailure {
+				b, err := io.ReadAll(resp.Body)
+				resp.Body.Close()
+				if err != nil {
+					return err
+				}
+				b = s.h.EngineReply(b)
+				resp.Body = io.NopCloser(bytes.NewReader(b))
+				resp.ContentLength = int64(len(b))
+				resp.Header.Set("Content-Length", strconv.Itoa(len(b)))
+			}
 			s.grantFrom(device, resp, false)
 			return nil
 		},

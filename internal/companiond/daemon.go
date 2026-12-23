@@ -308,9 +308,10 @@ func (s *Server) Start() error {
 
 func (s *Server) startCompanionServer() (*companion.Server, error) {
 	handlers := companion.Handlers{
-		Export:    s.exportCompanionFiles,
-		History:   s.hubLog,
-		EngineURL: s.tvbox.EngineURL,
+		Export:      s.exportCompanionFiles,
+		History:     s.hubLog,
+		EngineURL:   s.tvbox.EngineURL,
+		EngineReply: s.tvbox.client.ExplainEngineReply,
 	}
 	serverName := s.settings.ServerName()
 
