@@ -1371,7 +1371,7 @@ final class ShortFeedViewController: UIViewController {
     // MARK: - 听抖音
 
     private static func listenTitle(for card: MediaCard) -> String? {
-        guard !card.isLive else { return nil }
+        guard !card.isLive, !card.isPhotoPost else { return nil }
         switch card.source {
         case .douyin: return "听抖音"
         case .tiktok: return "听音频"
@@ -1464,7 +1464,8 @@ final class ShortFeedViewController: UIViewController {
             scrollToPage(currentIndex + 1, animated: UIApplication.shared.applicationState == .active)
             return
         }
-        if isListening, pages.indices.contains(currentIndex), case .shortVideo = pages[currentIndex], currentIndex + 1 < pages.count {
+        if isListening, activeCell?.holdsPicture != true,
+           pages.indices.contains(currentIndex), case .shortVideo = pages[currentIndex], currentIndex + 1 < pages.count {
             scrollToPage(currentIndex + 1, animated: UIApplication.shared.applicationState == .active)
             return
         }
@@ -2969,6 +2970,8 @@ private final class ShortFeedCell: UICollectionViewCell {
     }
 
     var showsPhotos: Bool { !photoStage.urls.isEmpty }
+    /// The post stays on a picture turned to by hand (#1388).
+    var holdsPicture: Bool { photoStage.isHeld }
 
     /// A 图文 post's pictures, in place of the video and its scrubber; none for a video.
     func showPhotos(_ urls: [URL], playing: Bool) {

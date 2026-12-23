@@ -123,3 +123,31 @@ func TestDouyinPhotoPosts(t *testing.T) {
 		t.Fatalf("history shared with TVs: %+v", got)
 	}
 }
+
+// Everyone in 关注 is followed (#267), on a page read on to as well: a TV's
+// first page of nothing but 图文 posts leaves the next one's videos so.
+func TestDouyinFollowFeedPastAnEmptyPageIsFollowed(t *testing.T) {
+	clips := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("....ftypisom")))
+	}))
+	defer clips.Close()
+	c := startCore(t, Config{})
+	signInTestDY(t, c.env.profileDir)
+	a, err := c.modeLocked(ModeDouyin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.(*dyMode).testAPI = &fakeDYAPI{followPages: [][]dy.Video{
+		{{ID: "photos", AuthorID: "sec", Album: &dy.PhotoAlbum{Photos: []dy.Photo{{URL: "https://p3.douyinpic.com/1.jpeg"}}}}},
+		{{ID: "clip", AuthorID: "sec", PlayURL: clips.URL + "/v.mp4"}},
+	}}
+	var page FeedPage
+	if code := call(t, c, "GET", "/api/v1/modes/douyin/feed?channel=follow", nil, &page); code != http.StatusOK || len(page.Items) != 1 || page.Items[0].ID != "clip" {
+		t.Fatalf("关注: HTTP %d, %+v", code, page.Items)
+	}
+	var s PlaySession
+	if code := call(t, c, "POST", "/api/v1/play", PlayRequest{Source: ModeDouyin, ID: "clip"}, &s); code != http.StatusOK || !s.Actions.Followed {
+		t.Fatalf("play: HTTP %d, followed %v", code, s.Actions.Followed)
+	}
+}

@@ -374,29 +374,32 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	default:
 		return FeedPage{}, errNotFound("抖音没有这个频道：" + q.Channel)
 	}
-	vs, next, err := m.pages.page(ctx, pageKey, q.Cursor, start)
+	read := func(cursor string) (vs []dy.Video, items []MediaCard, next string, err error) {
+		vs, next, err = m.pages.page(ctx, pageKey, cursor, start)
+		if q.Channel == "follow" {
+			// Everyone in 关注 is followed, but Douyin's follow feed leaves follow_status out,
+			// which showed 关注 unset on every video played from it (#267).
+			for i := range vs {
+				vs[i].AuthorFollow = max(vs[i].AuthorFollow, 1)
+			}
+		}
+		return vs, m.feedCards(ctx, q.Channel, vs), next, err
+	}
+	vs, items, next, err := read(q.Cursor)
 	if err != nil {
 		return FeedPage{}, dyErr(err)
 	}
-	if q.Channel == "follow" {
-		// Everyone in 关注 is followed, but Douyin's follow feed leaves follow_status out,
-		// which showed 关注 unset on every video played from it (#267).
-		for i := range vs {
-			vs[i].AuthorFollow = max(vs[i].AuthorFollow, 1)
-		}
-	}
-	items := m.feedCards(ctx, q.Channel, vs)
 	// An empty page would end a client's list: read on past one whose every
 	// video is left out, such as a blocked author's (#1373).
 	for range dyFilteredPages {
 		if len(items) > 0 || len(vs) == 0 || next == "" {
 			break
 		}
-		more, cursor, err := m.pages.page(ctx, pageKey, next, start)
+		more, cards, cursor, err := read(next)
 		if err != nil {
 			break // next still reads that page
 		}
-		vs, next, items = more, cursor, m.feedCards(ctx, q.Channel, more)
+		vs, items, next = more, cards, cursor
 	}
 	if q.Channel == "picks" {
 		for i := range items {

@@ -23,8 +23,8 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
         }
     }
 
-    /// A feed on a post of three pictures, playing.
-    private func openPost() async throws -> (feed: ShortFeedViewController, stage: ShortPhotoStageView, player: AVPlayer) {
+    /// A feed on a post of three pictures, playing, or on the video `before` it.
+    private func openFeed(before: String? = nil) async throws -> ShortFeedViewController {
         let harness = try DouyinHarness()
         let clip = try await DouyinHarness.clip()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -34,15 +34,45 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
             try picture(i).write(to: file)
             return #"{"url":"\#(file.absoluteString)","width":300,"height":400}"#
         }
-        MockURLProtocol.route("/api/v1/play", 200, Data(#"{"sessionId":"s","source":"douyin","id":"post","streamUrl":"\#(clip.absoluteString)","streamType":"progressive","danmaku":{},"actions":{},"photos":[\#(photos.joined(separator: ","))]}"#.utf8))
+        for id in ["clip", "post", "next"] {
+            let pictures = id == "post" ? photos.joined(separator: ",") : ""
+            MockURLProtocol.route("/api/v1/play?id=\(id)", 200, Data(#"{"sessionId":"s-\#(id)","source":"douyin","id":"\#(id)","streamUrl":"\#(clip.absoluteString)","streamType":"progressive","danmaku":{},"actions":{},"photos":[\#(pictures)]}"#.utf8))
+        }
+        let first = before.map { [harness.card($0)] } ?? []
         let feed = ShortFeedViewController(
-            items: [harness.card("post", extra: ["photoCount": .int(3)]), harness.card("next")], store: harness.store, router: harness.router
+            items: first + [harness.card("post", extra: ["photoCount": .int(3)]), harness.card("next")], store: harness.store, router: harness.router
         )
         window = harness.show(feed)
+        return feed
+    }
+
+    private func openPost() async throws -> (feed: ShortFeedViewController, stage: ShortPhotoStageView, player: AVPlayer) {
+        let feed = try await openFeed()
+        let (stage, player) = try await pictures(in: feed)
+        return (feed, stage, player)
+    }
+
+    /// The post on screen, once its pictures turn over its music.
+    private func pictures(in feed: ShortFeedViewController) async throws -> (ShortPhotoStageView, AVPlayer) {
         await waitFor("the pictures", in: window) { feed.view.shown(ShortPhotoStageView.self).contains { $0.turnsPictures && $0.isPlaying } }
         let stage = try XCTUnwrap(feed.view.shown(ShortPhotoStageView.self).first { $0.turnsPictures })
-        let player = try XCTUnwrap(feed.view.shown(UIView.self).compactMap { ($0.layer as? AVPlayerLayer)?.player }.first { $0.currentItem != nil })
-        return (feed, stage, player)
+        return (stage, try XCTUnwrap(player(in: feed)))
+    }
+
+    private func onScreen<V: UIView>(_ type: V.Type, in feed: ShortFeedViewController) -> [V] {
+        feed.view.shown(type).filter { feed.view.bounds.intersects($0.convert($0.bounds, to: feed.view)) }
+    }
+
+    private func player(in feed: ShortFeedViewController) -> AVPlayer? {
+        onScreen(UIView.self, in: feed).compactMap { ($0.layer as? AVPlayerLayer)?.player }.first { $0.currentItem != nil }
+    }
+
+    private func soundEnds(in feed: ShortFeedViewController) {
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: player(in: feed)?.currentItem)
+    }
+
+    private func listenButton(in feed: ShortFeedViewController) -> UIButton? {
+        onScreen(UIButton.self, in: feed).first { $0.accessibilityLabel == "听抖音" && $0.superview?.isHidden == false }
     }
 
     /// Turns by hand to picture `page`, as a swipe does.
@@ -77,6 +107,27 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
 
         stage.playOn()
         await waitFor("the pictures to go on", in: window, timeout: 6) { stage.page == 0 }
+    }
+
+    /// 听抖音, turned on over the video before, goes on to the post and past it, but not off a picture turned to.
+    func testListeningPassesAPostUnlessAPictureWasTurnedTo() async throws {
+        let feed = try await openFeed(before: "clip")
+        await waitFor("the video", in: window) { self.player(in: feed)?.currentItem != nil && self.listenButton(in: feed) != nil }
+        try XCTUnwrap(listenButton(in: feed)).sendActions(for: .touchUpInside)
+        soundEnds(in: feed)
+        XCTAssertEqual(feed.currentPageIndex, 1, "listening goes on to the post")
+
+        let (stage, _) = try await pictures(in: feed)
+        await waitFor("the post to settle", in: window) { feed.view.bounds.intersects(stage.convert(stage.bounds, to: feed.view)) && self.player(in: feed) != nil }
+        XCTAssertNil(listenButton(in: feed), "a post has no 听抖音")
+        turn(stage, to: 1)
+        soundEnds(in: feed)
+        XCTAssertEqual(feed.currentPageIndex, 1, "its music starts over under the picture turned to")
+        XCTAssertEqual(stage.page, 1)
+
+        stage.playOn()
+        soundEnds(in: feed)
+        XCTAssertEqual(feed.currentPageIndex, 2, "played on, listening goes on to the next")
     }
 
     func testADragThatTurnsNothingLeavesThePicturesTurning() async throws {

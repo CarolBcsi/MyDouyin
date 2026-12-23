@@ -573,7 +573,6 @@ internal fun BoxScope.TouchLockLayer(lock: TouchLock, controlsShown: Boolean, on
     }
 }
 
-/** A swipe up of [thresholdPx] or more is the next item (+1), down the one before (-1). */
 /** What a horizontal drag moves, by its distance so far in px; [release] with the whole of it, 0 when it was cut short. */
 internal interface SidewaysPan {
     fun begin()
@@ -581,6 +580,7 @@ internal interface SidewaysPan {
     fun release(dx: Float)
 }
 
+/** A swipe up of [thresholdPx] or more is the next item (+1), down the one before (-1). */
 internal fun swipeStep(dragPx: Float, thresholdPx: Float): Int? = when {
     dragPx <= -thresholdPx -> 1
     dragPx >= thresholdPx -> -1

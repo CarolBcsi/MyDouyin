@@ -41,6 +41,7 @@ import okhttp3.mockwebserver.MockResponse
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -211,6 +212,50 @@ class DouyinPhotoPost1388Test {
         assertEquals("the author's page stays closed", null, vm.creator)
         postArrives.countDown()
         core.await { vm.playback.session?.id == "post" }
+    }
+
+    /**
+     * 听抖音, turned on over the video before, passes a post by its music alone: its pictures are covered and take
+     * no swipe. Back at the pictures, one turned to stays.
+     */
+    @Test fun listeningPassesAPostAndComingBackToItsPicturesTheyStayWhereTurnedTo() {
+        order = listOf("clip", "post", "after")
+        postArrives = CountDownLatch(1)
+        fun offered() = compose.onAllNodesWithContentDescription("听抖音").fetchSemanticsNodes().isNotEmpty()
+        val vm = core.readyVm(Mode.DOUYIN).also { this.vm = it }
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
+        core.await { vm.playback.session?.id == "clip" && vm.playback.player != null }
+        compose.idleMain()
+        assertTrue(offered())
+        compose.runMain { vm.stepShortFeed(1) }
+        compose.idleMain()
+        assertFalse("not even before the pictures arrive", offered())
+        compose.runMain { vm.stepShortFeed(-1) }
+        core.await { vm.playback.session?.id == "clip" && !vm.playback.switching }
+        postArrives.countDown()
+
+        compose.runMain { vm.startFeedListening() }
+        core.await { vm.audio.queue?.current?.card?.id == "clip" }
+        compose.runMain { vm.audio.skip(1) }
+        assertEquals("post", vm.audio.queue?.current?.card?.id)
+        compose.idleMain()
+        assertEquals("the pictures are covered", null, shown())
+        compose.onRoot().performTouchInput { swipe(center, center.copy(x = center.x - 300f), durationMillis = 200) }
+        compose.idleMain()
+        assertEquals("post", vm.audio.queue?.current?.card?.id)
+
+        compose.runMain { vm.stopFeedListening() }
+        core.await { vm.playback.session?.id == "post" && !vm.playback.switching }
+        assertEquals(null, vm.audio.queue)
+        compose.idleMain()
+        assertFalse(offered())
+        compose.mainClock.autoAdvance = false
+        setPlaying(true)
+        swipe(-300f)
+        assertEquals(2, shown())
+        pass(4 * PHOTO_DWELL_MS)
+        assertEquals(2, shown())
+        assertEquals("post", vm.playback.session?.id)
     }
 
     @Test fun onlyTouchScreensAskForPhotoPosts() {

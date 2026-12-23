@@ -1217,10 +1217,6 @@ enum class TapToPause(val label: String) {
     @SerialName("single") SINGLE("单击暂停"),
 }
 
-/**
- * TV settings (internal/core Settings). `PUT /api/v1/settings` replaces the whole object, so every
- * field the core has must round-trip here, including ones the TV never edits ([theme], [danmakuBlock]).
- */
 /** 已屏蔽作者 (#1373): Douyin 推荐 and App 推荐 leave their videos out, as the desktop's rule does. */
 @Serializable
 data class DouyinFilter(val blockedAuthors: List<BlockedAuthor> = emptyList()) {
@@ -1233,6 +1229,10 @@ data class BlockedAuthor(val secUid: String = "", val uid: String = "", val name
     val label get() = name.ifBlank { uid.ifBlank { secUid } }
 }
 
+/**
+ * TV settings (internal/core Settings). `PUT /api/v1/settings` replaces the whole object, so every
+ * field the core has must round-trip here, including ones the TV never edits ([theme], [danmakuBlock]).
+ */
 @Serializable
 data class TvSettings(
     val theme: String = "dark",
