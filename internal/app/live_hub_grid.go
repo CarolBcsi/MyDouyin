@@ -762,8 +762,24 @@ func (a *app) liveSetCellVolume(l *liveApp, slotIdx int, volume float64) {
 	a.liveSetVolumeForCell(l.cells[slotIdx], volume)
 }
 
+// Grid slots remember their own levels. New detached windows share the
+// last detached level (-1), but each open window still adjusts independently.
+func (a *app) liveInitialVolume(idx int) float64 {
+	if a.startupVolPct > 0 {
+		return float64(a.startupVolPct) / 100
+	}
+	if v, ok := a.liveVolumes[idx]; ok {
+		return max(0, min(liveMaxVolume, v))
+	}
+	return 1
+}
+
 func (a *app) liveSetVolumeForCell(cell *liveCell, volume float64) {
 	cell.volume = min(liveMaxVolume, max(0, math.Round(volume*100)/100))
+	if a.liveVolumes == nil {
+		a.liveVolumes = make(map[int]float64)
+	}
+	a.liveVolumes[cell.idx] = cell.volume
 	if cell.owner != nil {
 		if cell.volume > 0 {
 			cell.muted = false

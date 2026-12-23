@@ -77,6 +77,7 @@ type settings struct {
 	Quality               string        `json:"quality"`                    // "" or 智能 for Douyin's pick
 	LiveQuality           string        `json:"liveQuality,omitempty"`      // "" or 智能 for live default
 	Volume                float64       `json:"volume"`
+	StartupVolumePct      int           `json:"startupVolumePct,omitempty"`
 	PlaybackSpeed         float64       `json:"playbackSpeed"`
 	SystemMediaControls   *bool         `json:"systemMediaControls,omitempty"` // nil or true reports playback to SMTC / Now Playing / MPRIS (#1106)
 	DouyinDoubleClick     dyDoubleClick `json:"douyinDoubleClick,omitempty"`
@@ -215,6 +216,8 @@ type settings struct {
 
 	// CommentFind is 评论区查找's 加载更多 and 自动加载更多评论 (#1048).
 	CommentFind commentFindPrefs `json:"commentFind,omitzero"`
+
+	LiveVolumes map[int]float64 `json:"liveVolumes,omitempty"` // MyLive slots 0–3 and detached windows (-1)
 
 	// DanmakuByMode is each mode's own 弹 by appMode.String; a mode left out
 	// keeps Danmaku, the one 弹 all modes shared before (#771).
@@ -378,6 +381,8 @@ func (s settings) equal(other settings) bool {
 		s.Quality == other.Quality &&
 		s.LiveQuality == other.LiveQuality &&
 		s.Volume == other.Volume &&
+		s.StartupVolumePct == other.StartupVolumePct &&
+		maps.Equal(s.LiveVolumes, other.LiveVolumes) &&
 		s.PlaybackSpeed == other.PlaybackSpeed &&
 		eqBoolPtr(s.SystemMediaControls, other.SystemMediaControls, true) &&
 		s.DouyinDoubleClick == other.DouyinDoubleClick &&
@@ -829,6 +834,9 @@ func (a *app) loadSettings(file string) {
 	a.pluginAutoUpdate = s.PluginAutoUpdate
 	a.pluginInputPrefs = normalizePluginInputPrefs(s.PluginInputPrefs)
 	a.pluginThemes = normalizePluginThemes(s.PluginThemes)
+	// Restoring tabs can create MyLive players.
+	a.startupVolPct = max(0, min(100, s.StartupVolumePct))
+	a.liveVolumes = s.LiveVolumes
 	a.browser.layout = normalizeBrowserTabLayout(s.BrowserTabLayout)
 	a.browser.openPosition = normalizeBrowserTabOpenPosition(s.BrowserTabOpenPosition)
 	a.browser.wheelKey = normalizeBrowserWheelKey(s.BrowserWheelSwitchKey)
@@ -927,6 +935,9 @@ func (a *app) loadSettings(file string) {
 	a.muteOnStartup = s.MuteOnStartup
 	if a.settingsFile == "" { // first load only, not a backup restore
 		a.globalMute = a.muteOnStartup
+		if a.startupVolPct > 0 {
+			s.Volume = float64(a.startupVolPct) / 100
+		}
 	}
 	a.setVolume(s.Volume, s.Muted)
 	a.pluginSpeeds = nil
@@ -1129,6 +1140,7 @@ func (a *app) loadSettings(file string) {
 	a.settingsSave.setLoadBlocked(loadBlocked, file)
 	a.settingsSave.setPath(file)
 	a.settingsFile, a.saved = file, a.current()
+	a.saved.LiveVolumes = maps.Clone(a.liveVolumes)
 	if a.win != nil {
 		a.syncDMWatch()
 	}
@@ -1236,6 +1248,8 @@ func (a *app) current() settings {
 		Quality:             a.quality,
 		LiveQuality:         a.liveQuality,
 		Volume:              a.volume,
+		StartupVolumePct:    a.startupVolPct,
+		LiveVolumes:         a.liveVolumes,
 		PlaybackSpeed:       playbackSpeed,
 		SystemMediaControls: func() *bool {
 			if !a.systemMediaControlsOff {
@@ -1572,6 +1586,7 @@ func (a *app) saveSettings() {
 	s.KeyBindings = maps.Clone(s.KeyBindings)
 	s.MutedVideos = slices.Clone(s.MutedVideos)
 	s.LiveRoomDelays = maps.Clone(s.LiveRoomDelays)
+	s.LiveVolumes = maps.Clone(s.LiveVolumes)
 	s.BrowserQuickPins = slices.Clone(s.BrowserQuickPins)
 	s.ChannelUses = maps.Clone(s.ChannelUses)
 	s.BrowserSavedTabs = slices.Clone(s.BrowserSavedTabs)
@@ -3069,6 +3084,23 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				a.dramaAutoLineOff = !on
 			}
 		})
+		s.row("启动音量", "默认记住上次音量，MyLive 各格单独记忆。指定后，下次启动和新建直播画面使用固定音量", func() {
+			cur := onOff(a.startupVolPct > 0, "固定音量", "记住上次")
+			s.seg("startupVolume", "启动音量选择", cur, []string{"记住上次", "固定音量"}, func(v string) {
+				a.startupVolPct = onOff(v == "固定音量", 50, 0)
+			})
+		})
+		if a.startupVolPct > 0 {
+			s.row("固定启动音量", "不改变当前播放音量。开启启动时静音后，取消静音时生效", func() {
+				pct := float64(a.startupVolPct)
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+					if ui.Slider(c.Key("startupVolumePct"), &pct, 1, 100).Step(1).Width(150).Label(tl("启动音量百分比")).Changed() {
+						a.startupVolPct = int(pct)
+					}
+					ui.Text(c, fmt.Sprintf("%d%%", a.startupVolPct)).FontSize(13).TextColor(pal.muted).Width(36)
+				})
+			})
+		}
 		s.row("启动时静音", "每次启动时静音所有播放器，取消静音后恢复各自的音量", func() {
 			ui.Switch(c.Key("muteOnStartup"), &a.muteOnStartup).Label(tl("启动时静音开关"))
 		})

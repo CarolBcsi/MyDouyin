@@ -539,14 +539,10 @@ func (a *app) biliNewWindow() *biliWindow {
 	if sp <= 0 {
 		sp = 1
 	}
-	vol := a.volume
-	if vol <= 0 && !a.muted {
-		vol = 1
-	}
 	bw := &biliWindow{
 		id:     b.nextWinID,
 		app:    a,
-		volume: vol,
+		volume: a.volume,
 		muted:  a.muted,
 		speed:  sp,
 	}

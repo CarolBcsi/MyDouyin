@@ -372,7 +372,15 @@ type liveApp struct {
 	auth liveAuthUI
 }
 
-// newLiveApp starts MyLive with 全部弹幕 as the user last left it (#1193).
+// newLiveGrid restores each slot's volume and the 全部弹幕 preference (#1193).
+func (a *app) newLiveGrid() *liveApp {
+	l := newLiveApp(!a.liveDanmakuOff)
+	for i, cell := range l.cells {
+		cell.volume = a.liveInitialVolume(i)
+	}
+	return l
+}
+
 func newLiveApp(danmakuOn bool) *liveApp {
 	l := &liveApp{
 		layout:        liveLayout1x1,
@@ -555,7 +563,7 @@ func (a *app) ensureLive() *liveApp {
 	if a.ml != nil {
 		return a.ml
 	}
-	l := newLiveApp(!a.liveDanmakuOff)
+	l := a.newLiveGrid()
 	l.reloadDiskCookies(a)
 
 	tr := mygonetproxy.Transport().Clone()

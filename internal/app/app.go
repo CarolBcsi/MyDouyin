@@ -597,9 +597,10 @@ type app struct {
 	liveQuality     string  // the live room definition chosen, "" or "智能" for live default
 	ytQuality       int     // MyYouTube's 固定画质: the height each video starts at, 0 for 自动 (#128)
 	ytTheater       bool    // MyYouTube opens videos in 剧场, as its 剧场 button last left it (#130)
-	volume          float64 // 0 to 1
+	volume          float64 // 0 to maxVolume()
 	muted           bool
 	muteOnStartup   bool
+	startupVolPct   int
 	globalMute      bool // 全局静音 (#981): every player silent, its own volume and mute kept for after
 	clear           bool // 清屏: the video alone, without its text, rail or bullet comments
 	clearDanmaku    bool // 清屏时保留弹幕: Douyin's bullet comments keep flying in 清屏 (#902)
@@ -936,6 +937,7 @@ type app struct {
 	rr                    *rrApp
 	tv                    *tvApp
 	fq                    *fqApp
+	liveVolumes           map[int]float64
 	ml                    *liveApp
 	xm                    *xmApp
 	activePluginID        string

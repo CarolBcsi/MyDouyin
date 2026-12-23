@@ -27,6 +27,87 @@ func mutePage(n int) (*page, []*fakeMusic) {
 	return p, music
 }
 
+func TestStartupVolumeMemory(t *testing.T) {
+	a := settingsApp(t, `{}`)
+	a.setVolume(0.23, false)
+	a.ml = a.newLiveGrid()
+	a.liveSetVolumeForCell(a.ml.cells[0], 0.31)
+	a.liveSetVolumeForCell(a.ml.cells[1], 0)
+	window := a.liveNewWindow(newLiveCell(-1))
+	a.liveSetVolumeForCell(window.cell, 0.16)
+	flushTestSettings(t, a)
+	next := &app{}
+	next.loadSettings(a.settingsFile)
+	next.ml = next.newLiveGrid()
+	cells := next.ml.cells
+	if next.volume != 0.23 || cells[0].volume != 0.31 || cells[1].volume != 0 || cells[2].volume != 1 {
+		t.Fatalf("reloaded main %g, MyLive %g/%g/%g", next.volume, cells[0].volume, cells[1].volume, cells[2].volume)
+	}
+	if got := next.liveInitialVolume(-1); got != 0.16 {
+		t.Fatalf("reloaded detached window volume %g", got)
+	}
+	next.liveSetVolumeForCell(cells[0], 0.42)
+	flushTestSettings(t, next)
+	reloaded := &app{}
+	reloaded.loadSettings(a.settingsFile)
+	if got := reloaded.newLiveGrid().cells[0].volume; got != 0.42 {
+		t.Fatalf("changing only a live slot was lost: %g", got)
+	}
+	reloaded.bili = &biliApp{}
+	reloaded.setVolume(0, false)
+	if got := reloaded.biliNewWindow().volume; got != 0 {
+		t.Fatalf("Bilibili window raised zero volume to %g", got)
+	}
+}
+
+func TestStartupVolumeFixed(t *testing.T) {
+	a := settingsApp(t, `{"volume":1.8,"volumeBoost":true,"liveVolumes":{"0":0.8}}`)
+	tt := newTester(a)
+	a.openSettings(settingsWatch)
+	tt.Frame()
+	tvClickScrolled(t, a, tt, "固定音量")
+	tt.Frame()
+	if !tt.HasText("50%") {
+		t.Fatal("fixed volume should start at 50%")
+	}
+	tvClickScrolled(t, a, tt, "启动音量百分比")
+	tt.Key(0, ui.KeyHome)
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	tvClickScrolled(t, a, tt, "启动时静音开关")
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	shot(t, tt, "startup-volume.png")
+	if a.loudness() != 1.8 || !tt.HasText("2%") {
+		t.Fatalf("changing the startup setting affected current volume %g or missed slider change", a.loudness())
+	}
+	flushTestSettings(t, a)
+	p, music := mutePage(1)
+	next := withRoots(&app{
+		pages: []*page{p}, posted: make(chan func(), 64),
+		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
+	})
+	next.loadSettings(a.settingsFile)
+	if !next.globalMute || music[0].volume() != 0 || next.volume != 0.02 || next.newLiveGrid().cells[0].volume != 0.02 {
+		t.Fatalf("startup mute %v, output %g, volume %g", next.globalMute, music[0].volume(), next.volume)
+	}
+	next.toggleGlobalMute()
+	if music[0].volume() != 0.02 {
+		t.Fatalf("unmuted playback at %g", music[0].volume())
+	}
+	next.setVolume(0.34, false)
+	next.switchMode(modeBili)
+	if got := next.biliNewWindow().volume; got != 0.34 {
+		t.Fatalf("switching to Bilibili reset volume to %g", got)
+	}
+	flushTestSettings(t, next)
+	restarted := &app{}
+	restarted.loadSettings(a.settingsFile)
+	if restarted.volume != 0.02 {
+		t.Fatalf("restart used session volume %g", restarted.volume)
+	}
+}
+
 func TestMuteOnStartup(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
