@@ -3,6 +3,15 @@ import UIKit
 import XCTest
 @testable import MyDouyin
 
+/// A pan at the start of a sideways swipe.
+private final class SwipePan: UIPanGestureRecognizer {
+    nonisolated(unsafe) static var velocityX: CGFloat = 0
+    nonisolated(unsafe) static var startX: CGFloat = 0
+    override func velocity(in view: UIView?) -> CGPoint { CGPoint(x: Self.velocityX, y: 0) }
+    override func location(in view: UIView?) -> CGPoint { CGPoint(x: Self.startX, y: 300) }
+    override func translation(in view: UIView?) -> CGPoint { .zero }
+}
+
 /// A 图文 post's pictures turn by themselves over its music until one is turned to by hand: the post then
 /// stays there, the music going on, until played on (#1388).
 @MainActor
@@ -24,7 +33,7 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
     }
 
     /// A feed on a post of three pictures, playing, or on the video `before` it.
-    private func openFeed(before: String? = nil) async throws -> ShortFeedViewController {
+    private func openFeed(before: String? = nil, embedded: Bool = false, presented: Bool = false) async throws -> ShortFeedViewController {
         let harness = try DouyinHarness()
         let clip = try await DouyinHarness.clip()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -40,14 +49,24 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
         }
         let first = before.map { [harness.card($0)] } ?? []
         let feed = ShortFeedViewController(
-            items: first + [harness.card("post", extra: ["photoCount": .int(3)]), harness.card("next")], store: harness.store, router: harness.router
+            items: first + [harness.card("post", extra: ["photoCount": .int(3)]), harness.card("next")],
+            embedded: embedded, store: harness.store, router: harness.router
         )
-        window = harness.show(feed)
+        feed.onChannelSwipe = { _ in }
+        guard presented else {
+            window = harness.show(feed)
+            return feed
+        }
+        let grid = UIViewController()
+        window = harness.show(grid)
+        feed.installSlideBackTransition()
+        grid.present(feed, animated: false)
+        await waitFor("the feed to open", in: window) { feed.transitionCoordinator == nil && feed.view.window != nil }
         return feed
     }
 
-    private func openPost() async throws -> (feed: ShortFeedViewController, stage: ShortPhotoStageView, player: AVPlayer) {
-        let feed = try await openFeed()
+    private func openPost(embedded: Bool = false, presented: Bool = false) async throws -> (feed: ShortFeedViewController, stage: ShortPhotoStageView, player: AVPlayer) {
+        let feed = try await openFeed(embedded: embedded, presented: presented)
         let (stage, player) = try await pictures(in: feed)
         return (feed, stage, player)
     }
@@ -77,6 +96,7 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
 
     /// Turns by hand to picture `page`, as a swipe does.
     private func turn(_ stage: ShortPhotoStageView, to page: Int) {
+        stage.layoutIfNeeded()
         stage.scrollViewWillBeginDragging(stage.scrollView)
         var target = CGPoint(x: stage.bounds.width * CGFloat(page), y: 0)
         withUnsafeMutablePointer(to: &target) {
@@ -128,6 +148,51 @@ final class DouyinPhotoPost1388Tests: XCTestCase {
         stage.playOn()
         soundEnds(in: feed)
         XCTAssertEqual(feed.currentPageIndex, 2, "played on, listening goes on to the next")
+    }
+
+    /// Whether the feed, or the way back out of it, takes a sideways swipe begun at `startX`, before the pictures.
+    private func feedTakes(_ velocityX: CGFloat, from startX: CGFloat = 200, in feed: ShortFeedViewController) throws -> Bool {
+        SwipePan.velocityX = velocityX
+        SwipePan.startX = startX
+        return try XCTUnwrap(feed.view.gestureRecognizers).contains { pan in
+            guard type(of: pan) == UIPanGestureRecognizer.self else { return false }
+            object_setClass(pan, SwipePan.self)
+            defer { object_setClass(pan, UIPanGestureRecognizer.self) }
+            return pan.delegate?.gestureRecognizerShouldBegin?(pan) ?? true
+        }
+    }
+
+    /// Past the last picture, and before the first, a swipe is the feed's, as over a video (#1439).
+    func testASwipePastTheLastOrFirstPictureIsTheFeeds() async throws {
+        let (feed, stage, _) = try await openPost(embedded: true)
+        turn(stage, to: 0)
+        XCTAssertFalse(try feedTakes(-600, in: feed), "the next picture")
+        XCTAssertTrue(try feedTakes(600, in: feed), "the channel before")
+        turn(stage, to: 1)
+        XCTAssertFalse(try feedTakes(-600, in: feed))
+        XCTAssertFalse(try feedTakes(600, in: feed))
+        turn(stage, to: 2)
+        XCTAssertFalse(try feedTakes(600, in: feed), "the picture before")
+        XCTAssertTrue(try feedTakes(-600, in: feed), "the channel after")
+        XCTAssertTrue(try feedTakes(-600, from: 350, in: feed), "the author's page")
+
+        let scrolling = stage.scrollView.panGestureRecognizer
+        XCTAssertTrue(try XCTUnwrap(feed.view.gestureRecognizers).contains {
+            $0.delegate?.gestureRecognizer?($0, shouldBeRequiredToFailBy: scrolling) == true
+        }, "the pictures' bounce would keep the swipe")
+
+        stage.scrollView.contentOffset.x -= 60
+        XCTAssertFalse(try feedTakes(-600, in: feed), "the last picture is still coming in")
+    }
+
+    /// Opened from a grid, a swipe back turns to the picture before, and leaves only from the first (#1439).
+    func testASwipeBackInAnOpenedFeedTurnsThePicturesFirst() async throws {
+        let (feed, stage, _) = try await openPost(presented: true)
+        turn(stage, to: 1)
+        XCTAssertFalse(try feedTakes(600, in: feed), "the picture before")
+        XCTAssertTrue(try feedTakes(600, from: 20, in: feed), "the screen's edge always goes back")
+        turn(stage, to: 0)
+        XCTAssertTrue(try feedTakes(600, in: feed))
     }
 
     func testADragThatTurnsNothingLeavesThePicturesTurning() async throws {

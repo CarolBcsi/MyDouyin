@@ -33,6 +33,13 @@ final class ShortPhotoStageView: UIView, UIScrollViewDelegate {
 
     var turnsPictures: Bool { urls.count > 1 }
 
+    /// Whether a swipe moving that way has a picture to bring in. At rest on the last one, or the first, it has
+    /// none and is the feed's (#1439).
+    func hasPicture(toward velocityX: CGFloat) -> Bool {
+        let x = scrollView.contentOffset.x
+        return velocityX < 0 ? x < scrollView.contentSize.width - scrollView.bounds.width - 1 : x > 1
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         isHidden = true

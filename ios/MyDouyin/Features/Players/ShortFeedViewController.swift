@@ -999,7 +999,9 @@ final class ShortFeedViewController: UIViewController {
                     },
                     shouldBegin: { [weak self] gesture in
                         guard let self, !self.embedded, !self.isCleanScreen, !self.isScrubbingActive else { return false }
-                        return !self.isPointInBottomScrubberZone(gesture.location(in: self.view))
+                        let loc = gesture.location(in: self.view)
+                        if loc.x > 44, self.picturesTake(gesture.velocity(in: self.view).x) { return false }
+                        return !self.isPointInBottomScrubberZone(loc)
                     },
                     onWillDismiss: { [weak self] in
                         self?.endSpeedBoost()
@@ -1070,9 +1072,11 @@ final class ShortFeedViewController: UIViewController {
         collectionView.cellForItem(at: IndexPath(item: currentIndex, section: 0)) as? ShortFeedCell
     }
 
-    /// Whether a sideways swipe is for the pictures of the 图文 post on screen, still loading or not (#1388).
-    private var turnsPictures: Bool {
-        pages.indices.contains(currentIndex) && (pages[currentIndex].card.extra["photoCount"]?.intValue ?? 0) > 1
+    /// Whether a sideways swipe is for the pictures of the 图文 post on screen: while there is one that way, or
+    /// until they load (#1388 #1439).
+    private func picturesTake(_ velocityX: CGFloat) -> Bool {
+        if let turns = activeCell?.hasPicture(toward: velocityX) { return turns }
+        return pages.indices.contains(currentIndex) && (pages[currentIndex].card.extra["photoCount"]?.intValue ?? 0) > 1
     }
 
     private func playbackRequest(for page: PageItem) -> PlaybackRequest {
@@ -2682,16 +2686,16 @@ extension ShortFeedViewController: UIGestureRecognizerDelegate {
             guard !embedded, !isCleanScreen else { return false }
             let loc = dismissPan.location(in: view)
             guard !isPointInBottomScrubberZone(loc) else { return false }
-            if turnsPictures, loc.x > 44 { return false } // turns to the picture before
             let v = dismissPan.velocity(in: view)
+            if loc.x > 44, picturesTake(v.x) { return false }
             return v.x > 0 && abs(v.x) > abs(v.y) * 1.2
         }
 
         if gestureRecognizer === creatorSwipePanGesture {
-            guard !turnsPictures else { return false }
             let loc = creatorSwipePanGesture.location(in: view)
             guard !isPointInBottomScrubberZone(loc) else { return false }
             let v = creatorSwipePanGesture.velocity(in: view)
+            guard !picturesTake(v.x) else { return false }
             guard abs(v.x) > 80 && abs(v.x) > abs(v.y) * 1.4 else { return false }
             guard let zone = Self.horizontalSwipeZone(
                 startX: loc.x,
@@ -2707,6 +2711,17 @@ extension ShortFeedViewController: UIGestureRecognizerDelegate {
         }
 
         return true
+    }
+
+    /// The pictures' own scrolling waits for the feed to say a swipe is not its own, or it would bounce at the
+    /// last picture and keep the swipe (#1439).
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        guard gestureRecognizer === creatorSwipePanGesture || gestureRecognizer === modalDismissPanGesture,
+              let scrollView = otherGestureRecognizer.view as? UIScrollView else { return false }
+        return otherGestureRecognizer === scrollView.panGestureRecognizer && scrollView.delegate is ShortPhotoStageView
     }
 
     func gestureRecognizer(
@@ -2983,6 +2998,10 @@ private final class ShortFeedCell: UICollectionViewCell {
     var showsPhotos: Bool { !photoStage.urls.isEmpty }
     /// The post stays on a picture turned to by hand (#1388).
     var holdsPicture: Bool { photoStage.isHeld }
+    /// nil without pictures to turn, a video or a post still loading.
+    func hasPicture(toward velocityX: CGFloat) -> Bool? {
+        photoStage.turnsPictures ? photoStage.hasPicture(toward: velocityX) : nil
+    }
 
     /// A 图文 post's pictures, in place of the video and its scrubber; none for a video.
     func showPhotos(_ urls: [URL], playing: Bool) {
