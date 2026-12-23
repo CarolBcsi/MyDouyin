@@ -30,6 +30,8 @@ struct ModeID: RawRepresentable, Hashable, Sendable, Codable, WireDefaultable, E
     static let twitter: ModeID = "twitter"
     /// The official Instagram plugin. Named for built-in web login routing and tests: it is a plugin like any other.
     static let ins: ModeID = "ins"
+    /// The official 小红书 plugin. Named for its text size (#1450): it is a plugin like any other.
+    static let xhs: ModeID = "xhs"
 
     /// The sites compiled into the core, in the app's default order.
     static let builtins: [ModeID] = [.douyin, .tiktok, .hongguo, .bili, .youtube, .renren, .tvbox, .live, .fanqie, .ximalaya]
@@ -57,6 +59,10 @@ struct ModeID: RawRepresentable, Hashable, Sendable, Codable, WireDefaultable, E
     var isComicMode: Bool { content == .comic }
     var supportsComicSources: Bool { capabilities.contains(.comicSources) }
     var supportsPluginSettings: Bool { capabilities.contains(.settings) }
+    /// Whether its notes and comments have a text size of their own, kept by the app (#1450).
+    var hasTextSize: Bool { self == .xhs }
+    /// Whether 插件设置 has anything for it: the plugin's own settings, or the app's.
+    var hasSettingsPage: Bool { supportsPluginSettings || hasTextSize }
     var isWaterfallLayout: Bool { layout == .waterfall }
     var isFeedLayout: Bool { layout == .feed }
     var isTimelineLayout: Bool { layout == .timeline }

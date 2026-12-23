@@ -856,6 +856,15 @@ struct AppSettings: Hashable, Sendable {
     var readerPaperTheme: ReaderPaperTheme = .warmPaper
     var readerFontSize: CGFloat = 18
     var readerAutoScrollWPM: Int = 0
+
+    /// 小红书's note and comment text, in percent of the app's own size (#1450).
+    var xhsTextPercent: Int = 100
+    static let xhsTextPercents = 80...200
+
+    /// How much larger than usual `mode`'s notes and comments are written; 1 for a mode without the setting.
+    func textScale(for mode: ModeID) -> CGFloat {
+        mode.hasTextSize ? CGFloat(xhsTextPercent) / 100 : 1
+    }
 }
 
 // MARK: - Formatting Helpers

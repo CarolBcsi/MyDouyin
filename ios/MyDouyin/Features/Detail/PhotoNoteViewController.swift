@@ -46,6 +46,8 @@ final class PhotoNoteViewController: UIViewController {
     /// The detail's card once loaded: it carries the author the site names.
     private var noteCard: MediaCard { detail?.card ?? card }
     private var accent: UIColor { Theme.accent(for: card.source) }
+    /// The size the page is written at (#1450).
+    private var textScale: CGFloat = 1
     private var commentTotal: Int { max(social.commentCount, comments.items.count) }
     private var canCompose: Bool {
         serverCanPost ?? (store.usesMockData || card.source.capabilities.contains(.commentPost))
@@ -104,6 +106,7 @@ final class PhotoNoteViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.canvas
+        textScale = store.settings.textScale(for: card.source)
         buildNavigationBar()
         buildContent()
         buildBottomBar()
@@ -119,6 +122,7 @@ final class PhotoNoteViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
+        applyTextScale()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -136,6 +140,15 @@ final class PhotoNoteViewController: UIViewController {
         if let pop = navigationController?.interactivePopGestureRecognizer, pop.delegate === self {
             pop.delegate = previousPopDelegate
         }
+    }
+
+    /// Back from the settings, the page takes the size chosen there.
+    private func applyTextScale() {
+        let scale = store.settings.textScale(for: card.source)
+        guard scale != textScale else { return }
+        textScale = scale
+        renderNote()
+        refreshComments()
     }
 
     override func viewDidLayoutSubviews() {
@@ -241,7 +254,6 @@ final class PhotoNoteViewController: UIViewController {
         textStack.isLayoutMarginsRelativeArrangement = true
         textStack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 0, trailing: 16)
 
-        titleLabel.font = .systemFont(ofSize: 18, weight: .semibold)
         titleLabel.textColor = Theme.textPrimary
         titleLabel.numberOfLines = 0
         titleLabel.accessibilityIdentifier = "note.title"
@@ -357,6 +369,7 @@ final class PhotoNoteViewController: UIViewController {
 
         let text = noteText
         let title = noteTitle(postTitle, body: text)
+        titleLabel.font = .systemFont(ofSize: 18 * textScale, weight: .semibold)
         titleLabel.text = title
         titleLabel.isHidden = title == nil
         renderBody(text)
@@ -382,7 +395,7 @@ final class PhotoNoteViewController: UIViewController {
         let rich = CommentRichText.make(
             text: text,
             segments: noteSegments(text, emotes: emoteTable),
-            font: .systemFont(ofSize: 15.5, weight: .regular),
+            font: .systemFont(ofSize: 15.5 * textScale, weight: .regular),
             color: Theme.textPrimary,
             linkColor: link,
             onEmotesLoaded: { [weak self] in
@@ -710,7 +723,7 @@ final class PhotoNoteViewController: UIViewController {
         var content = CommentContent(item)
         content.segments = withEmotes(item.text, item.segments)
         let ink = Theme.accentOnFillInk(for: card.source)
-        let row = CommentRowView(content: content, accent: accent, accentInk: ink, canReply: true)
+        let row = CommentRowView(content: content, accent: accent, accentInk: ink, canReply: true, textScale: textScale)
         row.accessibilityIdentifier = "note.comment.\(item.id)"
         let target = ReplyTarget(parentId: item.id, replyId: nil, name: item.author)
         row.onReply = { [weak self] in self?.beginCompose(target) }
@@ -724,7 +737,7 @@ final class PhotoNoteViewController: UIViewController {
         for reply in item.replies {
             var replyContent = CommentContent(reply)
             replyContent.segments = withEmotes(reply.text, reply.segments)
-            let replyRow = CommentRowView(content: replyContent, accent: accent, accentInk: ink, avatarSize: 22, canReply: true, compact: true)
+            let replyRow = CommentRowView(content: replyContent, accent: accent, accentInk: ink, avatarSize: 22, canReply: true, compact: true, textScale: textScale)
             let replyTarget = ReplyTarget(parentId: item.id, replyId: reply.id, name: reply.author)
             replyRow.onReply = { [weak self] in self?.beginCompose(replyTarget) }
             replyRow.onTap = { [weak self] in self?.beginCompose(replyTarget) }

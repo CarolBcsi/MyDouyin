@@ -175,11 +175,15 @@ extension PluginMarketViewController: UITableViewDataSource, UITableViewDelegate
                 case .installed: self.open(entry)
                 case .installing: break
                 }
-            }, onSettings: entry.isInstalled && entry.capabilities.contains(.settings) ? { [weak self] in
+            }, onSettings: entry.isInstalled && hasSettingsPage(entry) ? { [weak self] in
                 self?.openSettings(entry)
             } : nil)
             return cell
         }
+    }
+
+    private func hasSettingsPage(_ entry: PluginMarketEntry) -> Bool {
+        entry.capabilities.contains(.settings) || entry.mode.hasTextSize
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -203,7 +207,7 @@ extension PluginMarketViewController: UITableViewDataSource, UITableViewDelegate
                     done(true)
                 },
             ]
-            if entry.capabilities.contains(.settings) {
+            if hasSettingsPage(entry) {
                 let settingsAction = UIContextualAction(style: .normal, title: "设置") { [weak self] _, _, done in
                     self?.openSettings(entry)
                     done(true)

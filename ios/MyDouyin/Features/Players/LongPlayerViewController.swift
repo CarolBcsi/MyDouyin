@@ -2691,7 +2691,7 @@ final class LongPlayerViewController: UIViewController {
         titleTrigger.addTarget(self, action: #selector(didTapToggleDescription), for: .touchUpInside)
 
         let titleLabel = UILabel()
-        titleLabel.numberOfLines = isDescriptionExpanded ? 0 : 2
+        titleLabel.numberOfLines = isDescriptionExpanded || textScale > 1 ? 0 : 2
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.isUserInteractionEnabled = false
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -2707,7 +2707,7 @@ final class LongPlayerViewController: UIViewController {
         titleAttr.append(NSAttributedString(
             string: card.title,
             attributes: [
-                .font: UIFont.systemFont(ofSize: 16.5, weight: .semibold),
+                .font: UIFont.systemFont(ofSize: 16.5 * textScale, weight: .semibold),
                 .foregroundColor: Theme.textPrimary,
                 .paragraphStyle: titleParagraph,
             ]
@@ -2796,7 +2796,7 @@ final class LongPlayerViewController: UIViewController {
                 descLabel.attributedText = NSAttributedString(
                     string: trimmedDesc,
                     attributes: [
-                        .font: UIFont.systemFont(ofSize: 13.5, weight: .regular),
+                        .font: UIFont.systemFont(ofSize: 13.5 * textScale, weight: .regular),
                         .foregroundColor: Theme.textSecondary,
                         .paragraphStyle: paragraph,
                     ]
@@ -3832,11 +3832,14 @@ final class LongPlayerViewController: UIViewController {
         commentsContentStack.addArrangedSubview(listStack)
     }
 
+    /// 小红书's video notes and their comments follow its text size (#1450).
+    private var textScale: CGFloat { store.settings.textScale(for: card.source) }
+
     private func makeCommentRow(item: CommentItem) -> UIView {
         let canReply = showsInlineCommentCompose
         let row = CommentRowView(
             content: CommentContent(item), accent: accentColor,
-            accentInk: Theme.accentOnFillInk(for: card.source), canReply: canReply
+            accentInk: Theme.accentOnFillInk(for: card.source), canReply: canReply, textScale: textScale
         )
         if canReply {
             row.onReply = { [weak self] in
@@ -3880,7 +3883,8 @@ final class LongPlayerViewController: UIViewController {
                     accentInk: accentInk,
                     avatarSize: 22,
                     canReply: canReply,
-                    compact: true
+                    compact: true,
+                    textScale: textScale
                 )
                 if canReply {
                     replyRow.onReply = { [weak self] in

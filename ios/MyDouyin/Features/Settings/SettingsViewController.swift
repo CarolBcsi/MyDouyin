@@ -528,7 +528,7 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
     }
 
     private var configurablePluginModes: [ModeID] {
-        (ModeRegistry.shared.installedPlugins ?? []).filter(\.supportsPluginSettings)
+        (ModeRegistry.shared.installedPlugins ?? []).filter(\.hasSettingsPage)
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {

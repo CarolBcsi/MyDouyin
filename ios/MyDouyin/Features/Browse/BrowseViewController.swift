@@ -815,7 +815,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 browseQuickActionButton.isHidden = false
                 browseQuickActionButton.configure(symbolName: "puzzlepiece.extension", title: "漫源管理")
                 browseQuickActionButton.accessibilityLabel = "漫源管理"
-            } else if store.activeMode.supportsPluginSettings {
+            } else if store.activeMode.hasSettingsPage {
                 browseQuickActionButton.isHidden = false
                 browseQuickActionButton.configure(symbolName: "gearshape.fill", title: nil)
                 browseQuickActionButton.accessibilityLabel = "插件设置"
@@ -2465,7 +2465,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         default:
             if store.activeMode.capabilities.contains(.comicSources) {
                 router.openComicSources(mode: store.activeMode, from: self)
-            } else if store.activeMode.supportsPluginSettings {
+            } else if store.activeMode.hasSettingsPage {
                 presentPluginSettings(for: store.activeMode)
             }
         }

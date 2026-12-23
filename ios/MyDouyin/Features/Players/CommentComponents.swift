@@ -251,6 +251,8 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
     private let accent: UIColor
     private let accentInk: UIColor
     private let compact: Bool
+    /// How much larger than usual the names and the text are; pictures and buttons keep their size.
+    private let textScale: CGFloat
     private let bodyLabel = CommentBodyLabel()
     private let likeButton = CommentHeartButton(type: .custom)
     private var compactHeaderLabel: UILabel?
@@ -264,11 +266,12 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
         dark: UIColor(hex: 0x4DA3FF)
     )
 
-    init(content: CommentContent, accent: UIColor, accentInk: UIColor, avatarSize: CGFloat = 36, canReply: Bool, compact: Bool = false) {
+    init(content: CommentContent, accent: UIColor, accentInk: UIColor, avatarSize: CGFloat = 36, canReply: Bool, compact: Bool = false, textScale: CGFloat = 1) {
         self.content = content
         self.accent = accent
         self.accentInk = accentInk
         self.compact = compact
+        self.textScale = textScale
         super.init(frame: .zero)
         build(avatarSize: avatarSize, canReply: canReply)
         observeUserInterfaceStyleChange { view in
@@ -391,7 +394,7 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
             text: content.text,
             segments: content.segments,
             replyTo: "",
-            font: .systemFont(ofSize: compact ? 14.5 : 15, weight: .regular),
+            font: .systemFont(ofSize: (compact ? 14.5 : 15) * textScale, weight: .regular),
             color: Theme.textPrimary,
             linkColor: Self.commentLinkBlue,
             onEmotesLoaded: { [weak self] in
@@ -408,7 +411,7 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
         let nameAttr = NSMutableAttributedString(
             string: content.author,
             attributes: [
-                .font: UIFont.systemFont(ofSize: 12.5, weight: .medium),
+                .font: UIFont.systemFont(ofSize: 12.5 * textScale, weight: .medium),
                 .foregroundColor: Theme.textSecondary,
             ]
         )
@@ -430,7 +433,7 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
             nameAttr.append(NSAttributedString(
                 string: content.replyTo,
                 attributes: [
-                    .font: UIFont.systemFont(ofSize: 12.5, weight: .medium),
+                    .font: UIFont.systemFont(ofSize: 12.5 * textScale, weight: .medium),
                     .foregroundColor: Theme.textSecondary,
                 ]
             ))
@@ -441,7 +444,7 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
     private func makeHeader() -> UIView {
         if compact {
             let nameLabel = UILabel()
-            nameLabel.numberOfLines = 1
+            nameLabel.numberOfLines = textScale > 1 ? 0 : 1
             compactHeaderLabel = nameLabel
             refreshCompactHeader()
             return nameLabel
@@ -454,7 +457,8 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
 
         let name = UILabel()
         name.text = content.author
-        name.font = .systemFont(ofSize: 13, weight: .medium)
+        name.font = .systemFont(ofSize: 13 * textScale, weight: .medium)
+        name.numberOfLines = textScale > 1 ? 0 : 1
         name.textColor = Theme.textSecondary
         name.lineBreakMode = .byTruncatingTail
         name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
