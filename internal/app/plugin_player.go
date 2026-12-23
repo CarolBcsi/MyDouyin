@@ -132,15 +132,16 @@ type pluginPlayer struct {
 
 	comments *pluginComments
 
-	episodes       []plugin.EpisodeItem
-	epIdx          int
-	epGroup        int
-	epSeason       string
-	wantEpID       string
-	wantEpToken    string
-	wantEpNum      int
-	wantProviderID string
-	interactBusy   map[string]bool
+	episodes        []plugin.EpisodeItem
+	episodesPartial bool
+	epIdx           int
+	epGroup         int
+	epSeason        string
+	wantEpID        string
+	wantEpToken     string
+	wantEpNum       int
+	wantProviderID  string
+	interactBusy    map[string]bool
 
 	detailLoading bool
 	detailLoaded  bool
@@ -483,10 +484,7 @@ func (pl *pluginPlayer) currentEpisodeNum() int {
 		return 0
 	}
 	if ep, ok := pl.currentEpisode(); ok {
-		if ep.Number > 0 {
-			return ep.Number
-		}
-		return pl.epIdx + 1
+		return pluginEpisodeNum(ep, pl.epIdx)
 	}
 	if pl.wantEpNum > 0 {
 		return pl.wantEpNum
@@ -820,15 +818,18 @@ func (pl *pluginPlayer) canNext() bool {
 	return len(pl.episodes) == 0 && strings.TrimSpace(pl.stream.NextEpisodeToken) != ""
 }
 
+func pluginEpisodeNum(ep plugin.EpisodeItem, idx int) int {
+	if ep.Number > 0 {
+		return ep.Number
+	}
+	return idx + 1
+}
+
 func pluginEpisodeLabel(ep plugin.EpisodeItem, idx int) string {
 	if t := strings.TrimSpace(ep.Title); t != "" {
 		return t
 	}
-	no := ep.Number
-	if no <= 0 {
-		no = idx + 1
-	}
-	return plugin.EpisodeRef{Number: no}.Short()
+	return plugin.EpisodeRef{Number: pluginEpisodeNum(ep, idx)}.Short()
 }
 
 func pluginEpisodeShort(ep plugin.EpisodeItem, idx int) string {
@@ -838,11 +839,7 @@ func pluginEpisodeShort(ep plugin.EpisodeItem, idx int) string {
 	if t := strings.TrimSpace(ep.Title); t != "" && len([]rune(t)) <= 8 {
 		return t
 	}
-	no := ep.Number
-	if no <= 0 {
-		no = idx + 1
-	}
-	return strconv.Itoa(no)
+	return strconv.Itoa(pluginEpisodeNum(ep, idx))
 }
 
 func pluginLineOptionLabel(l plugin.LineOption) string {
@@ -1470,11 +1467,14 @@ func (a *app) pluginLoadDetailAndEpisodes(p *pluginApp, pl *pluginPlayer, startP
 			needFullFetch = true
 		}
 
+		partial := false
 		if needFullFetch {
 			fullEps, ferr := inst.AllEpisodes(ctx, variantID)
-			if (ferr != nil || len(fullEps) == 0) && len(eps) == 0 && ctx.Err() == nil {
+			partial = ferr != nil || len(fullEps) == 0
+			if partial && len(eps) == 0 && ctx.Err() == nil {
 				if page, perr := inst.Episodes(ctx, variantID, 0, 100); perr == nil && len(page.Episodes) > 0 {
 					fullEps = page.Episodes
+					partial = page.HasMore || page.TotalCount > len(page.Episodes)
 					ferr = nil
 				}
 			}
@@ -1494,6 +1494,7 @@ func (a *app) pluginLoadDetailAndEpisodes(p *pluginApp, pl *pluginPlayer, startP
 				return
 			}
 			pl.detailLoading = false
+			pl.episodesPartial = partial
 			if detailErr != nil && len(eps) == 0 {
 				pl.detailErr = detailErr.Error()
 				return
@@ -2966,6 +2967,31 @@ func (a *app) pluginWatchDescFooter(c *ui.Context, p *pluginApp, pl *pluginPlaye
 	})
 }
 
+func (pl *pluginPlayer) drawerEpisodes() (seasons []string, indices []int) {
+	seen := map[string]bool{}
+	for _, ep := range pl.episodes {
+		if tr := strings.TrimSpace(ep.Track); tr != "" && !seen[tr] {
+			seen[tr] = true
+			seasons = append(seasons, tr)
+		}
+	}
+	if len(seasons) < 2 {
+		pl.epSeason = ""
+	} else if !seen[pl.epSeason] {
+		pl.epSeason = seasons[0]
+		if cur, ok := pl.currentEpisode(); ok && seen[strings.TrimSpace(cur.Track)] {
+			pl.epSeason = strings.TrimSpace(cur.Track)
+		}
+	}
+	indices = make([]int, 0, len(pl.episodes))
+	for i, ep := range pl.episodes {
+		if pl.epSeason == "" || strings.TrimSpace(ep.Track) == pl.epSeason {
+			indices = append(indices, i)
+		}
+	}
+	return seasons, indices
+}
+
 func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawerW float32) {
 	prefix := "pl-" + p.id
 	ui.Column(c.Key(prefix+"-drawer")).Width(drawerW).Shrink(0).MinHeight(0).Radius(12).
@@ -2982,6 +3008,14 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 		ui.Box(c).Height(1).Background(pal.hairline)
 
 		ui.Scroll(c.Key(prefix + "-drawer-scroll")).Grow(1).Padding(12).Gap(14).TrackScroll(&pl.drawerScroll).Children(func() {
+			seasons, displayIndices := pl.drawerEpisodes()
+			canDownload := len(displayIndices) > 1 && !pl.detailLoading && !pl.episodesPartial &&
+				!pl.isLive() && !pl.isAudioStage() && pl.stream.StreamURL != "" &&
+				pl.detail.Card.ContentKind != plugin.ContentKindGallery
+			download := func() {
+				ui.Box(c).Grow(1)
+				a.pluginDownloadAllPill(c.Key(prefix+"-drawer-download"), p, pl, displayIndices)
+			}
 			if len(pl.detail.Variants) > 1 {
 				ui.Column(c.Key(prefix + "-variants")).Gap(8).Children(func() {
 					ui.Text(c, tl("多季 / 版本切换")).FontSize(12).FontWeight(600).TextColor(pal.muted)
@@ -3005,8 +3039,13 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 								a.pluginSwitchVariant(p, pl, sv)
 							}
 						}
+						if canDownload {
+							download()
+						}
 					})
 				})
+			} else if canDownload && len(seasons) < 2 {
+				ui.Row(c).Children(download)
 			}
 
 			if pl.detailLoading && len(pl.episodes) == 0 {
@@ -3018,23 +3057,7 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 				return
 			}
 
-			var seasons []string
-			seenSeason := map[string]bool{}
-			for _, ep := range pl.episodes {
-				if tr := strings.TrimSpace(ep.Track); tr != "" && !seenSeason[tr] {
-					seenSeason[tr] = true
-					seasons = append(seasons, tr)
-				}
-			}
-			var displayIndices []int
 			if len(seasons) >= 2 {
-				if pl.epSeason == "" || !seenSeason[pl.epSeason] {
-					if cur, ok := pl.currentEpisode(); ok && seenSeason[strings.TrimSpace(cur.Track)] {
-						pl.epSeason = strings.TrimSpace(cur.Track)
-					} else {
-						pl.epSeason = seasons[0]
-					}
-				}
 				ui.Row(c.Key(prefix + "-ep-seasons")).Gap(6).Wrap().Children(func() {
 					for si, season := range seasons {
 						sName := season
@@ -3055,17 +3078,10 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 							pl.epGroup = 0
 						}
 					}
-				})
-				for i, ep := range pl.episodes {
-					if strings.TrimSpace(ep.Track) == pl.epSeason {
-						displayIndices = append(displayIndices, i)
+					if canDownload && len(pl.detail.Variants) < 2 {
+						download()
 					}
-				}
-			} else {
-				displayIndices = make([]int, len(pl.episodes))
-				for i := range pl.episodes {
-					displayIndices[i] = i
-				}
+				})
 			}
 
 			total := len(displayIndices)

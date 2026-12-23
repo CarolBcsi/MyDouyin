@@ -60,9 +60,8 @@ func (a *app) freeDownloadDst(dst string) string {
 	return dst
 }
 
-// pluginDownloadJob is the job of what pl plays, and whether it waits or saves.
-func (a *app) pluginDownloadJob(p *pluginApp, pl *pluginPlayer) (*dyDownloadJob, bool) {
-	j := a.dl.find(platformPlugin, p.id+"/"+pl.currentEpisodeToken())
+func (a *app) pluginDownloadJob(p *pluginApp, tok string) (*dyDownloadJob, bool) {
+	j := a.dl.find(platformPlugin, p.id+"/"+tok)
 	return j, j != nil && (j.cancel != nil || j.queued)
 }
 
@@ -75,14 +74,24 @@ func (a *app) pluginDownload(p *pluginApp, pl *pluginPlayer) {
 		a.indicate("视频还没加载好", "")
 		return
 	}
-	j, saving := a.pluginDownloadJob(p, pl)
-	switch {
-	case saving:
-		a.toast = "已在下载列表中"
-		return
-	case j != nil && j.Completed && rrSavedFile(j.Dst) != "":
-		a.toast = "已下载过：" + downloadsShownPath(rrSavedFile(j.Dst))
-		return
+	j, err := a.addPluginDownload(p, pl, tok, pl.currentEpisodeNum(), "")
+	if err != nil {
+		a.toast = "下载失败：" + err.Error()
+	} else if j != nil {
+		a.runDownload(j)
+	}
+}
+
+func (a *app) addPluginDownload(p *pluginApp, pl *pluginPlayer, tok string, num int, group string) (*dyDownloadJob, error) {
+	j, saving := a.pluginDownloadJob(p, tok)
+	if saving || j != nil && j.Completed && rrSavedFile(j.Dst) != "" {
+		if group == "" {
+			a.toast = "已在下载列表中"
+			if !saving {
+				a.toast = "已下载过：" + downloadsShownPath(rrSavedFile(j.Dst))
+			}
+		}
+		return nil, nil
 	}
 	card := pl.detail.Card
 	if strings.TrimSpace(card.Title) == "" {
@@ -92,14 +101,13 @@ func (a *app) pluginDownload(p *pluginApp, pl *pluginPlayer) {
 	if len(card.Actors) > 0 {
 		author = card.Actors[0]
 	}
-	total := len(pl.episodes)
-	title := card.Title
-	dst, err := pluginDownloadDst(p.displayLabel(), author, title, pl.currentEpisodeNum(), total)
+	dst, err := pluginDownloadDst(p.displayLabel(), author, card.Title, num, len(pl.episodes))
 	if err != nil {
-		a.toast = "下载失败：" + err.Error()
-		return
+		return nil, err
 	}
-	dst = a.freeDownloadDst(dst)
+	if group != "" {
+		dst = a.freeDownloadDst(dst)
+	}
 	id := p.id + "/" + tok
 	a.dl.jobs = slices.DeleteFunc(a.dl.jobs, func(j *dyDownloadJob) bool { return j.Platform == platformPlugin && j.ID == id })
 	j = &dyDownloadJob{
@@ -110,16 +118,55 @@ func (a *app) pluginDownload(p *pluginApp, pl *pluginPlayer) {
 		Title:    strings.TrimSuffix(filepath.Base(dst), ".mp4"),
 		Dst:      dst,
 		quality:  pl.stream.ProviderID,
-		toasts:   true,
+		Group:    group,
+		batch:    group != "",
+		queued:   group != "",
 	}
 	a.dl.jobs = append(a.dl.jobs, j)
-	a.runDownload(j)
+	return j, nil
+}
+
+func (a *app) pluginDownloadAllPill(c *ui.Context, p *pluginApp, pl *pluginPlayer, indices []int) {
+	group := fmt.Sprintf("plugin:%q/%q/%q", p.id, pl.card.ID, pl.epSeason)
+	done, n, running := a.dl.groupBatch(platformPlugin, group)
+	if !downloadAllPill(c, "下载全集", done, n, running) {
+		return
+	}
+	if running {
+		a.cancelDownloadGroup(platformPlugin, group)
+		a.toast = "已取消下载全部"
+		return
+	}
+	for _, j := range a.dl.jobs {
+		if j.Platform == platformPlugin && j.Group == group {
+			j.batch = false
+		}
+	}
+	defer a.pumpBatch()
+	defer a.persistDownloads()
+	added := 0
+	for _, idx := range indices {
+		ep := pl.episodes[idx]
+		tok := strings.TrimSpace(ep.Token)
+		if tok == "" {
+			continue
+		}
+		j, err := a.addPluginDownload(p, pl, tok, pluginEpisodeNum(ep, idx), group)
+		if err != nil {
+			a.toast = "下载失败：" + err.Error()
+			return
+		}
+		if j != nil {
+			added++
+		}
+	}
+	a.toast = fmt.Sprintf("已加入 %d 集，跳过 %d 集", added, len(indices)-added)
 }
 
 // pluginDownloadButton is the player bar's 下载视频 (下载这一集 for a work of
 // episodes): lit while it saves, and telling so once saved.
 func (a *app) pluginDownloadButton(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
-	j, saving := a.pluginDownloadJob(p, pl)
+	j, saving := a.pluginDownloadJob(p, pl.currentEpisodeToken())
 	done := !saving && j != nil && j.Completed && rrSavedFile(j.Dst) != ""
 	episode := len(pl.episodes) > 1
 	label := onOff(episode, "下载这一集", "下载视频")
@@ -159,17 +206,24 @@ func (a *app) pluginRunDownload(j *dyDownloadJob) {
 	if expose == nil {
 		expose = media.ExposeProxy
 	}
+	j.queued = false
+	j.Dst = a.freeDownloadDst(j.Dst)
+	j.Title = strings.TrimSuffix(filepath.Base(j.Dst), ".mp4")
 	ctx, cancel := context.WithCancel(context.Background())
-	j.cancel, j.queued, j.status, j.Completed, j.Error = cancel, false, "正在解析播放地址…", false, ""
+	j.cancel, j.status, j.Completed, j.Error = cancel, "正在解析播放地址…", false, ""
 	tok, provider, dst := strings.TrimPrefix(j.ID, j.Series+"/"), j.quality, j.Dst
 	toastID := "save:" + dst
-	a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl("下载中…"), Timeout: -1})
+	if !j.batch {
+		a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl("下载中…"), Timeout: -1})
+	}
 	a.persistDownloads()
 	show := func(status string) {
 		a.post(func() {
 			if j.cancel != nil {
 				j.status = status
-				a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl(status), Timeout: -1})
+				if !j.batch {
+					a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl(status), Timeout: -1})
+				}
 			}
 		})
 	}
@@ -178,21 +232,27 @@ func (a *app) pluginRunDownload(j *dyDownloadJob) {
 		saved, err := pluginSaveVideo(ctx, inst, expose, tok, provider, dst, show)
 		cancelled := err != nil && ctx.Err() != nil
 		if err != nil && !cancelled {
-			log.Printf("plugin %s: download %s: %v", j.Series, tok, err)
+			log.Printf("plugin %s: download: %v", j.Series, err)
 		}
 		a.post(func() {
 			j.cancel, j.status = nil, ""
 			j.Completed = err == nil
-			said := "已取消下载"
-			switch {
-			case err == nil:
+			if err == nil {
 				j.Dst = saved
-				said = "已存到 " + downloadsShownPath(saved)
-			case !cancelled:
+			} else if !cancelled {
 				j.Error = strings.TrimPrefix(err.Error(), "Error: ")
-				said = "下载失败：" + j.Error
 			}
-			a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl(said)})
+			if !j.batch {
+				said := "已取消下载"
+				if err == nil {
+					said = "已存到 " + downloadsShownPath(saved)
+				} else if !cancelled {
+					said = "下载失败：" + j.Error
+				}
+				a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl(said)})
+			} else if !cancelled {
+				a.finishDownloadGroup(j, filepath.Base(filepath.Dir(dst)), "「%s」下载完成：%d 集，失败 %d 集")
+			}
 			a.persistDownloads()
 			a.pumpBatch()
 		})
