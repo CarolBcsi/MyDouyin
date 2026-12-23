@@ -151,6 +151,7 @@ type settings struct {
 	MinimizeToTray        bool          `json:"minimizeToTray,omitempty"`        // 最小化窗口时缩到托盘 (#362)
 	AlwaysShowTray        bool          `json:"alwaysShowTray,omitempty"`        // 托盘图标常驻 (#503)
 	TrayKeepsPlaying      bool          `json:"trayPlaying,omitempty"`           // 缩到托盘时继续播放 rather than pause (#362)
+	BlurKeepLive          bool          `json:"blurKeepLive,omitempty"`          // 直播时不自动暂停 (#1448)
 	BlurAction            string        `json:"blurAction,omitempty"`            // 切走窗口时: "", "pause" or "pip" (#220)
 	KeepOverlays          bool          `json:"keepOverlays,omitempty"`          // 沉浸播放 off: Douyin's overlays stay while it plays (#143)
 	RevealOnSwitch        bool          `json:"revealOnSwitch,omitempty"`        // 切换视频时显示文案 in 沉浸播放 (#765)
@@ -448,6 +449,7 @@ func (s settings) equal(other settings) bool {
 		s.AlwaysShowTray == other.AlwaysShowTray &&
 		s.TrayKeepsPlaying == other.TrayKeepsPlaying &&
 		s.BlurAction == other.BlurAction &&
+		s.BlurKeepLive == other.BlurKeepLive &&
 		s.BiliRightClick == other.BiliRightClick &&
 		s.BiliRightDouble == other.BiliRightDouble &&
 		s.KeepOverlays == other.KeepOverlays &&
@@ -1008,6 +1010,7 @@ func (a *app) loadSettings(file string) {
 	a.closeToTray = s.CloseToTray
 	a.minimizeToTray, a.trayKeepsPlaying = s.MinimizeToTray, s.TrayKeepsPlaying
 	a.alwaysShowTray = s.AlwaysShowTray
+	a.blurKeepLive = s.BlurKeepLive
 	if slices.ContainsFunc(blurActions, func(b struct{ value, label string }) bool { return b.value == s.BlurAction }) {
 		a.blurAction = s.BlurAction
 	}
@@ -1312,6 +1315,7 @@ func (a *app) current() settings {
 		AlwaysShowTray:        a.alwaysShowTray,
 		TrayKeepsPlaying:      a.trayKeepsPlaying,
 		BlurAction:            a.blurAction,
+		BlurKeepLive:          a.blurKeepLive,
 		BiliRightClick:        string(a.biliRight[0]),
 		BiliRightDouble:       string(a.biliRight[1]),
 		KeepOverlays:          a.keepOverlay,
@@ -3480,6 +3484,11 @@ func (a *app) settingsLookBody(s *settingsUI) {
 				a.blurAction, a.blurResume, a.blurPip = blurActions[slices.Index(labels, v)].value, nil, false
 			})
 		})
+		if a.blurAction == blurPause {
+			s.row("直播时不自动暂停", "切到其他程序或最小化窗口时，直播继续播放，点播仍会暂停", func() {
+				ui.Switch(c.Key("blurKeepLive"), &a.blurKeepLive).Label(tl("直播时不自动暂停开关"))
+			})
+		}
 		s.row("关闭窗口时缩到托盘", "关窗后应用留在托盘，默认暂停播放。点击托盘图标恢复窗口，右键可退出", func() {
 			ui.Switch(c.Key("closeToTray"), &a.closeToTray).Label(tl("关闭窗口时缩到托盘"))
 		})

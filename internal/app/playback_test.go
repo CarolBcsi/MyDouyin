@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"douyin/internal/dy"
+	livepkg "douyin/internal/live"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -402,6 +403,87 @@ func TestReverseAutoNextInAuthorWorks(t *testing.T) {
 	ends(feed)
 	if feed.idx != 1 {
 		t.Fatalf("倒序连播 turned a feed around: playing %d, want 1", feed.idx)
+	}
+}
+
+func TestBlurKeepLive(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "settings.json")
+	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
+	a.loadSettings(file)
+	tt := newTester(a)
+	a.openSettings(settingsLook)
+	tt.Frame()
+	clickScrolled(t, tt, "自动暂停")
+	tt.Frame()
+	flushTestSettings(t, a)
+	clickScrolled(t, tt, "直播时不自动暂停开关")
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	shot(t, tt, "blur-live.png")
+	flushTestSettings(t, a)
+
+	p := stub("推荐", 1)
+	a = withRoots(&app{pages: []*page{p}})
+	a.loadSettings(file)
+	p.list[0].v.Live = &dy.Live{RoomID: "room"}
+	a.leftApp()
+	if a.paused {
+		t.Fatal("switching away paused Douyin live")
+	}
+	a.cameBack()
+	p.list[0].v.Live = nil
+	a.leftApp()
+	if !a.paused {
+		t.Fatal("a regular video kept playing")
+	}
+	a.cameBack()
+	if a.paused {
+		t.Fatal("regular video did not resume")
+	}
+}
+
+func TestBlurKeepLivePlayers(t *testing.T) {
+	for _, mode := range []appMode{modeLive, modeBili, modeYouTube, modeTVBox, modePlugin} {
+		a := &app{mode: mode, blurAction: blurPause, blurKeepLive: true}
+		vp := &fakeLiveVideoPlayer{playing: true, muted: true}
+		pl := players{vp: vp}
+		switch mode {
+		case modeLive:
+			a.ml = &liveApp{}
+			a.ml.cells[0] = &liveCell{platform: livepkg.PlatformTwitch, roomID: "room", pl: pl}
+		case modeBili:
+			a.bili = &biliApp{stack: []*biliPage{{kind: biliPageLive}}, live: &biliLivePlayer{pl: pl}}
+		case modeYouTube:
+			a.yt = &ytApp{stack: []*ytPage{{kind: ytPagePlayer}}, player: &ytPlayer{pl: pl}}
+			a.yt.player.video.IsLive = true
+		case modeTVBox:
+			a.tv = &tvApp{stack: []*tvPage{{kind: tvPageLive}}, player: &tvPlayer{pl: pl, live: true}}
+		case modePlugin:
+			p := &pluginApp{stack: []*pluginPage{{kind: pluginPagePlayer}}, player: &pluginPlayer{pl: pl}}
+			p.player.stream.URLKind = "live_hls"
+			a.plugins = map[string]*pluginApp{a.resolvePluginID(mode): p}
+		}
+		if a.playToggle() == nil {
+			t.Fatalf("%v has no active player", mode)
+		}
+		a.leftApp()
+		if !vp.Playing() || !vp.isMuted() {
+			t.Fatalf("%v paused or unmuted", mode)
+		}
+		a.cameBack()
+	}
+}
+
+func TestBlurKeepLiveOpening(t *testing.T) {
+	a := &app{mode: modeLive, blurAction: blurPause, blurKeepLive: true}
+	pause := a.pauseOnStreamOpen()
+	a.leftApp()
+	if pause(true) || !pause(false) {
+		t.Fatal("only an opening live stream may keep playing")
+	}
+	a.pauseOnScreenLock()
+	if !pause(true) {
+		t.Fatal("screen lock must still pause live streams")
 	}
 }
 

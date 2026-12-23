@@ -562,6 +562,7 @@ type app struct {
 	followLatest   bool               // 关注 sorted 最新: the newest videos first, not Douyin's order (#227)
 	followFilter   string             // 关注 filter: "" (全部), "live" (直播中), "video" (视频)
 	searchVideos   bool               // 抖音 searches 视频 only, not 综合 (#358)
+	blurKeepLive   bool               // exempt live streams from blurPause (#1448)
 	blurAction     string             // 切走窗口时, one of blurActions (#220)
 	biliRight      [2]biliRightAction // a right click and a right double click on MyBili's picture (#361)
 	biliRightGen   int                // a right click waiting to see whether a second follows

@@ -1650,7 +1650,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 	pl.status = fmt.Sprintf("正在解析 %s 播放线路…", p.displayLabel())
 
 	gen := pl.loadGen
-	pauseOnOpen := a.pauseOnOpen()
+	pauseOnOpen := a.pauseOnStreamOpen()
 	inst := p.inst
 	native := a.win != nil && media.NativeAvailable
 	isAudioCard := pl.isAudioCard()
@@ -1857,7 +1857,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 				}
 			}
 			volumeNow.Store(a.loudness())
-			pl.paused = pauseOnOpen()
+			pl.paused = pauseOnOpen(pl.isLive())
 			if pl.paused {
 				pl.pauseMedia()
 			} else {
@@ -1960,7 +1960,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	pl.status = fmt.Sprintf("正在切换 %s…", lbl)
 
 	gen := pl.loadGen
-	pauseOnOpen := a.pauseOnOpen()
+	pauseOnOpen := a.pauseOnStreamOpen()
 	native := a.win != nil && media.NativeAvailable
 	isAudioCard := pl.isAudioCard()
 	wasLive := pl.isLive()
@@ -2210,7 +2210,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			if keepAliveVideo {
 				pl.paused = wasPaused
 			} else {
-				pl.paused = pauseOnOpen()
+				pl.paused = pauseOnOpen(pl.isLive())
 			}
 			if pl.paused {
 				pl.pauseMedia()

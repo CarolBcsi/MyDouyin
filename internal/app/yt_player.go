@@ -847,7 +847,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 		return
 	}
 	keepPaused := yp.paused && (yp.pl.vp != nil || yp.loading || rejectedItag != 0)
-	pauseOnOpen := a.pauseOnOpen()
+	pauseOnOpen := a.pauseOnStreamOpen()
 	yp.releasePlayer()
 	ctx, cancel := context.WithCancel(context.Background())
 	yp.cancel = cancel
@@ -1131,7 +1131,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 				yp.seekMedia(resume)
 			}
 			volumeNow.Store(a.loudness())
-			yp.paused = keepPaused || pauseOnOpen()
+			yp.paused = keepPaused || pauseOnOpen(yp.isLive())
 			if yp.paused {
 				yp.applyVolume(a.sound(modeYouTube))
 				yp.pauseMedia()

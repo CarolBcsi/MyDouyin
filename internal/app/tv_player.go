@@ -1331,7 +1331,7 @@ func (a *app) tvOpenStreamCore(tp *tvPlayer, resume time.Duration, keepPaused bo
 	ctx, cancel := context.WithCancel(context.Background())
 	tp.cancel = cancel
 	gen := tp.loadGen
-	pauseOnOpen := a.pauseOnOpen()
+	pauseOnOpen := a.pauseOnStreamOpen()
 	tp.loading, tp.errMsg = true, ""
 	tp.status = onOff(tp.live, "正在连接直播源…", "正在打开视频流…")
 	openFn := a.openTVStream
@@ -1352,7 +1352,7 @@ func (a *app) tvOpenStreamCore(tp *tvPlayer, resume time.Duration, keepPaused bo
 	vod := !tp.live
 	go func() {
 		pl, err := openFn(ctx, url, opts, native, vod)
-		a.post(func() { a.tvFinishStream(tp, gen, ctx, cancel, pl, resume, keepPaused || pauseOnOpen(), err) })
+		a.post(func() { a.tvFinishStream(tp, gen, ctx, cancel, pl, resume, keepPaused || pauseOnOpen(tp.live), err) })
 	}()
 }
 

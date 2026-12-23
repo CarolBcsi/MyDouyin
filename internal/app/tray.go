@@ -349,7 +349,7 @@ func (a *app) leaveAs(action string) {
 	switch action {
 	case blurPause:
 		a.blurAutoPause = true
-		if a.blurResume == nil && (!a.isShortVideo() || a.shortPlays()) {
+		if a.blurResume == nil && (!a.isShortVideo() || a.shortPlays()) && !(a.blurKeepLive && a.mainPlaybackLive()) {
 			a.blurResume = a.pausePlayback()
 		}
 	case blurPip:
@@ -360,6 +360,23 @@ func (a *app) leaveAs(action string) {
 		}
 	}
 	a.syncFollowAway()
+}
+
+func (a *app) mainPlaybackLive() bool {
+	switch {
+	case a.isShortVideo():
+		s := a.shownVideo()
+		if s == nil {
+			s = a.searchInline
+		}
+		return s != nil && s.v.Live != nil
+	case a.ytPlaying():
+		return a.yt.player.isLive()
+	case a.pluginPlaying():
+		return a.activePlugin().player.isLive()
+	default:
+		return a.mode == modeLive || a.biliLivePlaying() || a.tvLivePlaying()
+	}
 }
 
 // shortPlays reports whether the Douyin surface shows a video to play or
@@ -415,15 +432,25 @@ func (a *app) pauseOnScreenLock() {
 // pauseOnOpen captures whether playback should start paused when a stream
 // finishes opening, even if the screen has unlocked by then.
 func (a *app) pauseOnOpen() func() bool {
+	pause := a.pauseOnStreamOpen()
+	return func() bool { return pause(false) }
+}
+
+// A stream may only be known to be live once it has resolved. Check the
+// opening player, since a separate Bilibili window can be playing a video.
+func (a *app) pauseOnStreamOpen() func(live bool) bool {
 	if a.reopeningPaused {
-		return func() bool { return true }
+		return func(bool) bool { return true }
 	}
 	locked, locks := a.screenLocked, a.screenLocks
-	return func() bool {
+	return func(live bool) bool {
 		if locked || locks != a.screenLocks || a.bossHidden {
 			return true
 		}
 		if a.blurAutoPause {
+			if live && a.blurKeepLive {
+				return false
+			}
 			if a.blurResume == nil {
 				a.blurResume = a.playToggle()
 			}
