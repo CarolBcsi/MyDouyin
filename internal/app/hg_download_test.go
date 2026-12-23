@@ -399,6 +399,17 @@ func TestHGDetailSingleSeasonAndWholeSeriesDownloadWithSidecars(t *testing.T) {
 		t.Fatalf("detail page missing download actions: %q", tt.Texts())
 	}
 
+	// 选集下载 offers the season's episodes (#1430).
+	if err := tt.Click("选集下载"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.epPick.open || len(a.epPick.items) != 2 || !tt.HasText("选择要下载的集数") {
+		t.Fatalf("选集下载 on the detail page: %+v", a.epPick)
+	}
+	a.epPick.open = false
+	tt.Frame()
+
 	// 1. Toggles OFF: pick single episode 1 -> writes only .mp4, no poster.jpg and no .xml.
 	if err := tt.Click("下载单集"); err != nil {
 		t.Fatalf("click 下载单集: %v", err)

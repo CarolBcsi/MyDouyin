@@ -126,8 +126,13 @@ func (a *app) addPluginDownload(p *pluginApp, pl *pluginPlayer, tok string, num 
 	return j, nil
 }
 
+// pluginDownloadGroup is the batch the season pl's drawer shows downloads as.
+func pluginDownloadGroup(p *pluginApp, pl *pluginPlayer) string {
+	return fmt.Sprintf("plugin:%q/%q/%q", p.id, pl.card.ID, pl.epSeason)
+}
+
 func (a *app) pluginDownloadAllPill(c *ui.Context, p *pluginApp, pl *pluginPlayer, indices []int) {
-	group := fmt.Sprintf("plugin:%q/%q/%q", p.id, pl.card.ID, pl.epSeason)
+	group := pluginDownloadGroup(p, pl)
 	done, n, running := a.dl.groupBatch(platformPlugin, group)
 	if !downloadAllPill(c, "下载全集", done, n, running) {
 		return
@@ -137,21 +142,33 @@ func (a *app) pluginDownloadAllPill(c *ui.Context, p *pluginApp, pl *pluginPlaye
 		a.toast = "已取消下载全部"
 		return
 	}
-	for _, j := range a.dl.jobs {
-		if j.Platform == platformPlugin && j.Group == group {
-			j.batch = false
+	eps := make([]plugin.EpisodeItem, len(indices))
+	for i, idx := range indices {
+		eps[i] = pl.episodes[idx]
+		eps[i].Number = pluginEpisodeNum(eps[i], idx)
+	}
+	a.pluginQueueEpisodes(p, pl, eps, group)
+}
+
+// pluginQueueEpisodes queues eps, numbered, of pl's work, but those saved or
+// on their way already. They join group's batch while it runs.
+func (a *app) pluginQueueEpisodes(p *pluginApp, pl *pluginPlayer, eps []plugin.EpisodeItem, group string) {
+	if _, _, running := a.dl.groupBatch(platformPlugin, group); !running {
+		for _, j := range a.dl.jobs {
+			if j.Platform == platformPlugin && j.Group == group {
+				j.batch = false
+			}
 		}
 	}
 	defer a.pumpBatch()
 	defer a.persistDownloads()
 	added := 0
-	for _, idx := range indices {
-		ep := pl.episodes[idx]
+	for _, ep := range eps {
 		tok := strings.TrimSpace(ep.Token)
 		if tok == "" {
 			continue
 		}
-		j, err := a.addPluginDownload(p, pl, tok, pluginEpisodeNum(ep, idx), group)
+		j, err := a.addPluginDownload(p, pl, tok, ep.Number, group)
 		if err != nil {
 			a.toast = "下载失败：" + err.Error()
 			return
@@ -160,7 +177,7 @@ func (a *app) pluginDownloadAllPill(c *ui.Context, p *pluginApp, pl *pluginPlaye
 			added++
 		}
 	}
-	a.toast = fmt.Sprintf("已加入 %d 集，跳过 %d 集", added, len(indices)-added)
+	a.toast = fmt.Sprintf("已加入 %d 集，跳过 %d 集", added, len(eps)-added)
 }
 
 // pluginDownloadButton is the player bar's 下载视频 (下载这一集 for a work of

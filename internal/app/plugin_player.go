@@ -3020,6 +3020,9 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 				pl.detail.Card.ContentKind != plugin.ContentKindGallery
 			download := func() {
 				ui.Box(c).Grow(1)
+				if episodePickPill(c.Key(prefix + "-drawer-pick")) {
+					a.pluginPickEpisodes(p, pl, displayIndices)
+				}
 				a.pluginDownloadAllPill(c.Key(prefix+"-drawer-download"), p, pl, displayIndices)
 			}
 			if len(pl.detail.Variants) > 1 {
@@ -3051,7 +3054,7 @@ func (a *app) pluginDrawer(c *ui.Context, p *pluginApp, pl *pluginPlayer, drawer
 					})
 				})
 			} else if canDownload && len(seasons) < 2 {
-				ui.Row(c).Children(download)
+				ui.Row(c).Gap(6).Children(download)
 			}
 
 			if pl.detailLoading && len(pl.episodes) == 0 {

@@ -3537,9 +3537,12 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 				*group = 0
 			}
 			showGrid := false
-			if groups > 1 {
-				ui.Row(c.Key("hg-drawer-groups")).FillWidth().Wrap().Shrink(0).Gap(6).Children(func() {
+			if len(eps) > 1 {
+				ui.Row(c.Key("hg-drawer-groups")).FillWidth().Wrap().Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
 					for g := range groups {
+						if groups == 1 {
+							break
+						}
 						start := g * hgEpisodeGroupSize
 						end := min(len(eps), start+hgEpisodeGroupSize)
 						label := fmt.Sprintf("%d-%d", hgEpisodeNumber(eps, start), hgEpisodeNumber(eps, end-1))
@@ -3548,6 +3551,10 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 							showGrid = true
 							hp.picking = false
 						}
+					}
+					ui.Box(c).Grow(1)
+					if episodePickPill(c.Key("hg-drawer-pick")) { // of the season shown, #1430
+						a.hgPickEpisodes(favSeries, eps, hp.quality)
 					}
 				})
 			}

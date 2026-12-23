@@ -797,6 +797,7 @@ type app struct {
 
 	collectFolders *collectFolderMenu
 	bookmarkPick   bookmarkPicker
+	epPick         episodePick // 选集下载 (#1430)
 
 	// The rail's share panel: open, its search, whom Douyin's panel offers
 	// (loaded as it opens, or why not), and how sending a video to an
