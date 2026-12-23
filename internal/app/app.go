@@ -681,6 +681,7 @@ type app struct {
 	closeToTray  bool
 	quitting     bool
 	shutdownDone bool
+	previousExit string
 	stopReleases func()
 	uiScale      float32 // 界面大小, one of uiScales or a wheel's 5% step (#965); 0 for 100% (#37)
 
@@ -6819,23 +6820,28 @@ func (a *app) onMainClose(e *mygo.CloseEvent) {
 }
 
 func (a *app) beforeQuit(e *mygo.QuitEvent) {
-	a.shutdownBeforeDestroy()
+	a.shutdown(onOff(e.SessionEnding, "session-ending", "quit"))
 	if !a.shutdownDone && !e.SessionEnding {
 		e.PreventDefault()
 	}
 }
 
 // Windows installs this hook to drain players still being opened off the UI thread.
-var shutdownPlayback func()
+var shutdownPlayback func() bool
 
 // OnClose and OnBeforeQuit run while the host window is still usable.
 // OnClosed also covers a direct Destroy, which skips OnClose. All three run
 // on the UI thread and may reenter one another during native calls.
 func (a *app) shutdownBeforeDestroy() {
+	a.shutdown("window")
+}
+
+func (a *app) shutdown(source string) {
 	if a.quitting {
 		return
 	}
 	a.quitting = true
+	log.Print("douyin: exit begin source=", source)
 	a.stopDMWatch()
 	a.web.closed, a.ttWeb.closed, a.ytWeb.closed, a.guestSigner.closed = true, true, true, true
 	a.browserPrepareShutdown()
@@ -6849,6 +6855,7 @@ func (a *app) shutdownBeforeDestroy() {
 	a.unregisterGlobalKeys()
 	a.destroyTray()
 	a.syncNowPlaying() // quitting: the media keys go back to other apps
+	log.Print("douyin: exit media-controls-released")
 	a.followAway(false)
 	if a.stopReleases != nil {
 		a.stopReleases()
@@ -6889,14 +6896,17 @@ func (a *app) shutdownBeforeDestroy() {
 	a.xmClose()
 	a.pluginsClose()
 	a.stopCompanion()
-	if a.win != nil && shutdownPlayback != nil {
-		shutdownPlayback()
+	if a.win != nil && shutdownPlayback != nil && !shutdownPlayback() {
+		log.Print("douyin: exit media-timeout")
+	} else {
+		log.Print("douyin: exit media-stopped")
 	}
 	a.web.destroy()
 	a.ttWeb.destroy()
 	a.ytWeb.destroy()
 	a.destroyGuestLiveSigner()
 	cctvH5E.close()
+	log.Print("douyin: exit webviews-destroyed")
 	if a.overseas.bridge != nil {
 		a.overseas.bridge.close()
 	}
@@ -6931,7 +6941,7 @@ func Run() error {
 	}
 	var cliQueue cliInbox
 	mygo.App.OnSecondInstance(func(args []string, _ string) { cliQueue.push(args) })
-	startLog(logDir()) // after the lock: a second instance would rotate the first's log
+	previous := startLog(logDir()) // after the lock: a second instance would rotate the first's log
 	media.SyncLoopbackProxy()
 	var (
 		c   *dy.Client
@@ -6953,7 +6963,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	a := &app{c: c, dir: filepath.Join(cache, "Douyin", "videos"), cacheDir: filepath.Join(cache, "Douyin"),
+	a := &app{c: c, previousExit: previous, dir: filepath.Join(cache, "Douyin", "videos"), cacheDir: filepath.Join(cache, "Douyin"),
 		feed: &page{title: "推荐", next: c.Feed}, tabPages: map[int]*page{}}
 	a.picks = picksPage(c, "精选", 0)
 	a.tabPages[0] = a.picks
@@ -7077,6 +7087,8 @@ func Run() error {
 		a.applyThemeSource()
 		a.stopReleases = a.hgWatchReleases()
 		mygo.App.OnBeforeQuit(a.beforeQuit)
+		// The OS may end the session without returning from App.Run.
+		mygo.App.OnQuit(func() { log.Print("douyin: exit on-quit") })
 		a.quit = mygo.App.Quit
 		a.applyBossKey()
 		a.applyStealthKey()
@@ -7181,5 +7193,7 @@ func Run() error {
 		}
 	})
 	log.Println("douyin: running")
-	return mygo.App.Run()
+	err = mygo.App.Run()
+	log.Print("douyin: exit loop-returned")
+	return err
 }

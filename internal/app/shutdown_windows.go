@@ -8,9 +8,11 @@ import (
 )
 
 func init() {
-	shutdownPlayback = func() {
-		if !media.ShutdownPlayback(2 * time.Second) {
+	shutdownPlayback = func() bool {
+		stopped := media.ShutdownPlayback(2 * time.Second)
+		if !stopped {
 			log.Print("media: timed out waiting for playback shutdown")
 		}
+		return stopped
 	}
 }

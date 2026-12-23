@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"io"
+	"log"
 	"sync"
 	"time"
 
@@ -83,6 +84,7 @@ func ShutdownPlayback(timeout time.Duration) bool {
 		}
 		go func() {
 			g.jobs.Wait()
+			log.Print("douyin: exit media-jobs-drained")
 			g.mtaOnce.Do(func() {})
 			if g.stopMTA != nil {
 				g.stopMTA()

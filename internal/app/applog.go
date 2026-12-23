@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"douyin/internal/media"
 	"github.com/egoist/mygo"
@@ -66,36 +67,80 @@ func setCrashLog(dir string) {
 }
 
 // startLog sends the log package's lines to dir/app.log as well as stderr,
-// and a crash's stack to dir/crash.log.
-func startLog(dir string) {
+// and a crash's stack to dir/crash.log. It returns the last exit for diagnostics.
+func startLog(dir string) string {
 	if dir == "" {
-		return
+		return ""
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Printf("douyin: log folder: %v", err)
-		return
+		return ""
 	}
 	l := &logFile{path: filepath.Join(dir, "app.log")}
 	if err := l.open(); err != nil {
 		log.Printf("douyin: log: %v", err)
-		return
+		return ""
 	}
 	// The file first: io.MultiWriter stops at the first error, and a
 	// Windows GUI's stderr may be no handle at all.
 	log.SetOutput(io.MultiWriter(l, os.Stderr))
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 
+	previous, last := previousExit(dir)
 	setCrashLog(dir)
 	log.Printf("douyin: start %s, %s %s/%s", appVersion(), osVersion(), runtime.GOOS, runtime.GOARCH)
+	if last != "" && last != "process-ending" {
+		note := "douyin: previous exit incomplete, last=" + last
+		log.Print(note)
+		previous += note + "\n"
+	}
+	return previous
+}
+
+const logStampLen = len("2006/01/02 15:04:05.000000 ") // LstdFlags | Lmicroseconds
+const exitMarker = "douyin: exit "
+
+var exitLine = regexp.MustCompile(`^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d\.\d{6} douyin: exit \+\d+ms ([A-Za-z-]+)(?: source=(?:window|quit|session-ending)| hr=0x[0-9a-f]{8})?\n$`)
+
+// Snapshot the preceding run's exit before startup can rotate either log.
+// The app may replace both before the user copies diagnostics.
+func previousExit(dir string) (string, string) {
+	var lines strings.Builder
+	var last string
+	for _, name := range []string{"app.1.log", "app.log"} {
+		data, _ := os.ReadFile(filepath.Join(dir, name))
+		for line := range bytes.Lines(data) {
+			if len(line) <= logStampLen {
+				continue
+			}
+			msg := line[logStampLen:]
+			if bytes.HasPrefix(msg, []byte("douyin: start ")) {
+				lines.Reset()
+				last = ""
+			}
+			if !bytes.HasPrefix(msg, []byte(exitMarker)) {
+				continue
+			}
+			if m := exitLine.FindSubmatch(line); m != nil {
+				lines.Write(line)
+				// A timed-out MF thread may report a late return.
+				if last != "process-ending" {
+					last = string(m[1])
+				}
+			}
+		}
+	}
+	return lines.String(), last
 }
 
 // logFile is app.log, which becomes app.1.log at logRotateAt bytes, so the
 // two hold the latest 4 MB at most. Each line is redacted on its way in.
 type logFile struct {
-	mu   sync.Mutex
-	path string
-	f    *os.File
-	size int64
+	mu        sync.Mutex
+	path      string
+	f         *os.File
+	size      int64
+	exitStart time.Time
 }
 
 func (l *logFile) open() error {
@@ -118,7 +163,22 @@ func (l *logFile) Write(p []byte) (int, error) {
 	if l.f == nil {
 		return len(p), nil
 	}
-	if l.size+int64(len(p)) > logRotateAt {
+	line := redactLog(string(p))
+	// The UI and MF anchor report through the same writer. Timestamp and
+	// sync their checkpoints under the rotation lock, including after Run.
+	exit := len(line) > logStampLen && strings.HasPrefix(line[logStampLen:], exitMarker)
+	if exit {
+		at := logStampLen + len(exitMarker)
+		now := time.Now()
+		if l.exitStart.IsZero() {
+			if !strings.HasPrefix(line[at:], "begin ") {
+				return len(p), nil // no desktop shutdown, e.g. startup failed
+			}
+			l.exitStart = now
+		}
+		line = fmt.Sprintf("%s+%dms %s", line[:at], now.Sub(l.exitStart).Milliseconds(), line[at:])
+	}
+	if l.size+int64(len(line)) > logRotateAt {
 		l.f.Close()
 		os.Rename(l.path, strings.TrimSuffix(l.path, ".log")+".1.log")
 		if err := l.open(); err != nil {
@@ -126,8 +186,11 @@ func (l *logFile) Write(p []byte) (int, error) {
 			return len(p), err
 		}
 	}
-	n, err := l.f.WriteString(redactLog(string(p)))
+	n, err := l.f.WriteString(line)
 	l.size += int64(n)
+	if exit && err == nil {
+		err = l.f.Sync()
+	}
 	return len(p), err
 }
 
@@ -210,6 +273,9 @@ func (a *app) diagnostics() string {
 			when = "（" + fi.ModTime().Format("2006-01-02 15:04") + "）"
 		}
 		fmt.Fprintf(&b, "\n--- %s%s\n%s\n", title, when, redactLog(string(pick(data))))
+	}
+	if a.previousExit != "" {
+		fmt.Fprintf(&b, "\n--- 上次退出\n%s", a.previousExit)
 	}
 	if dir := logDir(); dir != "" {
 		section("最近日志", filepath.Join(dir, "app.log"), func(d []byte) []byte { return lastLines(d, diagLogLines) })
