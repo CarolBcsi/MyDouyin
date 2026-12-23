@@ -2459,12 +2459,10 @@ func (a *app) pluginFeedReaderQuestionMeta(c *ui.Context, p *pluginApp, key stri
 								if bmp := p.img.getSized(imgURL, coverEdge); bmp != nil {
 									ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(fit).Transition(coverFadeFor(bmp)).PassThrough()
 								}
+								pictureFailed(c, p.img, imgURL, pal.muted)
 							}
 						})
-						if ib.Clicked() {
-							if p.img != nil && p.img.failedAt(imgURL) {
-								delete(p.img.m, imgURL)
-							}
+						if ib.Clicked() && !retryPicture(p.img, imgURL) {
 							a.openPluginPicViewer(p, qImgURLs, imgIdx)
 						}
 					}
@@ -2548,12 +2546,10 @@ func (a *app) pluginFeedGalleryBody(c *ui.Context, p *pluginApp, key string, car
 				if bmp := p.img.getSized(urls[0], 960); bmp != nil {
 					ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Contain).Transition(coverFadeFor(bmp)).PassThrough()
 				}
+				pictureFailed(c, p.img, urls[0], pal.muted)
 			}
 		})
-		if imgBtn.Clicked() {
-			if p.img != nil && p.img.failedAt(urls[0]) {
-				delete(p.img.m, urls[0])
-			}
+		if imgBtn.Clicked() && !retryPicture(p.img, urls[0]) {
 			a.openPluginPicViewer(p, urls, 0)
 		}
 	} else if len(urls) > 1 {
@@ -2582,12 +2578,10 @@ func (a *app) pluginFeedGalleryBody(c *ui.Context, p *pluginApp, key string, car
 								if bmp := p.img.getSized(u, edge); bmp != nil {
 									ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Transition(coverFadeFor(bmp)).PassThrough()
 								}
+								pictureFailed(c, p.img, u, pal.muted)
 							}
 						})
-						if tile.Clicked() {
-							if p.img != nil && p.img.failedAt(u) {
-								delete(p.img.m, u)
-							}
+						if tile.Clicked() && !retryPicture(p.img, u) {
 							a.openPluginPicViewer(p, urls, imgIdx)
 						}
 					}
@@ -2683,8 +2677,16 @@ func (a *app) pluginFeedChapterContent(c *ui.Context, p *pluginApp, key string, 
 				imgURL := strings.TrimSpace(im.URL)
 				imgW := min(maxImgW, tlPx(580, s))
 				imgH := imgW * 0.56
+				var bmp *ui.Bitmap
+				if p.img != nil {
+					bmp = p.img.getSized(imgURL, 960)
+				}
 				if im.Ratio > 0 {
 					imgH = min(tlPx(500, s), max(tlPx(100, s), imgW*float32(im.Ratio)))
+				} else if bmp != nil { // no larger than it is: a formula is a few characters wide
+					w, h := bmp.Size()
+					imgW = min(imgW, tlPx(float32(w), s))
+					imgH = min(tlPx(500, s), imgW*float32(h)/float32(w))
 				}
 				lbl := feedImageButtonLabel(picIdx, len(imgURLs))
 				imgBtn := ui.ButtonBase(c.Key(fmt.Sprintf("%s:img:%d", key, i))).Width(imgW).Height(imgH).
@@ -2692,11 +2694,10 @@ func (a *app) pluginFeedChapterContent(c *ui.Context, p *pluginApp, key string, 
 				hovered := imgBtn.Hovered()
 				imgBtn.Border(1, onOff(hovered, pal.accent.Alpha(0.55), pal.hairline))
 				imgBtn.Children(func() {
-					if p.img != nil {
-						if bmp := p.img.getSized(imgURL, 960); bmp != nil {
-							ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Contain).Transition(coverFadeFor(bmp)).PassThrough()
-						}
+					if bmp != nil {
+						ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Contain).Transition(coverFadeFor(bmp)).PassThrough()
 					}
+					pictureFailed(c, p.img, imgURL, pal.muted)
 					if hovered {
 						ui.Box(c).Absolute().Right(8).Bottom(8).Size(26, 26).Radius(13).Center().
 							Background(ui.RGBA(0, 0, 0, 0.52)).PassThrough().Children(func() {
@@ -2704,10 +2705,7 @@ func (a *app) pluginFeedChapterContent(c *ui.Context, p *pluginApp, key string, 
 						})
 					}
 				})
-				if imgBtn.Clicked() {
-					if p.img != nil && p.img.failedAt(imgURL) {
-						delete(p.img.m, imgURL)
-					}
+				if imgBtn.Clicked() && !retryPicture(p.img, imgURL) {
 					a.openPluginPicViewer(p, imgURLs, picIdx)
 				}
 				continue

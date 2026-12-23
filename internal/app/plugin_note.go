@@ -585,12 +585,14 @@ func (a *app) pluginNoteCommentPics(c *ui.Context, p *pluginApp, key string, it 
 		for i, u := range it.Images {
 			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-pic:%d", key, i))).Size(side, side).Radius(8).Clip().
 				Background(pal.well).Cursor(ui.CursorPointer).FocusRing(false).Label(tl("查看评论图片"))
+			picKey := fmt.Sprintf("@cmimg:%s:%d", it.ID, i)
 			b.Children(func() {
-				if bmp := p.img.getKeyed(fmt.Sprintf("@cmimg:%s:%d", it.ID, i), u, 320); bmp != nil {
+				if bmp := p.img.getKeyed(picKey, u, 320); bmp != nil {
 					ui.Image(c, bmp).Absolute().Top(0).Bottom(0).Left(0).Right(0).Fit(ui.Cover).PassThrough()
 				}
+				pictureFailed(c, p.img, picKey, pal.muted)
 			})
-			if b.Clicked() {
+			if b.Clicked() && !retryPicture(p.img, picKey) {
 				a.openPicViewer(p.img, pics, i)
 				if pluginIsFeed(p) {
 					a.picViewer.fullEdge = photoEdge

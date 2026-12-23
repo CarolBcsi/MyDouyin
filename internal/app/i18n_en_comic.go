@@ -30,7 +30,7 @@ func init() {
 	enText["显示工具栏"] = "Show toolbar"
 	enText["工具栏"] = "Toolbar"
 	enText["载入上一话"] = "Load previous chapter"
-	enText["图片加载失败"] = "Failed to load image"
+	enText["图片加载失败，点击重试"] = "Failed to load image. Click to retry."
 	enText["上一话"] = "Prev Ch"
 	enText["继续阅读下一话"] = "Continue to next chapter"
 	enText["已是最新一话"] = "You've reached the latest chapter"

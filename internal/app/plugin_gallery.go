@@ -236,11 +236,11 @@ func (a *app) pluginGalleryPicture(c *ui.Context, p *pluginApp, g *pluginGallery
 			p.img.warm("@gallery:"+u, u, commentFullEdge)
 		}
 	}
-	if p.img.failedAt(key) && bmp == nil {
+	if p.img.gaveUp(key) && bmp == nil {
 		ui.Column(c).Center().Gap(10).Children(func() {
 			ui.Text(c, tl("图片没载入")).TextColor(pal.muted)
 			if ui.Button(c.Key(prefix+"-retry"), tl("重试")).Clicked() {
-				delete(p.img.m, key)
+				p.img.retry(key)
 			}
 		})
 	} else {

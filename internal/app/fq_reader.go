@@ -3941,11 +3941,11 @@ func (a *app) fqReaderImage(c *ui.Context, f *fqApp, rp fqReaderPalette, im fq.C
 			Cursor(ui.CursorPointer).FocusRing(false).Label(tl("查看图片"))
 		bmp := f.img.getSized(im.URL, photoEdge)
 		if bmp == nil {
-			btn.Background(rp.hairline)
+			btn.Background(rp.hairline).Children(func() { pictureFailed(c, f.img, im.URL, rp.muted) })
 		} else {
 			btn.Children(func() { ui.Image(c, bmp).Fill().Fit(ui.Contain).PassThrough() })
 		}
-		if btn.Clicked() && f != nil && f.img != nil && strings.TrimSpace(im.URL) != "" {
+		if btn.Clicked() && !retryPicture(f.img, im.URL) && f != nil && f.img != nil && strings.TrimSpace(im.URL) != "" {
 			var pics []dy.CommentPic
 			idx := 0
 			if f.reader.chapter != nil && len(f.reader.chapter.Images) > 0 {

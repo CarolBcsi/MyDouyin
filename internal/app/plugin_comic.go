@@ -1623,8 +1623,12 @@ func (a *app) pluginComicWebtoonCanvas(c *ui.Context, p *pluginApp, r *pluginCom
 				slot.Children(func() {
 					if bmp != nil {
 						ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Contain)
-					} else if p.img != nil && p.img.failedAt("@read:"+pg.URL) {
-						ui.Text(c, tl("图片加载失败")).FontSize(12.5).TextColor(ui.RGBA(255, 255, 255, 0.55))
+					} else if key := "@read:" + pg.URL; p.img.failedAt(key) {
+						btn := ui.ButtonBase(c.Key("retry")).Absolute().Top(0).Left(0).Right(0).Bottom(0).FocusRing(false).Label(tl("重试"))
+						btn.Children(func() { pictureFailed(c, p.img, key, ui.RGBA(255, 255, 255, 0.55)) })
+						if btn.Clicked() {
+							retryPicture(p.img, key)
+						}
 					} else {
 						rawText(c, fmt.Sprintf("P%d", i+1)).FontSize(13).TextColor(ui.RGBA(255, 255, 255, 0.45))
 					}
@@ -1717,15 +1721,12 @@ func (a *app) pluginComicPageFrame(c *ui.Context, p *pluginApp, key string, pg p
 		ui.Image(c, bmp).Width(maxW).Height(maxH).Fit(ui.Contain)
 		return
 	}
-	if p.img != nil && p.img.failedAt("@read:"+pg.URL) {
-		ui.Text(c, tl("图片加载失败")).FontSize(13).TextColor(ui.RGBA(255, 255, 255, 0.6))
-		return
-	}
-	ui.Text(c, tl("图片载入中…")).FontSize(13).TextColor(ui.RGBA(255, 255, 255, 0.6))
+	ui.Text(c, tl(onOff(p.img.gaveUp("@read:"+pg.URL), "图片加载失败，点击重试", "图片载入中…"))).FontSize(13).TextColor(ui.RGBA(255, 255, 255, 0.6))
 }
 
 // pluginComicClickZones turn the page at the left and right thirds and take
-// the toolbar away or bring it back, showBar now, in the middle.
+// the toolbar away or bring it back, showBar now, in the middle, where a page
+// that failed is asked for again instead.
 func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicReaderState, keyPrefix string, showBar bool) {
 	zone := func(key, label string, act func()) {
 		btn := ui.ButtonBase(c.Key(keyPrefix + key)).Grow(1).FillHeight().FocusRing(false).Label(tl(label))
@@ -1752,6 +1753,9 @@ func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicR
 	ui.Row(c.Key(keyPrefix)).Absolute().Top(onOff(r.full, float32(0), 56)).Left(0).Right(0).Bottom(0).Children(func() {
 		zone("-left", "向左翻页", func() { a.pluginComicTurnByArrow(p, r, -1) })
 		zone("-mid", "切换工具栏", func() {
+			if r.retryPages(p) {
+				return
+			}
 			if !r.full {
 				r.toolbarVisible = !r.toolbarVisible
 			} else if showBar {
@@ -1771,6 +1775,23 @@ func (a *app) pluginComicClickZones(c *ui.Context, p *pluginApp, r *pluginComicR
 		act()
 		c.Invalidate()
 	}
+}
+
+// retryPages asks again for the pages showing that failed, and reports whether
+// any had.
+func (r *pluginComicReaderState) retryPages(p *pluginApp) bool {
+	shown := []int{r.pageIdx}
+	if p.comic.readMode == comicReadDual {
+		left, right := comicDualSpreadIndices(r.pageIdx, len(r.chapter.Pages), p.comic.readDir)
+		shown = []int{left, right}
+	}
+	retried := false
+	for _, i := range shown {
+		if i >= 0 && i < len(r.chapter.Pages) && retryPicture(p.img, "@read:"+r.chapter.Pages[i].URL) {
+			retried = true
+		}
+	}
+	return retried
 }
 
 // comicToolbarH is the height of the reader's toolbar.
