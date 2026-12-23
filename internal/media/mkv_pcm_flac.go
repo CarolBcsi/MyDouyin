@@ -2,23 +2,43 @@ package media
 
 import (
 	"bytes"
+	"cmp"
 	"compress/zlib"
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 )
 
 const (
-	// AVFoundation 要求 STREAMINFO 声明固定块长，4096 也符合 48 kHz 及以下的 FLAC 子集限制。
-	flacPCMBlockSamples = 4096
+	// AVFoundation wants STREAMINFO to declare one block size for all frames.
+	// Media Foundation stamps what it decodes from a frame one frame late: at
+	// 4096 samples the sound came 85 ms after its picture, at 1024 it comes 21,
+	// as AAC does with its priming.
+	flacPCMBlockSamples = 1024
+	flacPCMBlockCode    = 0x0A // for 1024 in a frame header
 	mkvMaxPCMBlockBytes = 4 << 20
 	mkvMaxPCMBlocks     = 1 << 16
 )
 
 func (t *mkvTrack) isPCM() bool {
 	return t != nil && (t.codecID == "A_PCM/INT/LIT" || t.codecID == "A_PCM/INT/BIG")
+}
+
+// pcmName is what to call a PCM track the player cannot take, "" for others.
+func (t *mkvTrack) pcmName() string {
+	depth := cmp.Or(t.bitDepth, 32)
+	switch {
+	case t.codecID == "A_PCM/FLOAT/IEEE":
+		return fmt.Sprintf("%d-bit floating-point PCM", depth)
+	case !t.isPCM():
+		return ""
+	case t.unsupportedEncoding:
+		return "PCM packed in a way it cannot read"
+	}
+	return fmt.Sprintf("%d-bit PCM, %d channels, %d Hz", depth, t.channels, t.sampleRate)
 }
 
 func (t *mkvTrack) pcmSampleBytes() int64 {
@@ -36,7 +56,8 @@ func isSupportedMKVPCM(bitDepth, channels uint16, sampleRate uint32) bool {
 
 func buildDFLA(sampleRate uint32, channels, bitDepth uint16) []byte {
 	var body [4 + 34]byte
-	// 唯一的元数据块为 STREAMINFO。流式封装时帧字节数、总采样数及 MD5 留空。
+	// STREAMINFO is the only metadata block. Frame sizes, the sample count and
+	// the MD5 are not known yet, and stay 0.
 	body[0] = 0x80
 	body[3] = 34
 
@@ -50,7 +71,8 @@ func buildDFLA(sampleRate uint32, channels, bitDepth uint16) []byte {
 	return buildMP4FullBox("dfLa", 0, 0, body[:])
 }
 
-// 同一分片的压缩帧复用解压器和缓冲区。解压结果只在下一次读取前有效。
+// mkvPCMDecoder undoes a track's compression for the frames of one segment,
+// reusing its reader and buffer: what decode returns is good until the next.
 type mkvPCMDecoder struct {
 	reader io.ReadCloser
 	buf    bytes.Buffer
@@ -97,14 +119,16 @@ func (d *mkvPCMDecoder) decode(track *mkvTrack, data []byte) ([]byte, error) {
 func (p *mkvPlan) pcmBlock(block []byte, clusterTime uint64) mkvAudioSample {
 	ticks := int64(clusterTime) + int64(int16(binary.BigEndian.Uint16(block)))
 	pts := math.Round(float64(ticks) * float64(p.timestampScale) * float64(p.audio.sampleRate) / 1e9)
-	// 固定块 FLAC 帧号最多占 31 位。
+	// A FLAC frame number has at most 31 bits.
 	if math.Abs(pts) >= flacPCMBlockSamples*(1<<31) {
 		return mkvAudioSample{}
 	}
 	return mkvAudioSample{ptsSample: int64(pts), lacing: (block[2] >> 1) & 3, data: block[3:]}
 }
 
-// 分片从视频关键帧开始。只探读下一片开头，凑齐跨片的一个 FLAC 块。
+// pcmPrefix reads the sound segment idx begins with: its first block for probe,
+// else enough for the FLAC block that spans it and the segment before, which
+// ends at a video keyframe rather than at a block's end.
 func (p *mkvPlan) pcmPrefix(ctx context.Context, idx int, probe bool) ([]mkvAudioSample, error) {
 	seg := p.segments[idx]
 	const initial = 64 << 10
@@ -165,7 +189,9 @@ func (p *mkvPlan) probePCM(ctx context.Context) error {
 	return nil
 }
 
-// 毫秒时间戳可能将 44.1/48 kHz 的包边界舍入到相邻采样。用首包长度还原等长包的位置。
+// pcmPosition is the sample at pts exactly. Timestamps in milliseconds round
+// where a packet begins to a sample nearby: packets as long as the first begin
+// a whole number of them after it.
 func (p *mkvPlan) pcmPosition(pts int64) int64 {
 	if n := p.pcmPacketSize; n > 0 {
 		nearest := p.pcmOrigin + (pts-p.pcmOrigin+n/2)/n*n
@@ -177,6 +203,7 @@ func (p *mkvPlan) pcmPosition(pts int64) int64 {
 	return pts
 }
 
+// mkvPCMWriter packs a segment's sound, from start to end, in FLAC frames.
 type mkvPCMWriter struct {
 	track      *mkvTrack
 	origin     int64
@@ -198,7 +225,9 @@ func (w *mkvPCMWriter) flush() {
 	w.buf = w.buf[:0]
 }
 
-// 只写入本片负责的采样区间。空档和实际采样共用一个块缓冲，避免按时间差分配内存。
+// write takes the next count samples, silence where data is nil, and keeps
+// those from start to end. A gap goes through the one block's buffer as well,
+// so that a wrong timestamp cannot ask for memory.
 func (w *mkvPCMWriter) write(data []byte, count int64) error {
 	stride := w.track.pcmSampleBytes()
 	count = min(count, w.end-w.pos)
@@ -233,6 +262,8 @@ func (w *mkvPCMWriter) write(data []byte, count int64) error {
 	return nil
 }
 
+// writeBlock takes a Matroska block: silence up to it after a gap, and only
+// what goes on past the last one where they overlap.
 func (w *mkvPCMWriter) writeBlock(b mkvAudioSample, decoder *mkvPCMDecoder) error {
 	tol := max(int64(w.track.sampleRate)/500, 4)
 	var overlap int64
@@ -266,12 +297,16 @@ func (w *mkvPCMWriter) writeBlock(b mkvAudioSample, decoder *mkvPCMDecoder) erro
 	return nil
 }
 
-// 每片只输出起点位于本片内的 FLAC 帧。后片跳过已由前片编码的开头，允许独立定位和乱序请求。
+// repackMKVPCMToFLAC gives segment idx the FLAC frames that begin in it. The
+// frames are on one grid for the whole track, and the next segment skips what
+// the last of these took from it, so segments fit together whatever order
+// they are asked for in.
 func (p *mkvPlan) repackMKVPCMToFLAC(ctx context.Context, raw []mkvAudioSample, idx int) ([]mkvAudioSample, error) {
 	if len(raw) == 0 && idx+1 >= len(p.segments) {
 		return nil, nil
 	}
-	// 整个分片缺少音频时，用视频索引确定静音区间，下一片的开头仍按同一块边界拼接。
+	// A segment without sound is silent for as long as its cues say, on the
+	// same grid.
 	firstPTS := func(blocks []mkvAudioSample, i int) int64 {
 		if len(blocks) > 0 {
 			return p.pcmPosition(blocks[0].ptsSample)
@@ -326,7 +361,8 @@ func (p *mkvPlan) repackMKVPCMToFLAC(ctx context.Context, raw []mkvAudioSample, 
 	return w.out, nil
 }
 
-// 按 RFC 9639 将交错 PCM 拆成各声道的 VERBATIM 子帧。
+// encodeFLACVerbatimFrame wraps interleaved PCM in a FLAC frame (RFC 9639) of
+// one VERBATIM subframe a channel: the samples as they are, uncompressed.
 func encodeFLACVerbatimFrame(pcm []byte, littleEndian bool, sampleRate uint32, channels, bitDepth uint16, frameNum uint64) []byte {
 	ch := int(channels)
 	bps := int(bitDepth / 8)
@@ -336,7 +372,7 @@ func encodeFLACVerbatimFrame(pcm []byte, littleEndian bool, sampleRate uint32, c
 	var bsCode byte
 	switch {
 	case blockSize == flacPCMBlockSamples:
-		bsCode = 0x0C
+		bsCode = flacPCMBlockCode
 	case blockSize <= 256:
 		bsCode = 0x06
 	default:
@@ -368,13 +404,13 @@ func encodeFLACVerbatimFrame(pcm []byte, littleEndian bool, sampleRate uint32, c
 	out = append(out, srExtra...)
 	out = append(out, flacCRC8(out))
 
-	// VERBATIM 子帧头为 0x02，后接大端有符号采样。
+	// A VERBATIM subframe is 0x02, then its samples, signed and big-endian.
 	for c := range ch {
 		out = append(out, 0x02)
 		base := c * bps
 		switch bps {
 		case 1:
-			// Matroska 的 8 位整数 PCM 是无符号数。
+			// 8-bit PCM is unsigned in Matroska.
 			for i := range blockSize {
 				out = append(out, pcm[i*frameBytes+base]^0x80)
 			}
@@ -479,7 +515,7 @@ func flacCRC8(data []byte) byte {
 	return crc
 }
 
-// FLAC 逐字节校验使用多项式 0x8005，表在包初始化时生成一次。
+// flacCRC16Table is FLAC's CRC-16, polynomial 0x8005, a byte at a time.
 var flacCRC16Table = func() [256]uint16 {
 	var table [256]uint16
 	for i := range table {

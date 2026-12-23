@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -218,8 +219,8 @@ type mkvVideoSample struct {
 
 type mkvAudioSample struct {
 	ptsSample int64
-	samples   uint32 // 为零时沿用音轨的默认帧长。
-	lacing    byte   // PCM 要在解压后才能确定合帧内各帧的时长。
+	samples   uint32 // 0 for the track's frameSamples
+	lacing    byte   // PCM's: its frames' durations take decompressing
 	data      []byte
 }
 
@@ -496,7 +497,7 @@ func newMKVPlanWithAudio(ctx, life context.Context, client *http.Client, source 
 	if audioTrack.isPCM() {
 		for _, s := range segments {
 			if s.end-s.start > mkvMaxSegBytes {
-				return nil, fmt.Errorf("%w: MKV PCM segment exceeds %d bytes", ErrNeedsExternalPlayer, mkvMaxSegBytes)
+				return nil, fmt.Errorf("%w: MKV with PCM audio has over %d MB between two keyframes", ErrNeedsExternalPlayer, mkvMaxSegBytes>>20)
 			}
 		}
 		if len(segments) > 1 {
@@ -657,7 +658,9 @@ func (p *mkvPlan) remuxSegment(ctx context.Context, idx int) ([]byte, error) {
 				return f.data, nil
 			}
 		}
-		// 拖动进度时只展开一个 PCM 分片。同片继续共享，排队的请求取消后不再下载。
+		// One PCM segment at a time: dragging the progress bar asks for many,
+		// each tens of MiB. Requests for the same one share it, and those the
+		// player gives up on while they wait download nothing.
 		if p.pcmBusy == nil || p.pending[idx] != nil {
 			break
 		}
@@ -993,6 +996,8 @@ func parseMKVTracks(data []byte) []mkvTrack {
 	return tracks
 }
 
+// parseContentEncoding reads one ContentEncoding of the track, noting one the
+// player cannot undo.
 func (tr *mkvTrack) parseContentEncoding(data []byte) {
 	scope := uint64(1)
 	var kind, algo uint64
@@ -1007,7 +1012,7 @@ func (tr *mkvTrack) parseContentEncoding(data []byte) {
 			compression = payload
 		}
 	})
-	if scope == 2 { // 只作用于 CodecPrivate。
+	if scope == 2 { // CodecPrivate alone
 		return
 	}
 	if kind != 0 || (scope != 1 && scope != 3) || compression == nil {
@@ -1112,7 +1117,8 @@ func (t *mkvTrack) codecString() string {
 		}
 		return fmt.Sprintf("mp4a.40.%d", aot)
 	case "fLaC":
-		// AVFoundation 可解码初始化段里的 fLaC，但会拒绝在 HLS CODECS 中声明它（#1354）。
+		// AVFoundation plays the fLaC init.mp4 declares, but turns down a
+		// playlist whose CODECS names it (#1354).
 		return ""
 	}
 	return t.mp4Codec // ac-3, ec-3
@@ -1244,13 +1250,13 @@ func planMKVTracks(tracks []mkvTrack, wantAudio uint64) (mkvTrackSelection, erro
 					tr.bitDepth = 16
 				}
 				if tr.unsupportedEncoding || !isSupportedMKVPCM(tr.bitDepth, tr.channels, tr.sampleRate) {
-					otherAudio = append(otherAudio, tr.codecID)
+					otherAudio = append(otherAudio, tr.pcmName())
 					continue
 				}
 				tr.mp4Codec = "fLaC"
 				tr.frameSamples = flacPCMBlockSamples
 			default:
-				otherAudio = append(otherAudio, tr.codecID)
+				otherAudio = append(otherAudio, cmp.Or(tr.pcmName(), tr.codecID))
 				continue
 			}
 			sel.audioTracks = append(sel.audioTracks, tr)
@@ -2150,7 +2156,8 @@ func buildMKVAudioTrak(trackID uint32, a mkvTrack) []byte {
 	entryRate := a.sampleRate
 	if a.mp4Codec == "fLaC" {
 		sampleSize = a.bitDepth
-		// ISO FLAC §3.3.1 规定采样项写入 16.16 能表示的最高常规分频，原始频率保留在 dfLa。
+		// The entry's 16.16 rate holds up to 65535: "Encapsulation of FLAC in
+		// ISO BMFF" 3.3.1 has the rate halved until it fits, and dfLa the real one.
 		for entryRate > 65535 && entryRate%2 == 0 {
 			entryRate /= 2
 		}
