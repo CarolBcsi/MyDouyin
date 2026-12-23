@@ -609,17 +609,14 @@ var (
 // biliWatchActionBar is what a viewer gives the video, as on bilibili.com:
 // like, coins and favorite as big icons with their counts, 一键三连 that does
 // all three in Bilibili's pink, then 稍后再看 and 分享 quieter at the end;
-// compact is the immersive side panel's smaller, wrapping version. An
+// compact is the immersive side panel's smaller version. Either wraps. An
 // episode of 番剧 / 影视 with no video of its own (no BV) has only 分享.
 func (a *app) biliWatchActionBar(c *ui.Context, bp *biliPlayer, compact bool) {
-	row := ui.Row(c.Key("bili-action-bar")).Gap(onOff(compact, float32(6), 4)).AlignItems(ui.Center)
-	if compact {
-		row.Wrap().FillWidth()
-	}
-	row.Children(func() {
+	ui.Row(c.Key("bili-action-bar")).Gap(onOff(compact, float32(6), 4)).AlignItems(ui.Center).Wrap().FillWidth().Children(func() {
 		if bp.pgc == nil || (bp.video.AID > 0 && strings.HasPrefix(bp.video.BVID, "BV")) {
 			a.biliVideoActions(c, bp, compact)
 		}
+		a.localBookmarkPillIn(c, "bili-local-fav", bp.hubItem(bp.currentPos()), 28, false, bp)
 		a.biliShareButton(c, bp, compact)
 		a.biliWatchDownloadButton(c, bp, compact)
 		if cover := bp.downloadCoverURL(); cover != "" && watchQuiet(c, "bili-act-cover", iconImage, "下载封面").Clicked() {
@@ -1091,6 +1088,30 @@ func biliSetLiked(cm *bili.Comment, liked bool) {
 
 // --- Cloud Watch Progress Sync (/x/v2/history/report) ---
 
+// hubItem is what bp plays, at pos, as the timeline and 本地收藏 keep it.
+func (bp *biliPlayer) hubItem(pos time.Duration) hub.Item {
+	it := hub.Item{
+		Source: hub.Bili, ID: bp.video.BVID, Title: bp.video.Title,
+		Author: bp.video.Owner.Name, Cover: bp.video.Cover,
+		Duration: bp.duration(), Progress: pos,
+		Ref: bp.currentCID(), // the part, which picks up where it was left (#360)
+	}
+	if season := bp.pgcSeasonID; bp.pgc != nil || season > 0 {
+		// A Bangumi episode goes on as its season, as B站's own history has it.
+		if bp.pgc != nil && bp.pgc.SeasonID > 0 {
+			season = bp.pgc.SeasonID
+		}
+		it.ID, it.Author = "", "" // no season known yet: nothing to reopen
+		if season > 0 {
+			it.ID = biliSeasonID(season)
+		}
+		if ep, ok := bp.currentPGCEpisode(); ok {
+			it.Ref, it.Episode = ep.EPID, bp.pgcEpIdx+1
+		}
+	}
+	return it
+}
+
 func (a *app) biliReportProgress(bp *biliPlayer, pos time.Duration, force bool) {
 	if bp == nil {
 		return
@@ -1100,26 +1121,7 @@ func (a *app) biliReportProgress(bp *biliPlayer, pos time.Duration, force bool) 
 	// The cross-mode timeline keeps it whether or not Bilibili was told,
 	// throttled on per-frame ticks so playback doesn't lock or dirty the log 60x/s.
 	if bp.video.BVID != "" && pos > 0 {
-		it := hub.Item{
-			Source: hub.Bili, ID: bp.video.BVID, Title: bp.video.Title,
-			Author: bp.video.Owner.Name, Cover: bp.video.Cover,
-			Duration: bp.duration(), Progress: pos,
-			Ref: bp.currentCID(), // the part, which picks up where it was left (#360)
-		}
-		if season := bp.pgcSeasonID; bp.pgc != nil || season > 0 {
-			// A Bangumi episode goes on as its season, as B站's own history has it.
-			if bp.pgc != nil && bp.pgc.SeasonID > 0 {
-				season = bp.pgc.SeasonID
-			}
-			it.ID, it.Author = "", "" // no season known yet: nothing to reopen
-			if season > 0 {
-				it.ID = biliSeasonID(season)
-			}
-			if ep, ok := bp.currentPGCEpisode(); ok {
-				it.Ref, it.Episode = ep.EPID, bp.pgcEpIdx+1
-			}
-		}
-		if it.ID != "" {
+		if it := bp.hubItem(pos); it.ID != "" {
 			hubKey := fmt.Sprintf("%s:%d:%d", it.ID, it.Ref, it.Episode)
 			jump := sec - bp.lastHubSec
 			if jump < 0 {

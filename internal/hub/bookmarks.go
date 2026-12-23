@@ -22,8 +22,7 @@ func (l *Log) ToggleBookmark(it Item) (saved bool) {
 	defer l.mu.Unlock()
 	key := it.Key()
 	if _, exists := l.bookmarks[key]; exists {
-		delete(l.bookmarks, key)
-		l.scheduleLocked()
+		l.dropBookmarkLocked(key)
 		return false
 	}
 	if hist, ok := l.watched[key]; ok {
@@ -47,6 +46,10 @@ func (l *Log) SaveBookmark(it Item) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.saveBookmarkLocked(it)
+}
+
+func (l *Log) saveBookmarkLocked(it Item) {
 	key := it.Key()
 	if prev, ok := l.bookmarks[key]; ok {
 		it = enrichBookmark(it, prev)
@@ -76,9 +79,17 @@ func (l *Log) RemoveBookmark(src Source, id string) bool {
 	if _, exists := l.bookmarks[key]; !exists {
 		return false
 	}
-	delete(l.bookmarks, key)
-	l.scheduleLocked()
+	l.dropBookmarkLocked(key)
 	return true
+}
+
+// dropBookmarkLocked takes key out of the bookmarks and of every folder.
+func (l *Log) dropBookmarkLocked(key string) {
+	delete(l.bookmarks, key)
+	for i := range l.folders {
+		l.folders[i].drop(key)
+	}
+	l.scheduleLocked()
 }
 
 // IsBookmarked reports whether (src, id) is currently in the local bookmark list.

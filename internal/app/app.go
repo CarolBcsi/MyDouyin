@@ -793,6 +793,7 @@ type app struct {
 	footPagers map[string]*autoPager // fqListFooter's, by key (footPager)
 
 	collectFolders *collectFolderMenu
+	bookmarkPick   bookmarkPicker
 
 	// The rail's share panel: open, its search, whom Douyin's panel offers
 	// (loaded as it opens, or why not), and how sending a video to an
@@ -3822,6 +3823,10 @@ func (a *app) moreComments(sh *sheet) {
 func (a *app) escape() {
 	// A bar's menu first, before full screen and the page (#1296).
 	if a.menus.dismiss() {
+		return
+	}
+	if a.bookmarkPick.open {
+		a.bookmarkPick.open = false
 		return
 	}
 	if a.hubUI.open {
