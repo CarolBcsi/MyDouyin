@@ -207,6 +207,19 @@ func TestHGHandoffSeries(t *testing.T) {
 	if !strings.HasPrefix(list, "#EXTM3U") || strings.Count(list, "#EXTINF:") != 59 || !strings.Contains(list, "漫剧 第42集") || strings.Count(list, "#EXTVLCOPT:start-time=12") != 1 {
 		t.Fatal("expected VLC playlist from episode 42 to 100 with one resume point")
 	}
+	// PotPlayer drops /seek for a playlist, and plays nothing when it cannot
+	// read one: it gets the episode itself, then the ones after it (#1401).
+	launch("potplayer")
+	if len(args) != 3 || args[2] != "/seek=00:00:12" {
+		t.Fatalf("PotPlayer started with %q, want the episode, the rest and where to resume", args)
+	}
+	if got := get(args[0], 200); got != "/42.mp4" {
+		t.Fatalf("PotPlayer opens %q first, want episode 42", got)
+	}
+	rest := get(args[1], 200)
+	if strings.Count(rest, "#EXTINF:") != 58 || strings.Contains(rest, "第42集") || !strings.Contains(rest, "漫剧 第43集") {
+		t.Fatal("expected PotPlayer's playlist from episode 43 to 100")
+	}
 }
 
 func TestSplitArgsKeepsQuotes(t *testing.T) {
