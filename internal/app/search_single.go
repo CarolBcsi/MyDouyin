@@ -205,7 +205,7 @@ func (a *app) searchControls(c *ui.Context, s *slot) {
 	ui.Column(c.Key("inline-controls")).Absolute().Left(0).Right(0).Bottom(0).Padding(18, 0, 4, 0).
 		Gradient(ui.Transparent, ui.RGBA(0, 0, 0, 0.75), 180).Children(func() {
 		at, of := s.at(), slotDuration(s)
-		a.progress(c, s, at, of, false)
+		a.progress(c, s, at, of)
 		ui.Row(c).PaddingX(8).Gap(6).AlignItems(ui.Center).Children(func() {
 			if iconButton(c.Key("play"), onOff(a.paused, iconPlay, iconPause), 15, white, onOff(a.paused, "播放", "暂停")).Clicked() {
 				a.toggle()

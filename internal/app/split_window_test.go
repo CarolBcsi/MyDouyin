@@ -296,7 +296,8 @@ func TestSplitWindowControlsShortcutsIndependentAudioSwapDockModalIsolationAndCl
 		t.Fatalf("main sound = (%v, %v), want (0.8, false)", mainGain, mainMuted)
 	}
 
-	// Down arrow adjusts sideVolume and unmutes side without changing main volume (0.8).
+	// Down arrow adjusts sideVolume without changing main volume (0.8).
+	a.setSideVolume(0.8, false)
 	secT.Key(0, ui.KeyDown)
 	secT.Frame()
 	if a.split.sideMuted || math.Abs(a.sideVolume()-0.7) > 1e-6 {

@@ -9,21 +9,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 )
 
 var errMalformed = errors.New("wirepb: malformed message")
 
 type field struct {
 	num uint64
-	v   uint64 // varint value
+	v   uint64 // varint value, or the bits of a 64-bit one
 	raw []byte // length-delimited payload
 }
 
-func (f field) str() string { return string(f.raw) }
-func (f field) i32() int32  { return int32(f.v) }
-func (f field) i64() int64  { return int64(f.v) }
+func (f field) str() string  { return string(f.raw) }
+func (f field) i32() int32   { return int32(f.v) }
+func (f field) i64() int64   { return int64(f.v) }
+func (f field) f64() float64 { return math.Float64frombits(f.v) }
 
-// walk calls fn for each varint and length-delimited field of msg.
+// walk calls fn for each varint, 64-bit and length-delimited field of msg.
 func walk(msg []byte, fn func(field) error) error {
 	for len(msg) > 0 {
 		tag, n := binary.Uvarint(msg)
@@ -45,16 +47,18 @@ func walk(msg []byte, fn func(field) error) error {
 			}
 			f.raw = msg[n : n+int(size)]
 			msg = msg[n+int(size):]
-		case 1, 5:
-			size := 8
-			if tag&7 == 5 {
-				size = 4
-			}
-			if len(msg) < size {
+		case 1:
+			if len(msg) < 8 {
 				return errMalformed
 			}
-			msg = msg[size:]
-			continue // no fixed-width field is used
+			f.v = binary.LittleEndian.Uint64(msg)
+			msg = msg[8:]
+		case 5:
+			if len(msg) < 4 {
+				return errMalformed
+			}
+			msg = msg[4:]
+			continue // no 32-bit field is used
 		default:
 			return errMalformed
 		}
@@ -257,8 +261,40 @@ func (v *Video) decode(b []byte) error {
 			v.BitRates = append(v.BitRates, r)
 		case 13:
 			v.Duration = f.i32()
+		case 29:
+			var t BigThumb
+			if err := t.decode(f.raw); err != nil {
+				return err
+			}
+			v.BigThumbs = append(v.BigThumbs, t)
 		case 30:
 			v.Meta = f.str()
+		}
+		return nil
+	})
+}
+
+// decode reads a big_thumbs entry. Its numbers were matched against a feed
+// page of 2026-12-23: 99 frames of 240x136 for a 297 s video, 3.003 s apart on
+// 4 sheets of 1200x680. Rows and columns were both 5 there, so which of 6 and 7
+// is which follows the JSON's order (img_x_len, img_y_len).
+func (t *BigThumb) decode(b []byte) error {
+	return walk(b, func(f field) error {
+		switch f.num {
+		case 1:
+			t.Count = f.i32()
+		case 4:
+			t.Width = f.i32()
+		case 5:
+			t.Height = f.i32()
+		case 6:
+			t.Cols = f.i32()
+		case 7:
+			t.Rows = f.i32()
+		case 9:
+			t.Interval = f.f64()
+		case 12:
+			t.URLs = append(t.URLs, f.str())
 		}
 		return nil
 	})

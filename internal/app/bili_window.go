@@ -778,7 +778,7 @@ func (bw *biliWindow) nudgeVolume(delta float64) {
 		base = 0
 	}
 	bw.setVolume(nudgedVolume(base, delta), false)
-	bw.indicate("音量", fmt.Sprintf("%d%%", int(math.Round(bw.volume*100))))
+	bw.indicator = bw.app.volumeIndicator(bw.volume)
 }
 
 func (bw *biliWindow) toggleMute() {
@@ -1115,36 +1115,6 @@ func (bw *biliWindow) drawBoostBadge(c *ui.Context) {
 	})
 }
 
-func (bw *biliWindow) drawStageIndicator(c *ui.Context) {
-	in := &bw.indicator
-	if in.label == "" {
-		return
-	}
-	in.drawn = true
-	if in.at.IsZero() {
-		in.at = c.Now()
-	}
-	p := float32(c.Now().Sub(in.at)) / float32(indicatorFade)
-	if p >= 1 {
-		*in = indicator{}
-		return
-	}
-	c.AnimationFrame()
-	p *= p
-	ui.Row(c.Key("stage-indicator")).Absolute().Top(bw.app.stageIndicatorTop()).Left(20).PassThrough().ZIndex(20).Children(func() {
-		ui.Row(c).AlignItems(ui.Baseline).Gap(6).PaddingY(6).PaddingX(14).Radius(100).
-			Background(ui.RGBA(0, 0, 0, 0.65)).Border(1, white.Alpha(0.2)).
-			Opacity(1-p).Scale(0.97+0.06*p, 0.97+0.06*p).TransformOrigin(0, 0.5).Children(func() {
-			if in.value == "" {
-				ui.Text(c, tl(in.label)).FontSize(13).FontWeight(600).TextColor(white)
-				return
-			}
-			ui.Text(c, tl(in.label)).FontSize(12).TextColor(white.Alpha(0.75))
-			ui.Text(c, tl(in.value)).FontSize(16).FontWeight(600).FontFeatures("tnum").TextColor(white)
-		})
-	})
-}
-
 func (bw *biliWindow) registerShortcuts(c *ui.Context, root ui.Element, blocked bool) {
 	a := bw.app
 	bp := bw.player
@@ -1420,11 +1390,7 @@ func (bw *biliWindow) view(c *ui.Context) {
 	})
 
 	a.picViewerDialogFor(c, &bw.picViewer, bw.win, func(msg string) { a.biliNotify(bp, msg) })
-	if bw.indicator.fresh && !bw.indicator.drawn {
-		c.AddToast(ui.Toast{ID: "indicator", Title: tl(strings.TrimSpace(bw.indicator.label + " " + bw.indicator.value))})
-		bw.indicator = indicator{}
-	}
-	bw.indicator.fresh, bw.indicator.drawn = false, false
+	bw.indicator.elsewhere(c)
 
 	if bw.toast != "" {
 		log.Printf("biliWin(%d) toast: %s", bw.id, bw.toast)

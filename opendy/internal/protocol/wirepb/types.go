@@ -73,6 +73,17 @@ type Video struct {
 	OriginCover  URLAddr
 	DynamicCover URLAddr
 	BitRates     []BitRate
+	BigThumbs    []BigThumb
+}
+
+// BigThumb is a video's seek preview: Count frames, one every Interval
+// seconds, laid out Cols by Rows on the sheets at URLs.
+type BigThumb struct {
+	Count         int32
+	Width, Height int32 // a frame's pixels
+	Cols, Rows    int32
+	Interval      float64
+	URLs          []string
 }
 
 type Photo struct {

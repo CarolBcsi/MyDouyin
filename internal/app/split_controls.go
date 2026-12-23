@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"douyin/internal/media"
 	"douyin/internal/yt"
 )
 
@@ -321,9 +322,8 @@ func sideEpisodeItem(c *ui.Context, i int, o sideOption) ui.Element {
 func (a *app) sideVolumeButton(c *ui.Context) {
 	silent := a.split.sideMuted || a.sideVolume() == 0
 	label := onOff(silent, "副栏取消静音", "副栏静音")
-	nudge := func(d float64) { a.setSideVolume(a.sideVolume()+d, false) }
 	b := iconButton(c.Key("split-side-volume"), onOff(silent, iconMuted, iconVolume), sideBarIcon+1, pal.text, label).
-		HandleInput(a.volumeWheel(nudge))
+		HandleInput(a.volumeWheel(a.nudgeSideVolume))
 	if b.Clicked() {
 		v := a.sideVolume()
 		if silent && v == 0 {
@@ -332,7 +332,7 @@ func (a *app) sideVolumeButton(c *ui.Context) {
 		a.setSideVolume(v, !silent)
 	}
 	open := a.split.menu == sideMenuVolume
-	a.volumeMenu(c, "split-side-volume-menu", b, &open, nudge, func() {
+	a.volumeMenu(c, "split-side-volume-menu", b, &open, a.nudgeSideVolume, func() {
 		if v, ok := a.volumeControl(c, "split-side-volume", "副栏音量大小", onOff(a.split.sideMuted, 0, a.sideVolume()), &a.bar().held); ok {
 			a.setSideVolume(v, false)
 		}
@@ -346,7 +346,7 @@ func (a *app) sideVolumeButton(c *ui.Context) {
 }
 
 // sideSeekBar is the side player's progress across the pane: a click or a
-// drag seeks there, the time under the pointer above it, and the bar's clock
+// drag seeks there, the frame and time under the pointer above it, and the bar's clock
 // follows the drag.
 func (a *app) sideSeekBar(c *ui.Context, sp sidePlay) {
 	bar := ui.Box(c.Key("split-side-seek")).Height(18).Margin(2, 12, 0, 12).Cursor(ui.CursorPointer).Label(tl("副栏进度"))
@@ -406,13 +406,15 @@ func (a *app) sideSeekBar(c *ui.Context, sp sidePlay) {
 		return
 	}
 	bar.Children(func() {
-		tip := clock(time.Duration(float64(sp.dur) * float64(pointer)))
-		tipW := sideTextW(tip, 11.5) + 16
-		x := max(0, min(w-tipW, w*pointer-tipW/2)) // within the bar, so within the pane
-		ui.Box(c.Key("split-side-seek-tip")).Absolute().Bottom(22).Left(x).Width(tipW).Height(22).Radius(6).Center().
-			Background(ui.Hex("#2b2b2e")).Border(0.5, ui.RGBA(255, 255, 255, 0.14)).PassThrough().Children(func() {
-			ui.Text(c, tl(tip)).FontSize(11.5).FontWeight(600).FontFeatures("tnum").TextColor(white).SingleLine()
-		})
+		at := time.Duration(float64(sp.dur) * float64(pointer))
+		var (
+			im *images
+			fr *media.Frames
+		)
+		if sp.frames != nil {
+			im, fr = sp.frames(at)
+		}
+		seekTip(c, im, fr, w, pointer, at, clock(at))
 	})
 }
 

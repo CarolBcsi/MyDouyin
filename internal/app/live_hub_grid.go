@@ -120,6 +120,8 @@ type liveCell struct {
 
 	menuOpen string     // "", "quality", "line", "volume", "dmset", "sub"
 	hud      hgStageHUD // its bar's auto-hide, as the other players' bars
+
+	indicator indicator // the volume just set, over its picture
 }
 
 type liveStreamCand struct {
@@ -754,8 +756,18 @@ func (a *app) liveNudgeCellVolume(slotIdx int, d float64) {
 	if slotIdx < 0 || slotIdx >= len(l.cells) || !l.cells[slotIdx].hasRoom() {
 		return
 	}
-	a.liveSetCellVolume(l, slotIdx, l.cells[slotIdx].volume+d)
-	a.toast = fmt.Sprintf("#%d 音量 %d%%", slotIdx+1, int(math.Round(l.cells[slotIdx].volume*100)))
+	a.liveNudgeVolume(l.cells[slotIdx], d)
+}
+
+// liveNudgeVolume is nudgeVolume for a cell: from 0 while it is silenced by
+// what setting its volume undoes, its own mute, the hub's or another's solo.
+func (a *app) liveNudgeVolume(cell *liveCell, d float64) {
+	silent := cell.muted
+	if l := a.ml; cell.owner == nil {
+		silent = silent || l.globalMuted || l.soloSlot >= 0 && l.soloSlot != cell.idx
+	}
+	a.liveSetVolumeForCell(cell, nudgedVolume(onOff(silent, 0, cell.volume), d))
+	cell.indicator = a.volumeIndicator(cell.volume)
 }
 
 func (a *app) liveSetCellVolume(l *liveApp, slotIdx int, volume float64) {
@@ -775,7 +787,7 @@ func (a *app) liveInitialVolume(idx int) float64 {
 }
 
 func (a *app) liveSetVolumeForCell(cell *liveCell, volume float64) {
-	cell.volume = min(liveMaxVolume, max(0, math.Round(volume*100)/100))
+	cell.volume = min(liveMaxVolume, max(0, volume))
 	if a.liveVolumes == nil {
 		a.liveVolumes = make(map[int]float64)
 	}
@@ -2463,11 +2475,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 			}
 		}
 		if d, ok := a.wheelVolume(ev); ok && hasRoom {
-			if lw != nil {
-				lw.nudge(d)
-			} else {
-				a.liveNudgeCellVolume(slotIdx, d)
-			}
+			a.liveNudgeVolume(cell, d)
 			return true
 		}
 		return false
@@ -2597,6 +2605,8 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 
 		// Floating SuperChat overlay pill / expandable card panel (hidden when 0 active SCs).
 		a.liveCellSuperChatOverlay(c, l, cell, paneKey, inFullScreen && (alpha > 0.01 || wantControls), bounds.W, bounds.H)
+
+		cell.indicator.draw(c, max(a.stageIndicatorTop(), badgeTop+28)) // under the badge
 
 		// Center state overlays: Loading / Offline / Error / Paused Resume Button
 		switch {
@@ -3272,7 +3282,7 @@ func (a *app) liveCellVolumeControl(c *ui.Context, l *liveApp, cell *liveCell, p
 	silent := muted || cell.volume == 0
 	nudge := func(d float64) {
 		l.focusCell(cell)
-		a.liveSetVolumeForCell(cell, cell.volume+d) // as the wheel over the picture
+		a.liveNudgeVolume(cell, d) // as the wheel over the picture
 	}
 	b := iconButton(c.Key(paneKey+"-mute"), onOff(silent, iconMuted, iconVolume), 17, white, onOff(silent, "取消静音", "静音")).
 		HandleInput(a.volumeWheel(nudge))

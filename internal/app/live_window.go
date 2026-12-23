@@ -23,7 +23,6 @@ type liveWindow struct {
 	pinned, winFS, chatOpen bool
 	awayMin, awayOff        bool
 	winBg, toast            string
-	indicator               indicator
 	blurClick               blurResumeClick
 	closed                  bool
 }
@@ -354,11 +353,6 @@ func (lw *liveWindow) togglePin() {
 	lw.toast = onOff(lw.pinned, "直播窗口已置顶", "已取消直播窗口置顶")
 }
 
-func (lw *liveWindow) nudge(d float64) {
-	lw.app.liveSetVolumeForCell(lw.cell, lw.cell.volume+d)
-	lw.indicator = indicator{label: tl("音量"), value: fmt.Sprintf("%.0f%%", lw.cell.volume*100), fresh: true}
-}
-
 func (lw *liveWindow) menu(m *ui.Menu) {
 	a, cell := lw.app, lw.cell
 	if lw.closed {
@@ -436,7 +430,7 @@ func (lw *liveWindow) shortcuts(c *ui.Context, root ui.Element) {
 	c.OnShortcut(0, ui.KeyD, once(func() { a.liveToggleDelayMenu(cell) }))
 	c.OnShortcut(0, ui.KeyX, once(func() { lw.chatOpen = !lw.chatOpen }))
 	c.OnShortcut(0, ui.KeyM, once(func() { a.liveToggleMuteForCell(cell) }))
-	a.volumeKeys(c, true, lw.nudge)
+	a.volumeKeys(c, true, func(d float64) { a.liveNudgeVolume(cell, d) })
 	a.appMuteKeys(c)
 }
 
@@ -510,10 +504,6 @@ func (lw *liveWindow) view(c *ui.Context) {
 			}
 		})
 	})
-	if lw.indicator.fresh {
-		c.AddToast(ui.Toast{ID: "indicator", Title: fmt.Sprintf("%s %s", lw.indicator.label, lw.indicator.value)})
-		lw.indicator = indicator{}
-	}
 	if lw.toast != "" {
 		c.Toast(tl(lw.toast))
 		lw.toast = ""

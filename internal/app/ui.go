@@ -987,7 +987,12 @@ func (a *app) view(c *ui.Context) {
 	a.hubOverlay(c) // 历史 / 全部来源搜索, over whichever mode shows
 	a.bookmarkPickerDialog(c, nil)
 	a.quitConfirmDialog(c)
-	a.indicatorElsewhere(c)
+	if !a.pipOn { // 小窗 shows it, over the video
+		a.indicator.elsewhere(c)
+	}
+	if !a.split.detached {
+		a.split.indicator.elsewhere(c)
+	}
 	a.settleSpeed(c)
 	if a.toast != "" {
 		if a.interceptMissingWebView2Toast() {
@@ -3231,7 +3236,7 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 	}
 	col.Children(func() {
 		if !live {
-			a.progress(c, s, at, of, true)
+			a.progress(c, s, at, of)
 		}
 		gap, padX := float32(6), float32(10)
 		single := a.mode == modeDouyin && !local && !live
@@ -3629,6 +3634,14 @@ func (a *app) pipView(c *ui.Context) {
 		// Over the background, which takes the wheel: it comes up to box
 		// whatever shows, as the next video loads too.
 		ui.Box(c.Key("pip-wheel")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
+		in := &a.indicator
+		switch {
+		case lcell != nil:
+			in = &lcell.indicator
+		case bp != nil && bp.owner != nil:
+			in = &bp.owner.indicator
+		}
+		in.draw(c, 12)
 		paused, title, remark := a.paused, "", ""
 		// What the bar has for what plays: the progress, the step to the
 		// previous (-1) or next (+1) one, and the comments flying at w×h.
@@ -3756,7 +3769,7 @@ func (a *app) pipView(c *ui.Context) {
 			title, remark = "@"+s.v.Author, a.remark(s.v.AuthorID)
 			if shortVOD {
 				at, of := s.at(), slotDuration(s)
-				progress = func() { a.progress(c, s, at, of, false) }
+				progress = func() { a.progress(c, s, at, of) }
 				if s.vp == nil {
 					break
 				}
@@ -4811,9 +4824,9 @@ const progressFPS = 30
 // A press or a drag moves the video there, at its release. A video with
 // 章节 (chapter_list) has a white dot where each starts, as Douyin's app,
 // and the time above the pointer names the chapter there; one with frames
-// (big_thumbs) shows the frame there above it, where frames: not in the
+// (big_thumbs) shows the frame there above it, but not in the
 // picture-in-picture window, which may be lower than the frame.
-func (a *app) progress(c *ui.Context, s *slot, at, of time.Duration, frames bool) {
+func (a *app) progress(c *ui.Context, s *slot, at, of time.Duration) {
 	bar := ui.Box(c.Key("progress")).Height(18).Margin(0, 12).Cursor(ui.CursorPointer).Label(tl("进度"))
 	w := bar.Bounds().W
 	frac := func(x float32) float32 {
@@ -4900,7 +4913,7 @@ func (a *app) progress(c *ui.Context, s *slot, at, of time.Duration, frames bool
 				text += " · " + ch.Title
 			}
 			var fr *media.Frames
-			if frames {
+			if !a.pipOn {
 				fr = s.v.Thumbs
 			}
 			seekTip(c, a.img, fr, w, pointer, t, text)

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 
+	"douyin/internal/media"
+
 	oadapters "github.com/margbug01/opendy/adapters"
 	"github.com/margbug01/opendy/adapters/httptransport"
 	osdk "github.com/margbug01/opendy/sdk"
@@ -162,6 +164,10 @@ func webAweme(a omodel.Aweme) aweme {
 		w.Video.Duration, w.Video.Meta = int(cmp.Or(v.Duration, a.Duration)), v.Meta
 		w.Video.Cover, w.Video.Origin = oneURL(v.CoverURL), oneURL(v.OriginCoverURL)
 		w.Video.PlayAddr = appAddr(v.PlayAddr)
+		if t := v.SeekPreview; t != nil {
+			w.Video.Thumbs = []media.BigThumb{{N: int(t.Count), URLs: t.URLs, Cols: int(t.Cols), Rows: int(t.Rows),
+				W: int(t.Width), H: int(t.Height), Interval: t.Interval}}
+		}
 		for i, s := range v.Streams {
 			g := grow(&w.Video.Gears, i)
 			g.Name, g.Format, g.Addr = s.GearName, s.Format, appAddr(s)

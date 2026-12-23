@@ -181,6 +181,11 @@ func fromWireVideo(v *wirepb.Video) *Video {
 			out.Streams = append(out.Streams, ps)
 		}
 	}
+	if len(v.BigThumbs) > 0 {
+		t := v.BigThumbs[0]
+		out.SeekPreview = &SeekPreview{Count: t.Count, Width: t.Width, Height: t.Height, Cols: t.Cols, Rows: t.Rows,
+			Interval: t.Interval, URLs: cloneStrings(t.URLs)}
+	}
 	return out
 }
 

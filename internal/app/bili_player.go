@@ -2489,7 +2489,7 @@ func (a *app) biliStage(c *ui.Context, b *biliApp, bp *biliPlayer, attachFooter 
 		a.biliStageStatusOverlay(c, bp)
 		if bw != nil {
 			bw.drawBoostBadge(c)
-			bw.drawStageIndicator(c)
+			bw.indicator.draw(c, a.stageIndicatorTop())
 		} else {
 			a.boostBadge(c)
 			a.stageIndicator(c)

@@ -59,6 +59,20 @@ type Video struct {
 	OriginCoverURL  string       `json:"origin_cover_url,omitempty"`
 	DynamicCoverURL string       `json:"dynamic_cover_url,omitempty"`
 	Streams         []PlayStream `json:"streams,omitempty"`
+	SeekPreview     *SeekPreview `json:"seek_preview,omitempty"`
+}
+
+// SeekPreview is the small frames shown over a progress bar (big_thumbs):
+// Count of them, one every Interval seconds, laid out Cols by Rows on the
+// sheets at URLs. Douyin gives them for longer videos only.
+type SeekPreview struct {
+	Count    int32    `json:"count"`
+	Width    int32    `json:"width"`
+	Height   int32    `json:"height"`
+	Cols     int32    `json:"cols"`
+	Rows     int32    `json:"rows"`
+	Interval float64  `json:"interval"`
+	URLs     []string `json:"urls"`
 }
 
 // BestPlayURL returns the best available playback URL from Streams or PlayAddr.

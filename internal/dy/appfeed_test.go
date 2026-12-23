@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -202,5 +203,31 @@ func TestAppRecommendErrorsReadInChinese(t *testing.T) {
 	}
 	if err := appFeedError(&osdk.APIError{HTTPStatus: 200, StatusCode: 10000}); errors.Is(err, ErrVerify) || strings.Contains(err.Error(), "opendy") {
 		t.Errorf("held for verification = %v: the web's verification does not lift the App's", err)
+	}
+}
+
+// big_thumbs in an App entry gives the frames over the progress bar, as the
+// web's does: the numbers of a real entry of 2026-12-23.
+func TestAppRecommendCarriesSeekPreview(t *testing.T) {
+	num := func(field, v int) []byte {
+		return binary.AppendUvarint(binary.AppendUvarint(nil, uint64(field)<<3), uint64(v))
+	}
+	thumbs := slices.Concat(num(1, 99), num(4, 240), num(5, 136), num(6, 5), num(7, 5),
+		binary.LittleEndian.AppendUint64([]byte{9<<3 | 1}, math.Float64bits(3.003)))
+	for i := range 4 {
+		thumbs = append(thumbs, appField(12, fmt.Appendf(nil, "https://p26-sign.douyinpic.com/%d~tplv-noop.heif", i))...)
+	}
+	c := appClient(t, func(*http.Request, int) (int, []byte) {
+		video := slices.Concat(appField(1, appField(2, []byte(appPlay+"v"))), appField(29, thumbs))
+		return 200, appField(5, slices.Concat(appField(1, []byte("7")), appField(7, video)))
+	})
+	vs, err := c.AppRecommend()()
+	if err != nil || len(vs) != 1 {
+		t.Fatalf("page: %+v, %v", vs, err)
+	}
+	// 2:00 is frame 39: the 15th of the second sheet, its third row's last.
+	url, x, y, w, h, ok := vs[0].Thumbs.At(2 * time.Minute)
+	if !ok || url != "https://p26-sign.douyinpic.com/1~tplv-noop.heif" || x != 4*240 || y != 2*136 || w != 240 || h != 136 {
+		t.Fatalf("frame at 2:00 = %q %d,%d %dx%d %v", url, x, y, w, h, ok)
 	}
 }

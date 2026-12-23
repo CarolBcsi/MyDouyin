@@ -1290,7 +1290,7 @@ func (a *app) seekBy() (seek func(time.Duration), canResume, finished bool) {
 
 // seekStart runs only where seekBy enables the seek keys. Hold-to-boost can
 // start before the stream loads, but a jump needs a player ready to seek.
-func (a *app) seekStart(c *ui.Context, pip bool) {
+func (a *app) seekStart() {
 	switch a.mode {
 	case modeDouyin, modeTikTok:
 		s := a.shownVideo()
@@ -1335,9 +1335,6 @@ func (a *app) seekStart(c *ui.Context, pip bool) {
 		a.pluginSeek(p, p.player, 0)
 	}
 	a.indicate("回到开头", "00:00")
-	if pip { // The minimized main stage cannot draw the indicator.
-		a.indicatorElsewhere(c)
-	}
 }
 
 // pipActs are the player's keys 小窗 takes as well as the seek keys (#371):
@@ -1625,7 +1622,7 @@ func (a *app) playerKeys(c *ui.Context, blocked, pip bool) {
 	for _, k := range a.bound(actSeekStart).combos {
 		c.OnShortcut(k.mods, k.key, func() {
 			if !c.ShortcutRepeated() {
-				a.seekStart(c, pip)
+				a.seekStart()
 			}
 		})
 	}
@@ -1862,7 +1859,12 @@ func (a *app) nudgeVolume(d float64) {
 		base = 0
 	}
 	a.setVolume(nudgedVolume(base, d), false)
-	a.indicate(onOff(a.globalMute, "音量（已全局静音）", "音量"), fmt.Sprintf("%d%%", int(math.Round(a.volume*100))))
+	a.indicator = a.volumeIndicator(a.volume)
+}
+
+// volumeIndicator says the volume v a nudge set, on the stage it was set for.
+func (a *app) volumeIndicator(v float64) indicator {
+	return indicator{label: onOff(a.globalMute, "音量（已全局静音）", "音量"), value: fmt.Sprintf("%d%%", int(math.Round(v*100))), fresh: true}
 }
 
 // indicatorFade is how long the stage's indicator takes to fade out.
@@ -1882,11 +1884,18 @@ func (a *app) indicate(label, value string) {
 	a.indicator = indicator{label: label, value: value, fresh: true}
 }
 
-// stageIndicator draws the indicator at the top left of the stage it is
-// called in, below the stage's top bar and the window's buttons, where it
-// keeps off the subject of the picture.
+// stageIndicator draws the main window's indicator on the stage it is called
+// in, unless 小窗 has the video, and the indicator with it (pipView).
 func (a *app) stageIndicator(c *ui.Context) {
-	in := &a.indicator
+	if !a.pipOn {
+		a.indicator.draw(c, a.stageIndicatorTop())
+	}
+}
+
+// draw shows the indicator at the top left of the stage it is called in, top
+// down it: below the stage's top bar and the window's buttons, where it keeps
+// off the subject of the picture.
+func (in *indicator) draw(c *ui.Context, top float32) {
 	if in.label == "" {
 		return
 	}
@@ -1901,7 +1910,7 @@ func (a *app) stageIndicator(c *ui.Context) {
 	}
 	c.AnimationFrame()
 	p *= p // ease in: slow to start fading, as Global Speed's
-	ui.Row(c.Key("stage-indicator")).Absolute().Top(a.stageIndicatorTop()).Left(20).PassThrough().ZIndex(20).Children(func() {
+	ui.Row(c.Key("stage-indicator")).Absolute().Top(top).Left(20).PassThrough().ZIndex(20).Children(func() {
 		// About the size of boostBadge's pill, so it says the value without
 		// taking the eye from the video.
 		ui.Row(c).AlignItems(ui.Baseline).Gap(6).PaddingY(6).PaddingX(14).Radius(100).
@@ -1917,10 +1926,9 @@ func (a *app) stageIndicator(c *ui.Context) {
 	})
 }
 
-// indicatorElsewhere says a value a key set this frame in a toast where no
-// stage shows it, as over the covers of a grid. Run after the stages.
-func (a *app) indicatorElsewhere(c *ui.Context) {
-	in := &a.indicator
+// elsewhere says a value set this frame in a toast where no stage shows it,
+// as over the covers of a grid. Run after the window's stages.
+func (in *indicator) elsewhere(c *ui.Context) {
 	if in.fresh && !in.drawn {
 		c.AddToast(ui.Toast{ID: "indicator", Title: tl(strings.TrimSpace(in.label + " " + in.value))})
 		*in = indicator{}
