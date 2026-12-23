@@ -668,7 +668,9 @@ func TestPluginClipboardAutoSenseAndWaterfallReloadOnSignInAndSignOut(t *testing
 		pluginAuthClipboardReadFn = origClip
 	})
 	pluginCookieWebViewAvailableFn = func() bool { return false }
+	reads := 0
 	pluginAuthClipboardReadFn = func() string {
+		reads++
 		return "curl 'https://x.com/i/api/graphql/HomeTimeline' -H 'cookie: auth_token=clip_tok; ct0=clip_ct0'"
 	}
 
@@ -706,7 +708,11 @@ func TestPluginClipboardAutoSenseAndWaterfallReloadOnSignInAndSignOut(t *testing
 	if p.cookieWeb.tab != pluginCookieTabImport {
 		t.Fatalf("expected 导入凭证 default when WebView unavailable, got %v", p.cookieWeb.tab)
 	}
-	if !env.tt.HasText("检测到剪贴板中已有可用登录凭证") || !env.tt.HasText("已识别 auth_token + ct0") {
+	if reads != 0 {
+		t.Fatal("read the clipboard while drawing the login dialog")
+	}
+	env.wait(t, "clipboard suggestion", func() bool { return env.tt.HasText("检测到剪贴板中已有可用登录凭证") })
+	if reads != 1 || !env.tt.HasText("已识别 auth_token + ct0") {
 		t.Fatalf("clipboard auto-sense banner missing: %q", env.tt.Texts())
 	}
 

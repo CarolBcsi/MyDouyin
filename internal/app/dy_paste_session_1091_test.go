@@ -112,6 +112,7 @@ func TestDyPasteLoginPanelFlowAndSecretSafety(t *testing.T) {
 	if err := tt.Click("从剪贴板粘贴"); err != nil {
 		t.Fatal(err)
 	}
+	waitDyPasteCondition(t, a, func() bool { return a.dyPasteState().draft != "" })
 	tt.Frame()
 	if err := tt.Click("验证并登录"); err != nil {
 		t.Fatal(err)

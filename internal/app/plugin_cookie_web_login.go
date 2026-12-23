@@ -22,7 +22,6 @@ import (
 const (
 	pluginCookieWebPollInterval       = 1200 * time.Millisecond
 	pluginCookieWebMaxAutoAuthRetries = 3
-	pluginClipboardSenseDelay         = 1200 * time.Millisecond
 	pluginMaxCookieFileBytes          = 2 << 20 // 2 MiB
 )
 
@@ -81,11 +80,9 @@ type pluginCookieWebLogin struct {
 	scanNow     chan struct{}
 	wakeNow     chan struct{}
 
-	clipCheckedAt time.Time
-	clipRaw       string
-	clipCookie    string
-	clipSummary   string
-	clipDetected  bool
+	clipCookie   string
+	clipSummary  string
+	clipDetected bool
 }
 
 // pluginSupportsCookieWebLogin reports whether m is a cookie_auth plugin that
@@ -164,8 +161,6 @@ func (a *app) pluginOpenCookieWebAuth(p *pluginApp) {
 	p.authOpen = true
 	p.authErr = ""
 	p.cookieWeb.relogin = false
-	p.cookieWeb.clipCheckedAt = time.Time{}
-	p.cookieWeb.clipRaw = ""
 	p.cookieWeb.clipCookie = ""
 	p.cookieWeb.clipSummary = ""
 	p.cookieWeb.clipDetected = false
@@ -198,7 +193,6 @@ func (a *app) pluginSwitchCookieAuthTab(p *pluginApp, tab pluginCookieAuthTab) {
 		return
 	}
 	p.closeCookieWebLogin()
-	p.cookieWeb.clipCheckedAt = time.Time{}
 }
 
 func pluginHostMatchesAllowed(host string, allowed []string) bool {
@@ -569,6 +563,18 @@ func (a *app) pluginOpenCookieWebLogin(p *pluginApp) {
 		return
 	}
 
+	// The first proxied page copies cookies and can run a nested event loop.
+	st.status = "正在准备网页登录…"
+	gen := st.gen
+	a.post(func() {
+		if !a.quitting && a.pluginAlive(p) && p.authOpen && st.gen == gen && st.tab == pluginCookieTabWeb {
+			a.pluginCreateCookieWebLogin(p, gen)
+		}
+	})
+}
+
+func (a *app) pluginCreateCookieWebLogin(p *pluginApp, gen int) {
+	st := &p.cookieWeb
 	loginURL := strings.TrimSpace(p.manifest.Network.LoginURL)
 	domains := pluginCookieWebDomains(p.manifest)
 
@@ -594,6 +600,12 @@ func (a *app) pluginOpenCookieWebLogin(p *pluginApp) {
 		Page:            pageOpts,
 		BackgroundColor: bgColor,
 	})
+	if a.quitting || !p.authOpen || st.gen != gen || !a.pluginAlive(p) {
+		if v != nil {
+			v.Destroy()
+		}
+		return
+	}
 	if err != nil {
 		st.status = "打开内置网页登录失败，请切换至「导入凭证」"
 		st.errText = err.Error()
@@ -615,7 +627,6 @@ func (a *app) pluginOpenCookieWebLogin(p *pluginApp) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	st.cancel = cancel
-	gen := st.gen
 	live := func() bool {
 		return ctx.Err() == nil && a.pluginAlive(p) && p.cookieWeb.gen == gen && p.authOpen && p.cookieWeb.tab == pluginCookieTabWeb
 	}
@@ -843,7 +854,6 @@ func (a *app) pluginCookieWebDialog(c *ui.Context, p *pluginApp) {
 		p.cookieWeb.tab = a.pluginDefaultCookieAuthTab()
 		p.cookieWeb.relogin = false
 		p.cookieWeb.initialized = true
-		p.cookieWeb.clipCheckedAt = time.Time{}
 	}
 
 	prefix := "pl-" + p.id
@@ -904,7 +914,6 @@ func (a *app) pluginCookieWebDialog(c *ui.Context, p *pluginApp) {
 							if ui.Button(c.Key(prefix+"-cookie-relogin"), tl("重新登录")).Clicked() {
 								p.cookieWeb.relogin = true
 								p.authErr = ""
-								p.cookieWeb.clipCheckedAt = time.Time{}
 								p.closeCookieWebLogin()
 								p.cookieWeb.tab = a.pluginDefaultCookieAuthTab()
 							}
@@ -1452,27 +1461,6 @@ func pluginDetectClipboardCookie(m plugin.Manifest, raw string) (cookieStr, summ
 		return "", "", false
 	}
 	return cookieStr, fmt.Sprintf("已识别 %d 项 Cookie", len(pairs)), true
-}
-
-func (a *app) pluginPollClipboardSense(p *pluginApp) {
-	if p == nil {
-		return
-	}
-	st := &p.cookieWeb
-	now := time.Now()
-	if !st.clipCheckedAt.IsZero() && now.Sub(st.clipCheckedAt) < pluginClipboardSenseDelay {
-		return
-	}
-	st.clipCheckedAt = now
-	raw := pluginAuthClipboardReadFn()
-	if raw == st.clipRaw {
-		return
-	}
-	st.clipRaw = raw
-	cs, sum, ok := pluginDetectClipboardCookie(p.manifest, raw)
-	st.clipCookie = cs
-	st.clipSummary = sum
-	st.clipDetected = ok
 }
 
 func pluginReadCookieFileBounded(path string, maxBytes int64) ([]byte, error) {

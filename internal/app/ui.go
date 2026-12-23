@@ -780,11 +780,11 @@ func (a *app) view(c *ui.Context) {
 						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 							ui.TextInput(c.Key("tt-cookie-input"), &a.ttWeb.cookieDraft).Grow(1).Height(32).
 								Placeholder(tl("粘贴 Copy as cURL / Cookie-Editor JSON / Cookie 请求头")).Label("TikTok Cookie")
-							if ui.Button(c.Key("tt-cookie-paste"), tl("从剪贴板导入")).Disabled(a.ttWeb.importing).Clicked() {
-								clip := mygo.Clipboard.ReadText()
+							paste := ui.Button(c.Key("tt-cookie-paste"), tl("从剪贴板导入")).Disabled(a.ttWeb.importing)
+							a.pasteButton(paste, mygo.Clipboard.ReadText, func(clip string) {
 								a.ttWeb.cookieDraft = clip
 								a.importTikTokCookies(clip)
-							}
+							})
 							if ui.Button(c.Key("tt-cookie-apply"), tl("确认导入")).Disabled(a.ttWeb.importing).Clicked() {
 								a.importTikTokCookies(a.ttWeb.cookieDraft)
 							}

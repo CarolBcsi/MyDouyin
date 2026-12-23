@@ -727,7 +727,11 @@ func (a *app) liveFinishWebLoginNow(p livepkg.Platform) {
 	if domain == "" {
 		return
 	}
+	wv := l.auth.wv
 	list, err := sessionCookies(mygo.DefaultSession(), domain)
+	if a.ml != l || !l.auth.open || l.auth.platform != p || l.auth.wv != wv || a.quitting {
+		return
+	}
 	if err != nil {
 		l.auth.errMsg = "读取网页 Cookie 失败：" + err.Error()
 		return
@@ -934,22 +938,9 @@ func (a *app) liveLogoutPlatform(p livepkg.Platform) {
 	a.liveDestroyAuthWebView()
 	if p == livepkg.PlatformDouyu {
 		l.douyuPersistMu.Lock()
-		defer l.douyuPersistMu.Unlock()
 	}
 	if path := a.liveCookiePath(p); path != "" {
 		_ = os.Remove(path)
-	}
-	if a.win != nil {
-		_, domain := liveAuthURLAndSite(p)
-		if domain != "" {
-			if sess := mygo.DefaultSession(); sess != nil {
-				if cs, err := sessionCookies(sess, domain); err == nil {
-					for _, ck := range cs {
-						_ = mygo.Cookies.Delete(ck)
-					}
-				}
-			}
-		}
 	}
 	l.cookieMu.Lock()
 	switch p {
@@ -960,6 +951,18 @@ func (a *app) liveLogoutPlatform(p livepkg.Platform) {
 		l.douyuCookieUpdatedAt = time.Time{}
 	}
 	l.cookieMu.Unlock()
+	if p == livepkg.PlatformDouyu {
+		l.douyuPersistMu.Unlock()
+	}
+	// WebKit may run another event while clearing cookies. Keep the
+	// persistence lock around the file and account change only.
+	if _, domain := liveAuthURLAndSite(p); a.win != nil && domain != "" {
+		if cs, err := siteCookies(domain); err == nil {
+			for _, ck := range cs {
+				_ = mygo.Cookies.Delete(ck)
+			}
+		}
+	}
 	a.toast = "已退出 " + livePlatformLabel(p) + " 账号"
 	a.liveReloadPlatformCells(p)
 }
@@ -1186,7 +1189,11 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 					}
 				}
 				if ui.Button(c.Key("auth-logout:"+string(plat)), tl("退出登录")).Clicked() {
-					a.liveLogoutPlatform(plat)
+					a.post(func() {
+						if !a.quitting && a.ml == l && l.auth.open && l.auth.platform == plat {
+							a.liveLogoutPlatform(plat)
+						}
+					})
 				}
 			})
 		})
@@ -1211,11 +1218,14 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 				ui.Text(c, tl(l.auth.errMsg)).FontSize(12).TextColor(pal.accent).TextAlign(ui.Center)
 			}
 			ui.Row(c).Gap(8).Children(func() {
-				if ui.Button(c.Key("live-auth-clip"), tl("从剪贴板导入")).Clicked() {
-					clip := mygo.Clipboard.ReadText()
+				paste := ui.Button(c.Key("live-auth-clip"), tl("从剪贴板导入"))
+				a.pasteButton(paste, mygo.Clipboard.ReadText, func(clip string) {
+					if a.ml != l || !l.auth.open || l.auth.platform != plat || !l.auth.pasteOpen {
+						return
+					}
 					l.auth.cookieDraft = clip
 					a.liveImportCookieText(plat, clip)
-				}
+				})
 				if ui.Button(c.Key("live-auth-save-paste"), tl("确认保存")).Clicked() {
 					a.liveImportCookieText(plat, l.auth.cookieDraft)
 				}
@@ -1234,7 +1244,12 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 		ui.Row(c.Key("live-auth-wv-bar")).Height(38).PaddingX(14).Gap(8).AlignItems(ui.Center).Background(pal.raised).Children(func() {
 			ui.Text(c, tl("登录后将自动保存状态")).FontSize(12).TextColor(pal.muted).Grow(1).SingleLine()
 			if ui.Button(c.Key("live-auth-wv-done"), tl("完成并保存")).Clicked() {
-				a.liveFinishWebLoginNow(plat)
+				wv := l.auth.wv
+				a.post(func() {
+					if !a.quitting && a.ml == l && l.auth.open && l.auth.platform == plat && l.auth.wv == wv {
+						a.liveFinishWebLoginNow(plat)
+					}
+				})
 			}
 			if ui.Button(c.Key("live-auth-wv-qr"), tl("返回二维码")).Clicked() {
 				l.auth.showFullWeb = false

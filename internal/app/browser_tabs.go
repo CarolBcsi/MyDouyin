@@ -202,6 +202,7 @@ type browserTab struct {
 // false, the application runs in classic single-surface mode with zero
 // behavioral change.
 type browserWorkspace struct {
+	dismissedLink   string
 	on              bool
 	layout          browserTabLayout
 	openPosition    browserTabOpenPosition

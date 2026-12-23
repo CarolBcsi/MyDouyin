@@ -882,7 +882,14 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 	}
 	prepFn := a.prepareYTSABR
 	if prepFn == nil {
-		a.ytWeb.open() // robots.txt loads while the watch page downloads
+		// Start robots.txt alongside the watch page, outside the frame.
+		if a.win != nil {
+			a.post(func() {
+				if !a.quitting && a.yt == y && y.player == yp && yp.loadGen == gen {
+					a.ytWeb.open()
+				}
+			})
+		}
 		prepFn = func(c context.Context, s yt.Service, ws *yt.WatchSession) (string, []byte, error) {
 			return a.ytWeb.PrepareSABR(c, s, ws)
 		}
@@ -1786,7 +1793,11 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 				}
 				ui.Row(c).Gap(10).Children(func() {
 					if yp.signIn && ui.Button(c.Key("yt-verify"), tl("登录验证")).Clicked() {
-						a.ytOpenVerify(yp)
+						a.post(func() {
+							if !a.quitting && a.yt != nil && a.yt.player == yp && yp.signIn {
+								a.ytOpenVerify(yp)
+							}
+						})
 					}
 					if ui.Button(c.Key("yt-retry"), tl("重试")).Clicked() {
 						a.ytLoadWatchAndPlay(yp, yp.resume)

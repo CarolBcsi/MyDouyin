@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -15,8 +14,6 @@ import (
 // quick-open banner, platform quick launch card grid with middle-click
 // background opening, and recent cross-platform history strip).
 
-const browserClipboardPollInterval = 1500 * time.Millisecond
-
 // browserReadClipboard reads clipboard text for New Tab media link detection.
 // Headless tests skip the OS pasteboard unless they explicitly override this hook.
 var browserReadClipboard = func() string {
@@ -24,62 +21,6 @@ var browserReadClipboard = func() string {
 		return ""
 	}
 	return mygo.Clipboard.ReadText()
-}
-
-type browserClipboardCache struct {
-	owner     *app
-	tabID     uint64
-	checkedAt time.Time
-	raw       string
-	candidate string
-	platform  string
-	ok        bool
-	dismissed string
-}
-
-var browserClipCache browserClipboardCache
-
-func browserResetClipboardCache() {
-	browserClipCache = browserClipboardCache{}
-}
-
-func (a *app) browserClipboardSuggestion(tabID uint64, now time.Time) (candidate, platform string, ok bool) {
-	if browserReadClipboard == nil {
-		return "", "", false
-	}
-	if now.IsZero() {
-		now = a.clockNow()
-	}
-	needRead := browserClipCache.owner != a ||
-		browserClipCache.tabID != tabID ||
-		browserClipCache.checkedAt.IsZero() ||
-		now.Sub(browserClipCache.checkedAt) >= browserClipboardPollInterval
-
-	if browserClipCache.owner != a {
-		browserClipCache = browserClipboardCache{owner: a}
-	}
-	if needRead {
-		raw := browserReadClipboard()
-		browserClipCache.tabID = tabID
-		browserClipCache.checkedAt = now
-		if raw != browserClipCache.raw {
-			browserClipCache.raw = raw
-			browserClipCache.candidate, browserClipCache.platform, browserClipCache.ok = a.browserMatchClipboardURLForApp(raw)
-		}
-	}
-	if !browserClipCache.ok || browserClipCache.candidate == "" {
-		return "", "", false
-	}
-	if browserClipCache.candidate == browserClipCache.dismissed {
-		return "", "", false
-	}
-	return browserClipCache.candidate, browserClipCache.platform, true
-}
-
-func (a *app) browserDismissClipboardURL(candidate string) {
-	browserClipCache.owner = a
-	browserClipCache.dismissed = candidate
-	a.redraw()
 }
 
 type browserOmniboxChip struct {
@@ -314,7 +255,12 @@ func (a *app) browserNewTabView(c *ui.Context) {
 				})
 
 				// Clipboard Media Link One-Click Banner
-				if clipCandidate, clipPlatform, ok := a.browserClipboardSuggestion(t.id, c.Now()); ok {
+				type suggestion struct{ url, platform string }
+				clip := ui.Local(omniBar, "link", func() suggestion { return suggestion{} })
+				a.suggestClipboard(c, omniBar, browserReadClipboard, func(raw string) {
+					clip.url, clip.platform, _ = a.browserMatchClipboardURLForApp(raw)
+				})
+				if clipCandidate, clipPlatform := clip.url, clip.platform; clipCandidate != "" && clipCandidate != a.browser.dismissedLink {
 					banner := ui.Row(c.Key("browser-clip-banner")).FillWidth().Height(36).
 						Padding(0, 8, 0, 12).Gap(8).Radius(999).AlignItems(ui.Center).
 						Background(pal.raised).Border(1, pal.cardBorder)
@@ -346,7 +292,8 @@ func (a *app) browserNewTabView(c *ui.Context) {
 						}
 						if iconButton(c.Key("browser-clip-dismiss"), iconClose, 12, pal.muted, "忽略剪贴板链接").
 							Tooltip(tl("忽略剪贴板链接")).Clicked() {
-							a.browserDismissClipboardURL(clipCandidate)
+							a.browser.dismissedLink = clipCandidate
+							a.redraw()
 						}
 					})
 				}
