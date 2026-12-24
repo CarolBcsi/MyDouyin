@@ -343,6 +343,8 @@ func (a *app) pluginTimelineFetchTranslation(p *pluginApp, cacheKey, targetID st
 	}()
 }
 
+// pluginTimelineTransBar is a post's translation line, under its author's
+// name and over its text: who translated it, and the way to the original.
 func (a *app) pluginTimelineTransBar(
 	c *ui.Context,
 	p *pluginApp,
@@ -360,7 +362,7 @@ func (a *app) pluginTimelineTransBar(
 	barFont := tlFont(12.5, s)
 	switch {
 	case tv.tr != nil && tv.showTrans:
-		ui.Row(c.Key(key)).Gap(tlPx(5, s)).Margin(tlPx(3, s), 0, 0, 0).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Row(c.Key(key)).Gap(tlPx(5, s)).AlignItems(ui.Center).Wrap().Children(func() {
 			rawText(c, timelineTransAttribution(tv.tr)).FontSize(barFont).TextColor(pal.muted)
 			rawText(c, "·").FontSize(barFont).TextColor(pal.muted)
 			btn := ui.ButtonBase(c.Key(key + "-orig")).FocusRing(false).Label(tl("显示原文"))
@@ -377,7 +379,7 @@ func (a *app) pluginTimelineTransBar(
 		})
 	case tv.tr != nil && !tv.showTrans:
 		lbl := onOff(shortShowLabel, "显示翻译", "显示翻译后的帖子")
-		ui.Row(c.Key(key)).Margin(tlPx(3, s), 0, 0, 0).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key(key)).AlignItems(ui.Center).Children(func() {
 			btn := ui.ButtonBase(c.Key(key + "-show")).FocusRing(false).Label(tl(lbl))
 			btn.Children(func() {
 				ui.Text(c, tl(lbl)).FontSize(barFont).FontWeight(500).
@@ -396,7 +398,7 @@ func (a *app) pluginTimelineTransBar(
 		if p.tl.transErr != nil {
 			errMsg = p.tl.transErr[cacheKey]
 		}
-		ui.Row(c.Key(key)).Gap(tlPx(8, s)).Margin(tlPx(3, s), 0, 0, 0).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Row(c.Key(key)).Gap(tlPx(8, s)).AlignItems(ui.Center).Wrap().Children(func() {
 			if busy {
 				ui.Text(c, tl("正在翻译…")).FontSize(barFont).TextColor(pal.muted)
 				return
@@ -1561,7 +1563,7 @@ func (a *app) pluginTimelineTweetRow(c *ui.Context, p *pluginApp, key string, ca
 					}
 				})
 
-				// 2. Full readable body text (auto-translated by default when available) + translation control line.
+				// 2. Full readable body text (auto-translated by default when available) under its translation control line.
 				if body != "" {
 					var at []plugin.NoteUser
 					if social != nil {
@@ -1569,6 +1571,7 @@ func (a *app) pluginTimelineTweetRow(c *ui.Context, p *pluginApp, key string, ca
 					}
 					cacheKey := "tw:" + card.ID
 					tv := pluginTimelineResolveTrans(p, cacheKey, body, card.Translation)
+					a.pluginTimelineTransBar(c, p, key+":tr", cacheKey, body, tv, card.Translatable, card.ID, false, false)
 					a.pluginTimelineText(c, p, key+":body", tv.text, timelineTextOpts{
 						size:       tlFont(15, s),
 						lineHeight: 1.52,
@@ -1577,7 +1580,6 @@ func (a *app) pluginTimelineTweetRow(c *ui.Context, p *pluginApp, key string, ca
 						at:         at,
 						links:      true,
 					})
-					a.pluginTimelineTransBar(c, p, key+":tr", cacheKey, body, tv, card.Translatable, card.ID, false, false)
 				}
 
 				// 3. Inline Media (video/GIF card or 1/2/3/4 photo grid) + X Article / Link Preview card.
@@ -1877,6 +1879,7 @@ func (a *app) pluginTimelineQuotedCard(c *ui.Context, p *pluginApp, key string, 
 			}
 		})
 		if qOrig != "" {
+			a.pluginTimelineTransBar(c, p, key+":tr", qCacheKey, qOrig, qtv, q.Translatable, q.ID, false, true)
 			a.pluginTimelineText(c, p, key+":qtxt", qtv.text, timelineTextOpts{
 				size:       tlFont(14, s),
 				lineHeight: 1.48,
@@ -1884,7 +1887,6 @@ func (a *app) pluginTimelineQuotedCard(c *ui.Context, p *pluginApp, key string, 
 				color:      pal.strong,
 				links:      true,
 			})
-			a.pluginTimelineTransBar(c, p, key+":tr", qCacheKey, qOrig, qtv, q.Translatable, q.ID, false, true)
 		}
 		if strings.TrimSpace(q.PosterURL) != "" {
 			aspect := float32(q.PosterAspect)
@@ -2224,6 +2226,7 @@ func (a *app) pluginTimelineDetailView(
 					translatable := card.Translatable || (detail != nil && detail.Card.Translatable)
 					cacheKey := "tw:" + card.ID
 					tv := pluginTimelineResolveTrans(p, cacheKey, body, inlineTr)
+					a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, body, tv, translatable, card.ID, false, false)
 					a.pluginTimelineText(c, p, key+"-body", tv.text, timelineTextOpts{
 						size:       tlFont(17, s),
 						lineHeight: 1.55,
@@ -2232,7 +2235,6 @@ func (a *app) pluginTimelineDetailView(
 						links:      true,
 						selectable: true,
 					})
-					a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, body, tv, translatable, card.ID, false, false)
 				} else if detail == nil && errMsg == "" && videoStage == nil {
 					ui.Text(c, tl("载入中…")).FontSize(tlFont(14, s)).TextColor(pal.muted)
 				}
@@ -2572,6 +2574,7 @@ func (a *app) pluginTimelineReplyItemRow(
 					rawText(c, replyTo).FontSize(repFont).TextColor(pluginTimelineAccent(p))
 				})
 			}
+			a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, it.Text, tv, it.Translatable, it.ID, false, false)
 			a.pluginTimelineText(c, p, key+"-txt", tv.text, timelineTextOpts{
 				size:       tlFont(15, s),
 				lineHeight: 1.52,
@@ -2580,7 +2583,6 @@ func (a *app) pluginTimelineReplyItemRow(
 				links:      true,
 				selectable: !clickable,
 			})
-			a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, it.Text, tv, it.Translatable, it.ID, false, false)
 			a.pluginNoteCommentPics(c, p, key, it)
 
 			// Mini reply action row.
@@ -2778,6 +2780,7 @@ func (a *app) pluginTimelineProfileHero(c *ui.Context, p *pluginApp, prefix stri
 					bioTarget = "profile:" + profID
 				}
 				bioTV := pluginTimelineResolveTrans(p, bioCacheKey, prof.Desc, prof.BioTranslation)
+				a.pluginTimelineTransBar(c, p, prefix+"-bio-tr", bioCacheKey, prof.Desc, bioTV, prof.BioTranslatable, bioTarget, true, true)
 				a.pluginTimelineText(c, p, prefix+"-bio", bioTV.text, timelineTextOpts{
 					size:       tlFont(15, s),
 					lineHeight: 1.52,
@@ -2785,7 +2788,6 @@ func (a *app) pluginTimelineProfileHero(c *ui.Context, p *pluginApp, prefix stri
 					links:      true,
 					selectable: true,
 				})
-				a.pluginTimelineTransBar(c, p, prefix+"-bio-tr", bioCacheKey, prof.Desc, bioTV, prof.BioTranslatable, bioTarget, true, true)
 			}
 			if loc := strings.TrimSpace(prof.Location); loc != "" {
 				locIcon := tlPx(14, s)

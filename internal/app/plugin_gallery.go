@@ -121,7 +121,7 @@ func (a *app) pluginGalleryView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 				a.pluginGalleryPicture(c, p, g, prefix)
 				a.pluginGalleryImageActions(c, p, g, prefix)
 			case g.detail == nil:
-				ui.Text(c, tl("载入中…")).TextColor(pal.muted)
+				pluginGalleryCover(c, p, g, "载入中…")
 			default:
 				a.pluginGalleryTextStage(c, p, prefix, g, winH)
 			}
@@ -151,7 +151,7 @@ func (a *app) pluginGalleryView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 				return
 			}
 			if g.detail == nil {
-				ui.Text(c, tl("载入中…")).TextColor(pal.muted)
+				pluginGalleryCover(c, p, g, "载入中…")
 				return
 			}
 			a.pluginGalleryTextStage(c, p, prefix, g, winH)
@@ -216,6 +216,16 @@ func (a *app) openPluginPicViewer(p *pluginApp, urls []string, idx int) {
 	a.picViewer.wheelSteps = len(pics) > 1
 }
 
+// pluginGalleryCover stands in for g's first picture while it loads: the
+// cover its card already shows, or text when that has not loaded either.
+func pluginGalleryCover(c *ui.Context, p *pluginApp, g *pluginGallery, text string) {
+	if bmp, _ := p.img.loadedCopy(g.card.PosterURL); bmp != nil {
+		ui.Image(c, bmp).Absolute().Top(0).Bottom(0).Left(0).Right(0).Fit(ui.Contain).PassThrough()
+		return
+	}
+	ui.Text(c, tl(text)).TextColor(pal.muted).PassThrough()
+}
+
 func (a *app) pluginGalleryPicture(c *ui.Context, p *pluginApp, g *pluginGallery, prefix string) {
 	n := len(g.images)
 	if !c.FocusTakesText() && !p.authOpen && !a.picViewer.open {
@@ -249,9 +259,12 @@ func (a *app) pluginGalleryPicture(c *ui.Context, p *pluginApp, g *pluginGallery
 		zoomBtn := ui.ButtonBase(c.Key(prefix + "-zoom")).Absolute().Top(0).Bottom(0).Left(0).Right(0).
 			Center().Cursor(ui.CursorPointer).FocusRing(false).Label(tl("查看原图"))
 		zoomBtn.Children(func() {
-			if bmp != nil {
+			switch {
+			case bmp != nil:
 				ui.Image(c, bmp).Absolute().Top(0).Bottom(0).Left(0).Right(0).Fit(ui.Contain).PassThrough()
-			} else {
+			case g.index == 0:
+				pluginGalleryCover(c, p, g, "图片载入中…")
+			default:
 				ui.Text(c, tl("图片载入中…")).TextColor(pal.muted).PassThrough()
 			}
 		})

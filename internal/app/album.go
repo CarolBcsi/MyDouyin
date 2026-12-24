@@ -914,8 +914,7 @@ func (a *app) openPhotoViewer(s *slot) {
 	ps := s.photos()
 	pics := make([]dy.CommentPic, len(ps))
 	for i, ph := range ps {
-		// No Thumb: the viewer would keep it at 256 px under the key the stage reads.
-		pics[i] = dy.CommentPic{Origin: firstNonEmptyURL(ph.FallbackURL, ph.URL)}
+		pics[i] = dy.CommentPic{Thumb: ph.URL, Origin: firstNonEmptyURL(ph.FallbackURL, ph.URL)}
 	}
 	_, i := s.photoAt()
 	if !a.paused {

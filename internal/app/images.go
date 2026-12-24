@@ -47,17 +47,17 @@ const (
 )
 
 type picture struct {
-	bmp       *ui.Bitmap
-	loading   bool
-	failed    bool   // kept, so a broken address is not asked for every frame
-	failedURL string // a renewed signature may work even when the old one failed
-	retries   int    // how often it was asked for again on its own (pictureRetries)
-	retryAt   time.Time
-	used      int  // the frame that last showed it
-	drawn     int  // first frame (1-based) that returned bmp to the view
-	released  bool // ReleasePixels called after GPU upload
-	bytes     int
-	player    *ui.VideoPlayer // its frames, for a moving one asked for by getMotion; closed as it goes
+	bmp      *ui.Bitmap
+	url      string // where it was last asked for from
+	loading  bool
+	failed   bool // kept, so a broken address is not asked for every frame
+	retries  int  // how often it was asked for again on its own (pictureRetries)
+	retryAt  time.Time
+	used     int  // the frame that last showed it
+	drawn    int  // first frame (1-based) that returned bmp to the view
+	released bool // ReleasePixels called after GPU upload
+	bytes    int
+	player   *ui.VideoPlayer // its frames, for a moving one asked for by getMotion; closed as it goes
 }
 
 // drop closes p's player, as p leaves the cache.
@@ -201,6 +201,30 @@ func (im *images) getFull(url string) (*ui.Bitmap, *ui.VideoPlayer) {
 	return im.getMotion("@full:"+url, url, commentFullEdge)
 }
 
+// loadedCopy returns the largest picture already loaded from one of urls,
+// under any key, with the player of its frames if it moves; nil for none. It
+// shows at once what another size of the same picture is loading for.
+func (im *images) loadedCopy(urls ...string) (*ui.Bitmap, *ui.VideoPlayer) {
+	if im == nil {
+		return nil, nil
+	}
+	var best *picture
+	var bestKey string
+	for key, p := range im.m {
+		if p.bmp == nil || !slices.Contains(urls, p.url) {
+			continue
+		}
+		if best == nil || p.bytes > best.bytes || p.bytes == best.bytes && key < bestKey {
+			best, bestKey = p, key
+		}
+	}
+	if best == nil {
+		return nil, nil
+	}
+	best.used = im.frame
+	return im.show(best), best.player
+}
+
 // getReadable returns the picture at url to read at full width: its shorter
 // side, not its longer, up to photoEdge, so a long picture (a screenshot, a
 // poster) keeps the width it has rather than a few hundred pixels (#740).
@@ -243,13 +267,13 @@ func (im *images) picture(key, url string, maxEdge int, motion, across bool, lan
 		default:
 			return nil // the next redraw retries visible pictures; no unbounded map or queue
 		}
-		p = &picture{loading: true, used: im.frame}
+		p = &picture{url: url, loading: true, used: im.frame}
 		im.m[key] = p
 		go im.load(key, url, p, maxEdge, motion, across, lane)
 		return nil
 	}
 	p.used = im.frame
-	if p.failed && p.failedURL != url {
+	if p.failed && !p.loading && p.url != url { // a renewed signature may work where the old one failed
 		p.failed, p.retries, p.retryAt = false, 0, time.Time{}
 	}
 	if p.bmp == nil && !p.loading && (!p.failed || !p.retryAt.IsZero() && !time.Now().Before(p.retryAt)) {
@@ -258,7 +282,7 @@ func (im *images) picture(key, url string, maxEdge int, motion, across bool, lan
 		default:
 			return nil
 		}
-		p.loading = true
+		p.loading, p.url = true, url
 		go im.load(key, url, p, maxEdge, motion, across, lane)
 		return nil
 	}
@@ -358,7 +382,7 @@ func (im *images) load(key, url string, p *picture, maxEdge int, motion, across 
 		}
 		p.loading, p.bmp, p.player, p.failed = false, bmp, player, err != nil
 		if err != nil {
-			p.failedURL, p.retryAt = url, time.Time{}
+			p.retryAt = time.Time{}
 			if passing && p.retries < len(pictureRetries) {
 				wait := pictureRetries[p.retries]
 				p.retries++
@@ -418,7 +442,11 @@ func (im *images) sweep() {
 				stale = append(stale, key)
 			}
 		}
-		slices.SortFunc(stale, func(a, b string) int { return cmp.Compare(im.m[a].used, im.m[b].used) })
+		// A list left all at once was last seen in one frame: its top, which
+		// showed first, goes before the end it was scrolled to.
+		slices.SortFunc(stale, func(a, b string) int {
+			return cmp.Or(cmp.Compare(im.m[a].used, im.m[b].used), cmp.Compare(im.m[a].drawn, im.m[b].drawn))
+		})
 		for _, key := range stale {
 			if len(im.m) <= keep && im.bytes <= budget {
 				break

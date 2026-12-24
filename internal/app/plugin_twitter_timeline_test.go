@@ -1013,6 +1013,17 @@ func TestTimelineNativeAutoTranslationAndOnDemandFallback(t *testing.T) {
 		return env.tt.HasText("我们刚刚在 X 上发布了原生翻译功能。") &&
 			env.tt.HasText("Grok 翻译现已全面内联运行。")
 	})
+	// The translation line stands between the author's name and the text.
+	underName := func(name, text string) {
+		t.Helper()
+		n, ok1 := env.tt.Find(name)
+		bar, ok2 := env.tt.Find("由 Grok 翻译自英语")
+		body, ok3 := env.tt.Find(text)
+		if !ok1 || !ok2 || !ok3 || bar.Y < n.Y+n.H || bar.Y+bar.H > body.Y {
+			t.Fatalf("translation line %v is not between %s %v and the text %v", bar, name, n, body)
+		}
+	}
+	underName("@OpenAI", "我们刚刚在 X 上发布了原生翻译功能。")
 	for _, want := range []string{"由 Grok 翻译自英语", "显示原文", "自动翻译", "已开启", "翻译帖子"} {
 		if !env.tt.HasText(want) {
 			t.Fatalf("timeline missing translation UI %q: %q", want, env.tt.Texts())
@@ -1089,6 +1100,7 @@ func TestTimelineNativeAutoTranslationAndOnDemandFallback(t *testing.T) {
 			env.tt.HasText("我们刚刚在 X 上发布了原生翻译功能。") &&
 			env.tt.HasText("这个自动翻译感觉瞬时完成！")
 	})
+	underName("@OpenAI", "我们刚刚在 X 上发布了原生翻译功能。")
 
 	// 6. Opening user profile shows auto-translated bio with Grok attribution.
 	env.a.pluginOpenUser(p, plugin.NoteUser{ID: "openai", Name: "OpenAI"})
@@ -2020,5 +2032,63 @@ func TestTwitterDetailCopyLinkAndContextMenu1322(t *testing.T) {
 	env.tt.Frame()
 	if len(copied) != 4 || copied[3] != "https://x.com/demo/status/1900000000000000303" {
 		t.Fatalf("video detail copied = %v", copied)
+	}
+}
+
+// The timeline's photos stay while a post is open: on the way back they show
+// at once rather than being downloaded again.
+func TestTimelineKeepsPhotosWhilePostIsOpen(t *testing.T) {
+	t.Parallel()
+	env := newPluginTestEnv(t)
+	fake := &fakeTimelinePlugin{signedIn: true, cardsByKey: map[string][]plugin.CatalogCard{}}
+	const posts = 14
+	for i := range posts {
+		id := fmt.Sprintf("photo-%d", i)
+		fake.cardsByKey["home:home"] = append(fake.cardsByKey["home:home"], plugin.CatalogCard{
+			ID: id, Title: id, Description: id, ContentKind: plugin.ContentKindGallery, Actors: []string{"NASA"},
+			Media: []plugin.GalleryImage{{URL: "https://example.org/" + id, Width: 1600, Height: 1200}},
+		})
+	}
+	registerFakeTimelineTwitter(t, env.a, fake)
+	env.tt.SetSize(1280, 1200)
+	env.a.switchMode(pluginMode("twitter"))
+	p := env.a.activePlugin()
+	raw := testPNGBytes(t, 1600, 1200)
+	var mu sync.Mutex
+	fetched := map[string]int{}
+	p.img.fetch = func(u string) ([]byte, error) {
+		mu.Lock()
+		fetched[u]++
+		mu.Unlock()
+		return raw, nil
+	}
+	loaded := func() bool {
+		for i := range posts {
+			if pic := p.img.m[fmt.Sprintf("@tlfull:https://example.org/photo-%d", i)]; pic == nil || pic.bmp == nil {
+				return false
+			}
+		}
+		return true
+	}
+	env.wait(t, "the timeline's photos", loaded)
+	env.a.pluginOpenCardFor(p, fake.cardsByKey["home:home"][0])
+	for range 3 {
+		env.tt.Frame()
+	}
+	if p.top() == nil || p.top().kind != pluginPageGallery {
+		t.Fatal("the post did not open")
+	}
+	env.a.pluginPopFor(p)
+	env.tt.Frame()
+	if !loaded() {
+		t.Error("photos of the timeline went while the post was open")
+	}
+	env.wait(t, "the photos again", loaded)
+	mu.Lock()
+	defer mu.Unlock()
+	for u, n := range fetched {
+		if n > 1 {
+			t.Errorf("%s was downloaded %d times", u, n)
+		}
 	}
 }

@@ -32,9 +32,14 @@ import (
 // picture at up to 1600 (some 8 MB), its comments' avatars and emojis. Under
 // the default a note's page sent the covers away, to load again one after
 // another on the way back, as MyBili's watch page did (#349).
+//
+// MyTwitter's photos and 知乎's take 4 to 8 MB each decoded, so 64 MB kept
+// some ten of them. The budget counts decoded pixels, but a picture out of
+// sight holds only its compressed bytes, a few hundred KB: its pixels went as
+// it was uploaded, and the renderer lets its texture go 240 frames later.
 const (
 	pluginWaterfallPictureKeep   = 240
-	pluginWaterfallPictureBudget = 64 << 20
+	pluginWaterfallPictureBudget = 256 << 20
 )
 
 const (

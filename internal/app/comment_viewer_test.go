@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"maps"
 	"os"
 	"testing"
 	"time"
@@ -85,11 +86,15 @@ func TestCommentPictureClickOpensLightboxAndEscapeKeepsComments(t *testing.T) {
 	if !tt.HasText("1 / 2") {
 		t.Fatalf("missing multi-image counter: %q", tt.Texts())
 	}
-	select {
-	case fn := <-done:
-		fn() // show the 800 × 600 original before testing the zoomed viewport
-	case <-time.After(2 * time.Second):
-		t.Fatal("origin image did not load")
+	// Show the 800 × 600 original before testing the zoomed viewport; the
+	// picture beside it loads too, and may come first.
+	for a.img.m["@motion:@full:pic:origin:1"].bmp == nil {
+		select {
+		case fn := <-done:
+			fn()
+		case <-time.After(2 * time.Second):
+			t.Fatal("origin image did not load")
+		}
 	}
 	tt.Frame()
 	canvas, ok := tt.Find("切换图片缩放")
@@ -223,7 +228,7 @@ func TestCommentMovingPicturesPlay(t *testing.T) {
 	if err := tt.Click("查看评论图片"); err != nil {
 		t.Fatal(err)
 	}
-	load(1) // the whole one, under its own key
+	load(3) // the whole one, under its own key, and the two beside it
 	canvas, ok := tt.Find("切换图片缩放")
 	if !ok {
 		t.Fatalf("no lightbox: %q", tt.Texts())
@@ -238,4 +243,60 @@ func TestCommentMovingPicturesPlay(t *testing.T) {
 	if now := at(cx, cy); now == was || !green(now) {
 		t.Errorf("the lightbox's animated WebP stays at %v", now)
 	}
+}
+
+// The viewer shows what the page under it already has of a picture until the
+// whole one comes, and loads the ones a step away before they are asked for.
+func TestPicViewerShowsLoadedCopyAndLoadsNeighbours(t *testing.T) {
+	t.Parallel()
+	done := make(chan func(), 16)
+	asked := make(chan string, 16)
+	held := make(chan struct{})
+	a := withRoots(&app{pages: []*page{stub("推荐", 2)}})
+	im := newImages(func(u string) ([]byte, error) {
+		asked <- u
+		if u == "a:orig" {
+			<-held
+		}
+		return pngBytes(60, 80), nil
+	}, func(fn func()) { done <- fn })
+	a.img = im
+	tt := newTester(a)
+	arrive := func(n int) {
+		t.Helper()
+		for range n {
+			select {
+			case fn := <-done:
+				fn()
+			case <-time.After(2 * time.Second):
+				t.Fatal("pictures did not load")
+			}
+		}
+		tt.Frame()
+	}
+	im.getKeyed("@grid:a", "a:large", coverEdge)
+	arrive(1)
+	<-asked
+
+	a.openPicViewer(im, []dy.CommentPic{{Thumb: "a:large", Origin: "a:orig"}, {Origin: "b"}, {Origin: "c"}, {Origin: "d"}}, 0)
+	tt.Frame()
+	if !tt.HasText("1 / 4") || tt.HasText("图片载入中…") {
+		t.Fatalf("the picture the page shows is loading again in the viewer: %q", tt.Texts())
+	}
+	arrive(2)
+	got := map[string]bool{}
+	for len(asked) > 0 {
+		got[<-asked] = true
+	}
+	if want := map[string]bool{"a:orig": true, "b": true, "d": true}; !maps.Equal(got, want) {
+		t.Fatalf("the viewer asked for %v, want %v", got, want)
+	}
+	if err := tt.Click("下一张"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("2 / 4") || tt.HasText("图片载入中…") {
+		t.Fatalf("the next picture was not loaded ahead: %q", tt.Texts())
+	}
+	close(held)
 }
