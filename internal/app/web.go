@@ -626,6 +626,7 @@ const (
 	passportVerifyPassed      passportVerifyState = "passed"
 	passportVerifyFailed      passportVerifyState = "failed"
 	passportVerifyUnavailable passportVerifyState = "unavailable"
+	passportVerifyStalled     passportVerifyState = "stalled" // its overlay did not show
 )
 
 type passportVerifyResult struct {

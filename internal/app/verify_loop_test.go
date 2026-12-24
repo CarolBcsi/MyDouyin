@@ -503,3 +503,52 @@ func TestRunPassportVerifyLoopTriggersSDKBeforeResend(t *testing.T) {
 		}
 	})
 }
+
+// #1360: the verification whose overlay does not show is brought up again on
+// a page loaded anew, as is one whose page the user loaded again, and the
+// panel ends with the reason rather than stand open over nothing.
+func TestPassportVerifyRetriesOverlayThatDoesNotShow(t *testing.T) {
+	t.Parallel()
+	stalled := passportVerifyResult{State: passportVerifyStalled}
+	passed := passportVerifyResult{State: passportVerifyPassed}
+	gone := errors.New("the page navigated")
+	type answer struct {
+		res passportVerifyResult
+		err error
+	}
+	for _, tc := range []struct {
+		name          string
+		answers       []answer
+		want          passportVerifyState
+		wantErr       error
+		reloads, asks int
+	}{
+		{"shows at once", []answer{{res: passed}}, passportVerifyPassed, nil, 0, 1},
+		{"shows on a fresh page", []answer{{res: stalled}, {res: passed}}, passportVerifyPassed, nil, 1, 2},
+		{"loaded again by the user", []answer{{err: gone}, {res: passed}}, passportVerifyPassed, nil, 0, 2},
+		{"never shows", []answer{{res: stalled}}, "", errPassportNotShown, passportRetries, passportRetries + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			asks, reloads := 0, 0
+			res, err := showPassportVerify(t.Context(), "{}", func(context.Context, string) (passportVerifyResult, error) {
+				a := tc.answers[min(asks, len(tc.answers)-1)]
+				asks++
+				return a.res, a.err
+			}, func() { reloads++ })
+			if res.State != tc.want || !errors.Is(err, tc.wantErr) || asks != tc.asks || reloads != tc.reloads {
+				t.Fatalf("got %q, %v after %d asks and %d reloads", res.State, err, asks, reloads)
+			}
+		})
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	asks := 0
+	_, err := showPassportVerify(ctx, "{}", func(context.Context, string) (passportVerifyResult, error) {
+		asks++
+		cancel() // the panel closed
+		return passportVerifyResult{}, ctx.Err()
+	}, func() { t.Fatal("reloaded a closed panel's page") })
+	if !errors.Is(err, context.Canceled) || asks != 1 {
+		t.Fatalf("closed panel: %v after %d asks", err, asks)
+	}
+}
