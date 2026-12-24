@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const maxHistoryEntries = 300
+const maxHistoryEntries = 1000
 
 // HistoryStore is a thread-safe JSON watch-history store persisted on disk or
 // kept in memory when path == "".
@@ -63,6 +63,22 @@ func (s *HistoryStore) List() []HistoryEntry {
 	out := make([]HistoryEntry, len(s.entries))
 	copy(out, s.entries)
 	return out
+}
+
+// Page copies only the visible row. A resize or deletion can remove the last page.
+func (s *HistoryStore) Page(page, size int) (entries []HistoryEntry, pages int) {
+	if s == nil || size <= 0 {
+		return nil, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := len(s.entries)
+	if n == 0 {
+		return nil, 0
+	}
+	pages = 1 + (n-1)/size
+	start := max(0, min(page, pages-1)) * size
+	return slices.Clone(s.entries[start:min(start+size, n)]), pages
 }
 
 func (s *HistoryStore) Get(variantID string) (HistoryEntry, bool) {

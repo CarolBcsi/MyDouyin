@@ -996,6 +996,38 @@ func TestPluginDongpianSkipIntroOutro(t *testing.T) {
 	}
 }
 
+func TestPluginDongpianContinueWatchingPages(t *testing.T) {
+	env := newPluginTestEnv(t)
+	env.a.switchMode(pluginMode("dongpian"))
+	env.wait(t, "home", func() bool { return env.a.activePlugin().homeLoaded })
+	p := env.a.activePlugin()
+	for i := 1; i <= 20; i++ {
+		title := fmt.Sprintf("动漫%02d", i)
+		p.hist.Put(plugin.HistoryEntry{VariantID: title, Title: title, UpdatedAt: time.Unix(int64(i), 0),
+			DurationSec: 60, PositionSec: 60, Watched: map[string]bool{"ep1": true}})
+	}
+	env.tt.Frame()
+	if !env.tt.HasText("动漫20") || env.tt.HasText("动漫01") {
+		t.Fatal("expected only the newest page")
+	}
+	for i := 0; i < 20 && !env.tt.HasText("动漫01"); i++ {
+		if err := env.tt.Click("下一页"); err != nil {
+			t.Fatal(err)
+		}
+		env.tt.Frame()
+	}
+	if !env.tt.HasText("动漫01") || env.tt.HasText("动漫20") {
+		t.Fatal("oldest completed work not on the last page")
+	}
+	if err := env.tt.Click("上一页"); err != nil {
+		t.Fatal(err)
+	}
+	env.tt.Frame()
+	if env.tt.HasText("动漫01") {
+		t.Fatal("still on the last page")
+	}
+}
+
 func TestPluginDongpianPlayerChunkedEpisodesLineSwitchingVariantsAndHistory(t *testing.T) {
 	t.Parallel()
 	env := newPluginTestEnv(t)

@@ -708,8 +708,8 @@ func TestDongpianHistoryStoreAndEmbeddedIconInvariants(t *testing.T) {
 		t.Fatalf("reload HistoryStore: %v", err)
 	}
 	list := reloaded.List()
-	if len(list) != maxHistoryEntries {
-		t.Fatalf("history len = %d, want %d", len(list), maxHistoryEntries)
+	if len(list) != 310 || list[309].VariantID != "av_000" {
+		t.Fatalf("want all 310 works including the oldest after reload, got %d", len(list))
 	}
 	if list[0].VariantID != "av_050" || list[0].PositionSec != 999 {
 		t.Fatalf("newest entry = %+v, want av_050", list[0])

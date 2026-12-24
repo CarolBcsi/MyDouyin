@@ -1004,6 +1004,7 @@ func (a *app) pluginCheckpointFor(p *pluginApp, force bool) {
 		watched = map[string]bool{ep.HistoryKey(): true}
 	}
 	if p.hist != nil && (isLive || pos > 0 || pl.currentEpisodeToken() != "") {
+		p.historyPage = 0
 		p.hist.Put(plugin.HistoryEntry{
 			VariantID:    pl.card.ID,
 			Title:        title,

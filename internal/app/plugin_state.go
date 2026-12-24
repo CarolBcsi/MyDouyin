@@ -620,6 +620,7 @@ type pluginApp struct {
 	noteSegsCache noteSegCache
 	hoverPreview  *pluginHoverPreview
 
+	historyPage   int
 	homeSections  []plugin.FeedSection
 	homeSecIndex  map[string]int
 	homeBatch     map[string]int  // a "batch" section's first card shown (换一批)

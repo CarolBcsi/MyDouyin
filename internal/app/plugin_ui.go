@@ -1095,8 +1095,9 @@ func (a *app) pluginHomeView(c *ui.Context, p *pluginApp) {
 			if sec := pluginReadingSection(p.hist.List(), p.homeSections, p.readSync.cards); len(sec.Cards) > 0 && !a.incognito {
 				a.pluginTiles(c, p, prefix+"-home-reading", sec, innerW)
 			}
-		} else if entries := p.hist.List(); len(entries) > 0 {
-			a.pluginContinueWatchingRail(c, p, entries[:min(cols, len(entries))], cardW)
+		} else if entries, pages := p.hist.Page(p.historyPage, cols); pages > 0 {
+			p.historyPage = min(p.historyPage, pages-1)
+			a.pluginContinueWatchingRail(c, p, entries, pages, cardW)
 		}
 
 		if !p.manifest.HomePreload {
@@ -1233,12 +1234,21 @@ func (p *pluginApp) homeKindLabel(id string) string {
 	return ""
 }
 
-func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []plugin.HistoryEntry, cardW float32) {
+func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []plugin.HistoryEntry, pages int, cardW float32) {
 	prefix := "pl-" + p.id
 	railTitle := onOff(isRadioPlugin(p), "最近收听", "继续观看")
 	ui.Column(c.Key(prefix + "-continue-rail")).Gap(10).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl(railTitle)).FontSize(16.5).FontWeight(700).TextColor(pal.strong).Grow(1)
+			if pages > 1 {
+				if p.historyPage > 0 && a.pluginPill(c, prefix+"-cont-prev", "上一页", false) {
+					p.historyPage--
+				}
+				ui.Text(c, fmt.Sprintf("%d / %d", p.historyPage+1, pages)).FontSize(12).TextColor(pal.muted)
+				if p.historyPage+1 < pages && a.pluginPill(c, prefix+"-cont-next", "下一页", false) {
+					p.historyPage++
+				}
+			}
 		})
 		ui.Row(c).Gap(pluginPosterGap).AlignItems(ui.Start).Children(func() {
 			for i, entry := range entries {
@@ -1278,7 +1288,6 @@ func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []
 					})
 					if rm.Clicked() {
 						p.hist.Remove(e.VariantID)
-						_ = p.hist.Flush()
 					}
 				})
 			}
