@@ -424,6 +424,8 @@ type CatalogCard struct {
 	HeatValue   float64  `json:"heat_value,omitempty"`
 	Score       string   `json:"score,omitempty"`
 	Playable    bool     `json:"playable,omitempty"`
+
+	PosterTransform *PosterTransform `json:"poster_transform,omitempty"`
 	// PosterAspect is the poster's width over its height, for a waterfall
 	// that keeps each cover's shape; CoverAspect / Aspect accept ratio strings
 	// such as "4:3", "16:9", "portrait", "landscape"; Width / Height provide

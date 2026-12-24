@@ -605,6 +605,7 @@ func (a *app) pluginRenderCardActions(c *ui.Context, p *pluginApp, key string, c
 }
 
 func (a *app) pluginDeclarativeSocialCard(c *ui.Context, p *pluginApp, key string, card plugin.CatalogCard, colW float32, seq *pluginCardList, ch plugin.ChannelSpec) {
+	card = p.bindPoster(card)
 	handle := insCardHandle(card)
 	who := plugin.NoteUser{
 		ID:    pluginFirstNonEmpty(card.AuthorID, handle),

@@ -693,6 +693,7 @@ func (a *app) pluginWaterfall(c *ui.Context, p *pluginApp, key string, l *plugin
 // pluginNoteCard is one note in the waterfall: its cover (▶ on a video), a
 // title of up to two lines, the author's avatar and name, and the likes.
 func (a *app) pluginNoteCard(c *ui.Context, p *pluginApp, key string, card plugin.CatalogCard, w float32, from *pluginCardList) {
+	card = p.bindPoster(card)
 	title := pluginFirstNonEmpty(card.Title, card.ID)
 	btn := ui.ButtonBase(c.Key(key)).Column().Width(w).Gap(8).AlignItems(ui.Stretch).FocusRing(false).Label(rawStr(title))
 	a.coverMenu(btn, p.img, card.PosterURL, p.id, title, card.ID)

@@ -6,6 +6,18 @@ Starting in `v0.3.1`, MyDouyin ships a pure-Go TypeScript plugin runtime powered
 
 ---
 
+## Encrypted posters
+
+Set `poster_transform` or `posterTransform` on a catalog card or `detail().card`.
+
+```ts
+const card = { id, title, poster_url, poster_transform: { type: "aes-cbc", key: "hex:" + keyHex, iv: "base64:" + ivBase64, padding: "pkcs7" } }
+```
+
+Use a 16, 24 or 32 byte key and a 16 byte IV. Prefix each value independently with `hex:`, `base64:` or `utf8:`. Bare strings use UTF-8. Padding defaults to `pkcs7` and also accepts `zero` or `nopadding`. The host keeps declarations in memory and binds each reference to its plugin and image URL. Reload cards after a restart.
+
+---
+
 ## Plugin Market and management
 
 - **In-app management**: Browse, install, hide, or uninstall third-party plugins from the top-bar brand switcher or **Settings > Plugin Market**.

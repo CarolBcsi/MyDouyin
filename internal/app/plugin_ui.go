@@ -935,6 +935,7 @@ func (a *app) pluginPosterCardWithAspect(
 	openInTab func(background bool),
 	scopeAspects ...string,
 ) {
+	card = p.bindPoster(card)
 	title := pluginFirstNonEmpty(card.Title, card.ID)
 	isRadio := isRadioCard(p, card)
 	posterH := pluginPosterHeight(p, card, cardW, scopeAspects...)

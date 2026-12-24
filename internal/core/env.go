@@ -29,6 +29,7 @@ type env struct {
 
 	settings *settingsStore
 	plugins  *plugin.Registry
+	posters  plugin.PosterStore
 	hub      *hub.Log
 	events   *events
 	bridge   *bridge

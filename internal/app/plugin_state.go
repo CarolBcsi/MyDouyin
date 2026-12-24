@@ -608,6 +608,7 @@ type pluginApp struct {
 	hist     *plugin.HistoryStore
 	proxyURL string
 	img      *images
+	posters  plugin.PosterStore
 
 	bookSource *pluginBookSource // a reader plugin's books in MyFanqie's reader
 	comic      pluginComicState  // comic reader prefs & source manager state (plugin_comic*.go)
@@ -998,6 +999,14 @@ func (p *pluginApp) searchPlaceholder() string {
 	return "输入片名或关键词搜索…"
 }
 
+func (p *pluginApp) bindPoster(card plugin.CatalogCard) plugin.CatalogCard {
+	if p != nil && card.PosterTransform != nil {
+		card.PosterURL = p.posters.Bind(p.id, card)
+		card.PosterTransform = nil
+	}
+	return card
+}
+
 func (p *pluginApp) initImages(a *app) {
 	if p == nil {
 		return
@@ -1019,13 +1028,20 @@ func (p *pluginApp) initImages(a *app) {
 	}
 	referer := strings.TrimSpace(p.manifest.Network.ImageReferer)
 	pid := p.id
-	im := newImages(func(rawURL string) ([]byte, error) {
+	im := newImages(func(ref string) ([]byte, error) {
+		rawURL, t, err := p.posters.Resolve(pid, ref)
+		if err != nil {
+			return nil, err
+		}
 		if fetcher, ok := p.inst.(plugin.ImageFetcher); ok {
 			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			data, _, handled, err := fetcher.FetchImage(ctx, rawURL)
 			cancel()
 			if handled {
-				return data, err
+				if err != nil {
+					return nil, err
+				}
+				return t.Decode(data)
 			}
 		}
 		u, err := url.Parse(strings.TrimSpace(rawURL))
@@ -1081,7 +1097,7 @@ func (p *pluginApp) initImages(a *app) {
 		if len(data) > pluginImageMaxBytes {
 			return nil, fmt.Errorf("plugin %s: image too large", pid)
 		}
-		return data, nil
+		return t.Decode(data)
 	}, a.post)
 	if a.cacheDir != "" {
 		im.cacheDir = filepath.Join(a.cacheDir, "plugin-covers", p.id)

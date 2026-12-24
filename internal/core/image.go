@@ -242,14 +242,18 @@ func (c *Core) modeNeedsProxy(m Mode) bool {
 // plain GET with its site's Referer. Both paths negotiate HEIC before caching.
 func (c *Core) image(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	raw := q.Get("url")
+	m, _ := c.parseMode(q.Get("source"))
+	raw, transform, err := c.env.posters.Resolve(string(m), q.Get("url"))
+	if err != nil {
+		writeError(w, errBadRequest("封面凭据无效"))
+		return
+	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		writeError(w, errBadRequest("图片地址无效"))
 		return
 	}
 	w.Header().Add("Vary", "Accept")
-	m, _ := c.parseMode(q.Get("source"))
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	isConfiguredOrigin := c.isPluginConfiguredImageURL(m, u)
@@ -281,8 +285,7 @@ func (c *Core) image(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if ok {
-				data, ct = maybeTranscodeHEIC(r, ct, data)
-				writeImage(w, ct, data)
+				servePoster(w, r, transform, ct, data)
 				return
 			}
 		}
@@ -346,12 +349,28 @@ func (c *Core) image(w http.ResponseWriter, r *http.Request) {
 		writeError(w, &Error{Status: http.StatusBadGateway, Code: "upstream", Message: "图片加载失败：" + resp.Status, Action: ActionRetry})
 		return
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
 	if err != nil {
 		writeError(w, ErrUpstream(err))
 		return
 	}
-	data, ct := maybeTranscodeHEIC(r, resp.Header.Get("Content-Type"), data)
+	servePoster(w, r, transform, resp.Header.Get("Content-Type"), data)
+}
+
+func servePoster(w http.ResponseWriter, r *http.Request, transform *plugin.PosterTransform, ct string, data []byte) {
+	if len(data) > maxImageBytes {
+		writeError(w, ErrUpstream(errors.New("image too large")))
+		return
+	}
+	if transform != nil {
+		plain, err := transform.Decode(data)
+		if err != nil || !strings.HasPrefix(hgImageType(plain), "image/") {
+			writeError(w, ErrUpstream(errors.New("invalid encrypted image")))
+			return
+		}
+		data, ct = plain, hgImageType(plain)
+	}
+	data, ct = maybeTranscodeHEIC(r, ct, data)
 	writeImage(w, ct, data)
 }
 

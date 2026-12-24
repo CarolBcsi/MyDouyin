@@ -1873,6 +1873,7 @@ func (a *app) pluginFeedLeftPane(c *ui.Context, p *pluginApp, key string, src fe
 }
 
 func (a *app) pluginFeedListRow(c *ui.Context, p *pluginApp, key string, src feedWorkspaceSource, rank int, card plugin.CatalogCard, active, read bool, onSelect func()) {
+	card = p.bindPoster(card)
 	s := p.uiScale()
 	author := feedCardAuthor(card)
 	v := p.feedVote(card.ID)
@@ -2469,6 +2470,7 @@ func (a *app) pluginFeedReaderQuestionMeta(c *ui.Context, p *pluginApp, key stri
 }
 
 func (a *app) pluginFeedVideoBody(c *ui.Context, p *pluginApp, key string, card plugin.CatalogCard, contentW float32) {
+	card = p.bindPoster(card)
 	s := p.uiScale()
 	stageH := min(tlPx(330, s), max(tlPx(160, s), contentW*9/16))
 	stage := ui.ButtonBase(c.Key(key + ":stage")).FillWidth().Height(stageH).Radius(10).Clip().

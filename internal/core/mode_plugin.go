@@ -485,7 +485,7 @@ func (p *pluginMode) shortFeed(ctx context.Context, q FeedQuery) (FeedPage, erro
 		if id == "" {
 			continue
 		}
-		rawCoverURL := adaptFirst(it.Card.PosterURL, it.Card.BackdropURL)
+		rawCoverURL := p.posterURL(it.Card)
 		items = append(items, MediaCard{
 			Source:      p.mode,
 			ID:          id,
@@ -730,6 +730,10 @@ func (p *pluginMode) comicImageURL(ticket string) string {
 	return base + "/api/v1/modes/" + string(p.mode) + "/comic/image?" + q.Encode()
 }
 
+func (p *pluginMode) posterURL(card plugin.CatalogCard) string {
+	return adaptFirst(p.e.posters.Bind(string(p.mode), card), card.BackdropURL)
+}
+
 func (p *pluginMode) mediaImageURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -774,7 +778,7 @@ func (p *pluginMode) catalogCard(c plugin.CatalogCard) MediaCard {
 	if isFeed {
 		subtitle = adaptFirst(c.Remarks, pluginCardMeta(c))
 	}
-	rawCoverURL := adaptFirst(c.PosterURL, c.BackdropURL)
+	rawCoverURL := p.posterURL(c)
 	card := MediaCard{
 		Source:      p.mode,
 		ID:          c.ID,
@@ -1286,7 +1290,7 @@ func (p *pluginMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 			ID:          v.ID,
 			Title:       adaptFirst(v.Title, det.Card.Title, v.ID),
 			Subtitle:    adaptFirst(v.Remarks, v.Season),
-			Cover:       p.mediaImageURL(adaptFirst(v.PosterURL, det.Card.PosterURL, det.Card.BackdropURL)),
+			Cover:       p.mediaImageURL(adaptFirst(v.PosterURL, p.posterURL(det.Card))),
 			CoverFormat: "auto",
 			Aspect:      relAspect,
 			Badge:       adaptFirst(v.Season, "同系列"),
@@ -2345,7 +2349,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 	realEpID := adaptFirst(res.EpisodeID, epID)
 	title := adaptFirst(card.Title, res.DisplayName, variantID)
 	subtitle := adaptFirst(epTitle, res.DisplayName)
-	rawCoverURL := adaptFirst(card.PosterURL, card.BackdropURL)
+	rawCoverURL := p.posterURL(card)
 	isVert := card.ContentKind == "short_drama" || p.manifest().IsVertical
 	aspectRatio := 16.0 / 9.0
 	if isVert {

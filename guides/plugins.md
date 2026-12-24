@@ -14,6 +14,18 @@
 
 ---
 
+## 加密封面
+
+在列表卡片或 `detail().card` 上提供 `poster_transform`（也接受 `posterTransform`）。
+
+```ts
+const card = { id, title, poster_url, poster_transform: { type: "aes-cbc", key: "hex:" + keyHex, iv: "base64:" + ivBase64, padding: "pkcs7" } }
+```
+
+`key` 支持 16、24、32 字节，`iv` 为 16 字节。两者各自支持 `hex:`、`base64:` 和 `utf8:` 前缀，省略前缀按 UTF-8 读取。填充默认 `pkcs7`，也可选 `zero` 或 `nopadding`。宿主仅在内存中保存声明，地址只带绑定插件和原图的标识，重启后需重新加载卡片。
+
+---
+
 ## 桌面端插件首页预加载
 
 在插件的 `manifest.json` 顶层加入 `"homePreload": true`。用户向下滚动到距首页底部约一屏时，桌面端会提前调用 `homeFeed(cursor)`。默认关闭，未开启的插件仍在页尾附近自动加载。此选项不影响分类、搜索或短剧列表。

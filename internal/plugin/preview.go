@@ -279,17 +279,21 @@ func (c *CatalogCard) UnmarshalJSON(data []byte) error {
 	type alias CatalogCard
 	var wire struct {
 		alias
-		PreviewURLCamel     string            `json:"previewUrl,omitempty"`
-		PreviewURLKindCamel string            `json:"previewUrlKind,omitempty"`
-		PreviewHeadersCamel map[string]string `json:"previewHeaders,omitempty"`
-		PreviewImagesCamel  []string          `json:"previewImages,omitempty"`
-		PreviewVideoCamel   *PreviewVideo     `json:"previewVideo,omitempty"`
-		PreviewSpritesCamel *PreviewSprites   `json:"previewSprites,omitempty"`
+		PosterTransformCamel *PosterTransform  `json:"posterTransform,omitempty"`
+		PreviewURLCamel      string            `json:"previewUrl,omitempty"`
+		PreviewURLKindCamel  string            `json:"previewUrlKind,omitempty"`
+		PreviewHeadersCamel  map[string]string `json:"previewHeaders,omitempty"`
+		PreviewImagesCamel   []string          `json:"previewImages,omitempty"`
+		PreviewVideoCamel    *PreviewVideo     `json:"previewVideo,omitempty"`
+		PreviewSpritesCamel  *PreviewSprites   `json:"previewSprites,omitempty"`
 	}
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
 	out := CatalogCard(wire.alias)
+	if out.PosterTransform == nil {
+		out.PosterTransform = wire.PosterTransformCamel
+	}
 	if out.PreviewURL == "" {
 		out.PreviewURL = strings.TrimSpace(wire.PreviewURLCamel)
 	}
