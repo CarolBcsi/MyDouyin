@@ -149,7 +149,8 @@ type Video struct {
 	Ad               bool   // Douyin marks it a paid ad (is_ads): 千川's 带货 promotions, games' and apps' ads
 	Commerce         bool   // 挂车带货 or 商单 without is_ads: a product anchor, promotions, 星图 (#909)
 	Created          time.Time
-	Pinned           bool // the author pinned it atop their posts
+	Place            string // the region Douyin shows it was posted from (IP属地), as 广东; "" where the list names none
+	Pinned           bool   // the author pinned it atop their posts
 
 	Liked, Saved bool // whether the user logged in has liked it and saved it (收藏)
 	Recommended  bool // whether the user logged in has recommended it to friends
@@ -1394,12 +1395,15 @@ type aweme struct {
 		End    int `json:"end_time"`
 		Volume int `json:"volume"` // 100 on 图文 posts, -1 on videos
 	} `json:"image_album_music_info"`
-	Desc        string
-	Created     int64 `json:"create_time"`
-	Digged      int   `json:"user_digged"`
-	Saved       int   `json:"collect_stat"`
-	Recommended int   `json:"user_recommend_status"` // 2: recommended by the signed-in user
-	Top         int   `json:"is_top"`
+	Desc    string
+	Created int64 `json:"create_time"`
+	// Place is null in what 精选 gives a guest (read 2026-12-24: 48 of 48),
+	// and a region, as 上海, where Douyin names one.
+	Place       string `json:"ip_attribution"`
+	Digged      int    `json:"user_digged"`
+	Saved       int    `json:"collect_stat"`
+	Recommended int    `json:"user_recommend_status"` // 2: recommended by the signed-in user
+	Top         int    `json:"is_top"`
 	Author      struct {
 		Nickname     string
 		UID          string `json:"uid"`
@@ -1598,7 +1602,7 @@ func videos(list []aweme) []Video {
 		v := Video{Mix: mix, Public: public, ID: a.ID, AwemeType: a.Type, Ad: a.Ads, Desc: a.Desc, Author: a.Author.Nickname, AuthorID: a.Author.SecUID, AuthorUID: a.Author.UID, AuthorFollow: a.Author.FollowStatus, AuthorRoom: string(a.Author.RoomID),
 			Likes: a.Stats.Likes, Comments: a.Stats.Comments, Collects: a.Stats.Collects, Shares: a.Stats.Shares,
 			Cover: a.Video.Cover.first(), Poster: firstNonEmpty(a.Video.Origin.first(), a.Video.Cover.first()), WideCover: a.Video.Wide.first(),
-			Avatar: a.Author.Avatar.first(), Created: time.Unix(a.Created, 0),
+			Avatar: a.Author.Avatar.first(), Created: time.Unix(a.Created, 0), Place: strings.TrimPrefix(a.Place, "IP属地："),
 			Liked: a.Digged == 1, Saved: a.Saved == 1, Recommended: a.Recommended == 2, Pinned: a.Top == 1, CommentSearch: a.commentSearchPrompt(),
 			Mentions: a.mentions(), Chapters: a.chapters(), Thumbs: media.BigThumbFrames(a.Video.Thumbs),
 			Commerce: a.commerce()}

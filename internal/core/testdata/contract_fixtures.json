@@ -1023,6 +1023,8 @@
     "authorId": "12345",
     "authorAvatar": "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fa.jpg\u0026source=bili",
     "cover": "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fc.jpg\u0026source=bili",
+    "pubTime": "2026-12-13",
+    "ipLabel": "广东",
     "isLive": false,
     "isVertical": false,
     "aspectRatio": 1.7777,
@@ -1523,7 +1525,8 @@
     "enableRemoteWeb": true,
     "apiPort": 0,
     "remotePort": 0,
-    "noHevc": false
+    "noHevc": false,
+    "utcOffsetSec": 28800
   },
   "startCoreResult": {
     "apiBaseUrl": "http://127.0.0.1:43210",

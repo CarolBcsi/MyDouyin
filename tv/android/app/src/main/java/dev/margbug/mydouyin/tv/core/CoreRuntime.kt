@@ -6,6 +6,7 @@ import android.provider.Settings
 import dev.margbug.mydouyin.tv.BuildConfig
 import dev.margbug.mydouyin.tv.player.hevcDecoders
 import java.io.File
+import java.util.TimeZone
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,6 +50,7 @@ object CoreRuntime {
                 appVersion = BuildConfig.VERSION_NAME,
                 systemProxy = systemProxy,
                 noHevc = hevcDecoders()?.isEmpty() == true,
+                utcOffsetSec = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000,
             )
             val raw = runCatching {
                 CoreBridge.startCore(

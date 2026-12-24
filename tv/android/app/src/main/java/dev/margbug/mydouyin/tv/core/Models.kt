@@ -503,6 +503,10 @@ data class PlaySession(
     val cover: String = "",
     /** The uploader's description (Bili videos, #811). */
     val description: String = "",
+    /** The day a short video was posted, as "2026-12-13" (#1467). */
+    val pubTime: String = "",
+    /** The region it was posted from, as "广东"; empty where the site names none. */
+    val ipLabel: String = "",
     val isLive: Boolean = false,
     val isVertical: Boolean = false,
     val aspectRatio: Float = 16f / 9f,
@@ -1499,6 +1503,8 @@ data class CoreStartConfig(
     val remotePort: Int = 0,
     /** The device has no HEVC decoder, hardware or software (#1431): the core then picks H.264. */
     val noHevc: Boolean = false,
+    /** Seconds east of UTC: Go cannot read the device's time zone, and would date everything in UTC (#1467). */
+    val utcOffsetSec: Int = 0,
 )
 
 /** `startCore` output (contract §3). */

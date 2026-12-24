@@ -108,6 +108,10 @@ internal fun shortCellMode(session: PlaySession?, card: MediaCard?, embedded: Bo
     }
 }
 
+/** When and where a short video was posted, "2026-12-13 · 广东", as iOS shows it after the author; what is unknown is left out. */
+internal fun shortPostedText(session: PlaySession): String =
+    listOf(session.pubTime, session.ipLabel).filter { it.isNotBlank() }.joinToString(" · ")
+
 /** "01:00 / 03:00 +15s" while scrubbing. */
 internal fun scrubClockText(targetMs: Long, durationMs: Long, startMs: Long): String {
     val delta = ((targetMs - startMs) / 1000.0).roundToLong()

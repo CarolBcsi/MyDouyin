@@ -1204,7 +1204,8 @@ final class ShortFeedViewController: UIViewController {
                         activeCell?.setDramaQualityLabel(activeQuality)
                     }
                 case .shortVideo:
-                    break
+                    // A card from 观看历史 or a shared link carries neither date nor region.
+                    activeCell?.setAuthor(card.author, posted: session.card.postedText)
                 }
             }
             loadSubtitlesIfNeeded(session)
@@ -2882,6 +2883,8 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let metaStack = UIStackView()
     private let danmakuToggleButton = UIButton(type: .custom)
     private let authorButton = UIButton(type: .system)
+    /// What follows the author, nil before the cell shows a video.
+    private var shownPosted: String?
     private let dramaBadgePill = UIView()
     private let dramaBadgeDot = UIView()
     private let dramaBadgeLabel = UILabel()
@@ -4058,6 +4061,32 @@ private final class ShortFeedCell: UICollectionViewCell {
         liveTitleQualityButton.setAttributedTitle(attr, for: .normal)
     }
 
+    /// The author, and after it when and where the video was posted (#1467), as "@作者 · 2026-12-13 · 广东".
+    /// An empty `posted` keeps what a richer source has already given.
+    func setAuthor(_ author: String, posted: String) {
+        if let shownPosted, posted.isEmpty || posted == shownPosted { return }
+        shownPosted = posted
+        let title = NSMutableAttributedString(
+            string: "@\(author)",
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 17, weight: .bold),
+                .foregroundColor: UIColor.white,
+                .shadow: Self.textShadow,
+            ]
+        )
+        if !posted.isEmpty {
+            title.append(NSAttributedString(
+                string: " · \(posted)",
+                attributes: [
+                    .font: UIFont.systemFont(ofSize: 13, weight: .regular),
+                    .foregroundColor: UIColor(white: 1.0, alpha: 0.72),
+                    .shadow: Self.textShadow,
+                ]
+            ))
+        }
+        authorButton.setAttributedTitle(title, for: .normal)
+    }
+
     func configureShortVideo(
         card: MediaCard,
         liked: Bool,
@@ -4119,25 +4148,8 @@ private final class ShortFeedCell: UICollectionViewCell {
         dramaTitleLabel.isHidden = true
         captionLabel.isHidden = false
 
-        let authorAttr = NSMutableAttributedString(
-            string: "@\(card.author)",
-            attributes: [
-                .font: UIFont.systemFont(ofSize: 17, weight: .bold),
-                .foregroundColor: UIColor.white,
-                .shadow: Self.textShadow,
-            ]
-        )
-        if !card.publishedText.isEmpty {
-            authorAttr.append(NSAttributedString(
-                string: " · \(card.publishedText)",
-                attributes: [
-                    .font: UIFont.systemFont(ofSize: 13, weight: .regular),
-                    .foregroundColor: UIColor(white: 1.0, alpha: 0.72),
-                    .shadow: Self.textShadow,
-                ]
-            ))
-        }
-        authorButton.setAttributedTitle(authorAttr, for: .normal)
+        shownPosted = nil
+        setAuthor(card.author, posted: card.postedText)
 
         let fullCaption: String
         if card.source.isTimelineLayout {

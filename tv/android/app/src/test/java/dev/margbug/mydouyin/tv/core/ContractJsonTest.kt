@@ -35,6 +35,7 @@ class ContractJsonTest {
         val cfg = fixture("startCoreConfig", CoreStartConfig.serializer())
         assertEquals("android-tv-uuid", cfg.deviceId)
         assertTrue(cfg.enableRemoteWeb)
+        assertEquals(8 * 3600, cfg.utcOffsetSec)
         val reencoded = CoreJson.parseToJsonElement(CoreJson.encodeToString(CoreStartConfig.serializer(), cfg)) as JsonObject
         assertEquals(fixtures["startCoreConfig"]!!.jsonObject.keys, reencoded.keys)
 
@@ -117,6 +118,7 @@ class ContractJsonTest {
         assertEquals("30280", req.audioQuality)
         val session = fixture("playSession", PlaySession.serializer())
         assertEquals("12345", session.authorId)
+        assertEquals("2026-12-13" to "广东", session.pubTime to session.ipLabel)
         assertEquals(req.audioQuality, session.audioQualities.single { it.active }.id)
         assertEquals(req.audioTrack, session.audioTracks.single { it.active }.id)
         assertEquals(listOf("ja.3", "en.4"), session.audioTracks.map { it.id })

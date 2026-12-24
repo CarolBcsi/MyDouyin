@@ -32,16 +32,19 @@ import (
 
 // Config is startCore's configJson.
 type Config struct {
-	DeviceID        string           `json:"deviceId"`
-	DeviceName      string           `json:"deviceName"`
-	AppVersion      string           `json:"appVersion"`
-	SystemProxy     string           `json:"systemProxy"`
-	EnableRemoteWeb bool             `json:"enableRemoteWeb"`
-	APIPort         int              `json:"apiPort"`
-	RemotePort      int              `json:"remotePort"`
-	NoHEVC          bool             `json:"noHevc"` // the device has no HEVC decoder, hardware or software
-	ConfigDir       string           `json:"-"`
-	Plugins         *plugin.Registry `json:"-"`
+	DeviceID        string `json:"deviceId"`
+	DeviceName      string `json:"deviceName"`
+	AppVersion      string `json:"appVersion"`
+	SystemProxy     string `json:"systemProxy"`
+	EnableRemoteWeb bool   `json:"enableRemoteWeb"`
+	APIPort         int    `json:"apiPort"`
+	RemotePort      int    `json:"remotePort"`
+	NoHEVC          bool   `json:"noHevc"` // the device has no HEVC decoder, hardware or software
+	// UTCOffsetSec is the device's time zone, in seconds east of UTC. Go takes
+	// the local zone of Android and iOS for UTC, so their apps send it (#1467).
+	UTCOffsetSec int              `json:"utcOffsetSec"`
+	ConfigDir    string           `json:"-"`
+	Plugins      *plugin.Registry `json:"-"`
 }
 
 // Info is what startCore returns.
@@ -144,6 +147,9 @@ func Start(dataDir, cacheDir string, cfg Config) (*Core, error) {
 	}
 	if runtime.GOOS == "android" { // its default, /data/local/tmp, is not the app's to write
 		os.Setenv("TMPDIR", cacheDir)
+	}
+	if cfg.UTCOffsetSec != 0 {
+		time.Local = time.FixedZone("", cfg.UTCOffsetSec)
 	}
 	media.SetHEVC(!cfg.NoHEVC)
 	if err := netproxy.SetRuntimeSystemProxy(cfg.SystemProxy); err != nil {

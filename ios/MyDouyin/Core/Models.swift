@@ -244,6 +244,11 @@ enum CardPresentation: Equatable {
 
 extension MediaCard {
     var presentation: CardPresentation { .of(source, aspect: aspect) }
+
+    /// When and where a short video was posted, "2026-12-13 · 广东"; what is unknown is left out (#1467).
+    var postedText: String {
+        [publishedText, extra["ipLabel"]?.stringValue ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 }
 
 enum CardDestination: Equatable {

@@ -80,6 +80,7 @@ func contractFixtures() map[string]any {
 			EnableRemoteWeb: true,
 			APIPort:         0,
 			RemotePort:      0,
+			UTCOffsetSec:    8 * 60 * 60,
 		},
 		"startCoreResult": Info{
 			APIBaseURL:   "http://127.0.0.1:43210",
@@ -264,6 +265,8 @@ func contractFixtures() map[string]any {
 			ID:                "BV1xx411c7mD",
 			Title:             "标题",
 			Subtitle:          "第1集",
+			PubTime:           "2026-12-13",
+			IPLabel:           "广东",
 			Author:            "UP主",
 			AuthorID:          "12345",
 			AuthorAvatar:      "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fa.jpg&source=bili",

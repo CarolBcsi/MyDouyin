@@ -1034,12 +1034,19 @@ private fun ShortBottomChrome(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (author.isNotBlank() && mode != ShortCellMode.LIVE) {
-                            PhoneText(
-                                if (drama) author else "@$author",
-                                Modifier.then(if (canOpenCreator) Modifier.clickable(onClick = vm::openCurrentPlayerCreator) else Modifier),
-                                style = onVideo(PhoneTypography.label.copy(fontSize = 16.sp)),
-                                maxLines = 1,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                PhoneText(
+                                    if (drama) author else "@$author",
+                                    Modifier.weight(1f, fill = false)
+                                        .then(if (canOpenCreator) Modifier.clickable(onClick = vm::openCurrentPlayerCreator) else Modifier),
+                                    style = onVideo(PhoneTypography.label.copy(fontSize = 16.sp)),
+                                    maxLines = 1,
+                                )
+                                val posted = shortPostedText(session)
+                                if (posted.isNotEmpty()) {
+                                    PhoneText(" · $posted", style = onVideo(PhoneTypography.meta.copy(fontSize = 13.sp)).copy(color = Color(0xB8FFFFFF)), maxLines = 1)
+                                }
+                            }
                         }
                         ExpandableCaption(session.title.ifBlank { card?.title.orEmpty() })
                         if (session.description.isNotBlank()) {

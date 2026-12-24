@@ -10,6 +10,7 @@
 		022FF21DB2C5F5788FBF53D2 /* CompanionViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC89A4EEBFD8A37743A3F10 /* CompanionViewController.swift */; };
 		03A9E6790DE306829535F081 /* CreatorProfileNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33242221B9B6F92F9D12519 /* CreatorProfileNavigationTests.swift */; };
 		04752988CFF376F31B0F45B8 /* IOS15CompatibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B7DAB2DA749C478D7050BC /* IOS15CompatibilityTests.swift */; };
+		06172B177F96B176242608DB /* DouyinPosted1467Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6501323882EAC7A0872BF32C /* DouyinPosted1467Tests.swift */; };
 		0D1D5AAC1C5DC884DEB5B30C /* MediaDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E93A335161075E76A9AA8B4 /* MediaDetailViewController.swift */; };
 		186D404F3CC3C2AD9139A3C0 /* FanqieRefreshParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9AA13946CEF1E2F111DBD73 /* FanqieRefreshParityTests.swift */; };
 		1D220FBC54F3CFF6616C829A /* CoreEventStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8072097D5DDD0120FDD6FC48 /* CoreEventStream.swift */; };
@@ -164,6 +165,7 @@
 		61F56DA80D0775AB42794C81 /* ComicSourcesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicSourcesViewController.swift; sourceTree = "<group>"; };
 		620D57E87384D7B4590F4AEC /* AuthLoginControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthLoginControllers.swift; sourceTree = "<group>"; };
 		63BF7C9D70FEF7D56908130C /* DouyinRenewedLogin1455Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinRenewedLogin1455Tests.swift; sourceTree = "<group>"; };
+		6501323882EAC7A0872BF32C /* DouyinPosted1467Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinPosted1467Tests.swift; sourceTree = "<group>"; };
 		6B920495DC87BE12F38C5CD3 /* SubtitleEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleEngine.swift; sourceTree = "<group>"; };
 		6D4B44256E44A6601E7100BE /* DouyinPhotoPost1388Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinPhotoPost1388Tests.swift; sourceTree = "<group>"; };
 		6F956F523C51300DB86F6030 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
@@ -490,6 +492,7 @@
 				0AAD730C66D0D05FC004B724 /* DouyinDM1386Tests.swift */,
 				C0A00F5086AC3E9FD64F5557 /* DouyinMix1389Tests.swift */,
 				6D4B44256E44A6601E7100BE /* DouyinPhotoPost1388Tests.swift */,
+				6501323882EAC7A0872BF32C /* DouyinPosted1467Tests.swift */,
 				63BF7C9D70FEF7D56908130C /* DouyinRenewedLogin1455Tests.swift */,
 				223945BF19259F021B956D6A /* DouyinShareSheetTests.swift */,
 				FAF43E295C07EE85898BD7CF /* FanqieAudioPlayerTests.swift */,
@@ -633,6 +636,7 @@
 				C6E06E8E84FBCD4A4532F619 /* DouyinDM1386Tests.swift in Sources */,
 				F589ECBC488FF58112491CCF /* DouyinMix1389Tests.swift in Sources */,
 				6C6ABD0C40776928F938AF7C /* DouyinPhotoPost1388Tests.swift in Sources */,
+				06172B177F96B176242608DB /* DouyinPosted1467Tests.swift in Sources */,
 				C15D0DA255D53E1A2A80E3F1 /* DouyinRenewedLogin1455Tests.swift in Sources */,
 				31F3676F7351D593A3EB410C /* DouyinShareSheetTests.swift in Sources */,
 				221FF3191D1972845DF6FFD3 /* FanqieAudioPlayerTests.swift in Sources */,

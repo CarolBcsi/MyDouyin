@@ -2536,6 +2536,15 @@ func shortCards(e *env, mode Mode, cache *videoCache, vs []dy.Video, skipLive, p
 	return out
 }
 
+// pubDay is the day v was posted, "" for a live room and where the site gave
+// no time.
+func pubDay(v dy.Video) string {
+	if v.Live != nil || v.Created.Unix() <= 0 {
+		return ""
+	}
+	return v.Created.Format("2006-01-02")
+}
+
 func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	extra := map[string]any{"likes": v.Likes, "comments": v.Comments}
 	if v.Collects > 0 {
@@ -2547,8 +2556,11 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	if v.Pinned {
 		extra["pinned"] = true
 	}
-	if !v.Created.IsZero() {
-		extra["pubTime"] = v.Created.Format("2006-01-02")
+	if day := pubDay(v); day != "" {
+		extra["pubTime"] = day
+	}
+	if v.Place != "" {
+		extra["ipLabel"] = v.Place
 	}
 	if v.CommentSearch.Word != "" {
 		extra["commentSearch"] = v.CommentSearch.Word
@@ -2715,7 +2727,7 @@ func shortSession(e *env, mode Mode, v dy.Video, signed bool) PlaySession {
 		Cover:  e.ImageURL(mode, firstNonEmptyString(v.Poster, v.Cover)),
 		IsLive: v.Live != nil, IsVertical: v.W == 0 || v.H >= v.W, DurationSec: int(v.Duration.Seconds()),
 		Actions: shortActions(v, signed), Qualities: []Quality{}, Routes: []RouteRef{}, Episodes: []Episode{},
-		Subtitles: []Subtitle{},
+		Subtitles: []Subtitle{}, PubTime: pubDay(v), IPLabel: v.Place,
 	}
 	if v.W > 0 && v.H > 0 {
 		s.AspectRatio = float64(v.W) / float64(v.H)

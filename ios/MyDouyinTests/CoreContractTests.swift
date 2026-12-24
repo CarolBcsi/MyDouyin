@@ -189,6 +189,7 @@ final class CoreContractTests: XCTestCase {
 
         let config = try decode(CoreStartConfig.self, "startCoreConfig")
         XCTAssertEqual(config.deviceName, "客厅电视")
+        XCTAssertEqual(config.utcOffsetSec, 8 * 3600)
 
         let event = try decode(CoreEvent.self, "eventRemoteSearch")
         XCTAssertEqual(event.type, CoreEvent.remoteSearch)
@@ -495,6 +496,7 @@ final class CoreContractTests: XCTestCase {
         let repository = CoreMediaRepository(client: try makeClient())
         let play = repository.playSession(try decode(CorePlaySession.self, "playSession"))
         XCTAssertEqual(play.streamKind, .hls)
+        XCTAssertEqual(play.card.postedText, "2026-12-13 · 广东")
         XCTAssertEqual(play.volumeGain, 0.75)
         XCTAssertEqual(play.qualities.first?.label, "1080P 高清")
         XCTAssertEqual(play.chapters.first?.title, "正文")

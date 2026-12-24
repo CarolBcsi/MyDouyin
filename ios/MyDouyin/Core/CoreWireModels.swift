@@ -195,6 +195,8 @@ struct CoreStartConfig: Codable, Sendable, Hashable {
     var enableRemoteWeb: Bool = false
     var apiPort: Int = 0
     var remotePort: Int = 0
+    /// Seconds east of UTC: Go cannot read the device's time zone, and would date everything in UTC (#1467).
+    var utcOffsetSec: Int = 0
 }
 
 /// What `MyDouyinCoreStart` returns: where the API listens and its token.
@@ -581,6 +583,9 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     @Lenient var author: String = ""
     @Lenient var authorId: String = ""
     @Lenient var authorAvatar: String = ""
+    /// The day a short video was posted, as "2026-12-13", and the region, as "广东" (#1467).
+    @Lenient var pubTime: String = ""
+    @Lenient var ipLabel: String = ""
     @Lenient var cover: String = ""
     @Lenient var isLive: Bool = false
     @Lenient var isVertical: Bool = false

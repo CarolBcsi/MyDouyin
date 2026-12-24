@@ -2007,6 +2007,18 @@ func TestDouyinShortMetadataFields(t *testing.T) {
 	if card.Extra["collects"] != 41000 || card.Extra["shares"] != 19000 || card.Extra["pinned"] != true || card.Extra["pubTime"] != "2026-12-13" || card.Extra["commentSearch"] != "行者书单" {
 		t.Fatalf("shortCard extra = %+v", card.Extra)
 	}
+	if _, ok := card.Extra["ipLabel"]; ok {
+		t.Fatalf("a region Douyin did not name: %+v", card.Extra)
+	}
+	v.Place = "广东"
+	if card, sess := shortCard(e, ModeDouyin, v), shortSession(e, ModeDouyin, v, true); card.Extra["ipLabel"] != "广东" || sess.PubTime != "2026-12-13" || sess.IPLabel != "广东" {
+		t.Fatalf("posted: card %+v, session %q %q", card.Extra, sess.PubTime, sess.IPLabel)
+	}
+	undated := v
+	undated.Created = time.Unix(0, 0) // what create_time 0 parses to
+	if card, sess := shortCard(e, ModeDouyin, undated), shortSession(e, ModeDouyin, undated, true); card.Extra["pubTime"] != nil || sess.PubTime != "" {
+		t.Fatalf("no time dated %v, %q", card.Extra["pubTime"], sess.PubTime)
+	}
 	act := shortActions(v, true)
 	if act.FavoriteCount != 41000 || act.ShareCount != 19000 || act.LikeCount != 69000 || act.CommentCount != 2072 {
 		t.Fatalf("shortActions = %+v", act)
