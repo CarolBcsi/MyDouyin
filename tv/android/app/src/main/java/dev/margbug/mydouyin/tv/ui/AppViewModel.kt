@@ -212,6 +212,8 @@ data class FeedState(
     val load: Load<FeedPage> = Load.Loading,
     val filter: Map<String, String> = emptyMap(),
     val loadingMore: Boolean = false,
+    /** Why the last next page did not come; null once another is asked for. */
+    val loadMoreError: String? = null,
     /** A first page is being re-fetched behind the one on screen. */
     val refreshing: Boolean = false,
     val hongguoThemes: FilterGroup? = null,
@@ -2498,7 +2500,7 @@ class AppViewModel internal constructor(
         val st = feeds[key] ?: return
         val pageNow = st.load.valueOrNull ?: return
         if (!pageNow.hasMore || st.loadingMore || st.refreshing) return
-        val pending = st.copy(loadingMore = true)
+        val pending = st.copy(loadingMore = true, loadMoreError = null)
         feeds[key] = pending
         viewModelScope.launch {
             var fetched = runCatching { c.feed(m, channel, pageNow.nextCursor, st.filter) }
@@ -2514,11 +2516,11 @@ class AppViewModel internal constructor(
             val current = feeds[key] ?: return@launch
             val base = current.load.valueOrNull ?: return@launch
             // A dislike can remove cards while this one-use cursor is in flight.
-            // So can a page of newer works go above the ones shown.
+            // So can a page of newer works go above the ones shown, or 关注 change the author (#1459).
             val additions = if (current === pending) {
                 next?.items.orEmpty()
             } else {
-                val changes = key in douyinRecommendations || base.prevCursor != pageNow.prevCursor
+                val changes = key in douyinRecommendations || base.prevCursor != pageNow.prevCursor || base.hero != pageNow.hero
                 if (!changes || !current.loadingMore || base.nextCursor != pageNow.nextCursor) return@launch
                 // Exclude repeats of the removed cards even if this page predates the write.
                 dedupCards(pageNow.items, next?.items.orEmpty()).drop(pageNow.items.size)
@@ -2536,7 +2538,7 @@ class AppViewModel internal constructor(
                     hasMore = next.hasMore,
                 )
             }
-            feeds[key] = st.copy(load = Load.Ready(merged))
+            feeds[key] = st.copy(load = Load.Ready(merged), loadMoreError = fetched.exceptionOrNull()?.let { errorOf(it).message })
             val shown = shownCards(key, additions)
             playbackQueue?.let { q -> if (q.feedKey == key && shown.isNotEmpty()) playbackQueue = q.append(shown) }
             if (next != null) fetchPastFilteredPage(key, additions)
@@ -3337,7 +3339,7 @@ class AppViewModel internal constructor(
     /** The [FeedPage.prevCursor] being read. */
     private var newerWorksCursor = ""
 
-    /** Puts one batch of the works newer than the first shown above it. A failure waits for the next scroll up. */
+    /** Puts one batch of the works newer than the first shown above it. A failure is told, and waits for the next scroll up. */
     internal fun loadNewerWorks() {
         val c = client ?: return
         val ui = creator ?: return
@@ -3357,7 +3359,7 @@ class AppViewModel internal constructor(
                 }
             }
             if (newerWorksCursor == cursor) newerWorksCursor = ""
-            val newer = fetched.getOrNull() ?: return@launch
+            val newer = fetched.getOrElse { return@launch showError(it) }
             val current = feeds[key] ?: return@launch
             // 看最新 or another video may have started the list over.
             val page = current.load.valueOrNull?.takeIf { it.prevCursor == cursor } ?: return@launch

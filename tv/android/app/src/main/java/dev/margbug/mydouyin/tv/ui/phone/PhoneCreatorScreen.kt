@@ -110,9 +110,11 @@ import dev.margbug.mydouyin.tv.ui.Load
 import dev.margbug.mydouyin.tv.ui.LocalCoverUrl
 import dev.margbug.mydouyin.tv.ui.ModeIcon
 import dev.margbug.mydouyin.tv.ui.StatusMessage
+import dev.margbug.mydouyin.tv.ui.WorksFooter
 import dev.margbug.mydouyin.tv.ui.formatTime
 import dev.margbug.mydouyin.tv.ui.nearGridEnd
 import dev.margbug.mydouyin.tv.ui.valueOrNull
+import dev.margbug.mydouyin.tv.ui.worksFooter
 import dev.margbug.mydouyin.tv.ui.designsystem.ArtworkBadge
 import dev.margbug.mydouyin.tv.ui.designsystem.ArtworkMood
 import dev.margbug.mydouyin.tv.ui.designsystem.AvatarBadgeView
@@ -218,7 +220,7 @@ private class CreatorPage(
     val activeFilter: Map<String, String>,
     val load: Load<*>,
     val hasMore: Boolean,
-    val loadingMore: Boolean,
+    val footer: WorksFooter,
     val nextCursor: String,
     /** Works newer than the first shown wait to be read. */
     val hasNewer: Boolean,
@@ -229,7 +231,8 @@ private class CreatorPage(
     val retry: () -> Unit,
 ) {
     val worksCountText: String
-        get() = info.works ?: if (works.isEmpty()) "" else if (hasMore) "${works.size}+" else "${works.size}"
+        // A profile Douyin did not send counts 0 works over the ones it lists.
+        get() = info.works?.takeUnless { it == "0" && works.isNotEmpty() } ?: if (works.isEmpty()) "" else if (hasMore) "${works.size}+" else "${works.size}"
 }
 
 /**
@@ -290,7 +293,7 @@ internal fun PhoneCreatorScreen(
             activeFilter = feed.filter,
             load = if (nameSearch) searchLoad else feed.load,
             hasMore = page?.hasMore == true,
-            loadingMore = !nameSearch && feed.loadingMore,
+            footer = worksFooter(ui.source, feed, vm.isSignedIn(ui.source)),
             nextCursor = page?.nextCursor.orEmpty(),
             hasNewer = !nameSearch && !feed.load.valueOrNull?.prevCursor.isNullOrEmpty(),
             nameSearch = nameSearch,
@@ -377,14 +380,15 @@ private fun LazyGridScope.creatorStatusItems(vm: AppViewModel, p: CreatorPage, l
                 item(key = "creator_empty", span = { GridItemSpan(maxLineSpan) }) {
                     StatusMessage(if (p.nameSearch) "没有找到「${p.name}」的作品" else "该用户暂无可播放的视频作品")
                 }
-            } else if (p.hasMore || p.loadingMore) {
+            } else if (!p.nameSearch) {
                 item(key = "creator_more", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        if (p.loadingMore) {
-                            PhoneText("正在加载更多作品…", style = PhoneTypography.caption, color = MyDouyinColors.current.textSecondary)
-                        } else {
-                            PhoneSecondaryButton(label = "加载更多作品", onClick = loadMore)
-                        }
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PhoneText(p.footer.text, style = PhoneTypography.caption, color = MyDouyinColors.current.textSecondary, textAlign = TextAlign.Center)
+                        p.footer.action?.let { PhoneSecondaryButton(label = it, onClick = if (p.footer.reloads) p.retry else loadMore) }
                     }
                 }
             }

@@ -41,6 +41,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.MediaCard
+import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.remote.KeyInput
 import dev.margbug.mydouyin.tv.remote.KeyPhase
 import dev.margbug.mydouyin.tv.remote.RemoteKey
@@ -57,6 +58,31 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Creator profile header and paginated works grid (e.g. Douyin author page). */
+/** What stands under an author's works, and the button beside it, if any. */
+internal data class WorksFooter(val text: String, val action: String? = null, val reloads: Boolean = false)
+
+/**
+ * How far an author's works have loaded (#1459), so the list never just stops: 抖音 can end it before the
+ * 作品 count of the profile, and a page can fail.
+ */
+internal fun worksFooter(source: Mode, state: FeedState, signedIn: Boolean): WorksFooter {
+    val page = state.load.valueOrNull ?: return WorksFooter("")
+    val shown = page.items.size
+    val total = page.hero?.extra?.get("works")?.jsonPrimitive?.intOrNull?.takeIf { source == Mode.DOUYIN && it >= shown }
+    val progress = if (total != null) "已加载 $shown/$total" else "已加载 $shown 个"
+    return when {
+        state.loadingMore -> WorksFooter("正在加载更多作品…（$progress）")
+        page.hasMore && state.loadMoreError != null -> WorksFooter("加载失败：${state.loadMoreError}（$progress）", "点击重试")
+        page.hasMore -> WorksFooter(progress, "加载更多作品")
+        // Works newer than the first shown still wait above, so the count says nothing yet.
+        total != null && total > shown && page.prevCursor.isEmpty() -> WorksFooter(
+            "已加载 $shown 个，作者共 $total 个作品，抖音没有返回更多" + if (signedIn) "" else "，可登录抖音后再试",
+            "重新加载", reloads = true,
+        )
+        else -> WorksFooter("没有更多作品了")
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CreatorScreen(vm: AppViewModel, blocked: Boolean) {
@@ -206,14 +232,16 @@ private fun WideCreatorScreen(vm: AppViewModel, ui: CreatorUi, blocked: Boolean,
                                         if (!isTv && card.id == ui.playingId) PlayingWorkBadge(Modifier.align(Alignment.TopEnd))
                                     }
                                 }
-                                if (load.value.hasMore || state.loadingMore) {
-                                    item(key = "creator-more", span = { GridItemSpan(maxLineSpan) }) {
-                                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                            if (state.loadingMore) {
-                                                Text("正在加载更多作品…", style = MaterialTheme.typography.bodyMedium, color = TvColors.textDim)
-                                            } else {
-                                                PillButton("加载更多作品", { vm.loadMore(ui.source, ui.channel) })
-                                            }
+                                item(key = "creator-more", span = { GridItemSpan(maxLineSpan) }) {
+                                    val footer = worksFooter(ui.source, state, vm.isSignedIn(ui.source))
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(footer.text, style = MaterialTheme.typography.bodyMedium, color = TvColors.textDim)
+                                        footer.action?.let {
+                                            PillButton(it, { if (footer.reloads) vm.reloadCreator() else vm.loadMore(ui.source, ui.channel) })
                                         }
                                     }
                                 }
