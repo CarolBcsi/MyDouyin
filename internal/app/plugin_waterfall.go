@@ -82,8 +82,7 @@ type pluginWaterfall struct {
 	boardsLoaded    bool
 	boardsErr       string
 	boardPickWork   string
-	wheelAcc        float32
-	wheelAt         time.Time
+	wheel           wheelTurn
 	insMeProf       *pluginUserPage
 	insUserMediaTab map[string]string
 }

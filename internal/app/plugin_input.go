@@ -2,7 +2,6 @@ package app
 
 import (
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -92,8 +91,8 @@ func (a *app) pluginEffectiveWheelMode(p *pluginApp) pluginInputMode {
 	return onOff(pluginIsWaterfall(p) && !a.theater, pluginInputStep, pluginInputVolume)
 }
 
-func (a *app) pluginNoteStageWheel(p *pluginApp, workID string) func(ui.InputEvent) bool {
-	step := a.pluginNoteWheel(p, workID)
+func (a *app) pluginNoteStageWheel(p *pluginApp, workID string, g *pluginGallery) func(ui.InputEvent) bool {
+	step := a.pluginNoteWheel(p, workID, g)
 	if p == nil || a.pluginInputPref(p.id).Wheel != pluginInputVolume {
 		return step
 	}
@@ -108,7 +107,7 @@ func (a *app) pluginNoteStageWheel(p *pluginApp, workID string) func(ui.InputEve
 
 func (a *app) pluginStageWheelStep(p *pluginApp, pl *pluginPlayer) func(ui.InputEvent) bool {
 	if pluginIsWaterfall(p) && len(pl.episodes) <= 1 {
-		return a.pluginNoteWheel(p, pl.card.ID)
+		return a.pluginNoteWheel(p, pl.card.ID, nil)
 	}
 	return func(ev ui.InputEvent) bool {
 		if a.windowWheel(ev) {
@@ -117,12 +116,7 @@ func (a *app) pluginStageWheelStep(p *pluginApp, pl *pluginPlayer) func(ui.Input
 		if ev.Kind != ui.InputScroll || ev.DY == 0 {
 			return false
 		}
-		if ev.Momentum || a.clockNow().Sub(p.wf.wheelAt) < 450*time.Millisecond {
-			return true
-		}
-		if p.wf.wheelAcc += ev.DY; !ev.Precise || p.wf.wheelAcc > 80 || p.wf.wheelAcc < -80 {
-			delta := onOff(p.wf.wheelAcc > 0, 1, -1)
-			p.wf.wheelAcc, p.wf.wheelAt = 0, a.clockNow()
+		if delta := p.wf.wheel.step(ev, a.clockNow(), noteWheelWait); delta != 0 {
 			a.pluginStepEpisodeFor(p, delta)
 		}
 		return true

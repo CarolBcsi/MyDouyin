@@ -41,6 +41,10 @@ type picViewer struct {
 	// topped: a long picture (picLong) was put with its top showing, as it
 	// opens; the wheel scrolls it from there.
 	topped bool
+	// wheelSteps: the wheel steps a post's pictures (#1463), and with Ctrl or
+	// Cmd held, or over one zoomed in, it zooms as over a lone picture.
+	wheelSteps bool
+	wheel      wheelTurn
 }
 
 // picReadWidth is the widest a long picture opens, in points: a column
@@ -287,9 +291,20 @@ func (a *app) picViewerDialogFor(c *ui.Context, v *picViewer, parent *mygo.Windo
 						v.panY -= ev.DY
 						return true
 					}
+					if v.wheelSteps && v.zoom <= 1 && ev.Mods&(ui.Ctrl|ui.Cmd) == 0 {
+						if ev.DY == 0 {
+							return true
+						}
+						delta := v.wheel.step(ev, a.clockNow(), pictureWheelWait(ev))
+						if to := v.idx + delta; delta != 0 && to >= 0 && to < len(v.pics) {
+							v.step(delta)
+						}
+						return true
+					}
 					if ev.DY == 0 || ev.Momentum {
 						return true
 					}
+					v.wheel.at = a.clockNow() // zooming out to the whole picture goes no further
 					if ev.Precise {
 						v.setZoom(v.zoom - ev.DY/160)
 					} else {

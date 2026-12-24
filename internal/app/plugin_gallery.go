@@ -113,7 +113,7 @@ func (a *app) pluginGalleryView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 			}
 			cm = g.comments
 		}
-		a.pluginNoteLayout(c, p, prefix+"-note", g.card, g.detail, cm, false, func() {
+		a.pluginNoteLayout(c, p, prefix+"-note", g.card, g.detail, cm, g, func() {
 			switch {
 			case g.err != "":
 				a.pluginErrorBanner(c, prefix, g.err, func() { a.pluginLoadGallery(p, pg) })
@@ -139,6 +139,7 @@ func (a *app) pluginGalleryView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 		} else {
 			frame.Grow(1)
 		}
+		frame.HandleInput(a.pluginNoteStageWheel(p, g.card.ID, g))
 		frame.Children(func() {
 			if g.err != "" {
 				a.pluginErrorBanner(c, prefix, g.err, func() { a.pluginLoadGallery(p, pg) })
@@ -212,6 +213,7 @@ func (a *app) openPluginPicViewer(p *pluginApp, urls []string, idx int) {
 	a.picViewer.saveBase = pluginFirstNonEmpty(p.id, "photo")
 	a.picViewer.fullEdge = photoEdge
 	a.picViewer.readable = true
+	a.picViewer.wheelSteps = len(pics) > 1
 }
 
 func (a *app) pluginGalleryPicture(c *ui.Context, p *pluginApp, g *pluginGallery, prefix string) {
