@@ -120,7 +120,7 @@ internal fun dynamicPlainText(post: DynamicPostContent): String = buildList {
     }
 }.joinToString("\n")
 
-/** Phone page for a Bilibili dynamic: author, text, forwarded post, article body and pictures. */
+/** Phone page for a post: a Bilibili dynamic's author, text, forwarded post, article body and pictures, or a photo note. */
 @Composable
 internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
     val ui = vm.dynamicPost ?: return
@@ -128,17 +128,9 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
     val body = ui.body
     val note = ui.card.isPhotoNote
     val core = vm.client
-    val commentsTarget = remember(ui.card.source, ui.card.id, ui.card.extra) {
-        dynamicCommentTarget(ui.card) ?: if (note) {
-            CommentTarget(ui.card.source, ui.card.id, seedCount = ui.card.extraCount("commentCount"))
-        } else {
-            null
-        }
-    }
+    val commentsTarget = remember(ui.card.source, ui.card.id, ui.card.extra) { dynamicCommentTarget(ui.card) }
     var commentsOpen by remember(ui.card.source, ui.card.id) { mutableStateOf(false) }
-    // Only plugins declare capabilities. A dynamic that names its thread always has comments (#1134).
-    val canComment = core != null && commentsTarget != null &&
-        (!note || "comments" in vm.modeInfo(ui.card.source).capabilities)
+    val canComment = core != null && commentsTarget != null
     val hasSocial = canComment || ui.card.socialCounts().isNotEmpty()
     val cardImages = remember(post, vm.client) {
         post.allImages.map { vm.imageUrl(it, ui.card.source) }.filter { it.isNotBlank() }
@@ -207,7 +199,7 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
                 }
             }
 
-            LazyColumn(
+            if (note) PhotoNoteContent(vm, ui, post, images, openImage, Modifier.weight(1f)) else LazyColumn(
                 state = list,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -278,7 +270,7 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
                 }
                 if (!hasSocial) item("bottom") { Spacer(Modifier.navigationBarsPadding()) }
             }
-            if (hasSocial) PostSocialBar(ui.card, canComment) { commentsOpen = true }
+            if (hasSocial && !note) PostSocialBar(ui.card, canComment) { commentsOpen = true }
         }
 
         if (ui.fullscreenImage && images.isNotEmpty()) {
@@ -337,7 +329,7 @@ private fun PostSocialBar(card: MediaCard, canComment: Boolean, onComments: () -
 }
 
 @Composable
-private fun AuthorRow(vm: AppViewModel, post: DynamicPostContent) {
+internal fun AuthorRow(vm: AppViewModel, post: DynamicPostContent) {
     val tokens = MyDouyinColors.current
     val ui = vm.dynamicPost ?: return
     val avatar = remember(post.authorAvatar, vm.client) { vm.imageUrl(post.authorAvatar, ui.card.source) }
@@ -530,7 +522,7 @@ private fun shareText(context: Context, text: String) {
     runCatching { context.startActivity(Intent.createChooser(send, "分享动态").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-private fun copyText(context: Context, text: String) {
+internal fun copyText(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText("动态", text))
 }

@@ -2408,6 +2408,11 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		sess.AuthorID, sess.AuthorToken = s.AuthorID, s.AuthorToken
 		sess.AuthorAvatar = p.e.ImageURL(p.mode, s.AuthorAvatar)
 		sess.Actions = p.noteActions(*s)
+		// The note's own text: a phone's swipe player has no detail page to read it on (#1484).
+		if text := pluginDetailDescription(bundle.Detail); text != title {
+			sess.Description = text
+		}
+		sess.PubTime, sess.IPLabel = s.TimeText, s.Location
 	}
 	if p.mode == "radio" {
 		sess.Actions = PlayActions{CanCollect: true, Collected: p.e.hub.IsBookmarked(hubSource(p.mode), variantID)}

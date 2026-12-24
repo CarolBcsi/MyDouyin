@@ -281,7 +281,12 @@ internal class CommentsController(
                         hasMore = page.hasMore && page.nextCursor.isNotEmpty(),
                         loading = false,
                         loadedOnce = true,
-                        total = if (page.total > 0) page.total else if (reset && t.total == 0L) items.size.toLong() else t.total,
+                        total = when {
+                            page.total > 0 -> page.total
+                            // A plugin's page says no total: the video's own count beats the one page loaded (#1484).
+                            reset && t.total == 0L -> maxOf(items.size.toLong(), if (target.hasEpisodeTab) 0 else target.seedCount)
+                            else -> t.total
+                        },
                         collapsed = if (reset) defaultCollapsed.toSet() else t.collapsed + defaultCollapsed,
                     )
                 }

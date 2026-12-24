@@ -187,6 +187,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** A value fetched from the core. */
@@ -314,6 +315,9 @@ data class DynamicPostUi(
     val selectedImageIndex: Int = 0,
     val fullscreenImage: Boolean = false,
     val body: PostBody? = null,
+    /** A photo note's topics and its like, collect and follow, from its detail (#1484). */
+    val tags: List<String> = emptyList(),
+    val actions: PlayActions = PlayActions(),
 )
 
 /** Computes the initial episode/chapter group so DetailScreen opens on the resumed chapter's range. */
@@ -755,6 +759,8 @@ internal fun phoneCardRouteFor(card: MediaCard, modeInfo: ModeInfo? = null): Pho
         if (card.isVideoContentKind()) PhoneCardRoute.LONG_PLAYER else PhoneCardRoute.DETAIL
     card.isDynamicPostCard -> PhoneCardRoute.DYNAMIC_POST
     card.isCollection -> PhoneCardRoute.DETAIL
+    // A video note opens in the swipe player, as a 抖音 video does, not on a film's detail page (#1484).
+    modeInfo?.isSocialLayout == true -> PhoneCardRoute.SHORT_FEED
     card.source == Mode.DOUYIN || card.source == Mode.TIKTOK || card.source == Mode.HONGGUO -> PhoneCardRoute.SHORT_FEED
     isReadableSource(card.source) && card.isVideoContentKind() -> PhoneCardRoute.LONG_PLAYER
     isReadableSource(card.source) -> PhoneCardRoute.READER
@@ -2860,6 +2866,10 @@ class AppViewModel internal constructor(
 
     internal fun isFeedLayoutMode(source: Mode = mode): Boolean = isFeedLayoutMode(source, modeInfo(source))
 
+    /** A video of 小红书, Instagram or 推特 on a phone (#1484): the swipe player is its page, so it has no detail page. */
+    internal fun opensAsVideoNote(card: MediaCard): Boolean =
+        modeInfo(card.source).let { it.isSocialLayout && phoneCardRouteFor(card, it) == PhoneCardRoute.SHORT_FEED }
+
     /** A touch tap (iOS `AppRouter.openCard`): anything playable plays at once; the detail page comes from collections or the long-press 「查看详情」. */
     internal fun openCardForPhone(card: MediaCard, list: List<MediaCard> = listOf(card), feedKey: String? = null) {
         if (unlockFirst(card.source) { openCardForPhone(card, list, feedKey) }) return
@@ -2872,6 +2882,7 @@ class AppViewModel internal constructor(
             return openDetail(card)
         }
         val twitterVideo = swipesTweetVideos(feedKey) && card.isTwitterVideo()
+        val videoNote = opensAsVideoNote(card)
         val route = if (twitterVideo || liveJoinsShortFeed(card, list)) PhoneCardRoute.SHORT_FEED else phoneCardRouteFor(card, modeInfo(card.source))
         if (route == PhoneCardRoute.SHORT_FEED || route == PhoneCardRoute.LONG_PLAYER || route == PhoneCardRoute.LIVE_PLAYER) {
             parkBackgroundAudio(card.source)
@@ -2890,7 +2901,8 @@ class AppViewModel internal constructor(
             }
             PhoneCardRoute.SHORT_FEED -> {
                 val cards = list.filterNot {
-                    it.reservationOnly() || it.isUserCard || it.isDynamicPostCard || (twitterVideo && !it.isTwitterVideo())
+                    it.reservationOnly() || it.isUserCard || it.isDynamicPostCard || (twitterVideo && !it.isTwitterVideo()) ||
+                        (videoNote && !opensAsVideoNote(it))
                 }.ifEmpty { listOf(card) }
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
                 intent(UiIntent.PlayShort)
@@ -3130,6 +3142,7 @@ class AppViewModel internal constructor(
         // Feed-layout plugins (MyZhihu) render pins/answers/articles inside the Zhihu detail screen instead.
         if (card.isDynamicPostCard && !isFeedLayoutMode(card.source)) return openDynamicPost(card)
         if (card.isTvboxFolder) return openFolder(card)
+        if (touchRouting && opensAsVideoNote(card)) return openCardForPhone(card)
         when (phoneChainRoot(remote)) {
             RemoteState.CreatorSheet -> tvFolderDetailKey = lastFocusKey.takeIf { !touchRouting && creator?.folder != null }
             RemoteState.DetailSheet -> Unit
@@ -3195,7 +3208,44 @@ class AppViewModel internal constructor(
                 card = shown,
                 body = body ?: current.body,
                 selectedImageIndex = current.selectedImageIndex.coerceIn(0, (body?.images?.lastIndex ?: 0).coerceAtLeast(0)),
+                tags = det.tags,
+                actions = noteActions(det, shown),
             )
+        }
+    }
+
+    /** The bar of a photo note, which has no play session to bring one. The core takes a like wherever it takes a collect. */
+    private fun noteActions(det: Detail, card: MediaCard): PlayActions {
+        fun count(key: String) = card.extra[key]?.jsonPrimitive?.longOrNull ?: 0L
+        return PlayActions(
+            canLike = det.canCollect, liked = card.extra["liked"]?.jsonPrimitive?.booleanOrNull == true, likeCount = count("likeCount"),
+            canCollect = det.canCollect, collected = det.collected, favoriteCount = count("collectCount"),
+            canFollow = det.canFollow, followed = det.followed, commentCount = count("commentCount"),
+        )
+    }
+
+    /** Likes or collects the open photo note, or follows its author: shown at once, put back if the site refuses (#1484). */
+    internal fun interactWithNote(action: InteractAction) {
+        val ui = dynamicPost ?: return
+        val c = client ?: return
+        val before = ui.actions
+        val target = before.stateOf(action)?.not() ?: return
+        val shown = before.toggled(action, target) ?: return
+        dynamicPost = ui.copy(actions = shown)
+        showToast(actionToast(ui.card.source, action, shown))
+        // A later tap on the same note owns what shows; its own answer settles it.
+        fun settle(actions: PlayActions) {
+            val now = dynamicPost ?: return
+            if (now.card.source == ui.card.source && now.card.id == ui.card.id && now.actions == shown) dynamicPost = now.copy(actions = actions)
+        }
+        viewModelScope.launch {
+            runCatching { c.interact(InteractRequest(ui.card.source, ui.card.id, action, target, ui.card.authorId)) }
+                .onSuccess(::settle)
+                .onFailure { e ->
+                    if (e is CancellationException) throw e
+                    settle(before)
+                    showError(e, prefix = actionToast(ui.card.source, action, shown).removePrefix("已") + "失败：")
+                }
         }
     }
 
@@ -3325,6 +3375,7 @@ class AppViewModel internal constructor(
             isComicMode(card.source) -> openComicReader(card)
             isFeedLayoutMode(card.source) && !card.isVideoContentKind() -> openDetail(card)
             isReadableSource(card.source) && !card.isVideoContentKind() -> openReader(card)
+            touchRouting && opensAsVideoNote(card) -> openCard(card, list, feedKey)
             openActionFor(card) == OpenAction.DETAIL -> {
                 playOrigin = card
                 play(requestFor(card), live = card.isLive)

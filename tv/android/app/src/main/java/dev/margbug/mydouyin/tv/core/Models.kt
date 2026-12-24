@@ -137,6 +137,8 @@ class Mode private constructor(
 }
 
 const val LAYOUT_FEED = "feed"
+const val LAYOUT_WATERFALL = "waterfall"
+const val LAYOUT_TIMELINE = "timeline"
 
 @Serializable
 data class ModeInfo(
@@ -156,6 +158,10 @@ data class ModeInfo(
     val layout: String = "",
 ) {
     val isFeedLayout: Boolean get() = layout.equals(LAYOUT_FEED, ignoreCase = true)
+
+    /** A community of posts (小红书, Instagram, 推特): each work is one post and its comments, not a film (#1484). */
+    val isSocialLayout: Boolean
+        get() = layout.equals(LAYOUT_WATERFALL, ignoreCase = true) || layout.equals(LAYOUT_TIMELINE, ignoreCase = true)
 }
 
 @Serializable

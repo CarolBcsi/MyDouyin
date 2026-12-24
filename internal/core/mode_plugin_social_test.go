@@ -428,6 +428,9 @@ func TestPluginNoteDetailAndPlayCarrySocialState(t *testing.T) {
 	if sess.Author != "小红" || sess.AuthorID != "u1" || sess.AuthorToken != "tk_u1" {
 		t.Fatalf("session author = %q / %q / %q", sess.Author, sess.AuthorID, sess.AuthorToken)
 	}
+	if sess.Description != "第一行\n\n第二行" || sess.PubTime != "2026-12-01" || sess.IPLabel != "上海" {
+		t.Fatalf("session text = %q, posted %q from %q; the swipe player shows them (#1484)", sess.Description, sess.PubTime, sess.IPLabel)
+	}
 	wantProxied(t, "session avatar", sess.AuthorAvatar, "https://cdn.example/u1.jpg", notes)
 	if want := (PlayActions{CanLike: true, Liked: true, LikeCount: 10, CanCollect: true, Collected: true, FavoriteCount: 3, CanFollow: true, Followed: true, ShareCount: 2, CommentCount: 7}); sess.Actions != want {
 		t.Fatalf("session actions = %+v, want %+v", sess.Actions, want)

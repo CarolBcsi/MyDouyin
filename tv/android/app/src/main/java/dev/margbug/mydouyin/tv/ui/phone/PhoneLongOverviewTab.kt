@@ -426,7 +426,7 @@ private fun genericActions(vm: AppViewModel, s: PlaySession, host: OverviewHost)
 }
 
 @Composable
-private fun ActionBar(actions: List<OverviewAction>) {
+internal fun ActionBar(actions: List<OverviewAction>) {
     val tokens = MyDouyinColors.current
     val accent = LocalAccent.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -536,7 +536,7 @@ private fun EpisodeStrip(vm: AppViewModel, s: PlaySession, numbered: Boolean, op
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagChips(tags: List<String>) {
+internal fun TagChips(tags: List<String>) {
     val tokens = MyDouyinColors.current
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
