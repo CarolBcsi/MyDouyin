@@ -1044,6 +1044,7 @@ type app struct {
 	newRRService         func(rr.Config) rr.Service // test hook for lazy Renren Video service creation
 	openRRStream         func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
 	openExternalURL      func(rawURL string) error // test hook for external browser launches
+	linksInBrowser       bool                      // links to what another channel shows go to the browser (#1443)
 	newTVService         func(tvbox.Config) tvbox.Service
 	newFQService         func(fq.Config) (*fq.Service, error) // test hook for lazy Fanqie novel service creation
 	newLiveHub           func(livehub.Config) (*livehub.Hub, error)

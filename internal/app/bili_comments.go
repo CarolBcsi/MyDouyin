@@ -231,7 +231,7 @@ func (a *app) biliPlainLinks(text string) []bili.CommentSegment {
 // biliCommentRuns is cm's text, its emotes drawn in it, its @mentions
 // opening the users' spaces, the words Bilibili links to its search
 // searching in the app, and its web addresses and videos where they point
-// (biliFollowLink): Bilibili's in the app, the rest in the browser.
+// (followLink).
 func (a *app) biliCommentRuns(c *ui.Context, b *biliApp, cm bili.Comment, size float32, lines int) ui.Element {
 	segs := a.biliLinkify(cm.Segments, cm.Content)
 	if len(segs) == 0 {
@@ -272,14 +272,18 @@ func (a *app) biliCommentRuns(c *ui.Context, b *biliApp, cm bili.Comment, size f
 				offset += utf8.RuneCountInString(s.Text)
 				link := ui.Link(c.Key(fmt.Sprintf("bcm-link:%d:%d", cm.RPID, i)), tl(s.Text), "").FontSize(size).DecorationColor(ui.Color{})
 				link.TextColor(hoverLinkInk(onOff(pal.dark, biliMentionColor, biliMentionLightColor), link.Hovered()))
-				if link.Clicked() {
+				if s.Kind == bili.SegmentURL {
+					to := biliFirstNonEmpty(s.URL, s.Text)
+					if !strings.Contains(to, "://") { // a BV ID on its own
+						to = "https://www.bilibili.com/video/" + to
+					}
+					a.webLink(link, modeBili, to)
+				} else if link.Clicked() {
 					switch s.Kind {
 					case bili.SegmentMention:
 						a.biliOpenSpace(s.MID, strings.TrimPrefix(s.Text, "@"), "")
 					case bili.SegmentSearch:
 						a.biliSearchWord(s.Text)
-					default:
-						a.biliFollowLink(biliFirstNonEmpty(s.URL, s.Text))
 					}
 				}
 				i++

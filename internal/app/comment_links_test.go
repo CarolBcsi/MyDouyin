@@ -31,6 +31,8 @@ func TestPinBadgeOnlyOnWorks(t *testing.T) {
 func TestCommentInlineLinkClickAndGroupEscape(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
+	var opened []string
+	a.openExternalURL = func(u string) error { opened = append(opened, u); return nil }
 	const target = "https://example.org/comment"
 	const text = "看看这个链接，后面还有正文"
 	start := strings.Index(text, "链接")
@@ -41,8 +43,8 @@ func TestCommentInlineLinkClickAndGroupEscape(t *testing.T) {
 	if err := tt.Click("链接"); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(tt.OpenedURLs(), []string{target}) {
-		t.Fatalf("opened %v", tt.OpenedURLs())
+	if !slices.Equal(opened, []string{target}) {
+		t.Fatalf("opened %v", opened)
 	}
 	if !tt.HasText("，后面还有正文") {
 		t.Fatalf("after the link: %q", tt.Texts())
@@ -158,6 +160,8 @@ func TestDouyinLinksOpenInApp(t *testing.T) {
 func TestCommentTextCopies(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
+	var opened []string
+	a.openExternalURL = func(u string) error { opened = append(opened, u); return nil }
 	const linked = "看看这个链接，后面还有正文"
 	start := strings.Index(linked, "链接")
 	a.sheet = &sheet{done: true, items: []dy.Comment{
@@ -188,7 +192,7 @@ func TestCommentTextCopies(t *testing.T) {
 	if got := tt.Clipboard(); got != linked {
 		t.Fatalf("Select All, Copy on the linked comment: copied %q", got)
 	}
-	if err := tt.Click("链接"); err != nil || len(tt.OpenedURLs()) != 1 {
-		t.Fatalf("the link in a selectable comment: %v, opened %q", err, tt.OpenedURLs())
+	if err := tt.Click("链接"); err != nil || len(opened) != 1 {
+		t.Fatalf("the link in a selectable comment: %v, opened %q", err, opened)
 	}
 }

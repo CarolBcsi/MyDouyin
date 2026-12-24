@@ -1417,7 +1417,7 @@ func (a *app) biliVideoCardWithOpen(c *ui.Context, b *biliApp, v bili.Video, spe
 		if v.Dynamic != nil && v.BVID == "" && v.EPID == 0 {
 			a.biliOpenDynamicPost(v)
 		} else if v.Link != "" {
-			c.OpenURL(v.Link)
+			a.followLink(modeBili, v.Link, 0)
 		} else if customOpen != nil {
 			customOpen()
 		} else {

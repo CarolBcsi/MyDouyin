@@ -343,11 +343,13 @@ func TestBiliDynamicUpPanelAndKindTabs(t *testing.T) {
 	if q := query(); !q.All || q.MID != 0 {
 		t.Fatalf("综合 asked %+v", q)
 	}
+	var opened []string
+	a.openExternalURL = func(u string) error { opened = append(opened, u); return nil }
 	if err := tt.Click("开箱图文"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u := tt.OpenedURLs(); len(u) != 1 || u[0] != "https://t.bilibili.com/42" || a.bili.player != nil {
+	if u := opened; len(u) != 1 || u[0] != "https://t.bilibili.com/42" || a.bili.player != nil {
 		t.Fatalf("the picture post opened %v, player %v", u, a.bili.player != nil)
 	}
 

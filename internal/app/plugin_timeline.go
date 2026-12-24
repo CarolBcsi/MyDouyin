@@ -766,8 +766,20 @@ func (a *app) pluginTimelinePostMenu(el ui.Element, card plugin.CatalogCard, soc
 	})
 }
 
-// timelineSegs splits microblog text into plain words, #hashtags, and @mentions.
+// timelineSegs splits microblog text into plain words, #hashtags, @mentions,
+// and web addresses.
 func timelineSegs(text string, at []plugin.NoteUser) []noteSeg {
+	var out []noteSeg
+	last := 0
+	for _, m := range webURLSpans(text) {
+		out = append(out, timelineWordSegs(text[last:m[0]], at)...)
+		out = append(out, noteSeg{kind: noteSegURL, text: text[m[0]:m[1]]})
+		last = m[1]
+	}
+	return append(out, timelineWordSegs(text[last:], at)...)
+}
+
+func timelineWordSegs(text string, at []plugin.NoteUser) []noteSeg {
 	if text == "" {
 		return nil
 	}
@@ -829,20 +841,20 @@ type timelineTextOpts struct {
 	selectable bool
 }
 
-// pluginTimelineText renders microblog prose with clickable #hashtags (search)
-// and @mentions (open profile) in #1D9BF0.
+// pluginTimelineText renders microblog prose with clickable #hashtags (search),
+// @mentions (open profile) and web addresses (followLink) in #1D9BF0.
 func (a *app) pluginTimelineText(c *ui.Context, p *pluginApp, key, text string, o timelineTextOpts) ui.Element {
 	segs := timelineSegs(text, o.at)
 	if len(segs) == 0 {
 		return rawText(c, "").FontSize(o.size)
 	}
 	accent := pluginTimelineAccent(p)
-	isLink := func(s noteSeg) bool { return o.links && (s.kind == noteSegTopic || s.kind == noteSegAt) }
+	isLink := func(s noteSeg) bool { return o.links && s.kind != noteSegText }
 	spans := func(run []noteSeg) []ui.Span {
 		out := make([]ui.Span, 0, len(run))
 		for _, s := range run {
 			sp := ui.Span{Text: s.text, Size: o.size, Weight: o.weight}
-			if s.kind == noteSegTopic || s.kind == noteSegAt {
+			if s.kind != noteSegText {
 				sp.Color = accent
 			}
 			out = append(out, sp)
@@ -876,7 +888,9 @@ func (a *app) pluginTimelineText(c *ui.Context, p *pluginApp, key, text string, 
 					link.FontWeight(o.weight)
 				}
 				link.TextColor(hoverLinkInk(accent, link.Hovered()))
-				if link.Clicked() {
+				if s.kind == noteSegURL {
+					a.webLink(link, pluginMode(p.manifest.ID), s.text)
+				} else if link.Clicked() {
 					if s.kind == noteSegAt {
 						a.pluginOpenUser(p, s.user)
 					} else {
@@ -1761,16 +1775,8 @@ func (a *app) pluginTimelineLinkCard(c *ui.Context, p *pluginApp, key string, lc
 			})
 		}
 	})
-	if b.Clicked() {
-		if u := strings.TrimSpace(lc.URL); u != "" {
-			openFn := a.openExternalURL
-			if openFn == nil {
-				openFn = openExternalURL
-			}
-			if openFn != nil {
-				_ = openFn(u)
-			}
-		}
+	if u := strings.TrimSpace(lc.URL); u != "" {
+		a.webLink(b, pluginMode(p.manifest.ID), u)
 	}
 }
 

@@ -1,13 +1,11 @@
 package app
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"douyin/internal/dy"
@@ -94,29 +92,6 @@ func (a *app) openVideoAt(id string, fetch func(string) (dy.Video, error), focus
 	}()
 }
 
-// followDouyinShort reads a v.douyin.com share link through to where it
-// leads, opening that in the app when openDouyinLink shows it, else in the
-// browser.
-func (a *app) followDouyinShort(raw string) {
-	if a.c == nil {
-		a.openInBrowser(raw)
-		return
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		defer cancel()
-		to, err := a.c.ResolveShortLink(ctx, raw)
-		a.post(func() {
-			if err != nil || to == "" {
-				to = raw
-			}
-			if !a.openDouyinLink(to) {
-				a.openInBrowser(to)
-			}
-		})
-	}()
-}
-
 // MyGo lays out a RichText's child links inline, including links that wrap.
 // A search link ends in a magnifier, as Douyin's, an inline object of its
 // own at the rune searchIcons keeps.
@@ -166,18 +141,12 @@ func (a *app) commentRichText(c *ui.Context, sh *sheet, cm dy.Comment, size floa
 					ui.RichText(c, labelSpans...)
 				})
 			}
-			if el.Clicked() {
+			if link.Kind == dy.CommentURL {
+				a.webLink(el, a.mode, link.Target)
+			} else if el.Clicked() {
 				switch link.Kind {
 				case dy.CommentMention:
 					a.openAuthor(a.cur(), strings.TrimSpace(strings.TrimPrefix(label, "@")), link.Target)
-				case dy.CommentURL:
-					switch {
-					case a.openDouyinLink(link.Target):
-					case dy.IsShortLink(link.Target):
-						a.followDouyinShort(link.Target)
-					default:
-						c.OpenURL(link.Target)
-					}
 				case dy.CommentGroupInvite:
 					a.openCommentGroup(sh, cm.ID, label, link.Target)
 				case dy.CommentSearch:

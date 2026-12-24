@@ -35,7 +35,7 @@ func TestCaptionLinkInk(t *testing.T) {
 func TestSplitDescLinks(t *testing.T) {
 	text := "看 #风景#旅行@某人，还有 @甲　@乙#末。邮件 x@example.com 网站 https://example.com/#锚点"
 	got := splitDescLinks(text)
-	want := []string{"#风景", "#旅行", "@某人", "@甲", "@乙", "#末"}
+	want := []string{"#风景", "#旅行", "@某人", "@甲", "@乙", "#末", "https://example.com/#"}
 	if len(got) != len(want) {
 		t.Fatalf("links = %+v", got)
 	}

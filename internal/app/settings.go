@@ -301,6 +301,7 @@ type settings struct {
 	BrowserAutoPip         bool                `json:"browserAutoPip,omitempty"`
 	BrowserSleepMinutes    int                 `json:"browserSleepMinutes,omitempty"`
 	BrowserDirectPreview   bool                `json:"browserDirectPreview,omitempty"`
+	LinksInBrowser         bool                `json:"linksInBrowser,omitempty"`   // links to other channels' content leave the app (#1443)
 	BrowserQuickPins       []string            `json:"browserQuickPins,omitempty"` // channels pinned in +'s 快速打开频道, by appMode.String (#1346)
 	ChannelUses            map[string]int      `json:"channelUses,omitempty"`      // times each channel was opened, by appMode.String (#1346)
 	BrowserSavedTabs       []browserSavedTab   `json:"browserSavedTabs,omitempty"`
@@ -571,6 +572,7 @@ func (s settings) equal(other settings) bool {
 		s.BrowserAutoPip == other.BrowserAutoPip &&
 		normalizeBrowserSleepMinutes(s.BrowserSleepMinutes) == normalizeBrowserSleepMinutes(other.BrowserSleepMinutes) &&
 		s.BrowserDirectPreview == other.BrowserDirectPreview &&
+		s.LinksInBrowser == other.LinksInBrowser &&
 		slices.Equal(s.BrowserQuickPins, other.BrowserQuickPins) &&
 		maps.Equal(s.ChannelUses, other.ChannelUses) &&
 		slices.Equal(s.BrowserSavedTabs, other.BrowserSavedTabs) &&
@@ -859,6 +861,7 @@ func (a *app) loadSettings(file string) {
 	a.browser.autoPip = s.BrowserAutoPip
 	a.browser.sleepMinutes = normalizeBrowserSleepMinutes(s.BrowserSleepMinutes)
 	a.browser.dyDirectPreview = s.BrowserDirectPreview
+	a.linksInBrowser = s.LinksInBrowser
 	a.browser.quickPins = slices.Clone(s.BrowserQuickPins)
 	a.browser.channelUses = maps.Clone(s.ChannelUses)
 	a.browserClearPendingRestore()
@@ -1478,6 +1481,7 @@ func (a *app) current() settings {
 		BrowserAutoPip:         a.browser.autoPip,
 		BrowserSleepMinutes:    normalizeBrowserSleepMinutes(a.browser.sleepMinutes),
 		BrowserDirectPreview:   a.browser.dyDirectPreview,
+		LinksInBrowser:         a.linksInBrowser,
 		BrowserQuickPins:       a.browser.quickPins,
 		ChannelUses:            a.browser.channelUses,
 		BrowserSavedTabs:       browserSavedTabs,
@@ -3249,6 +3253,13 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				ui.Switch(c.Key("keepIdleCaption"), &a.keepIdleCaption).Label(tl("空闲时保留标题开关"))
 			})
 		}
+		s.row("在应用内打开链接", "评论、简介和帖子里指向其他频道或已安装插件的视频、作者等链接，直接在对应频道打开。关闭后交给系统浏览器；按住 Alt 点击或右键也可临时用浏览器打开", func() {
+			on := !a.linksInBrowser
+			if ui.Switch(c.Key("linksInApp"), &on).Label(tl("在应用内打开链接开关")).Changed() {
+				a.linksInBrowser = !on
+				a.saveSettings()
+			}
+		})
 		s.row("默认展开抖音直播互动面板", "在直播间手动开关面板也会更新此设置", func() {
 			on := !a.liveChatHidden
 			if ui.Switch(c.Key("liveChat"), &on).Label(tl("默认展开抖音直播互动面板开关")).Changed() {

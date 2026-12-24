@@ -15,7 +15,7 @@ type descLink struct {
 	secUID     string
 }
 
-var descToken = regexp.MustCompile(`https?://[^\s\p{Z}]+|[#@][^\s\p{Z}#@，。！？、：；,.!?:;（）()「」『』【】《》<>"“”‘’]+`)
+var descToken = regexp.MustCompile(webURLPattern.String() + `|[#@][^\s\p{Z}#@，。！？、：；,.!?:;（）()「」『』【】《》<>"“”‘’]+`)
 
 func splitDescLinks(text string, mentions ...dy.Mention) []descLink {
 	if len(mentions) > 1 {
@@ -32,9 +32,14 @@ func splitDescLinks(text string, mentions ...dy.Mention) []descLink {
 					continue // an email address
 				}
 			}
-			if text[start] == '@' || text[start] == '#' {
-				links = append(links, descLink{start: start, end: end})
+			if text[start] == 'h' {
+				spans := webURLSpans(text[start:end])
+				if len(spans) == 0 {
+					continue
+				}
+				end = start + spans[0][1]
 			}
+			links = append(links, descLink{start: start, end: end})
 		}
 	}
 	last := 0
@@ -56,7 +61,7 @@ var (
 )
 
 func descLinkInk(kind byte, color ui.Color, hovered bool) ui.Color {
-	if kind == '#' {
+	if kind != '@' {
 		return onOff(hovered, descTagHover, descTag)
 	}
 	return onOff(hovered, white, color)
@@ -67,7 +72,7 @@ func (a *app) descText(c *ui.Context, p *page, s *slot, text string, size float3
 	a.descTextAt(c, "", p, s, text, size, 2, color, hover, hovered)
 }
 
-// descTextAt renders text with #话题 and @某人 links clamped to lines (0 for
+// descTextAt renders text with #话题, @某人 and web links clamped to lines (0 for
 // unrestricted) and returns the paragraph element so callers can check Truncated().
 func (a *app) descTextAt(c *ui.Context, key string, p *page, s *slot, text string, size float32, lines int, color, hover ui.Color, hovered *bool) ui.Element {
 	var mentions []dy.Mention
@@ -116,7 +121,9 @@ func (a *app) descTextAt(c *ui.Context, key string, p *page, s *slot, text strin
 			if over && hovered != nil {
 				*hovered = true
 			}
-			if b.Clicked() {
+			if label[0] == 'h' {
+				a.webLink(b, a.mode, label)
+			} else if b.Clicked() {
 				if label[0] == '#' {
 					a.mentionSeq++
 					if a.c != nil {

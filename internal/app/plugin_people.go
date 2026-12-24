@@ -215,6 +215,7 @@ const (
 	noteSegEmoji
 	noteSegTopic
 	noteSegAt
+	noteSegURL
 )
 
 var (

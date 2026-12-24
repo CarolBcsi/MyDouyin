@@ -2751,6 +2751,13 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	if t == nil || fn == nil {
 		return
 	}
+	if !a.browser.on { // browserTargetTab's stand-in for the one window
+		if a.mode == t.mode {
+			fn()
+			a.redraw()
+		}
+		return
+	}
 	if t.id == a.browser.activeID {
 		if t.kind == browserTabMode && !a.browserTabHasSession(t) {
 			a.browserEnsureTabSession(t)
