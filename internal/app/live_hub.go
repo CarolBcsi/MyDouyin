@@ -636,9 +636,6 @@ func (a *app) ensureLive() *liveApp {
 	l.initImages(a)
 	if !a.liveAnonymous && a.c != nil && a.c.SignedIn() {
 		a.signedIn = true
-		if a.win != nil {
-			a.web.warm()
-		}
 	}
 	a.ml = l
 	return l

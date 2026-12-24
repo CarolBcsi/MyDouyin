@@ -90,3 +90,25 @@ func TestYTWebColdStartAndCancel(t *testing.T) {
 		}
 	})
 }
+
+// The signing page goes once idle though a video plays on, and stays while a
+// signature is under way.
+func TestYTWebIdleGoesWhileVideoPlays(t *testing.T) {
+	t.Parallel()
+	destroyed := false
+	a := &app{mode: modeYouTube, yt: &ytApp{player: &ytPlayer{}}}
+	w := &a.ytWeb
+	w.a, w.v = a, &ytSigningView{Destroy: func() { destroyed = true }}
+	w.busy = 1
+	w.touch()
+	w.expire(w.idleGen)
+	if destroyed || w.v == nil {
+		t.Fatal("page let go in the middle of a signature")
+	}
+	w.busy = 0
+	w.touch()
+	w.expire(w.idleGen)
+	if !destroyed || w.v != nil || w.idle != nil {
+		t.Fatalf("idle page kept under a playing video: destroyed=%v timer=%v", destroyed, w.idle != nil)
+	}
+}

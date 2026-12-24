@@ -101,6 +101,9 @@ func (c *Client) KeepReplyPage() {
 // verification asks it from a page laid out instead.
 func (c *Client) onPage() bool { return c.now().UnixNano() < c.replyPageUntil.Load() }
 
+// RepliesOnPage is onPage for the app, which keeps the page while it lasts.
+func (c *Client) RepliesOnPage() bool { return c.onPage() }
+
 // ResetReplyPage lets the next Replies call try the direct Go client again.
 func (c *Client) ResetReplyPage() {
 	c.replyPageUntil.Store(0)

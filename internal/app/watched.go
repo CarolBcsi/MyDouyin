@@ -21,7 +21,10 @@ import (
 const (
 	watchedAfter = 2 * time.Second // played this far, a video counts as watched
 	watchBatch   = 20              // told once this many are waiting
-	watchWait    = time.Minute     // or once the first has waited this long
+	// or once the first has waited this long. Telling opens the page, so a
+	// short wait had WebKit's processes up again every minute; leaving the
+	// window, opening 观看历史 and any other use of the page tell at once.
+	watchWait = 5 * time.Minute
 )
 
 // markWatched queues v to tell Douyin it was watched, while logged in, and

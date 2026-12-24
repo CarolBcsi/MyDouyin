@@ -3308,7 +3308,7 @@ func (a *app) showSheetTab(sh *sheet, t sheetTab) {
 		if len(sh.items) == 0 && sh.next != nil {
 			a.moreComments(sh)
 		}
-		if a.signedIn && !a.isTikTok() {
+		if !a.isTikTok() && a.commentsOnPage() {
 			a.web.warm()
 		}
 	} else if f := sh.feed(t); f != nil && len(f.items) == 0 && f.page == nil {

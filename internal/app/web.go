@@ -153,12 +153,20 @@ func (w *web) expire(gen int) {
 	if gen != w.idleGen || w.v == nil {
 		return
 	}
-	// While the comments show, logged in, their replies and likes go through the page (warm).
-	if w.busy > 0 || w.a.loginOpen || w.layout || w.a.sheet != nil && w.a.signedIn {
+	if w.busy > 0 || w.a.loginOpen || w.layout || w.a.commentsOnPage() {
 		w.touch()
 		return
 	}
 	w.destroy()
+}
+
+// commentsOnPage reports whether the comments show, logged in, while Douyin
+// takes their reads from the page that passed its verification alone
+// (dy.Client.KeepReplyPage): a page let go then has it ask again (#645). Out of
+// that window the client reads them itself, and a page kept for them costs a
+// WebContent process of 50 to 270 MB as long as the panel stays open.
+func (a *app) commentsOnPage() bool {
+	return a.sheet != nil && a.signedIn && a.c != nil && a.c.RepliesOnPage()
 }
 
 // warm makes the page before it is asked for, so that what goes through it

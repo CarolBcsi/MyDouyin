@@ -27,9 +27,12 @@ const (
 	// ytWebOriginURL is where the hidden page is, for BotGuard: a page of
 	// another origin gets YouTube's GenerateIT answering an empty
 	// integrityToken (#191). LoadHTML serves the page locally at this origin.
-	ytWebOriginURL    = "https://www.youtube.com/robots.txt"
-	ytWebPageHTML     = "<!doctype html><title>YouTube</title>"
-	ytWebIdleInYT     = 15 * time.Minute
+	ytWebOriginURL = "https://www.youtube.com/robots.txt"
+	ytWebPageHTML  = "<!doctype html><title>YouTube</title>"
+	// Making the page again takes 1.1 to 1.3 s with its scripts cached
+	// (macOS, 2026-12-24), partly while the watch page loads: kept from one
+	// video to the next, not while one plays or the lists are read.
+	ytWebIdleInYT     = 2 * time.Minute
 	ytWebIdleAway     = 15 * time.Second
 	ytJSCacheMaxFiles = 4
 	ytSigningCacheTTL = 24 * time.Hour
@@ -284,7 +287,7 @@ func (w *ytWeb) expire(gen int) {
 	if gen != w.idleGen || w.v == nil {
 		return
 	}
-	if w.busy > 0 || (w.inYouTube() && w.a.yt != nil && w.a.yt.player != nil) {
+	if w.busy > 0 {
 		w.touch()
 		return
 	}
@@ -300,7 +303,7 @@ func (w *ytWeb) destroy() {
 }
 
 func (w *ytWeb) warmIdle() bool {
-	return w.v != nil && !w.closed && w.busy == 0 && !(w.inYouTube() && w.a != nil && w.a.yt != nil && w.a.yt.player != nil)
+	return w.v != nil && !w.closed && w.busy == 0
 }
 
 func (w *ytWeb) use() func() {

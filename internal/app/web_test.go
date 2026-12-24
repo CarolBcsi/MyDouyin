@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -37,7 +38,9 @@ func TestWebIdleKeepsPageInUse(t *testing.T) {
 				w.layout = true
 			case "stale timer":
 				w.touch()
-			case "comments": // their replies go through the page
+			case "comments": // Douyin takes their reads from the verified page alone
+				a.c = testDouyin(t)
+				a.c.KeepReplyPage()
 				a.signedIn, a.sheet = true, &sheet{}
 			}
 			page := w.v
@@ -49,6 +52,42 @@ func TestWebIdleKeepsPageInUse(t *testing.T) {
 				t.Fatal("idle deadline was not renewed")
 			}
 		})
+	}
+}
+
+func testDouyin(t *testing.T) *dy.Client {
+	t.Helper()
+	c, err := dy.NewAt(t.TempDir(), &http.Transport{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// An open comments panel keeps the page only while Douyin reads through it
+// (#645): the rest of the time it held a WebContent process for nothing.
+func TestCommentsKeepPageOnlyWhileReadsNeedIt(t *testing.T) {
+	t.Parallel()
+	a := &app{c: testDouyin(t), signedIn: true, sheet: &sheet{}}
+	if a.commentsOnPage() {
+		t.Fatal("comments the client reads itself hold the page")
+	}
+	a.c.KeepReplyPage()
+	if !a.commentsOnPage() {
+		t.Fatal("the page that passed verification is let go while the comments show")
+	}
+	a.sheet = nil
+	if a.commentsOnPage() {
+		t.Fatal("closed comments hold the page")
+	}
+	a.sheet, a.signedIn = &sheet{}, false
+	if a.commentsOnPage() {
+		t.Fatal("logged-out comments hold the page")
+	}
+	a.signedIn = true
+	a.c.ResetReplyPage()
+	if a.commentsOnPage() {
+		t.Fatal("the page is held past its window")
 	}
 }
 
