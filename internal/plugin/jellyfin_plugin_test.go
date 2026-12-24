@@ -265,6 +265,7 @@ func newMockJellyfinServer(t *testing.T, opts mockJellyfinOptions) (*httptest.Se
 				{"Id": "lib_movies", "Name": "电影", "CollectionType": "movies"},
 				{"Id": "lib_series", "Name": "剧集", "CollectionType": "tvshows"},
 				{"Id": "lib_anime", "Name": "动漫", "CollectionType": "tvshows"},
+				{"Id": "lib_music", "Name": "音乐", "CollectionType": "music"},
 			},
 			"TotalRecordCount": 3,
 		})
@@ -398,7 +399,11 @@ func newMockJellyfinServer(t *testing.T, opts mockJellyfinOptions) (*httptest.Se
 			return
 		}
 
-		if p == "/QuickConnect/Initiate" && r.Method == http.MethodPost {
+		if p == "/QuickConnect/Initiate" {
+			if want := map[bool]string{true: http.MethodGet, false: http.MethodPost}[opts.legacyRoutesOnly]; r.Method != want {
+				w.WriteHeader(http.StatusMethodNotAllowed) // 10.8 has only the GET
+				return
+			}
 			if !opts.quickConnectEnabled {
 				http.Error(w, "quick connect disabled", http.StatusUnauthorized)
 				return
@@ -697,7 +702,7 @@ func TestJellyfinManifestBundleIconAndSeedMarket(t *testing.T) {
 	if err := json.Unmarshal(b.ManifestJSON, &m); err != nil {
 		t.Fatalf("unmarshal jellyfin manifest: %v", err)
 	}
-	if m.ID != "jellyfin" || m.Version != "0.1.0" || m.Name != "MyJellyfin" || m.Label != "Jellyfin" {
+	if m.ID != "jellyfin" || m.Version != "0.1.1" || m.Name != "MyJellyfin" || m.Label != "Jellyfin" {
 		t.Fatalf("unexpected jellyfin manifest identity: %+v", m)
 	}
 	if !slices.Equal(m.Aliases, []string{"jellyfin", "myjellyfin", "jf"}) {
@@ -751,7 +756,7 @@ func TestJellyfinManifestBundleIconAndSeedMarket(t *testing.T) {
 	if !jfItem.Official || jfItem.Name != "MyJellyfin" || jfItem.Label != "Jellyfin" || jfItem.LabelEn != "Jellyfin" || jfItem.AccentColor != "#00A4DC" {
 		t.Fatalf("unexpected jellyfin market item: %+v", jfItem)
 	}
-	if !strings.HasSuffix(jfItem.DownloadURL, "/jellyfin-0.1.0.mdp") {
+	if !strings.HasSuffix(jfItem.DownloadURL, "/jellyfin-0.1.1.mdp") {
 		t.Fatalf("unexpected jellyfin DownloadURL: %q", jfItem.DownloadURL)
 	}
 	if len(jfItem.IconPNG) == 0 {
@@ -925,7 +930,7 @@ func TestJellyfinEndToEndWorkflow(t *testing.T) {
 			strings.Contains(h, `Client="MyDouyin"`) &&
 			strings.Contains(h, `Device="MyDouyin"`) &&
 			strings.Contains(h, `DeviceId="`) &&
-			strings.Contains(h, `Version="0.1.0"`) &&
+			strings.Contains(h, `Version="0.1.1"`) &&
 			strings.Contains(h, `Token="tok_jf_pw_88887777"`) {
 			hasCanonicalAuth = true
 			break
@@ -1008,6 +1013,9 @@ func TestJellyfinEndToEndWorkflow(t *testing.T) {
 		if !slices.Contains(chIDs, want) {
 			t.Fatalf("Channels missing %q: got %v", want, chIDs)
 		}
+	}
+	if slices.Contains(chIDs, "lib:lib_music") {
+		t.Fatalf("Channels list the music library, which can't be played: %v", chIDs)
 	}
 
 	hf, err := inst.HomeFeed(ctx, "")
@@ -1178,7 +1186,7 @@ func TestJellyfinEndToEndWorkflow(t *testing.T) {
 	_, _ = cfg.CallAction(ctx, "set_max_bitrate", map[string]string{"value": "8000000"})
 	_, _ = cfg.CallAction(ctx, "set_sub_lang", map[string]string{"value": "off"})
 	txStream, err := inst.ResolvePlayable(ctx, "mov_dune", "")
-	if err != nil || txStream.URLKind != "hls" || !txStream.Transcoded || !strings.Contains(txStream.StreamURL, "MaxStreamingBitrate=8000000") {
+	if err != nil || txStream.URLKind != "hls" || !txStream.Transcoded || !strings.Contains(txStream.StreamURL, "VideoBitrate=8000000") {
 		t.Fatalf("unexpected transcode_first stream: %+v err=%v", txStream, err)
 	}
 	if txStream.SubtitleLang != "off" {
@@ -1455,13 +1463,18 @@ func TestJellyfin108LegacyRouteFallback(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, log := newMockJellyfinServer(t, mockJellyfinOptions{
-				version:          tc.version,
-				legacyRoutesOnly: true,
+				version:             tc.version,
+				legacyRoutesOnly:    true,
+				quickConnectEnabled: true,
 			})
 			defer srv.Close()
 
 			inst := openTestJellyfin(t, srv.URL, RegistryOptions{})
 			ctx := context.Background()
+
+			if res, err := inst.(Configurable).CallAction(ctx, "start_quick_connect", nil); err != nil || !strings.Contains(res.Message, "482916") {
+				t.Fatalf("10.8 start_quick_connect = %q err=%v", res.Message, err)
+			}
 
 			// Exercise homeFeed, browseCatalog, detail, interact, and 92% stop auto-played on legacy routes.
 			hf, err := inst.HomeFeed(ctx, "")

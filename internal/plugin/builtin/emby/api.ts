@@ -18,7 +18,7 @@ declare const host: {
   nowMillis(): number;
 };
 
-export const PLUGIN_VERSION = "0.1.3";
+export const PLUGIN_VERSION = "0.1.4";
 export const TICKS_PER_SECOND = 10_000_000;
 export const DEFAULT_DANMU_API = "https://api.dandanplay.net";
 export const DEFAULT_TMDB_API = "https://api.themoviedb.org";
@@ -573,6 +573,36 @@ export async function fetchUserViews(
     }));
 }
 
+// savedCredentials is what a password or key field left blank stands for. A
+// secret goes only to the server it was entered for, never to another one.
+export function savedCredentials(serverUrl: string, username: string): { password: string; apiKey: string } {
+  const target = extractOrigin(serverUrl);
+  const active = getActiveConn();
+  const draftUrl = getDraftConn().serverUrl ?? active?.serverUrl ?? "";
+  const drafted = !draftUrl || extractOrigin(draftUrl) === target;
+  const current = active?.origin === target ? active : null;
+  return {
+    password:
+      (drafted && host.secretGet(SEC_DRAFT_PASSWORD)) ||
+      (current?.authMode === "password" && current.username === username && host.secretGet(SEC_ACTIVE_PASSWORD)) ||
+      "",
+    apiKey:
+      (drafted && host.secretGet(SEC_DRAFT_API_KEY)) ||
+      (current?.authMode === "apikey" && host.secretGet(SEC_ACTIVE_API_KEY)) ||
+      "",
+  };
+}
+
+// dropDraftSecretsForOtherServer forgets what was typed for the server the form
+// named until now.
+export function dropDraftSecretsForOtherServer(nextUrl: string): void {
+  const prev = getDraftConn().serverUrl ?? getActiveConn()?.serverUrl ?? "";
+  if (prev && extractOrigin(prev) !== extractOrigin(nextUrl)) {
+    host.secretDelete(SEC_DRAFT_PASSWORD);
+    host.secretDelete(SEC_DRAFT_API_KEY);
+  }
+}
+
 export interface TestAndSaveInput {
   server_url?: string;
   serverUrl?: string;
@@ -601,17 +631,9 @@ export async function testAndSaveConnection(payload: TestAndSaveInput): Promise<
   const username = (payload.username ?? draft.username ?? active?.username ?? "").trim();
   const apiUserIdInput = (payload.api_user_id ?? payload.apiUserId ?? draft.apiUserId ?? active?.apiUserId ?? "").trim();
 
-  const providedPassword = payload.password ?? "";
-  const effectivePassword =
-    providedPassword !== ""
-      ? providedPassword
-      : host.secretGet(SEC_DRAFT_PASSWORD) || host.secretGet(SEC_ACTIVE_PASSWORD) || "";
-
-  const providedApiKey = payload.api_key ?? payload.apiKey ?? "";
-  const effectiveApiKey =
-    providedApiKey !== ""
-      ? providedApiKey
-      : host.secretGet(SEC_DRAFT_API_KEY) || host.secretGet(SEC_ACTIVE_API_KEY) || "";
+  const saved = savedCredentials(rawUrl, username);
+  const effectivePassword = payload.password || saved.password;
+  const effectiveApiKey = payload.api_key || payload.apiKey || saved.apiKey;
 
   const { baseUrl, origin } = normalizeBaseUrl(rawUrl);
 
@@ -729,15 +751,11 @@ export async function testAndSaveConnection(payload: TestAndSaveInput): Promise<
     syncConfiguredOrigins(committed, getPrefs());
 
     host.secretSet(SEC_ACTIVE_TOKEN, accessToken);
-    if (authMode === "password") {
-      if (effectivePassword) {
-        host.secretSet(SEC_ACTIVE_PASSWORD, effectivePassword);
-      }
-      host.secretDelete(SEC_DRAFT_PASSWORD);
-    } else {
-      host.secretSet(SEC_ACTIVE_API_KEY, effectiveApiKey);
-      host.secretDelete(SEC_DRAFT_API_KEY);
-    }
+    // Only what this connection signed in with stays saved.
+    host.secretSet(SEC_ACTIVE_PASSWORD, authMode === "password" && effectivePassword ? effectivePassword : null);
+    host.secretSet(SEC_ACTIVE_API_KEY, authMode === "apikey" ? effectiveApiKey : null);
+    host.secretDelete(SEC_DRAFT_PASSWORD);
+    host.secretDelete(SEC_DRAFT_API_KEY);
 
     setActiveConn(committed);
     setDraftConn(null);
