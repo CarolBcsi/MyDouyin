@@ -48,6 +48,11 @@ class TouchPlaybackTest {
         assertEquals(portrait, touchPlayerOrientation(412, 16f / 9f, false, original))
         assertEquals(original, touchPlayerOrientation(600, 16f / 9f, null, original))
         assertEquals(landscape, touchPlayerOrientation(800, 9f / 16f, true, original))
+        // #1402: a feed already turned stays turned, on a tablet too, until 竖屏.
+        for (width in listOf(412, 800)) for (aspect in listOf(null, 9f / 16f, 16f / 9f)) {
+            assertEquals(landscape, touchPlayerOrientation(width, aspect, null, original, holdLandscape = true))
+            assertEquals(portrait, touchPlayerOrientation(width, aspect, false, original, holdLandscape = true))
+        }
     }
 
     @Test

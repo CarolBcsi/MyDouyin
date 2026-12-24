@@ -260,13 +260,17 @@ internal fun doubleTapSeekDelta(xFraction: Float, seeks: Boolean = true): Int = 
 
 internal enum class StagePan { SCRUB, BRIGHTNESS, VOLUME, VERTICAL, NONE }
 
-/** The first movement past slop decides: horizontal scrubs, vertical is brightness (left 40%), volume (right 40%) or the middle's swipe. */
-internal fun classifyStagePan(dx: Float, dy: Float, startXFraction: Float, live: Boolean): StagePan = when {
+/**
+ * The first movement past slop decides: horizontal scrubs, vertical is brightness (left 40%), volume (right 40%) or the
+ * middle's swipe, or in landscape what 横屏上下滑动 says (#1402).
+ */
+internal fun classifyStagePan(dx: Float, dy: Float, startXFraction: Float, live: Boolean, swipes: LandscapeSwipes = LandscapeSwipes()): StagePan = when {
     abs(dx) > abs(dy) * 1.15f -> if (live) StagePan.NONE else StagePan.SCRUB
-    else -> when (stageMeterAt(startXFraction)) {
-        MeterKind.BRIGHTNESS -> StagePan.BRIGHTNESS
-        MeterKind.VOLUME -> StagePan.VOLUME
-        null -> StagePan.VERTICAL
+    else -> when (swipes.resolve(longStripAt(startXFraction), sides = true)) {
+        LandscapeSwipe.BRIGHTNESS -> StagePan.BRIGHTNESS
+        LandscapeSwipe.VOLUME -> StagePan.VOLUME
+        LandscapeSwipe.NONE -> StagePan.NONE
+        LandscapeSwipe.STEP, LandscapeSwipe.DEFAULT -> StagePan.VERTICAL
     }
 }
 
@@ -609,6 +613,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                             pb = pb,
                             live = state.live,
                             fullscreen = fullscreen,
+                            swipes = vm.phoneOverlay.landscapeSwipes,
                             tapToPause = vm.settings.tapToPause,
                             doubleTapSeek = vm.settings.doubleTapSeek,
                             onTap = { action ->
@@ -922,6 +927,7 @@ private fun BoxScope.StageGestureLayer(
     pb: PlaybackController,
     live: Boolean,
     fullscreen: Boolean,
+    swipes: LandscapeSwipes,
     tapToPause: TapToPause,
     doubleTapSeek: Boolean,
     onTap: (StageTap) -> Unit,
@@ -939,6 +945,7 @@ private fun BoxScope.StageGestureLayer(
     val tick by rememberUpdatedState(onTick)
     val press by rememberUpdatedState(onLongPress)
     val isFullscreen by rememberUpdatedState(fullscreen)
+    val landscapeSwipes by rememberUpdatedState(swipes)
     var ripple by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (delta, serial)
     val meters = rememberStageMeters()
     val sessionId = pb.session?.sessionId
@@ -995,7 +1002,11 @@ private fun BoxScope.StageGestureLayer(
                     else -> {
                         val first = moved ?: return@awaitEachGesture
                         val start = first.position - down.position
-                        when (classifyStagePan(start.x, start.y, xf, live || pb.session?.isLive != false)) {
+                        val pan = classifyStagePan(
+                            start.x, start.y, xf, live || pb.session?.isLive != false,
+                            if (isFullscreen && w > h) landscapeSwipes else LandscapeSwipes(),
+                        )
+                        when (pan) {
                             StagePan.SCRUB -> {
                                 val duration = pb.durationMs()
                                 if (duration <= 0) return@awaitEachGesture
@@ -1026,15 +1037,15 @@ private fun BoxScope.StageGestureLayer(
                                 }
                             }
                             StagePan.BRIGHTNESS, StagePan.VOLUME -> {
-                                val pan = meters.begin(if (xf < 0.5f) MeterKind.BRIGHTNESS else MeterKind.VOLUME, h)
-                                pan.move(start.y)
+                                val meter = meters.begin(if (pan == StagePan.BRIGHTNESS) MeterKind.BRIGHTNESS else MeterKind.VOLUME, h)
+                                meter.move(start.y)
                                 try {
                                     drag(first.id) {
-                                        pan.move(it.position.y - down.position.y)
+                                        meter.move(it.position.y - down.position.y)
                                         it.consume()
                                     }
                                 } finally {
-                                    pan.end()
+                                    meter.end()
                                 }
                             }
                             StagePan.VERTICAL -> {

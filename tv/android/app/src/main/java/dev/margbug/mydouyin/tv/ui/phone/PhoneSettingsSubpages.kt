@@ -58,6 +58,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -125,6 +127,7 @@ internal enum class SettingsSubpage(val title: String) {
     PLUGINS("插件市场"),
     OVERLAY("界面显隐与防烧屏"),
     GESTURES("四象限自定义手势"),
+    LOCKS("平台密码锁"),
 }
 
 // ------------------------------------------------------------------ option pickers
@@ -764,6 +767,7 @@ internal fun SettingsTextField(
                 singleLine = true,
                 textStyle = TextStyle(color = tokens.textPrimary, fontSize = 13.5.sp),
                 cursorBrush = SolidColor(accent),
+                visualTransformation = if (keyboardType == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },

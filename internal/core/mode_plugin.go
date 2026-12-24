@@ -3878,12 +3878,26 @@ func (p *pluginMode) authorFeed(ctx context.Context, rawID string, q FeedQuery) 
 		wg.Add(1)
 		go func() { defer wg.Done(); prof, profErr = pr.UserProfile(ctx, authorID) }()
 	}
+	list := plugin.UserList(plugin.NoteUser{ID: authorID, Token: token})
+	// tab=video is a timeline author's videos alone, out of their media posts; tab=post is every post (#1402).
+	// A client that names no tab gets every post and no tabs, as before.
+	tab := q.Filter.Get("tab")
+	videos := p.isTimelineLayout() && tab == "video"
+	if videos {
+		list = "user_media:" + strings.TrimPrefix(list, "user:")
+	}
 	pg, err := p.inst.BrowseCatalog(ctx, plugin.BrowseQuery{
 		Page: page, Limit: pluginPageSize,
-		Filters: map[string]string{"list": plugin.UserList(plugin.NoteUser{ID: authorID, Token: token})},
+		Filters: map[string]string{"list": list},
 	})
 	wg.Wait()
 	out := FeedPage{Items: p.catalogCards(pg.Cards)}
+	if videos {
+		out.Items = slices.DeleteFunc(out.Items, func(c MediaCard) bool { return c.Extra["playable"] != true })
+	}
+	if p.isTimelineLayout() && tab != "" {
+		out.Filters = []FilterGroup{{Key: "tab", Label: "内容", Options: []FilterOption{{Value: "video", Label: "视频"}, {Value: "post", Label: "全部帖子"}}}}
+	}
 	if pg.HasMore {
 		out.NextCursor, out.HasMore = strconv.Itoa(page+1), true
 	}

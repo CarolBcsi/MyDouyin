@@ -81,6 +81,9 @@ internal class PhoneOverlayPrefs(private val prefs: SharedPreferences) {
     var gestures by mutableStateOf(readGestures())
         private set
 
+    var landscapeSwipes by mutableStateOf(readLandscapeSwipes())
+        private set
+
     var topPeek by mutableStateOf(false)
 
     /** The swipe feeds now on top, each added by [FeedOnScreenEffect]: the status bar hides only while one is. */
@@ -123,6 +126,17 @@ internal class PhoneOverlayPrefs(private val prefs: SharedPreferences) {
 
     fun resetGestures() = updateGestures { QuadrantGestures() }
 
+    fun updateLandscapeSwipe(strip: StageStrip, swipe: LandscapeSwipe) {
+        landscapeSwipes = landscapeSwipes.with(strip, swipe)
+        prefs.edit().putString(stripKey(strip), swipe.name).apply()
+    }
+
+    private fun readLandscapeSwipes() = LandscapeSwipes(
+        StageStrip.entries.associateWith { strip ->
+            LandscapeSwipe.entries.firstOrNull { it.name == prefs.getString(stripKey(strip), null) } ?: LandscapeSwipe.DEFAULT
+        },
+    )
+
     private fun readAppearance() = OverlayAppearance(
         topBar = OverlayTopBar.entries.firstOrNull { it.name == prefs.getString(KEY_TOP_BAR, null) } ?: OverlayTopBar.SHOW,
         topAlpha = prefs.getFloat(KEY_TOP_ALPHA, 1f),
@@ -156,6 +170,8 @@ internal class PhoneOverlayPrefs(private val prefs: SharedPreferences) {
         const val KEY_PROGRESS_COLOR = "overlay.progressColor"
         const val KEY_AUTO_HIDE = "overlay.autoHideControls"
         const val KEY_GESTURES_ON = "quadrant.enabled"
+
+        fun stripKey(strip: StageStrip) = "landscapeSwipe.${strip.name}"
 
         fun slotKey(slot: GestureSlot) = "quadrant.${slot.quadrant.name}.${slot.gesture.name}"
     }

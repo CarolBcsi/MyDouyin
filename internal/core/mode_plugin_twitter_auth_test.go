@@ -289,7 +289,7 @@ func TestTwitterTimelineLayoutCoreRoutingAndQuotedSynopsis(t *testing.T) {
 		},
 	}
 
-	timelinePayload := func(tweets []map[string]any) map[string]any {
+	timelinePayload := func(field string, tweets []map[string]any) map[string]any {
 		entries := make([]any, 0, len(tweets))
 		for i, tw := range tweets {
 			entries = append(entries, map[string]any{
@@ -305,7 +305,7 @@ func TestTwitterTimelineLayoutCoreRoutingAndQuotedSynopsis(t *testing.T) {
 		}
 		return map[string]any{
 			"data": map[string]any{
-				"global_trending_timeline_logged_out": map[string]any{
+				field: map[string]any{
 					"timeline": map[string]any{
 						"instructions": []any{
 							map[string]any{"__typename": "TimelineAddEntries", "entries": entries},
@@ -322,7 +322,9 @@ func TestTwitterTimelineLayoutCoreRoutingAndQuotedSynopsis(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/1.1/guest/activate.json":
 			_ = json.NewEncoder(w).Encode(map[string]any{"guest_token": "gt-core-timeline"})
 		case strings.Contains(r.URL.Path, "/GlobalTrendingTimelineLoggedOut"):
-			_ = json.NewEncoder(w).Encode(timelinePayload([]map[string]any{videoTweet, quotedTextTweet}))
+			_ = json.NewEncoder(w).Encode(timelinePayload("global_trending_timeline_logged_out", []map[string]any{videoTweet, quotedTextTweet}))
+		case strings.Contains(r.URL.Path, "/GlobalTrendingSearchTimelineLoggedOut"):
+			_ = json.NewEncoder(w).Encode(timelinePayload("global_trending_search_timeline_logged_out", []map[string]any{quotedTextTweet, videoTweet}))
 		case strings.Contains(r.URL.Path, "/TweetDetail"):
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"data": map[string]any{
@@ -370,7 +372,25 @@ func TestTwitterTimelineLayoutCoreRoutingAndQuotedSynopsis(t *testing.T) {
 		t.Fatalf("video feed = %+v, want single vertical 9:16 video item", videoPg.Items)
 	}
 
-	// 3. Detail appends quoted post text to mobile/TV synopsis and PostBody
+	// 3. an author's page lists every post, and with tab=video their videos alone (#1402)
+	for query, want := range map[string]int{
+		"channel=author:writer:55002":                    2,
+		"channel=author:writer:55002&filter=tab%3Dpost":  2,
+		"channel=author:writer:55002&filter=tab%3Dvideo": 1,
+	} {
+		var pg FeedPage
+		if st := call(t, c, http.MethodGet, "/api/v1/modes/twitter/feed?"+query, nil, &pg); st != http.StatusOK {
+			t.Fatalf("GET feed?%s = %d", query, st)
+		}
+		if len(pg.Items) != want || pg.Items[len(pg.Items)-1].ID != "1890000000000000501" {
+			t.Fatalf("feed?%s = %+v, want %d items ending with the video", query, pg.Items, want)
+		}
+		if tabs := strings.Contains(query, "filter="); tabs != (len(pg.Filters) == 1) {
+			t.Fatalf("feed?%s filters = %+v, want tabs %v", query, pg.Filters, tabs)
+		}
+	}
+
+	// 4. Detail appends quoted post text to mobile/TV synopsis and PostBody
 	var det Detail
 	if st := call(t, c, http.MethodGet, "/api/v1/modes/twitter/detail?id=1890000000000000502", nil, &det); st != http.StatusOK {
 		t.Fatalf("GET /api/v1/modes/twitter/detail = %d", st)

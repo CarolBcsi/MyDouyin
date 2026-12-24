@@ -38,23 +38,6 @@ import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 /** What a vertical pan at a phone player's side sets: the window's brightness, or the media volume. */
 internal enum class MeterKind(val label: String) { BRIGHTNESS("亮度"), VOLUME("音量") }
 
-/** A vertical pan from the left 40% of the stage sets brightness, from the right 40% volume; the middle sets neither. */
-internal fun stageMeterAt(xFraction: Float): MeterKind? = when {
-    xFraction < 0.40f -> MeterKind.BRIGHTNESS
-    xFraction > 0.60f -> MeterKind.VOLUME
-    else -> null
-}
-
-/**
- * The landscape short feed's side pans: brightness from the left quarter, volume from the right, and the middle half
- * steps videos as upright does. The long player's 40% sides left the feed a sliver to swipe in (#1240).
- */
-internal fun feedMeterAt(xFraction: Float): MeterKind? = when {
-    xFraction < 0.25f -> MeterKind.BRIGHTNESS
-    xFraction > 0.75f -> MeterKind.VOLUME
-    else -> null
-}
-
 /**
  * The brightness and volume a phone player's side pans set, the long player's since iOS and the landscape
  * short feed's again (#1081), and the one moving now for [MeterPill]. A pan over 72% of the stage's height

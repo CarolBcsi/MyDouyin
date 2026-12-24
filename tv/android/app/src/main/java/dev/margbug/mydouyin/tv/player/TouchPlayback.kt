@@ -252,9 +252,12 @@ internal fun touchPlayerOrientation(
     original: Int,
     autoLandscape: Boolean = true,
     orientationPref: TouchScreenOrientation = TouchScreenOrientation.AUTO,
+    /** The feed already turned to landscape and stays there for the next video, whatever its shape (#1402). */
+    holdLandscape: Boolean = false,
 ): Int? = when {
     manualLandscape == true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     manualLandscape == false -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+    holdLandscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     orientationPref != TouchScreenOrientation.AUTO -> orientationPref.baseActivityOrientation()
     !autoLandscape || smallestWidthDp !in 1..599 -> original
     measuredAspect == null -> null // Keep the current orientation while resolving the next item.
@@ -266,7 +269,8 @@ internal fun touchPlayerOrientation(
  * Drives the activity's orientation while a touch player shows and gives the user's base back when
  * it leaves. With [autoLandscape] a landscape video turns the phone on entry (the short feed); the
  * phone long player passes false, opening in portrait and turning only for its fullscreen button
- * ([PlaybackController.manualLandscape]).
+ * ([PlaybackController.manualLandscape]). With [staysLandscape] a feed turned to landscape, by hand or for a wide
+ * video, stays there from swipe to swipe until 竖屏 or the way out (#1402).
  *
  * In a shared window ([LocalInMultiWindow]) it requests nothing: each request reshapes a floating window,
  * which re-hosts this player, whose leave-and-enter writes portrait then landscape again, forever (#969).
@@ -276,6 +280,7 @@ internal fun TouchPlayerOrientation(
     pb: PlaybackController,
     autoLandscape: Boolean,
     orientationPref: TouchScreenOrientation,
+    staysLandscape: Boolean = false,
 ) {
     val activity = LocalActivity.current
     val config = LocalConfiguration.current
@@ -300,6 +305,7 @@ internal fun TouchPlayerOrientation(
     val target = original?.takeUnless { multiWindow }?.let {
         touchPlayerOrientation(
             config.smallestScreenWidthDp, pb.measuredAspect, pb.manualLandscape, it, autoLandscape, orientationPref,
+            holdLandscape = staysLandscape && activity?.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
         )
     }
     LaunchedEffect(activity, target) {
@@ -317,6 +323,7 @@ internal fun TouchPlayerHeader(
     modifier: Modifier,
     autoLandscape: Boolean = true,
     orientationPref: TouchScreenOrientation = TouchScreenOrientation.AUTO,
+    staysLandscape: Boolean = false,
     onFullScreen: (() -> Unit)? = null,
     onPip: (() -> Unit)? = null,
     onBack: () -> Unit,
@@ -324,7 +331,7 @@ internal fun TouchPlayerHeader(
     val activity = LocalActivity.current
     val config = LocalConfiguration.current
     val multiWindow = LocalInMultiWindow.current
-    TouchPlayerOrientation(pb, autoLandscape, orientationPref)
+    TouchPlayerOrientation(pb, autoLandscape, orientationPref, staysLandscape)
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     if (!visible) {
         if (shouldShowTouchStatusBarScrim(landscape) && LocalPipController.current?.inPip != true) {
@@ -780,6 +787,12 @@ private val SidewaysSwipe = 56.dp
 internal interface VerticalPan {
     fun move(dy: Float)
     fun end()
+
+    /** Takes the drag and does nothing with it. */
+    object None : VerticalPan {
+        override fun move(dy: Float) = Unit
+        override fun end() = Unit
+    }
 }
 
 /** What a tap or a double tap on a phone player's picture does (#868). */

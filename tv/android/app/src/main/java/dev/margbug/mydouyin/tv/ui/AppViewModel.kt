@@ -332,13 +332,19 @@ data class CreatorUi(
     val authorToken: String = "",
     /** The MyTV folder this page lists instead of an author's works (#1411). */
     val folder: MediaCard? = null,
+    /** 推特's page on a phone or tablet: a waterfall that opens on the author's videos (#1402). */
+    val videoWaterfall: Boolean = false,
 ) {
     val channel: String get() = when {
         folder != null -> "folder:${folder.id}"
         authorToken.isEmpty() -> "author:$authorId"
         else -> "author:$authorId:$authorToken"
     }
-    val filter: Map<String, String> get() = if (playingId.isEmpty()) emptyMap() else mapOf("at" to playingId)
+    val filter: Map<String, String> get() = when {
+        videoWaterfall -> mapOf("tab" to "video")
+        playingId.isEmpty() -> emptyMap()
+        else -> mapOf("at" to playingId)
+    }
 }
 
 /** Reading position anchor within a chapter: paragraph index + character offset in normalized paragraph text. */
@@ -867,7 +873,14 @@ internal interface BackgroundAudio {
     fun durationMs(): Long
 }
 
-private fun MediaCard.isTwitterVideo() = source.id == "twitter" && extra["playable"]?.jsonPrimitive?.booleanOrNull == true
+internal val Mode.isTwitter: Boolean get() = id == "twitter"
+
+private fun MediaCard.isTwitterVideo() = source.isTwitter && extra["playable"]?.jsonPrimitive?.booleanOrNull == true
+
+/** 推特's lists whose videos swipe from one to the next: 主页 (#1344) and an author's (#1402). */
+private fun swipesTweetVideos(feedKey: String?) = feedKey == "twitter/home" || feedKey?.startsWith("twitter/author:") == true
+
+private const val TV_LOCKED_MESSAGE = "这个平台加了密码锁，请切回手机或平板界面解锁"
 
 /** The feed being watched. Its queue grows as more cards load. */
 data class PlaybackQueue(val cards: List<MediaCard>, val index: Int, val feedKey: String?) {
@@ -880,7 +893,7 @@ data class PlaybackQueue(val cards: List<MediaCard>, val index: Int, val feedKey
         val seen = cards.mapTo(HashSet(cards.size)) { "${it.source.id}:${it.id}" }
         val playable = items.filter {
             !it.reservationOnly() && !it.isUserCard && !it.isDynamicPostCard &&
-                (feedKey != "twitter/home" || it.isTwitterVideo()) &&
+                (!swipesTweetVideos(feedKey) || it.isTwitterVideo()) &&
                 (action != OpenAction.LONG_PLAYER || openActionFor(it) == action) &&
                 seen.add("${it.source.id}:${it.id}")
         }
@@ -2781,10 +2794,43 @@ class AppViewModel internal constructor(
     /** 界面显隐与防烧屏 and 四象限自定义手势 of the phone swipe feed (#1032). */
     internal val phoneOverlay = PhoneOverlayPrefs(modePreferences)
 
+    internal val platformLocks = PlatformLocks(app.getSharedPreferences("platform_locks", Context.MODE_PRIVATE))
+
+    /** Something of a locked platform the user opened, waiting for its passcode (#1402). */
+    internal class UnlockRequest(val mode: Mode, val open: () -> Unit)
+
+    internal var unlockRequest by mutableStateOf<UnlockRequest?>(null)
+        private set
+
+    internal fun cancelUnlock() {
+        unlockRequest = null
+    }
+
+    /** Whether [mode] is locked: its passcode is asked for, and [open] runs once it is right. The TV layout has no keypad for it. */
+    private fun unlockFirst(mode: Mode, open: () -> Unit): Boolean {
+        if (!platformLocks.isLocked(mode)) return false
+        if (touchRouting) unlockRequest = UnlockRequest(mode, open) else showToast(TV_LOCKED_MESSAGE)
+        return true
+    }
+
+    /** Locks every platform again, and closes the player or page of one that has a passcode. */
+    private fun relockPlatforms() {
+        platformLocks.lockAll()
+        val shown = when (val base = (remote as? RemoteState.Modal)?.returnTo ?: remote) {
+            is RemoteState.LongPlayer, is RemoteState.ShortFeed -> playback.session?.source
+            RemoteState.DetailSheet -> detail?.card?.source
+            RemoteState.CreatorSheet -> creator?.source
+            is RemoteState.Reader -> reader?.book?.source
+            else -> comicReader?.book?.source
+        }
+        if (shown != null && platformLocks.isLocked(shown)) leaveOverlays()
+    }
+
     internal fun isFeedLayoutMode(source: Mode = mode): Boolean = isFeedLayoutMode(source, modeInfo(source))
 
     /** A touch tap (iOS `AppRouter.openCard`): anything playable plays at once; the detail page comes from collections or the long-press 「查看详情」. */
     internal fun openCardForPhone(card: MediaCard, list: List<MediaCard> = listOf(card), feedKey: String? = null) {
+        if (unlockFirst(card.source) { openCardForPhone(card, list, feedKey) }) return
         if (card.reservationOnly()) {
             showToast("这部短剧还未上线")
             return
@@ -2793,7 +2839,7 @@ class AppViewModel internal constructor(
         if (isComicMode(card.source) && !card.isUserCard && !card.isDynamicPostCard) {
             return openDetail(card)
         }
-        val twitterVideo = feedKey == "twitter/home" && card.isTwitterVideo()
+        val twitterVideo = swipesTweetVideos(feedKey) && card.isTwitterVideo()
         val route = if (twitterVideo || liveJoinsShortFeed(card, list)) PhoneCardRoute.SHORT_FEED else phoneCardRouteFor(card, modeInfo(card.source))
         if (route == PhoneCardRoute.SHORT_FEED || route == PhoneCardRoute.LONG_PLAYER || route == PhoneCardRoute.LIVE_PLAYER) {
             parkBackgroundAudio(card.source)
@@ -3047,6 +3093,7 @@ class AppViewModel internal constructor(
         private set
 
     fun openDetail(card: MediaCard) {
+        if (unlockFirst(card.source) { openDetail(card) }) return
         // Dynamic posts and photo notes have no episodes to play: open the post sheet directly (#1100, #1134).
         // Feed-layout plugins (MyZhihu) render pins/answers/articles inside the Zhihu detail screen instead.
         if (card.isDynamicPostCard && !isFeedLayoutMode(card.source)) return openDynamicPost(card)
@@ -3072,6 +3119,7 @@ class AppViewModel internal constructor(
     }
 
     fun openDynamicPost(card: MediaCard) {
+        if (unlockFirst(card.source) { openDynamicPost(card) }) return
         postJob?.cancel()
         dynamicPost = DynamicPostUi(card)
         intent(UiIntent.OpenModal(ModalKind.DYNAMIC_POST))
@@ -3170,6 +3218,7 @@ class AppViewModel internal constructor(
             showToast("暂无法打开该作者主页")
             return
         }
+        if (unlockFirst(source) { openCreator(source, authorId, name, avatar, subtitle, followed, playingId, authorToken) }) return
         val ui = CreatorUi(
             source = source,
             authorId = id,
@@ -3179,6 +3228,7 @@ class AppViewModel internal constructor(
             followedOverride = followed,
             playingId = playingId,
             authorToken = authorToken,
+            videoWaterfall = touchRouting && source.isTwitter,
         )
         beginPhoneRoute()
         creator = ui
@@ -3600,6 +3650,7 @@ class AppViewModel internal constructor(
 
     /** Resolves [request] and opens it; the player layer shows right away with a spinner. */
     fun play(request: PlayRequest, live: Boolean, startAtSec: Int? = null) {
+        if (unlockFirst(request.source) { play(request, live, startAtSec) }) return
         parkBackgroundAudio(request.source)
         if (audio.queue?.kind == AudioLaneKind.FEED) audio.stop()
         audioPlayerMinimized = false
@@ -6267,6 +6318,7 @@ class AppViewModel internal constructor(
 
     /** Opens [book] at [itemId], or where it was left when empty. */
     fun openReader(book: MediaCard, itemId: String = "") {
+        if (unlockFirst(book.source) { openReader(book, itemId) }) return
         continueReaderAudioAfterLoad = false
         readerUpdateCheckJob?.cancel()
         readerAudio.stop()
@@ -6821,6 +6873,7 @@ class AppViewModel internal constructor(
         routeId: String = "",
         routes: List<Route> = emptyList(),
     ) {
+        if (unlockFirst(book.source) { openComicReader(book, chapterId, routeId, routes) }) return
         val initialRoutes = routes.ifEmpty {
             detail?.takeIf { it.card.source == book.source && it.card.id == book.id }
                 ?.load?.valueOrNull?.routes.orEmpty()
@@ -7369,8 +7422,12 @@ class AppViewModel internal constructor(
 
     // ---------------------------------------------------------------- lifecycle
 
+    private var leftAtMs = 0L
+
     fun onStart() {
         started = true
+        if (leftAtMs > 0L && SystemClock.elapsedRealtime() - leftAtMs >= RELOCK_AFTER_MS) relockPlatforms()
+        leftAtMs = 0L
         scheduleDailySleep()
         val reopen = playback.reopenRequestAfterSuspend()
         if (reopen != null) {
@@ -7381,6 +7438,7 @@ class AppViewModel internal constructor(
     }
     fun onStop() {
         started = false
+        leftAtMs = SystemClock.elapsedRealtime()
         playback.suspend(backgroundHoldMs = if (holdsVideoInBackground) PlaybackController.BACKGROUND_HOLD_MS else 0L)
     }
 
