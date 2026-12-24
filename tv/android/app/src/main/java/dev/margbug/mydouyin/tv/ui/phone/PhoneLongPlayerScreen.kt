@@ -1723,7 +1723,7 @@ internal fun DanmakuSection(vm: AppViewModel) {
         }
     }
     row("密度", listOf(0.3f to "稀疏", 0.6f to "适中", 1f to "密集"), settings.danmakuDensity) { d -> vm.updateSettings { it.copy(danmakuDensity = d) } }
-    row("显示区域", listOf(0.25f to "1/4", 0.35f to "1/3", 0.5f to "半屏", 1f to "全屏"), settings.danmakuArea) { a -> vm.updateSettings { it.copy(danmakuArea = a) } }
+    row("显示区域", listOf(0.25f to "1/4", 0.35f to "1/3", 0.5f to "半屏", 0.75f to "3/4", 1f to "全屏"), settings.danmakuArea) { a -> vm.updateSettings { it.copy(danmakuArea = a) } }
     row("字号", listOf(0.8f to "小", 1f to "标准", 1.2f to "大"), settings.danmakuFontScale) { f -> vm.updateSettings { it.copy(danmakuFontScale = f) } }
     row("不透明度", listOf(0.5f to "50%", 0.85f to "85%", 1f to "100%"), settings.danmakuOpacity) { o -> vm.updateSettings { it.copy(danmakuOpacity = o) } }
 }

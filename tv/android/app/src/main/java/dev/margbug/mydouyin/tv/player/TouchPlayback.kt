@@ -214,6 +214,25 @@ internal fun TouchPlayerSurface(
     )
 }
 
+/** What the landscape feed's 竖屏 pill and progress line take at the bottom. */
+private val LANDSCAPE_CONTROLS_HEIGHT = 56.dp
+
+/** Two caption lines, the second a translation. */
+private val CAPTION_HEIGHT = 64.dp
+
+/**
+ * The part of a touch feed's full-screen stage danmaku may fly in, which 显示区域 then takes its share of.
+ * Upright that is all below [header]. In landscape it ends above the controls, or above the captions
+ * [captionInset] from the bottom, so 全屏 fills the height without covering either (#1458).
+ */
+@Composable
+internal fun Modifier.touchDanmakuArea(header: Dp = 0.dp, captionInset: Dp? = null): Modifier {
+    val top = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(top = header)
+    if (LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE) return top
+    return top.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+        .padding(bottom = captionInset?.plus(CAPTION_HEIGHT) ?: LANDSCAPE_CONTROLS_HEIGHT)
+}
+
 internal const val TOUCH_STATUS_BAR_SCRIM_TAG = "touch_status_bar_scrim"
 
 /**
