@@ -602,6 +602,8 @@ struct PagedFeedResult: Hashable, Sendable {
     let hasMore: Bool
     /// Reads the items before these, in a list opened part way down; "" at its top.
     var prevCursor: String = ""
+    /// Why the items did not come when the hero did.
+    var itemsError: CoreErrorDetail?
 }
 
 struct PagedCommentResult: Hashable, Sendable {

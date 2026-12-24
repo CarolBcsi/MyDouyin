@@ -333,6 +333,8 @@ data class FeedPage(
     val hasMore: Boolean = false,
     /** Reads the items before these, in a list opened part way down; "" at its top (#1399). */
     val prevCursor: String = "",
+    /** Why [items] did not come when [hero] did; empty items without it are all there are. */
+    val itemsError: ErrorDetail? = null,
 )
 
 @Serializable

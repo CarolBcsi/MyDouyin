@@ -399,6 +399,18 @@ return { http: r.status, code, text: code === 0 ? t : t.slice(0, 300), passport:
 	return nil, fmt.Errorf("抖音没接受（HTTP %d）：%.200s", r.HTTP, r.Text)
 }
 
+// waitForPageJS waits for a page that can read. Android and iOS run a script as
+// soon as a document loads, and a visitor's first is not Douyin's page but its
+// 0.3 s check, which then loads the page itself. A read sent from the check, or
+// before bdms signs it, fails. Going to the page ends the script, and the apps
+// run it again there.
+const waitForPageJS = `
+for (const start = Date.now(); document.readyState !== "complete" || !window.bdms;) {
+  if (Date.now() - start >= 8000) throw new Error("抖音网页还没准备好，请稍后重试");
+  await new Promise(resolve => setTimeout(resolve, 100));
+}
+`
+
 // pageGet reads path with query from the page, whose scripts sign it as
 // theirs: a read Douyin holds back from the client for its verification
 // (ErrVerify) it gives the page once the page has passed it (2026-11-19,
@@ -424,7 +436,7 @@ func (c *Client) pageFetch(method, path, query string) ([]byte, error) {
 	args, _ := json.Marshal("https://www.douyin.com" + pagePath(path, query))
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	b, err := c.web.Eval(ctx, "const url = "+string(args)+`;
+	b, err := c.web.Eval(ctx, "const url = "+string(args)+";\n"+waitForPageJS+`
 const capEl = document.getElementById("captcha_container");
 const capBefore = capEl ? capEl.childElementCount : 0;
 const bodyBefore = document.body ? document.body.childElementCount : 0;

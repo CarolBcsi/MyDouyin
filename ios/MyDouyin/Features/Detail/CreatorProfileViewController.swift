@@ -45,6 +45,8 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
     private var staysAtPlaying = false
     private var isLoading = false
     private var loadError: String?
+    /// What failed asks for a login, not another try.
+    private var needsLogin = false
     private var liveRoomFromShelves: MediaCard?
 
     private var collectionView: UICollectionView!
@@ -117,6 +119,7 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
         if isDouyinStyle {
             setupFloatingNavBar()
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(signInChanged), name: .myDouyinAuthDidChange, object: store)
         loadWorks(reset: true)
 
         observeUserInterfaceStyleChange { vc in
@@ -474,6 +477,7 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
         isLoading = true
         moreFailed = false
         loadError = nil
+        needsLogin = false
         let cursor = reset ? "" : nextCursor
         let filter = reset && !fromNewest && !playingId.isEmpty ? ["at": playingId] : [:]
         Task { [weak self] in
@@ -489,6 +493,8 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
                     self.hasMore = page.hasMore && !page.nextCursor.isEmpty
                     if reset {
                         self.prevCursor = page.prevCursor
+                        self.loadError = page.itemsError?.message
+                        self.needsLogin = page.itemsError?.action == .login
                         self.liveRoomFromShelves = page.snapshot.shelves.first(where: { $0.id == "live" })?.items.first
                     }
                     if let hero = page.snapshot.hero {
@@ -516,6 +522,7 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
                 self.loadError = error.localizedDescription
                 self.isLoading = false
                 self.moreFailed = !reset
+                if case .server(_, let detail)? = error as? CoreClientError { self.needsLogin = detail.action == .login }
                 self.collectionView.reloadData()
                 if !reset { ToastPresenter.show(error.localizedDescription, in: self) }
             }
@@ -523,6 +530,11 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
         if reset {
             collectionView.reloadData()
         }
+    }
+
+    @objc private func signInChanged() {
+        guard needsLogin, store.modeStatuses[source]?.signedIn == true else { return }
+        if profile.works.isEmpty { loadWorks(reset: true) } else { moreFailed = false }
     }
 
     private func centerPlaying() {
@@ -585,16 +597,24 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
             .compactMap { $0 as? DouyinWorksTabHeaderView }.first.map(configure)
     }
 
-    /// While newer works wait above, the row leads to the newest at once.
+    /// While newer works wait above, the row leads to the newest at once. Works that did not come can be asked for again.
     private func configure(_ header: DouyinWorksTabHeaderView) {
-        header.configure(
-            countText: douyinWorksCountText, statusText: douyinWorksStatusText,
-            onShowNewest: prevCursor.isEmpty ? nil : { [weak self] in
+        var action: (title: String, run: () -> Void)?
+        if !prevCursor.isEmpty {
+            action = ("看最新", { [weak self] in
                 guard let self, !self.isLoading else { return }
                 self.collectionView.setContentOffset(.zero, animated: false)
                 self.staysAtPlaying = false
                 self.loadWorks(reset: true, fromNewest: true)
-            }
+            })
+        } else if loadError != nil, profile.works.isEmpty {
+            action = needsLogin ? ("去登录", { [weak self] in
+                guard let self else { return }
+                self.router.openAccounts(highlighting: self.source, from: self)
+            }) : ("重新加载", { [weak self] in self?.loadWorks(reset: true) })
+        }
+        header.configure(
+            countText: douyinWorksCountText, statusText: prevCursor.isEmpty ? douyinWorksStatusText : nil, action: action
         )
     }
 
@@ -1359,8 +1379,10 @@ private final class DouyinWorksTabHeaderView: UICollectionReusableView {
     private let titleLabel = UILabel()
     private let countLabel = UILabel()
     private let statusLabel = UILabel()
-    private let newestButton = UIButton(type: .system)
-    private var onShowNewest: (() -> Void)?
+    private let actionButton = UIButton(type: .system)
+    private var onAction: (() -> Void)?
+    private lazy var statusAtEdge = statusLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16)
+    private lazy var statusBesideAction = statusLabel.trailingAnchor.constraint(equalTo: actionButton.leadingAnchor, constant: -10)
     private let underlineView = UIView()
     private let hairline = UIView()
 
@@ -1379,6 +1401,9 @@ private final class DouyinWorksTabHeaderView: UICollectionReusableView {
 
         statusLabel.font = Theme.Font.meta()
         statusLabel.textColor = Theme.textTertiary
+        statusLabel.numberOfLines = 2
+        statusLabel.textAlignment = .right
+        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
 
         underlineView.backgroundColor = Theme.textPrimary
@@ -1394,19 +1419,19 @@ private final class DouyinWorksTabHeaderView: UICollectionReusableView {
         addSubview(underlineView)
         addSubview(hairline)
 
-        newestButton.setTitle("看最新", for: .normal)
-        newestButton.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .medium)
-        newestButton.setTitleColor(Theme.accent(for: .douyin), for: .normal)
-        newestButton.addAction(UIAction { [weak self] _ in self?.onShowNewest?() }, for: .touchUpInside)
-        newestButton.isHidden = true
-        newestButton.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(newestButton)
+        actionButton.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .medium)
+        actionButton.setTitleColor(Theme.accent(for: .douyin), for: .normal)
+        actionButton.addAction(UIAction { [weak self] _ in self?.onAction?() }, for: .touchUpInside)
+        actionButton.isHidden = true
+        actionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        actionButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(actionButton)
 
         let px = 1.0 / max(traitCollection.displayScale, 2.0)
         NSLayoutConstraint.activate([
-            newestButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            newestButton.topAnchor.constraint(equalTo: topAnchor),
-            newestButton.bottomAnchor.constraint(equalTo: bottomAnchor),
+            actionButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            actionButton.topAnchor.constraint(equalTo: topAnchor),
+            actionButton.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -1414,7 +1439,7 @@ private final class DouyinWorksTabHeaderView: UICollectionReusableView {
             countLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 5),
             countLabel.firstBaselineAnchor.constraint(equalTo: titleLabel.firstBaselineAnchor),
 
-            statusLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 10),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             underlineView.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
@@ -1433,13 +1458,17 @@ private final class DouyinWorksTabHeaderView: UICollectionReusableView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(countText: String, statusText: String?, onShowNewest: (() -> Void)?) {
+    func configure(countText: String, statusText: String?, action: (title: String, run: () -> Void)?) {
         countLabel.text = countText
         countLabel.isHidden = countText.isEmpty
         statusLabel.text = statusText
-        statusLabel.isHidden = statusText == nil || onShowNewest != nil
-        self.onShowNewest = onShowNewest
-        newestButton.isHidden = onShowNewest == nil
+        statusLabel.isHidden = statusText == nil
+        onAction = action?.run
+        actionButton.setTitle(action?.title, for: .normal)
+        actionButton.isHidden = action == nil
+        statusAtEdge.isActive = false
+        statusBesideAction.isActive = false
+        (action == nil ? statusAtEdge : statusBesideAction).isActive = true
     }
 }
 

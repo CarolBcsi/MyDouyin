@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -39,9 +40,17 @@ func postsClient(t *testing.T, later string, l login) *Client {
 // and asks for the same page the next time (#1459).
 func TestPostsRefusedToAVisitorAreNotTheEnd(t *testing.T) {
 	c := postsClient(t, postsRefused, login{cookie: "ttwid=t"})
+	var count string // of the first page, the only one a visitor gets
+	rt := c.http.Transport
+	c.http.Transport = funcRT(func(r *http.Request) (*http.Response, error) {
+		if q := r.URL.Query(); q.Get("max_cursor") == "0" {
+			count = q.Get("count")
+		}
+		return rt.RoundTrip(r)
+	})
 	next := c.Posts("sec")
-	if vs, err := next(); err != nil || len(vs) != 1 {
-		t.Fatalf("first page: %d, %v", len(vs), err)
+	if vs, err := next(); count != "50" || err != nil || len(vs) != 1 {
+		t.Fatalf("first page of %s: %d, %v", count, len(vs), err)
 	}
 	for range 2 {
 		if vs, err := next(); !errors.Is(err, ErrNeedLogin) {
@@ -74,12 +83,47 @@ func TestPostsRefusedToTheClientComeFromThePage(t *testing.T) {
 	}
 }
 
+// An author whose every post is recent has an empty list for a visitor, with a
+// tip to log in (measured on one with 作品 2, 2026-12-24).
+func TestRecentPostsKeptFromAVisitorAreNotNone(t *testing.T) {
+	c := postsClient(t, `{"status_code":0,"min_cursor":0,"max_cursor":0,"has_more":0,"aweme_list":[],"not_login_module":{"guide_login_tip_exist":true}}`, login{cookie: "ttwid=t"})
+	if vs, err := c.PostsFrom("sec", 5)(); !errors.Is(err, ErrNeedLogin) {
+		t.Fatalf("%d posts, %v; want ErrNeedLogin", len(vs), err)
+	}
+}
+
 // An author without posts, and one Douyin does not know, have none to give.
 func TestPostsNoneIsTheEnd(t *testing.T) {
-	for _, body := range []string{`{"status_code":0,"has_more":0,"aweme_list":[]}`, `{"status_code":0,"aweme_list":null}`} {
+	for _, body := range []string{`{"status_code":0,"has_more":0,"aweme_list":[],"not_login_module":{"guide_login_tip_exist":false}}`, `{"status_code":0,"aweme_list":null}`} {
 		c := postsClient(t, body, login{cookie: "ttwid=t"})
 		if vs, err := c.PostsFrom("sec", 5)(); err != nil || len(vs) != 0 {
 			t.Errorf("%s: %d posts, %v", body, len(vs), err)
 		}
+	}
+}
+
+// The apps run a script as soon as a document loads, before the page can sign
+// a read: the read waits for bdms.
+func TestPageReadWaitsForThePage(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is needed to execute the page script")
+	}
+	w := &fakeWeb{replies: []string{reply(postsLast)}}
+	c := &Client{}
+	c.SetWeb(w)
+	if _, err := c.pageGet("/aweme/v1/web/aweme/post/", "count=50"); err != nil {
+		t.Fatal(err)
+	}
+	out := runNode(t, node, `
+const document = {readyState: 'complete', getElementById: () => null, querySelector: () => null, querySelectorAll: () => []}, window = {};
+globalThis.setTimeout(() => { window.bdms = {}; }, 250);
+const fetch = async () => {
+  if (!window.bdms) throw Error('read before the page could sign it');
+  return {status: 200, text: async () => 'works', headers: {get: () => null}};
+};
+(async () => {`+w.scripts[0]+`})().then(r => { console.log(r.text); process.exit(0); }, e => { console.error(e.message); process.exit(1); });`)
+	if strings.TrimSpace(out) != "works" {
+		t.Fatalf("page read: %s", out)
 	}
 }

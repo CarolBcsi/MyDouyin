@@ -827,7 +827,12 @@
     ],
     "nextCursor": "",
     "hasMore": false,
-    "prevCursor": "newer-posts:sec-1#a1"
+    "prevCursor": "newer-posts:sec-1#a1",
+    "itemsError": {
+      "code": "need_login",
+      "message": "登录后可以看全部",
+      "action": "login"
+    }
   },
   "health": {
     "companionOnline": false,

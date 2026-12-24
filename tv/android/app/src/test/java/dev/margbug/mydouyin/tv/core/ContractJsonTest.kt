@@ -92,6 +92,8 @@ class ContractJsonTest {
         assertEquals(Aspect.POSTER, feed.shelves.single().aspect)
         assertEquals("全部", feed.filters.single().options.single().label)
         assertEquals("newer-posts:sec-1#a1", feed.prevCursor)
+        assertEquals("登录后可以看全部", feed.itemsError?.message)
+        assertEquals(ErrorAction.LOGIN, feed.itemsError?.action)
         val photo = fixture("playSession", PlaySession.serializer()).photos.single()
         assertEquals(1080 to 1440, photo.width to photo.height)
 

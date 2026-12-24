@@ -195,6 +195,7 @@ async function discover(root, mode, args, signal) {
     const extraItems = (result.items || []).filter(i => !i?.id || !shelfIds.has(i.id))
     if (extraItems.length) root.append(grid(extraItems))
     if (result.hasMore && result.nextCursor) moreButton(root, () => load(result.nextCursor), signal)
+    else if (result.itemsError) root.append(status(result.itemsError.message))
     else if (!root.querySelector('.tile')) {
       root.append(status(hasComicSources ? '这里还没有内容，请先添加漫画源或试试其他频道' : '这里还没有内容，试试其他频道或搜索'))
       if (hasComicSources) root.append(el('div', {class: 'row empty-actions'}, button('漫源管理', openSources, 'primary')))

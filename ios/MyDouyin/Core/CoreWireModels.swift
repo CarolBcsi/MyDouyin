@@ -311,6 +311,8 @@ struct CoreFeedPage: Codable, Sendable, Hashable {
     @Lenient var hasMore: Bool = false
     /// Reads the items before these, in a list opened part way down.
     @Lenient var prevCursor: String = ""
+    /// Why the items did not come when the hero did. Empty items without it are all there are.
+    var itemsError: CoreErrorDetail? = nil
 }
 
 struct CoreEpisode: Codable, Sendable, Hashable {

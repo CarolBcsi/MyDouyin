@@ -214,6 +214,7 @@ func contractFixtures() map[string]any {
 			NextCursor: "",
 			HasMore:    false,
 			PrevCursor: "newer-posts:sec-1#a1",
+			ItemsError: ErrNeedLogin("登录后可以看全部"),
 		},
 		"dynamicDetail": Detail{
 			Card: MediaCard{ID: "dyn:202", Source: ModeBili, Title: "图文标题"},

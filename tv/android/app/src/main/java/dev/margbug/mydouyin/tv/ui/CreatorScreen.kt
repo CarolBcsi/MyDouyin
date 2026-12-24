@@ -207,7 +207,12 @@ private fun WideCreatorScreen(vm: AppViewModel, ui: CreatorUi, blocked: Boolean,
                             ErrorPane(vm, load.error, autoFocus = isTv, retry = vm::reloadCreator)
                         }
                         is Load.Ready -> {
-                            if (items.isEmpty()) {
+                            val itemsError = load.value.itemsError
+                            if (items.isEmpty() && itemsError != null) {
+                                item(key = "creator-error", span = { GridItemSpan(maxLineSpan) }) {
+                                    ErrorPane(vm, itemsError, autoFocus = isTv, retry = vm::reloadCreator)
+                                }
+                            } else if (items.isEmpty()) {
                                 item(key = "creator-empty", span = { GridItemSpan(maxLineSpan) }) {
                                     StatusMessage("该用户暂无可播放的视频作品")
                                 }

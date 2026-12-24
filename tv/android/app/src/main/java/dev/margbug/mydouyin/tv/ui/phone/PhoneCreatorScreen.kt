@@ -231,6 +231,8 @@ private class CreatorPage(
     /** Works newer than the first shown wait to be read. */
     val hasNewer: Boolean,
     val nameSearch: Boolean,
+    /** Why no works came though the profile did. */
+    val worksError: ErrorDetail?,
     val feedKey: String,
     val accent: Color,
     val onAccent: Color,
@@ -303,6 +305,7 @@ internal fun PhoneCreatorScreen(
             nextCursor = page?.nextCursor.orEmpty(),
             hasNewer = !nameSearch && !feed.load.valueOrNull?.prevCursor.isNullOrEmpty(),
             nameSearch = nameSearch,
+            worksError = page?.itemsError,
             feedKey = key,
             accent = accent,
             onAccent = onAccent,
@@ -384,7 +387,11 @@ private fun LazyGridScope.creatorStatusItems(vm: AppViewModel, p: CreatorPage, l
             ErrorPane(vm, load.error, autoFocus = false, retry = p.retry)
         }
         is Load.Ready<*> -> {
-            if (p.works.isEmpty()) {
+            if (p.works.isEmpty() && p.worksError != null) {
+                item(key = "creator_error", span = { GridItemSpan(maxLineSpan) }) {
+                    ErrorPane(vm, p.worksError, autoFocus = false, retry = p.retry)
+                }
+            } else if (p.works.isEmpty()) {
                 item(key = "creator_empty", span = { GridItemSpan(maxLineSpan) }) {
                     StatusMessage(if (p.nameSearch) "没有找到「${p.name}」的作品" else "该用户暂无可播放的视频作品")
                 }
@@ -559,7 +566,8 @@ private fun DouyinCreatorProfile(vm: AppViewModel, p: CreatorPage, actions: Crea
             item(key = "dy_tab", span = { GridItemSpan(maxLineSpan) }) {
                 val status = when {
                     p.load is Load.Loading && p.works.isEmpty() -> "加载中…"
-                    p.load is Load.Failed -> "加载失败"
+                    p.works.isEmpty() && p.worksError?.action == ErrorAction.LOGIN -> "登录后可看"
+                    p.load is Load.Failed || p.works.isEmpty() && p.worksError != null -> "加载失败"
                     p.load is Load.Ready<*> && p.works.isEmpty() -> "暂无公开作品"
                     else -> null
                 }

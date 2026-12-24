@@ -971,10 +971,10 @@ func (m *dyMode) authorPostsAt(ctx context.Context, secUID, at string) (cards []
 }
 
 // postsErr is why an author's posts did not come. A visitor gets the first page
-// alone: Douyin refuses every one after it (#1459).
+// alone (#1459), less the author's last week or so of posts.
 func (m *dyMode) postsErr(err error) error {
 	if errors.Is(err, dy.ErrNeedLogin) && !m.signedIn() {
-		return ErrNeedLogin("未登录时，抖音只给看作者前面的一部分作品。登录抖音后可以看全部")
+		return ErrNeedLogin("未登录看不到全部作品，登录后再看")
 	}
 	return dyErr(err)
 }
@@ -1055,7 +1055,12 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (Fee
 	if cards == nil {
 		cards = []MediaCard{}
 	}
-	return FeedPage{Hero: hero, Shelves: shelves, Items: cards, NextCursor: next, HasMore: next != "", PrevCursor: prev}, nil
+	page := FeedPage{Hero: hero, Shelves: shelves, Items: cards, NextCursor: next, HasMore: next != "", PrevCursor: prev}
+	if postErr != nil && len(cards) == 0 {
+		log.Printf("dy: author's posts: %v", postErr)
+		page.ItemsError = asError(m.postsErr(postErr))
+	}
+	return page, nil
 }
 
 func (m *dyMode) Suggest(_ context.Context, q string) ([]string, error) { return m.c.Suggest(q) }

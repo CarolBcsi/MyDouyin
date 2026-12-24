@@ -2491,6 +2491,10 @@ type postsReply struct {
 	List    postsList `json:"aweme_list"`
 	HasMore *int      `json:"has_more"`
 	Cursor  int64     `json:"max_cursor"`
+	// NotLogin tells a visitor there are more recent works for a login to see.
+	NotLogin struct {
+		Tip bool `json:"guide_login_tip_exist"`
+	} `json:"not_login_module"`
 }
 
 // postsList is an aweme_list that knows whether the reply had one: an unknown
@@ -2507,9 +2511,13 @@ func (l *postsList) UnmarshalJSON(b []byte) error {
 
 // code reads a bare {"status_code":0} as the refusal it is. Douyin answers a
 // visitor's every page after the first so, though that one said has_more, and
-// taking it for the end stopped an author's 90 posts at 20 (#1459).
+// taking it for the end stopped an author's 90 posts at 20 (#1459). A visitor
+// is not given an author's last week or so of posts either: an author with no
+// others has an empty list and the tip, not no posts (2026-12-24, 8 authors).
 func (r postsReply) code() int {
-	if r.Code == 0 && !r.List.given && r.HasMore == nil {
+	refused := !r.List.given && r.HasMore == nil
+	withheld := len(r.List.awemes) == 0 && !r.more() && r.NotLogin.Tip
+	if r.Code == 0 && (refused || withheld) {
 		return statusNeedsLogin
 	}
 	return r.Code
@@ -2520,7 +2528,13 @@ func (r postsReply) more() bool { return r.HasMore != nil && *r.HasMore != 0 }
 func (c *Client) posts(secUID, strategy string, cursor int64) Pager[Video] {
 	return pager(func() ([]Video, bool, error) {
 		var r postsReply
-		q := fmt.Sprintf("sec_user_id=%s&max_cursor=%d&count=18&locate_query=false&show_live_replay_strategy=1&need_time_list=1&time_list_query=0&whale_cut_token=&cut_version=1%s", url.QueryEscape(secUID), cursor, strategy)
+		count := 18
+		if cursor == 0 && !c.SignedIn() {
+			// A visitor gets no second page. The first holds up to about 41
+			// works when asked for 50 (2026-12-24, 4 authors).
+			count = 50
+		}
+		q := fmt.Sprintf("sec_user_id=%s&max_cursor=%d&count=%d&locate_query=false&show_live_replay_strategy=1&need_time_list=1&time_list_query=0&whale_cut_token=&cut_version=1%s", url.QueryEscape(secUID), cursor, count, strategy)
 		if err := c.getJSONOrPage("/aweme/v1/web/aweme/post/", q, &r); err != nil {
 			return nil, false, err
 		}

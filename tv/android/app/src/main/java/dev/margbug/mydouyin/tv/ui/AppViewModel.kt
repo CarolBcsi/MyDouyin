@@ -2595,6 +2595,8 @@ class AppViewModel internal constructor(
             }
         }
         if (m == mode && page == Page.FEED) channelId?.let { ensureFeed(m, it) }
+        // An author's page signed in from has nothing else to read it again.
+        creator?.takeIf { it.source == m && phoneChainRoot(remote) == RemoteState.CreatorSheet }?.let(::ensureCreatorFeed)
     }
 
     /**

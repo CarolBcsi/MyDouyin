@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.CoreJson
+import dev.margbug.mydouyin.tv.core.ErrorAction
+import dev.margbug.mydouyin.tv.core.ErrorDetail
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
@@ -56,6 +58,7 @@ class CreatorWorksPaging1459Test {
     @Volatile private var total = 50
     @Volatile private var listed = 50
     @Volatile private var failing = false
+    @Volatile private var itemsError: ErrorDetail? = null
     @Volatile private var hold = CountDownLatch(0)
 
     private fun work(i: Int) = MediaCard(Mode.DOUYIN, "p$i", "作品$i", author = "作者", authorId = "sec", aspect = Aspect.VERTICAL, isVertical = true)
@@ -77,6 +80,7 @@ class CreatorWorksPaging1459Test {
     }
 
     private fun author(cursor: String, at: Int?): FeedPage = when {
+        itemsError != null -> FeedPage(hero = hero(), itemsError = itemsError)
         cursor.startsWith("older-") -> {
             hold.await(10, TimeUnit.SECONDS)
             older(cursor.removePrefix("older-").toInt())
@@ -104,6 +108,7 @@ class CreatorWorksPaging1459Test {
                     val id = CoreJson.decodeFromString(PlayRequest.serializer(), body).id
                     PhoneTestCore.json(CoreJson.encodeToString(PlaySession("s-$id", Mode.DOUYIN, id, author = "作者", authorId = "sec", streamUrl = core.server.url("/$id.mp4").toString(), isVertical = true)))
                 }
+                "/api/v1/auth/douyin/import" -> PhoneTestCore.json("""{"signedIn":true,"account":"我"}""")
                 "/api/v1/play/interact" -> PhoneTestCore.json("""{"canFollow":true,"followed":true}""")
                 else -> if (url.encodedPath.endsWith(".mp4")) PhoneTestCore.json("", code = 404) else null
             }
@@ -118,12 +123,12 @@ class CreatorWorksPaging1459Test {
     }
 
     /** The author's page from the newest work, or with [playing] from the video on screen (#1399). */
-    private fun openAuthor(playing: Boolean = false): AppViewModel {
+    private fun openAuthor(playing: Boolean = false, empty: Boolean = false): AppViewModel {
         val vm = core.readyVm(Mode.DOUYIN).also { this.vm = it }
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         core.await { vm.playback.session?.id == "p40" }
         compose.runMain { if (playing) vm.openCurrentPlayerCreator() else vm.openCreator(work(0)) }
-        core.await { ids().isNotEmpty() }
+        core.await { if (empty) state()?.load?.valueOrNull != null else ids().isNotEmpty() }
         compose.idleMain()
         return vm
     }
@@ -173,6 +178,36 @@ class CreatorWorksPaging1459Test {
         failing = false
         compose.onNodeWithText("点击重试").performClick()
         core.await { ids().size >= 36 }
+    }
+
+    /** The profile came and the works did not: that is no author without works, as a visitor was told. */
+    @Test fun worksThatDidNotComeSayWhyAndLoadOnATap() {
+        itemsError = ErrorDetail("upstream", "抖音网页还没准备好，请稍后重试", ErrorAction.RETRY)
+        openAuthor(empty = true)
+        compose.onNodeWithText("加载失败").assertExists()
+        compose.onNodeWithText("抖音网页还没准备好", substring = true).assertExists()
+        compose.onNodeWithText("暂无公开作品").assertDoesNotExist()
+        compose.onNodeWithText("该用户暂无可播放的视频作品").assertDoesNotExist()
+        compose.saveUiCapture("guest-works-error")
+
+        itemsError = null
+        compose.onNodeWithText("重试").performClick()
+        core.await { ids().size >= 18 }
+    }
+
+    /** 抖音 keeps an author's recent works from a visitor: the page offers the login, and lists them after it. */
+    @Test fun worksKeptForALoginOfferItAndLoadAfterIt() {
+        itemsError = ErrorDetail("need_login", "登录后可以看全部", ErrorAction.LOGIN)
+        val vm = openAuthor(empty = true)
+        compose.onNodeWithText("登录后可看").assertExists()
+        compose.onNodeWithText("网页登录").assertExists()
+        compose.onNodeWithText("暂无公开作品").assertDoesNotExist()
+        compose.saveUiCapture("guest-works-login")
+
+        itemsError = null
+        compose.runMain { vm.startLogin(Mode.DOUYIN, preferWeb = true) }
+        compose.runMain { vm.finishWebLogin("sessionid=s") }
+        core.await { ids().size >= 18 }
     }
 
     @Test fun followingTheAuthorWhileAPageLoadsKeepsThePage() {

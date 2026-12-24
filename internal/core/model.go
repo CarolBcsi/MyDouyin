@@ -135,6 +135,9 @@ type FeedPage struct {
 	// PrevCursor reads the items before Items, in a list opened part way down:
 	// 抖音's author:<id> with the filter at=<video id> (#1390). "" at the top.
 	PrevCursor string `json:"prevCursor,omitempty"`
+	// ItemsError is why Items did not come when the Hero did: 抖音's author:<id>.
+	// Empty Items without it are all there are.
+	ItemsError *Error `json:"itemsError,omitempty"`
 }
 
 type Episode struct {
