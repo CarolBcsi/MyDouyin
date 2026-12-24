@@ -2152,7 +2152,8 @@ func (m *dyMode) ImportAuth(_ context.Context, raw []byte) (AuthState, error) {
 	if !dy.LoggedIn(cs) {
 		return AuthState{}, errBadRequest("这份 Cookie 里没有 sessionid，不是登录后的抖音 Cookie")
 	}
-	if ok, err := m.c.CheckLogin(cs); err == nil && !ok {
+	self, err := m.c.LoginOwner(cs)
+	if err == nil && self.ID == "" {
 		return AuthState{}, ErrNeedLogin("这份抖音 Cookie 已失效，请重新登录后再导出")
 	}
 	if dy.SessionOf(cs) != dy.SessionOf(m.c.CurrentCookies()) {
@@ -2163,9 +2164,8 @@ func (m *dyMode) ImportAuth(_ context.Context, raw []byte) (AuthState, error) {
 	if err := m.c.SaveCookies(cs); err != nil {
 		return AuthState{}, err
 	}
-	var self dy.User
-	if u, err := m.c.Self(); err == nil {
-		self = u
+	if self.ID == "" { // the check was inconclusive: the page may tell
+		self, _ = m.c.Self()
 	}
 	m.mu.Lock()
 	m.account, m.selfSecUID, m.selfAvatar = self.Name, self.ID, self.Avatar

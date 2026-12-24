@@ -46,7 +46,7 @@ class DouyinAccountsTest {
         compose.awaitMain { ready() }
     }
 
-    private fun open() {
+    private fun open(account: String = "Alice") {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val key = "${request.method} ${request.requestUrl?.encodedPath}"
@@ -54,6 +54,7 @@ class DouyinAccountsTest {
                 return MockResponse().addHeader("Connection", "close").setBody(
                     when (key) {
                         "GET /api/v1/auth/douyin/accounts" -> accounts(bobActive = false)
+                        "GET /api/v1/auth/status" -> """{"modes":{"douyin":{"signedIn":true,"account":"Alice","multiAccount":true}}}"""
                         "POST /api/v1/auth/douyin/accounts/sec-bob/switch" -> accounts(bobActive = true)
                         else -> "{}"
                     },
@@ -75,7 +76,7 @@ class DouyinAccountsTest {
         }
         AppViewModel::class.java.getDeclaredMethod("setAuth", AuthStatus::class.java).apply {
             isAccessible = true
-            invoke(vm, AuthStatus(mapOf("douyin" to AuthModeStatus(signedIn = true, account = "Alice", multiAccount = true))))
+            invoke(vm, AuthStatus(mapOf("douyin" to AuthModeStatus(signedIn = true, account = account, multiAccount = true))))
         }
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
     }
@@ -97,6 +98,16 @@ class DouyinAccountsTest {
         compose.onNodeWithText("+ 添加账号").performClick()
         await { vm.webLogin != null }
         assertEquals(WebLoginSite.DOUYIN, vm.webLogin?.site)
+    }
+
+    /** #1474: a login whose name was not known yet shows it once the core has listed the accounts, not 已登录 for good. */
+    @Test fun aNamelessLoginTakesItsNameOnceTheAccountsAreListed() {
+        open(account = "")
+        compose.runMain { vm.openAccount(Mode.DOUYIN) }
+        await { vm.savedAccounts.size == 2 && vm.accountName(Mode.DOUYIN) == "Alice" }
+        compose.onNodeWithText("Alice").assertIsDisplayed()
+        compose.onNodeWithText("已登录").assertDoesNotExist()
+        compose.onNodeWithText("✓ Alice").assertIsDisplayed()
     }
 
     @Test fun addingAnAccountForgetsOnlyDouyinsWebLogin() {

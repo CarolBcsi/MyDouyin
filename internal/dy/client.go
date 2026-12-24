@@ -1179,34 +1179,39 @@ func notJSON(path string, h http.Header, b []byte) error {
 // CheckLogin asks Douyin over HTTP whether cs holds a live login, without
 // opening a browser page. A non-nil error means the check was inconclusive.
 func (c *Client) CheckLogin(cs []Cookie) (bool, error) {
+	u, err := c.LoginOwner(cs)
+	return u.ID != "", err
+}
+
+// LoginOwner is CheckLogin telling whose login cs holds: the zero User for
+// one that is over.
+func (c *Client) LoginOwner(cs []Cookie) (User, error) {
 	b, err := c.callWithLogin(loginFromCookies(cs), "GET", "/aweme/v1/web/user/profile/self/", "", "")
 	if err != nil {
-		return false, err
+		return User{}, err
 	}
 	if len(b) == 0 {
 		log.Print("dy: empty login check reply")
-		return false, errors.New("dy: empty login check reply")
+		return User{}, errors.New("dy: empty login check reply")
 	}
 	var r struct {
 		Code *int `json:"status_code"`
-		User *struct {
-			SecUID string `json:"sec_uid"`
-		} `json:"user"`
+		User profile
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
-		return false, err
+		return User{}, err
 	}
 	if r.Code == nil {
-		return false, errors.New("dy: login check missing status_code")
+		return User{}, errors.New("dy: login check missing status_code")
 	}
 	switch {
-	case *r.Code == 0 && r.User != nil && r.User.SecUID != "":
-		return true, nil
-	case *r.Code == 8 || (*r.Code == 0 && (r.User == nil || r.User.SecUID == "")):
-		return false, nil
+	case *r.Code == 0 && r.User.SecUID != "":
+		return r.User.user(), nil
+	case *r.Code == 8 || *r.Code == 0:
+		return User{}, nil
 	default:
 		log.Printf("dy: login check status %d", *r.Code)
-		return false, fmt.Errorf("dy: login check status %d", *r.Code)
+		return User{}, fmt.Errorf("dy: login check status %d", *r.Code)
 	}
 }
 

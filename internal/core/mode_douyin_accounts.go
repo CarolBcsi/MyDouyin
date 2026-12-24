@@ -50,6 +50,53 @@ func (m *dyMode) keepCurrentLogin() error {
 	return m.c.SaveLogins(list)
 }
 
+// settleNamelessLogins asks Douyin whose the other logins kept without a name
+// are. Logging in again before that was known left one each time, listed as
+// 抖音账号 for good, its session matching no account's (#1474). A login goes
+// only when Douyin says it is over. All wait until the login in use has been
+// read, so that reads refused to every login drop none.
+func (m *dyMode) settleNamelessLogins(ctx context.Context) {
+	m.mu.Lock()
+	known := m.selfSecUID != ""
+	m.mu.Unlock()
+	if !known {
+		return
+	}
+	type answer struct {
+		session string
+		owner   dy.User
+		err     error
+	}
+	current, asked := dy.SessionOf(m.c.CurrentCookies()), 0
+	saved := m.c.SavedLogins()
+	got := make(chan answer, len(saved))
+	for _, l := range saved {
+		if s := dy.SessionOf(l.Cookies); l.SecUID == "" && s != current {
+			asked++
+			m.pages.pending.Go(func() {
+				u, err := m.c.LoginOwner(l.Cookies)
+				got <- answer{s, u, err}
+			})
+		}
+	}
+	owners := map[string]dy.User{}
+	for ; asked > 0; asked-- {
+		select {
+		case a := <-got:
+			if a.err == nil {
+				owners[a.session] = a.owner
+			}
+		case <-ctx.Done():
+			asked = 1 // the rest are asked again next time
+		}
+	}
+	if len(owners) > 0 {
+		if m.c.SaveLogins(dy.SettleLogins(m.c.SavedLogins(), owners)) == nil {
+			_ = m.keepCurrentLogin() // an older login of the same account may have taken its place
+		}
+	}
+}
+
 func (m *dyMode) Accounts(ctx context.Context) []SavedAccount {
 	if m.c == nil {
 		return []SavedAccount{}
@@ -57,6 +104,7 @@ func (m *dyMode) Accounts(ctx context.Context) []SavedAccount {
 	if m.signedIn() { // learn whose the login in use is, for its name
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		_, _ = m.selfSecUIDForFeed(ctx)
+		m.settleNamelessLogins(ctx)
 		cancel()
 	}
 	list, active := m.logins()

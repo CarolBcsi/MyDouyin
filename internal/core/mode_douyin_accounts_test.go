@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,5 +142,126 @@ func TestMergeDouyinLoginsKeepsThisDevicesAccounts(t *testing.T) {
 	if len(got) != 3 || dy.SessionOf(got[0].Cookies) != "a-new" || got[0].Name != "A" || got[0].Avatar != "a.jpg" ||
 		got[1].SecUID != "sec-b" || dy.SessionOf(got[2].Cookies) != "local" {
 		t.Fatalf("merged %+v", got)
+	}
+}
+
+// relogin is a phone where the account 无月 logs in again and again: its
+// sessions are wuyue-1, wuyue-2, …, of which only those live still answer.
+// down fails every profile read.
+type relogin struct {
+	live map[string]string // session -> account
+	down bool
+}
+
+func (f *relogin) transport() *http.Transport {
+	session := regexp.MustCompile(`sessionid=([^;]+)`)
+	tr := &http.Transport{}
+	tr.RegisterProtocol("https", roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		status, body := 200, `{"status_code":0}`
+		if r.URL.Path == "/aweme/v1/web/user/profile/self/" {
+			body = `{"status_code":8}`
+			if m := session.FindStringSubmatch(r.Header.Get("Cookie")); m != nil && f.live[m[1]] != "" {
+				body = fmt.Sprintf(`{"status_code":0,"user":{"sec_uid":"sec-%[1]s","nickname":"%[1]s"}}`, f.live[m[1]])
+			}
+			if f.down {
+				status, body = 500, "down"
+			}
+		}
+		return &http.Response{StatusCode: status, Status: http.StatusText(status), Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	}))
+	return tr
+}
+
+func reloginMode(t *testing.T, f *relogin) (m *dyMode, login func(session string), names func() []string) {
+	t.Helper()
+	c := startCore(t, Config{ConfigDir: t.TempDir()})
+	a, err := c.mode(ModeDouyin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = a.(*dyMode)
+	if m.c, err = dy.NewAt(c.env.profileDir, f.transport()); err != nil {
+		t.Fatal(err)
+	}
+	login = func(session string) {
+		t.Helper()
+		raw, _ := json.Marshal(dyLogin(session))
+		if _, err := m.ImportAuth(t.Context(), raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names = func() (out []string) {
+		for _, acc := range m.Accounts(t.Context()) {
+			name := acc.Name
+			if acc.Active {
+				name += "*"
+			}
+			out = append(out, name)
+		}
+		return out
+	}
+	return m, login, names
+}
+
+func wantNames(t *testing.T, when string, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Fatalf("%s: %q, want %q", when, got, want)
+	}
+}
+
+// #1474: logging in again while whose login it is cannot be read adds a
+// nameless 抖音账号 each time. Once it can be read, one account is left.
+func TestDouyin1474LoggingInAgainKeepsOneAccount(t *testing.T) {
+	f := &relogin{live: map[string]string{"wuyue-1": "无月"}}
+	_, login, names := reloginMode(t, f)
+	login("wuyue-1")
+	wantNames(t, "first login", names(), "无月*")
+
+	f.live = map[string]string{"wuyue-4": "无月"} // the logins before are over
+	f.down = true
+	login("wuyue-2")
+	login("wuyue-3")
+	login("wuyue-4")
+	if got := names(); len(got) < 2 || !slices.Contains(got, "抖音账号*") {
+		t.Fatalf("unreadable: %q, want them kept until Douyin tells whose they are", got)
+	}
+	f.down, f.live = false, map[string]string{} // the login in use refused too
+	if got := names(); len(got) < 4 {
+		t.Fatalf("every login refused: %q, want none dropped", got)
+	}
+	f.live = map[string]string{"wuyue-4": "无月"}
+	wantNames(t, "readable again", names(), "无月*")
+	wantNames(t, "read again", names(), "无月*")
+}
+
+// A nameless login that still works is an account of its own: it gets its
+// name rather than going, and one of an account already listed joins it.
+func TestDouyin1474NamelessLoginsThatWorkStay(t *testing.T) {
+	f := &relogin{live: map[string]string{"a": "甲", "b": "乙", "a-old": "甲"}}
+	m, _, names := reloginMode(t, f)
+	if err := m.c.SaveLogins([]dy.SavedLogin{
+		{SecUID: "sec-甲", Name: "甲", Cookies: dyLogin("a")}, {Cookies: dyLogin("a-old")}, {Cookies: dyLogin("b")}, {Cookies: dyLogin("gone")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.c.SaveCookies(dyLogin("a")); err != nil {
+		t.Fatal(err)
+	}
+	wantNames(t, "accounts", names(), "甲*", "乙")
+	if s := dy.SessionOf(m.c.SavedLogins()[0].Cookies); s != "a" {
+		t.Fatalf("the login in use became %q", s)
+	}
+}
+
+// The file older versions left can list one session twice, under its
+// account and without a name.
+func TestDouyin1474ParseLoginsJoinsOneSession(t *testing.T) {
+	b, _ := json.Marshal([]dy.SavedLogin{
+		{SecUID: "sec-a", Name: "A", Cookies: dyLogin("1")}, {Cookies: dyLogin("1")}, {SecUID: "sec-b", Name: "B", Cookies: dyLogin("2")}, {Cookies: dyLogin("3")},
+	})
+	got := dy.ParseLogins(b)
+	if len(got) != 3 || got[0].Name != "A" || got[1].Name != "B" || dy.SessionOf(got[2].Cookies) != "3" {
+		t.Fatalf("read %+v", got)
 	}
 }

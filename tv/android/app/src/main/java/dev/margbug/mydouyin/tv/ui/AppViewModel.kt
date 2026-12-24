@@ -6021,7 +6021,11 @@ class AppViewModel internal constructor(
         val c = client ?: return
         if (auth.modes[m.id]?.multiAccount != true) return
         viewModelScope.launch {
-            runCatching { c.accounts(m) }.onSuccess { if (accountMode == m) savedAccounts = it }.onFailure(::showError)
+            runCatching { c.accounts(m) }.onSuccess {
+                if (accountMode == m) savedAccounts = it
+                // Listing them is when the core learns whose a new Douyin login is: the status has the name now (#1474).
+                if (accountName(m).isBlank() && it.any(SavedAccount::active)) refreshAuth()
+            }.onFailure(::showError)
         }
     }
 
