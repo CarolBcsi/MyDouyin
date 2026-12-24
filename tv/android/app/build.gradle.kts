@@ -106,7 +106,13 @@ android {
         // Parallel forks + periodic worker recycling keep Robolectric's multi-SDK sandboxes from
         // piling up in a single heap and turning full test runs into 15+ minute GC stalls.
         unitTests.all { test ->
-            test.maxHeapSize = "1536m"
+            test.maxHeapSize = "1152m"
+            test.jvmArgs(
+                "-XX:MaxMetaspaceSize=512m",
+                "-XX:+UseG1GC",
+                "-XX:MinHeapFreeRatio=15",
+                "-XX:MaxHeapFreeRatio=30",
+            )
             val defaultForks = if (providers.environmentVariable("CI").orNull.isNullOrBlank()) {
                 2
             } else {
@@ -115,7 +121,7 @@ android {
             test.maxParallelForks = providers.gradleProperty("testParallelForks")
                 .map(String::toInt)
                 .getOrElse(defaultForks)
-            test.forkEvery = 30
+            test.forkEvery = 20
         }
     }
 }
