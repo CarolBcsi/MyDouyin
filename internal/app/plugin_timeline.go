@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -72,6 +73,52 @@ type pluginTimeline struct {
 	transErr         map[string]string
 	selfProf         *pluginUserPage
 	selfProfUser     string
+	wheel            timelineWheel
+}
+
+// timelineWheel is what the wheel beside the timeline's column scrolls: the
+// column of the page shown, nil on a page without one.
+type timelineWheel struct {
+	feed       *ui.ScrollState
+	feedBox    ui.Rect
+	rail       ui.ScrollState
+	railBox    ui.Rect
+	glideTo    float32
+	glideStart float32
+}
+
+var timelineWheelGlide = ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}
+
+// pluginTimelineWheel scrolls the timeline with the wheel over what does not
+// scroll itself: the margins, the column's header, and the right rail while
+// all of it shows (#1496). body is the page's box.
+func (a *app) pluginTimelineWheel(p *pluginApp, body ui.Rect) func(ui.InputEvent) bool {
+	return func(ev ui.InputEvent) bool {
+		w := &p.tl.wheel
+		if ev.Kind != ui.InputScroll || w.feed == nil || ev.Mods != 0 || math.Abs(float64(ev.DY)) <= math.Abs(float64(ev.DX)) {
+			return false
+		}
+		x, y := body.X+ev.X, body.Y+ev.Y
+		if w.feedBox.Contains(x, y) || w.rail.MaxY > 0 && w.railBox.Contains(x, y) {
+			return false
+		}
+		a.stopHoverPreview()
+		from := w.feed.Y
+		if w.feed.Scrolling() && (ev.DY > 0) == (w.glideTo > w.glideStart) {
+			from = w.glideTo
+		}
+		to := max(0, min(from+ev.DY, w.feed.MaxY))
+		if to == w.feed.Y {
+			return false
+		}
+		if ev.Precise {
+			w.feed.Y = to
+			return true
+		}
+		w.glideStart, w.glideTo = w.feed.Y, to
+		w.feed.ScrollTo(w.feed.X, to, timelineWheelGlide)
+		return true
+	}
 }
 
 func timelineShellDims(avail, s float32) (wide, medium bool, centerOuterW, railW, gap float32) {
@@ -935,6 +982,7 @@ func (a *app) pluginTimelineShell(
 	if scroll != nil {
 		a.registerBackToTopScroll(scroll)
 	}
+	p.tl.wheel.feed, p.tl.wheel.railBox = scroll, ui.Rect{}
 
 	outer := ui.Row(c.Key(key + "-shell")).Grow(1).MinHeight(0).Justify(ui.Center).AlignItems(ui.Stretch)
 	if wide {
@@ -971,6 +1019,7 @@ func (a *app) pluginTimelineShell(
 						})
 					}
 					sc := ui.Scroll(c.Key(key+"-scroll")).Grow(1).MinHeight(0).Padding(0, 0, tlPx(32, s), 0)
+					p.tl.wheel.feedBox = sc.Bounds()
 					if scroll != nil {
 						sc.TrackScroll(scroll)
 					}
@@ -1025,7 +1074,10 @@ func (a *app) pluginTimelineSearchPill(c *ui.Context, p *pluginApp, key string, 
 func (a *app) pluginTimelineRightRail(c *ui.Context, p *pluginApp, key string, railW float32, hideSearch bool) {
 	s := p.uiScale()
 	accent := pluginTimelineAccent(p)
-	ui.Scroll(c.Key(key)).Width(railW).Shrink(0).MinHeight(0).Padding(tlPx(8, s), 0, tlPx(20, s), 0).Gap(tlPx(16, s)).Children(func() {
+	rail := ui.Scroll(c.Key(key)).Width(railW).Shrink(0).MinHeight(0).Padding(tlPx(8, s), 0, tlPx(20, s), 0).Gap(tlPx(16, s)).
+		TrackScroll(&p.tl.wheel.rail)
+	p.tl.wheel.railBox = rail.Bounds()
+	rail.Children(func() {
 		if !hideSearch && p.hasCap(plugin.CapSearch) {
 			a.pluginTimelineSearchPill(c, p, key+"-search", tlPx(42, s))
 		}

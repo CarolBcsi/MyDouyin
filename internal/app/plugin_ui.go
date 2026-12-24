@@ -218,7 +218,12 @@ func (a *app) pluginView(c *ui.Context) {
 		a.topRight(c)
 		ui.Column(c.Key(prefix + "-shell")).Fill().Children(func() {
 			a.pluginTopBar(c, p)
-			ui.Column(c.Key(prefix + "-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft()).Children(func() {
+			body := ui.Column(c.Key(prefix + "-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft())
+			if pluginIsTimeline(p) {
+				p.tl.wheel.feed = nil
+				body.HandleInput(a.pluginTimelineWheel(p, body.Bounds()))
+			}
+			body.Children(func() {
 				if top := p.top(); top != nil {
 					switch top.kind {
 					case pluginPageSearch:
