@@ -106,10 +106,42 @@ export function unload(media) {
   media.load()
 }
 
+// fullscreenButton puts the whole stage in full screen, with the messages and
+// bullet comments over the picture. A phone browser can hand a <video> in full
+// screen to a player of its own, out of reach when it closes at the end of an
+// episode (#1483), so on a touch screen this is the only button. A mouse keeps
+// the browser's too: without it, Chrome no longer pauses at a click. An iPhone
+// has only its own.
+export function fullscreenButton(stage, video) {
+  if (!stage.requestFullscreen) return null
+  if (matchMedia('(pointer: coarse)').matches) video.setAttribute('controlslist', 'nofullscreen')
+  const on = () => document.fullscreenElement === stage
+  // The browser turns the screen for a <video> only.
+  const turn = () => {
+    if (!on() || !video.videoWidth) return
+    screen.orientation?.lock?.(video.videoWidth > video.videoHeight ? 'landscape' : 'portrait').catch(() => {})
+  }
+  const control = button('全屏', () => {
+    if (on()) return document.exitFullscreen()
+    stage.requestFullscreen().then(turn).catch(() => toast('浏览器不允许全屏'))
+  }, 'stage-full')
+  stage.addEventListener('fullscreenchange', () => { control.textContent = on() ? '退出全屏' : '全屏' })
+  video.addEventListener('loadedmetadata', turn)
+  let idle
+  for (const type of ['pointermove', 'pointerdown']) {
+    stage.addEventListener(type, () => {
+      stage.classList.remove('idle')
+      clearTimeout(idle)
+      idle = setTimeout(() => stage.classList.add('idle'), 3000)
+    })
+  }
+  return control
+}
+
 // leaveFullscreen shows the page again, where a message is: a <video> in
-// full screen covers it.
+// full screen covers it. The stage in full screen shows it itself.
 export function leaveFullscreen(video) {
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  if (document.fullscreenElement === video) document.exitFullscreen().catch(() => {})
   else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen()
 }
 

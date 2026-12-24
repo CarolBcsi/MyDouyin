@@ -16,6 +16,10 @@
   background: #08090b;
 }
 .play-stage.vertical { aspect-ratio: 9 / 16; max-height: 68svh; }
+.play-stage:fullscreen { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
+.play-stage:fullscreen.idle { cursor: none; }
+.stage-full { position: absolute; z-index: 2; top: .6rem; inset-inline-end: .6rem; color: white; background: #0009; transition: opacity .2s; }
+.play-stage.idle .stage-full:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .play-overlay { display: contents; }
 .play-overlay > p { position: relative; z-index: 1; padding: .5rem 1rem; text-align: center; overflow-wrap: anywhere; background: #000c; border-radius: .5rem; }
 .play-overlay > button { position: relative; z-index: 1; }

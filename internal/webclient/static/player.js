@@ -1,28 +1,35 @@
 import { api, back, button, el, image, toast } from './ui.js'
 import { openComic } from './comic.js'
-import { danmakuButton, leaveFullscreen, mountMedia, unload } from './media.js'
+import { danmakuButton, fullscreenButton, leaveFullscreen, mountMedia, unload } from './media.js'
 import { openBook } from './reader.js'
 import { keepPrefs, loadPrefs, nextEpisode, onEnded, savePrefs, speeds } from './playback.js'
 
 export async function openItem(root, item, signal, modeInfo = null) {
-  const { source, id, extra } = item
+  const { source } = item
   const modeIsComic = Boolean(modeInfo?.capabilities?.includes('comic'))
   const title = el('h1', {}, item.title || '正在打开…')
   const heading = el('div', { class: 'row play-heading' }, button('返回', back), title)
   root.replaceChildren(heading, el('p', { class: 'muted' }, '正在加载详情…'))
-  const query = new URLSearchParams({ id, siteKey: extra?.siteKey || '', extra: JSON.stringify(extra || {}) })
-  let detail
-  try {
-    detail = await api(`/modes/${encodeURIComponent(source)}/detail?${query}`, { signal })
-  } catch (err) {
+  let detail, card
+  async function load(item, signal) {
+    const { id, extra } = item
+    const query = new URLSearchParams({ id, siteKey: extra?.siteKey || '', extra: JSON.stringify(extra || {}) })
+    let found
+    try {
+      found = await api(`/modes/${encodeURIComponent(source)}/detail?${query}`, { signal })
+    } catch (err) {
+      if (signal.aborted) return
+      if (source === 'fanqie' || modeIsComic) throw err
+      // Some live rooms and short videos can play even when metadata is unavailable.
+      found = { card: item, routes: [] }
+      toast(err.message)
+    }
     if (signal.aborted) return
-    if (source === 'fanqie' || modeIsComic) throw err
-    // Some live rooms and short videos can play even when metadata is unavailable.
-    detail = { card: item, routes: [] }
-    toast(err.message)
+    detail = found
+    card = { ...item, ...detail.card, extra: { ...extra, ...detail.card.extra } }
   }
+  await load(item, signal)
   if (signal.aborted) return
-  const card = { ...item, ...detail.card, extra: { ...extra, ...detail.card.extra } }
   const isComic = modeIsComic || card.extra?.contentKind === 'comic'
   title.textContent = card.title || item.title || '详情'
   root.replaceChildren(heading)
@@ -35,9 +42,10 @@ export async function openItem(root, item, signal, modeInfo = null) {
     })))
     return
   }
-  const summary = el('details', { class: 'play-info' }, el('summary', {}, '简介'),
+  const about = () => [el('summary', {}, '简介'),
     el('p', { class: 'muted' }, [card.author, detail.year, detail.area, ...(detail.tags || [])].filter(Boolean).join(' · ')),
-    el('p', {}, detail.description || card.subtitle || '暂无简介'))
+    el('p', {}, detail.description || card.subtitle || '暂无简介')]
+  const summary = el('details', { class: 'play-info' }, about())
   if (isComic) {
     root.append(summary)
     return openComic(root, source, detail, signal)
@@ -47,26 +55,49 @@ export async function openItem(root, item, signal, modeInfo = null) {
     return openBook(root, detail, signal)
   }
 
-  // One <video> plays every episode and stays in the page: full screen is
-  // the element's own, and the browser leaves it when the element goes (#1483).
+  // One <video> plays every episode, and those of the next season, and stays
+  // in the page: a browser leaves full screen when the element goes (#1483).
   const video = el('video', { controls: true, playsinline: true })
   video.hidden = true
   const overlay = el('div', { class: 'play-overlay' })
   const stage = el('div', { class: 'play-stage' }, video, overlay)
+  const full = fullscreenButton(stage, video)
+  if (full) stage.append(full)
   const options = el('div', { class: 'row play-options' })
   const choices = el('aside', { class: 'play-choices panel' })
   const actions = el('div', { class: 'row play-actions' })
   const comments = el('section', { class: 'comments' })
   root.append(el('div', { class: 'play-layout' }, el('div', { class: 'play-main' }, stage, options, actions), choices), summary, comments)
-  const route = detail.routes?.find(r => r.id === detail.resumeRouteId) || detail.routes?.[0]
-  const index = detail.resumeRouteId ? detail.resumeEpisodeIndex : Math.max(0, (item.episode || 1) - 1)
-  const episode = route?.episodes?.find(ep => ep.index === index)
-  let request = { source, id: card.id, extra: card.extra, routeId: route?.id, episodeIndex: index, episodeId: episode?.id }
-  let current
+  let request, current
   signal.addEventListener('abort', () => {
     current?.abort()
     unload(video)
   }, { once: true })
+
+  // start plays item, whose detail is loaded, from where it was left.
+  function start(item) {
+    const route = detail.routes?.find(r => r.id === detail.resumeRouteId) || detail.routes?.[0]
+    const index = detail.resumeRouteId ? detail.resumeEpisodeIndex : Math.max(0, (item.episode || 1) - 1)
+    const episode = route?.episodes?.find(ep => ep.index === index)
+    request = { source, id: card.id, extra: card.extra, routeId: route?.id, episodeIndex: index, episodeId: episode?.id }
+    showChoices(detail.routes || [], route?.episodes || [], index, patch => play(patch))
+    if (source === 'hongguo') return play({})
+    return play({}, detail.resumePositionSec || item.progressSec || undefined)
+  }
+
+  // follow plays on into another item, such as the next season, on this page.
+  async function follow(item) {
+    history.pushState({ item, fromApp: true }, '', '#item?' + new URLSearchParams({ mode: source, id: item.id }))
+    current?.abort()
+    current = new AbortController()
+    const { signal } = current
+    overlay.replaceChildren(el('p', {}, '正在加载详情…'))
+    await load(item, signal)
+    if (signal.aborted) return
+    title.textContent = card.title
+    summary.replaceChildren(...about())
+    return start(item)
+  }
 
   async function play(patch, resumeAt) {
     current?.abort()
@@ -126,8 +157,7 @@ export async function openItem(root, item, signal, modeInfo = null) {
         const after = session.nextCard
         if (!after?.id) return
         if (after.id === request.id) return play({ episodeIndex: Math.max(0, (after.episode || 1) - 1), episodeId: '' })
-        history.pushState({ item: after, fromApp: true }, '', '#item?' + new URLSearchParams({ mode: after.source, id: after.id }))
-        dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+        return follow(after)
       }, signal)
     }
     const toggle = danmakuButton(media, session.danmaku, signal)
@@ -168,9 +198,7 @@ export async function openItem(root, item, signal, modeInfo = null) {
     const active = list.querySelector('.active')
     if (active) list.scrollTop = active.offsetTop - list.clientHeight / 2
   }
-  showChoices(detail.routes || [], route?.episodes || [], index, patch => play(patch))
-  if (source === 'hongguo') return play({})
-  return play({}, detail.resumePositionSec || item.progressSec || undefined)
+  return start(item)
 }
 
 function selector(label, values, active, onChange) {
