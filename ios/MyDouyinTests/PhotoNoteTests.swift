@@ -293,6 +293,80 @@ final class PhotoNoteTests: XCTestCase {
         XCTAssertEqual(try sizes(), usual, "恢复默认")
     }
 
+    /// 小红书's 首页缩放 (#1450): on an iPad's width larger cards come in fewer columns, their text grows with them, the
+    /// note being read stays on screen, and the size is kept for the next run.
+    func testBrowseSizeScalesTheHomeCardsAndTheirColumns() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PhotoNoteBrowseSize"))
+        defaults.removePersistentDomain(forName: "PhotoNoteBrowseSize")
+        defer { defaults.removePersistentDomain(forName: "PhotoNoteBrowseSize") }
+        let store = try coreStore(defaults: defaults)
+        MockURLProtocol.route("/api/v1/modes/xhs/channels", 200, Data(#"{"channels":[{"id":"home","title":"发现","kind":"grid"}]}"#.utf8))
+        let notes = (0..<40).map {
+            #"{"source":"xhs","id":"n\#($0)","title":"笔记\#($0)","author":"作者\#($0)","aspect":"3:4","extra":{"contentKind":"gallery","likeCount":\#(100 + $0)}}"#
+        }
+        MockURLProtocol.route("/api/v1/modes/xhs/feed", 200, Data(#"{"items":[\#(notes.joined(separator: ","))]}"#.utf8))
+        store.selectMode(xhs)
+        let browse = BrowseViewController(store: store, router: AppRouter(store: store))
+        let nav = UINavigationController(rootViewController: browse)
+        show(nav, size: CGSize(width: 834, height: 1194))
+        XCTAssertTrue(waitUntil { self.label("笔记0", in: browse.view) != nil })
+
+        func grid() throws -> UICollectionView {
+            var view: UIView? = label("笔记", startingIn: browse.view)
+            while let current = view, !(current is UICollectionView) { view = current.superview }
+            return try XCTUnwrap(view as? UICollectionView)
+        }
+        func columns() throws -> Int {
+            Set(try grid().visibleCells.filter { $0 is ShortVideoCardCell }.map { Int($0.frame.minX) }).count
+        }
+        func sizes() throws -> [CGFloat] {
+            try ["笔记0", "作者0", "100"].map { try XCTUnwrap(label($0, in: browse.view), $0).font.pointSize }
+        }
+        XCTAssertEqual(try columns(), 3)
+        let usual = try sizes()
+
+        let settings = PluginSettingsViewController(store: store, mode: xhs)
+        func setSize(_ taps: [String]) throws {
+            nav.pushViewController(settings, animated: false)
+            spin(0.3)
+            for id in taps { try XCTUnwrap(view(id, in: settings) as? UIControl).sendActions(for: .touchUpInside) }
+            nav.popViewController(animated: false)
+            spin(0.3)
+        }
+        try setSize(["browseSize.larger"])
+        XCTAssertEqual(try sizes()[0], usual[0] * 1.1, accuracy: 0.01, "the first step already shows")
+        try setSize(Array(repeating: "browseSize.larger", count: 4))
+        XCTAssertEqual(try columns(), 2)
+        for (larger, usual) in zip(try sizes(), usual) { XCTAssertEqual(larger, usual * 1.5, accuracy: 0.01) }
+        XCTAssertEqual(store.settings.textScale(for: xhs), 1, "the notes' own text size is another setting")
+        for case let cell as ShortVideoCardCell in try grid().visibleCells {
+            cell.layoutIfNeeded()
+            for case let text as UILabel in cell.contentView.subviews {
+                XCTAssertGreaterThanOrEqual(text.bounds.height + 0.5, text.intrinsicContentSize.height, "\(text.text ?? "") is cut off")
+                XCTAssertLessThanOrEqual(text.frame.maxY, cell.bounds.height + 0.5)
+            }
+        }
+
+        let list = try grid()
+        list.setContentOffset(CGPoint(x: 0, y: 2_000), animated: false)
+        spin(0.2)
+        let top = list.contentOffset.y + list.contentInset.top
+        let reading = try XCTUnwrap(list.indexPathsForVisibleItems.sorted().first {
+            (list.layoutAttributesForItem(at: $0)?.frame.maxY ?? 0) > top
+        })
+        try setSize(["browseSize.reset"])
+        XCTAssertEqual(try columns(), 3, "恢复默认")
+        XCTAssertTrue(list.indexPathsForVisibleItems.contains(reading), "the note at the top is still on screen")
+        list.setContentOffset(CGPoint(x: 0, y: -list.contentInset.top), animated: false)
+        spin(0.2)
+        XCTAssertEqual(try sizes(), usual)
+
+        store.settings.xhsBrowsePercent = 150
+        let next = AppStore(repository: MockMediaRepository.shared, defaults: defaults)
+        XCTAssertEqual(next.settings.browseScale(for: xhs), 1.5, "kept for the next run")
+        XCTAssertEqual(next.settings.browseScale(for: .bili), 1)
+    }
+
     /// A video note opens the player page: its title and the comments beside it follow the size too, another site's do not.
     func testTextSizeReachesAVideoNoteAndNoOtherSitesVideo() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PhotoNoteTextSize"))
@@ -322,6 +396,11 @@ final class PhotoNoteTests: XCTestCase {
     private func label(_ text: String, in root: UIView) -> UILabel? {
         if let label = root as? UILabel, (label.attributedText?.string ?? label.text) == text { return label }
         return root.subviews.lazy.compactMap { self.label(text, in: $0) }.first
+    }
+
+    private func label(_ prefix: String, startingIn root: UIView) -> UILabel? {
+        if let label = root as? UILabel, label.text?.hasPrefix(prefix) == true { return label }
+        return root.subviews.lazy.compactMap { self.label(prefix, startingIn: $0) }.first
     }
 
     func testNoCommentsInvitesTheFirstOne() throws {
@@ -377,14 +456,14 @@ final class PhotoNoteTests: XCTestCase {
         return (nav, page)
     }
 
-    private func show(_ root: UIViewController) {
+    private func show(_ root: UIViewController, size: CGSize = CGSize(width: 402, height: 874)) {
         // A window joins the host app's scene, or UIKit never puts it on screen nor runs a push.
         let window: UIWindow
         if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
             window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+            window.frame = CGRect(origin: .zero, size: size)
         } else {
-            window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            window = UIWindow(frame: CGRect(origin: .zero, size: size))
         }
         window.rootViewController = root
         window.makeKeyAndVisible()

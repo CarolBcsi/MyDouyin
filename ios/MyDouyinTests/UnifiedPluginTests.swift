@@ -194,10 +194,22 @@ final class UnifiedPluginTests: XCTestCase {
         XCTAssertEqual(frames[1].height, 100 + text, accuracy: 0.01)
         XCTAssertEqual(frames[2].minY, frames[1].maxY + 12, accuracy: 0.01)
 
+        let larger = BrowseViewController.waterfallFrames(ratios: [1], columns: 1, width: 100, gutter: 8, scale: 1.5)
+        XCTAssertEqual(larger[0].height, 100 + text * 1.5, accuracy: 0.01, "the text under the cover grows, the cover follows its column")
+
         var note = card(xhs, aspect: .portrait)
         XCTAssertEqual(note.coverRatio, 0.75, accuracy: 0.001, "no measured shape: the card's 3:4")
         note.extra["posterAspect"] = .double(0.6)
         XCTAssertEqual(note.coverRatio, 0.6, accuracy: 0.001)
+    }
+
+    /// 首页缩放 (#1450): the columns are those of a page as wide as this one divided by the scale.
+    func testWaterfallColumnsFollowTheWidthDividedByTheScale() {
+        func columns(_ width: CGFloat, _ scale: CGFloat) -> Int { BrowseViewController.waterfallColumns(width: width, scale: scale) }
+        XCTAssertEqual([402, 834, 1194, 1366, 1800].map { columns($0, 1) }, [2, 3, 4, 4, 4], "the usual size is as it was")
+        XCTAssertEqual([1.3, 1.4, 2].map { columns(834, $0) }, [3, 2, 2], "an iPad upright goes from three to two")
+        XCTAssertEqual(columns(834, 0.5), 5)
+        XCTAssertEqual([0.5, 1.6, 2].map { columns(402, $0) }, [3, 2, 1])
     }
 
     func testPhotoNoteReadsAsPicturesThenTextAndAuthorPagesCarryTheToken() throws {

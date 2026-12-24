@@ -59,7 +59,7 @@ struct ModeID: RawRepresentable, Hashable, Sendable, Codable, WireDefaultable, E
     var isComicMode: Bool { content == .comic }
     var supportsComicSources: Bool { capabilities.contains(.comicSources) }
     var supportsPluginSettings: Bool { capabilities.contains(.settings) }
-    /// Whether its notes and comments have a text size of their own, kept by the app (#1450).
+    /// Whether its notes, comments and 发现 cards have sizes of their own, kept by the app (#1450).
     var hasTextSize: Bool { self == .xhs }
     /// Whether 插件设置 has anything for it: the plugin's own settings, or the app's.
     var hasSettingsPage: Bool { supportsPluginSettings || hasTextSize }

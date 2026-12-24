@@ -162,23 +162,32 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// Height under a note's cover: two title lines, the author row and their spacing.
     static let waterfallTextHeight: CGFloat = 66
 
+    /// A waterfall's columns: as many as the page would have at `width / scale`, so larger cards come in fewer columns
+    /// (#1450). At the usual size that is two to four; smaller cards on a wide page go past four.
+    static func waterfallColumns(width: CGFloat, scale: CGFloat) -> Int {
+        let logical = width / scale
+        if logical >= 960 { return scale < 1 ? max(4, Int(logical / 320)) : 4 }
+        if logical >= 600 { return 3 }
+        return logical >= 240 ? 2 : 1
+    }
+
     /// One group holding every card of a waterfall: each goes under the shortest column, as tall
     /// as its cover's shape at the column's width plus its text.
-    static func waterfallGroup(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat) -> NSCollectionLayoutGroup {
-        let frames = waterfallFrames(ratios: ratios, columns: columns, width: width, gutter: gutter)
+    static func waterfallGroup(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat, scale: CGFloat) -> NSCollectionLayoutGroup {
+        let frames = waterfallFrames(ratios: ratios, columns: columns, width: width, gutter: gutter, scale: scale)
         let height = max(frames.map(\.maxY).max() ?? 1, 1)
         return NSCollectionLayoutGroup.custom(
             layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(width), heightDimension: .absolute(height))
         ) { _ in frames.map { NSCollectionLayoutGroupCustomItem(frame: $0) } }
     }
 
-    static func waterfallFrames(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat) -> [CGRect] {
+    static func waterfallFrames(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat, scale: CGFloat = 1) -> [CGRect] {
         let count = max(columns, 1)
         let columnWidth = max((width - gutter * CGFloat(count - 1)) / CGFloat(count), 1)
         var heights = Array(repeating: CGFloat(0), count: count)
         return ratios.map { ratio in
             let column = heights.indices.min { heights[$0] < heights[$1] } ?? 0
-            let itemHeight = columnWidth / max(ratio, 0.01) + waterfallTextHeight
+            let itemHeight = columnWidth / max(ratio, 0.01) + waterfallTextHeight * scale
             let frame = CGRect(x: CGFloat(column) * (columnWidth + gutter), y: heights[column], width: columnWidth, height: itemHeight)
             heights[column] += itemHeight + gutter * 1.5
             return frame
@@ -289,6 +298,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private var lastFiltersByChannel: [ChannelFilterScope: [FilterGroupItem]] = [:]
     /// 跳过广告带货 and 屏蔽关键词 as the lists here have them applied.
     private var adRules = DouyinAdRules()
+    /// 小红书's 发现 size as its cards here are laid out.
+    private var xhsBrowsePercent: Int
     private var feedStates: [FeedKey: FeedState] = [:]
     private var displayedGridKey: FeedKey?
     private var douyinFilters: [String: [String: String]] = [:]
@@ -424,6 +435,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     init(store: AppStore, router: AppRouting) {
         self.store = store
         self.router = router
+        xhsBrowsePercent = store.settings.xhsBrowsePercent
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -1213,11 +1225,11 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             return layoutSection
 
         case .waterfall(let title, let items):
-            let columns = width >= 960 ? 4 : (width >= 600 ? 3 : 2)
+            let scale = store.settings.browseScale(for: store.activeMode)
             let gutter: CGFloat = 8
             let group = Self.waterfallGroup(
-                ratios: items.map(\.coverRatio), columns: columns,
-                width: width - (gutter + 2) * 2, gutter: gutter
+                ratios: items.map(\.coverRatio), columns: Self.waterfallColumns(width: width, scale: scale),
+                width: width - (gutter + 2) * 2, gutter: gutter, scale: scale
             )
             let layoutSection = NSCollectionLayoutSection(group: group)
             layoutSection.contentInsets = NSDirectionalEdgeInsets(
@@ -2824,8 +2836,20 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         if shownItems(key).isEmpty { loadFeed(key, reset: false) }
     }
 
+    /// Lays 小红书's cards out again at the size just chosen, with the note at the top of the screen kept there.
+    private func applyBrowseScale() {
+        guard store.settings.xhsBrowsePercent != xhsBrowsePercent else { return }
+        xhsBrowsePercent = store.settings.xhsBrowsePercent
+        guard store.activeMode.hasTextSize, !collectionView.isHidden else { return }
+        let position = currentGridPosition()
+        collectionView.reloadData()
+        collectionView.collectionViewLayout.invalidateLayout()
+        restoreGridPosition(position)
+    }
+
     @objc private func handleSettingsDidChange() {
         applyAdRules()
+        applyBrowseScale()
         updateBrowseHeaderActions()
         let tabs = browseTabs(store.channels(for: store.activeMode))
         if !tabs.isEmpty, tabs != channels {
@@ -3284,7 +3308,7 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
                 for: indexPath
             ) as? ShortVideoCardCell else { return UICollectionViewCell() }
             let card = items[indexPath.item]
-            cell.configure(with: card, coverRatio: card.coverRatio)
+            cell.configure(with: card, coverRatio: card.coverRatio, scale: store.settings.browseScale(for: store.activeMode))
             return cell
 
         case .feedList(let items, let showRanks):

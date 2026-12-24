@@ -288,6 +288,9 @@ final class ShortVideoCardCell: UICollectionViewCell {
     private let heartIcon = UIImageView()
     private let likesLabel = UILabel()
     private var aspectConstraint: NSLayoutConstraint?
+    /// The sizes and gaps under the cover, each with its constant at the usual size.
+    private var scaledConstraints: [(constraint: NSLayoutConstraint, usual: CGFloat)] = []
+    private var scale: CGFloat = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -306,7 +309,6 @@ final class ShortVideoCardCell: UICollectionViewCell {
         artworkView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(artworkView)
 
-        titleLabel.font = Theme.Font.cardTitleCompact()
         titleLabel.textColor = Theme.textPrimary
         titleLabel.numberOfLines = 2
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -316,20 +318,16 @@ final class ShortVideoCardCell: UICollectionViewCell {
         avatarView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(avatarView)
 
-        authorLabel.font = Theme.Font.meta()
         authorLabel.textColor = Theme.textSecondary
         authorLabel.lineBreakMode = .byTruncatingTail
         authorLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         authorLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(authorLabel)
 
-        let heartCfg = UIImage.SymbolConfiguration(pointSize: 10.5, weight: .medium)
-        heartIcon.image = UIImage(systemName: "heart", withConfiguration: heartCfg)
         heartIcon.tintColor = Theme.textTertiary
         heartIcon.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(heartIcon)
 
-        likesLabel.font = Theme.Font.tabularMeta(size: 11, weight: .medium)
         likesLabel.textColor = Theme.textSecondary
         likesLabel.setContentHuggingPriority(.required, for: .horizontal)
         likesLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -338,11 +336,7 @@ final class ShortVideoCardCell: UICollectionViewCell {
 
         setCoverRatio(3.0 / 4.0)
 
-        NSLayoutConstraint.activate([
-            artworkView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            artworkView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            artworkView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-
+        let scaled = [
             titleLabel.topAnchor.constraint(equalTo: artworkView.bottomAnchor, constant: Theme.Space.sm),
             titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 2),
             titleLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -2),
@@ -354,15 +348,36 @@ final class ShortVideoCardCell: UICollectionViewCell {
             avatarView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -2),
 
             authorLabel.leadingAnchor.constraint(equalTo: avatarView.trailingAnchor, constant: 5),
-            authorLabel.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
             authorLabel.trailingAnchor.constraint(lessThanOrEqualTo: heartIcon.leadingAnchor, constant: -6),
-
-            heartIcon.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
             heartIcon.trailingAnchor.constraint(equalTo: likesLabel.leadingAnchor, constant: -3),
-
-            likesLabel.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
             likesLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -2),
+        ]
+        scaledConstraints = scaled.map { ($0, $0.constant) }
+        setScale(1)
+
+        NSLayoutConstraint.activate(scaled + [
+            artworkView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            artworkView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            artworkView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            authorLabel.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
+            heartIcon.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
+            likesLabel.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
         ])
+    }
+
+    /// Everything under the cover grows together, so its height is the usual one times `scale`.
+    private func setScale(_ scale: CGFloat) {
+        guard scale != self.scale else { return }
+        self.scale = scale
+        let title = Theme.Font.cardTitleCompact(), meta = Theme.Font.meta()
+        titleLabel.font = title.withSize(title.pointSize * scale)
+        authorLabel.font = meta.withSize(meta.pointSize * scale)
+        likesLabel.font = Theme.Font.tabularMeta(size: 11 * scale, weight: .medium)
+        heartIcon.image = UIImage(
+            systemName: "heart",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 10.5 * scale, weight: .medium)
+        )
+        for (constraint, usual) in scaledConstraints { constraint.constant = usual * scale }
     }
 
     override var isHighlighted: Bool {
@@ -384,8 +399,9 @@ final class ShortVideoCardCell: UICollectionViewCell {
         aspectConstraint = constraint
     }
 
-    func configure(with card: MediaCard, coverRatio: CGFloat = 3.0 / 4.0) {
+    func configure(with card: MediaCard, coverRatio: CGFloat = 3.0 / 4.0, scale: CGFloat = 1) {
         setCoverRatio(coverRatio)
+        setScale(scale)
         let accent = Theme.accent(for: card.source)
         artworkView.configure(
             mood: card.artworkMood,
@@ -397,10 +413,11 @@ final class ShortVideoCardCell: UICollectionViewCell {
             bottomRightText: card.formattedDuration.isEmpty ? nil : card.formattedDuration,
             progress: card.progressFraction,
             progressAccent: accent,
+            badgeScale: scale,
             coverURL: card.coverURL
         )
         titleLabel.text = card.title
-        avatarView.configure(name: card.author, mood: card.artworkMood, fontSize: 9, avatarURL: card.authorAvatarURL)
+        avatarView.configure(name: card.author, mood: card.artworkMood, fontSize: 9 * scale, avatarURL: card.authorAvatarURL)
         authorLabel.text = card.author
         likesLabel.text = card.likeCountText
         heartIcon.isHidden = card.likeCountText.isEmpty

@@ -922,6 +922,15 @@ struct AppSettings: Hashable, Sendable {
     func textScale(for mode: ModeID) -> CGFloat {
         mode.hasTextSize ? CGFloat(xhsTextPercent) / 100 : 1
     }
+
+    /// 小红书's 发现 cards, in percent of their usual size (#1450).
+    var xhsBrowsePercent: Int = 100
+    static let xhsBrowsePercents = 50...200
+
+    /// How much larger than usual `mode`'s waterfall shows its cards, with fewer columns to match; 1 for a mode without the setting.
+    func browseScale(for mode: ModeID) -> CGFloat {
+        mode.hasTextSize ? CGFloat(xhsBrowsePercent) / 100 : 1
+    }
 }
 
 // MARK: - Formatting Helpers

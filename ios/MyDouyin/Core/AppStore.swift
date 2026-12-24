@@ -735,6 +735,7 @@ final class AppStore {
         static let readerFontSize = "MyDouyin.local.readerFontSize"
         static let readerAutoScrollWPM = "MyDouyin.local.readerAutoScrollWPM"
         static let xhsTextPercent = "MyDouyin.local.xhsTextPercent"
+        static let xhsBrowsePercent = "MyDouyin.local.xhsBrowsePercent"
         static let hongguoCompactList = "MyDouyin.local.hongguoCompactList"
         static let launchMode = "MyDouyin.local.launchMode"
         static let launchChannels = "MyDouyin.local.launchChannels"
@@ -759,6 +760,9 @@ final class AppStore {
         if let percent = defaults.object(forKey: LocalSettingsKey.xhsTextPercent) as? Int, AppSettings.xhsTextPercents.contains(percent) {
             settings.xhsTextPercent = percent
         }
+        if let percent = defaults.object(forKey: LocalSettingsKey.xhsBrowsePercent) as? Int, AppSettings.xhsBrowsePercents.contains(percent) {
+            settings.xhsBrowsePercent = percent
+        }
         return settings
     }
 
@@ -768,6 +772,7 @@ final class AppStore {
         defaults.set(Double(settings.readerFontSize), forKey: LocalSettingsKey.readerFontSize)
         defaults.set(settings.readerAutoScrollWPM, forKey: LocalSettingsKey.readerAutoScrollWPM)
         defaults.set(settings.xhsTextPercent, forKey: LocalSettingsKey.xhsTextPercent)
+        defaults.set(settings.xhsBrowsePercent, forKey: LocalSettingsKey.xhsBrowsePercent)
     }
 
     // MARK: - Modes & channels

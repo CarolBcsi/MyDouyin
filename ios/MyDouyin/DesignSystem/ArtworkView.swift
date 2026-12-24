@@ -177,6 +177,7 @@ final class MediaArtworkView: UIView {
         progressAccent: UIColor? = nil,
         bookStyle: Bool = false,
         showBottomScrim: Bool = true,
+        badgeScale: CGFloat = 1,
         coverURL: URL? = nil
     ) {
         _ = mood
@@ -184,9 +185,9 @@ final class MediaArtworkView: UIView {
         bookSpineView.isHidden = !bookStyle
         wantsBottomScrim = showBottomScrim
 
-        configureBadge(topLeftBadge, text: topLeftText, tint: topLeftAccent)
-        configureBadge(topRightBadge, text: topRightText, tint: nil)
-        configureBadge(bottomRightBadge, text: bottomRightText, tint: nil)
+        configureBadge(topLeftBadge, text: topLeftText, tint: topLeftAccent, scale: badgeScale)
+        configureBadge(topRightBadge, text: topRightText, tint: nil, scale: badgeScale)
+        configureBadge(bottomRightBadge, text: bottomRightText, tint: nil, scale: badgeScale)
 
         if progress > 0.01 {
             progressTrack.isHidden = false
@@ -246,10 +247,10 @@ final class MediaArtworkView: UIView {
         progressTrack.backgroundColor = covered ? UIColor(white: 1.0, alpha: 0.22) : Theme.hairlineStrong
     }
 
-    private func configureBadge(_ badge: PillBadgeView, text: String?, tint: UIColor?) {
+    private func configureBadge(_ badge: PillBadgeView, text: String?, tint: UIColor?, scale: CGFloat) {
         if let text, !text.isEmpty {
             badge.isHidden = false
-            badge.configure(text: text, fill: tint ?? UIColor(white: 0.06, alpha: 0.68), ink: .white)
+            badge.configure(text: text, fill: tint ?? UIColor(white: 0.06, alpha: 0.68), ink: .white, scale: scale)
         } else {
             badge.isHidden = true
         }
@@ -289,7 +290,6 @@ final class PillBadgeView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         applyContinuousCorners(Theme.Radius.badge)
-        label.font = Theme.Font.tabularMeta(size: 11, weight: .semibold)
         label.setContentCompressionResistancePriority(.required, for: .horizontal)
         label.setContentHuggingPriority(.required, for: .horizontal)
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -306,8 +306,9 @@ final class PillBadgeView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(text: String, fill: UIColor, ink: UIColor) {
+    func configure(text: String, fill: UIColor, ink: UIColor, scale: CGFloat = 1) {
         backgroundColor = fill
+        label.font = Theme.Font.tabularMeta(size: 11 * scale, weight: .semibold)
         label.text = text
         label.textColor = ink
     }
