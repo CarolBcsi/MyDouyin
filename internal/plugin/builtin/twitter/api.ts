@@ -144,6 +144,8 @@ const KV_VIEWER_RID = "tw_viewer_rid";
 const KV_EPOCH = "tw_cache_epoch";
 const KV_HOME_TOP = "tw_home_top";
 const KV_HOME_SEEN = "tw_home_seen";
+const KV_GUEST_SEEN = "tw_guest_seen:";
+const KV_GUEST_NEXT = "tw_guest_next:";
 const GUEST_TOKEN_TTL_MS = 20 * 60 * 1000;
 const TWEET_CACHE_TTL_MS = 5 * 60 * 1000;
 const COMMENTS_CACHE_TTL_MS = 60 * 1000;
@@ -1990,6 +1992,68 @@ export async function fetchGuestTopicTimeline(tag: string, cursor: string): Prom
     cursor: cursor || undefined,
   });
   return extractTimeline(data?.global_trending_search_timeline_logged_out?.timeline?.instructions);
+}
+
+// 访客能翻的话题榜，热度高的在前。News、Animals 几百次浏览，不收。
+const GUEST_TOPICS = [
+  "AI", "Gaming", "Anime", "Music", "Video", "Art", "Movies", "Travel",
+  "Space", "Photography", "Sports", "Technology", "Science", "Business", "Food",
+];
+const GUEST_PAGE = 10; // 一页至少给这么多没看过的，话题榜还有就接着取
+const GUEST_SEEN_MAX = 800; // 各榜约 300 条，帖子一天后就不在榜上了
+
+// 访客的「为你推荐」和「视频」。X 给访客的热门榜一整天都是同样 20 条，没有
+// 游标，多要也只给 20 条；每个话题榜也是 20 条，彼此几乎不重复（2026-12-24
+// 实测）。所以热门榜之后轮着接话题榜，去掉 feed 以前给过的。游标是这一轮还
+// 剩几个话题；全看过了，刷新就从头再来。
+export async function fetchGuestMix(
+  feed: "home" | "video",
+  cursor: string,
+  want: (t: NormalizedTweet) => boolean = () => true,
+): Promise<TimelineResult> {
+  let seen: string[] = [];
+  try {
+    seen = JSON.parse(kvGet(KV_GUEST_SEEN + feed) || "[]");
+  } catch { /* ignore */ }
+  let next = parseNum(kvGet(KV_GUEST_NEXT + feed));
+  let left = cursor ? parseNum(cursor) : GUEST_TOPICS.length;
+  let failure: unknown = null;
+  const board = (p: Promise<TimelineResult>) =>
+    p.then((r) => r.tweets.filter(want)).catch((e) => {
+      failure = e;
+      return [] as NormalizedTweet[];
+    });
+
+  await ensureGuestToken(); // 一次拿好，免得下面几个请求各要一个
+  const known = new Set(seen);
+  const all = new Map<string, NormalizedTweet>();
+  let fresh: NormalizedTweet[] = [];
+  let trending = cursor ? [] : [board(fetchTrendingTimeline(""))];
+  for (let take = 2; left > 0 && fresh.length < GUEST_PAGE; take = 4) {
+    const topics: Promise<NormalizedTweet[]>[] = [];
+    for (; topics.length < take && left > 0; left--) {
+      topics.push(board(fetchGuestTopicTimeline(GUEST_TOPICS[next % GUEST_TOPICS.length], "")));
+      next = (next + 1) % GUEST_TOPICS.length;
+    }
+    const boards = await Promise.all(topics);
+    const longest = Math.max(...boards.map((b) => b.length));
+    const mixed = (await Promise.all(trending)).flat();
+    trending = [];
+    for (let i = 0; i < longest; i++) {
+      for (const b of boards) if (b[i]) mixed.push(b[i]);
+    }
+    for (const t of mixed) all.set(t.id, all.get(t.id) || t);
+    fresh = [...all.values()].filter((t) => !known.has(t.id));
+  }
+  if (!all.size && failure) throw failure;
+  if (!cursor && !fresh.length) {
+    seen = [];
+    fresh = [...all.values()].slice(0, 2 * GUEST_PAGE);
+    left = GUEST_TOPICS.length;
+  }
+  kvSet(KV_GUEST_NEXT + feed, String(next));
+  kvSet(KV_GUEST_SEEN + feed, JSON.stringify([...seen, ...fresh.map((t) => t.id)].slice(-GUEST_SEEN_MAX)));
+  return { tweets: fresh, nextCursor: left > 0 ? String(left) : "" };
 }
 
 export async function fetchSearchTimeline(

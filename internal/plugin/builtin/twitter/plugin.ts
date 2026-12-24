@@ -13,7 +13,7 @@ import {
   clearCachedDetailComments, lookupRestId, lookupScreenName, rememberUser,
   formatDurationMs,
   fetchHomeTimeline, fetchFollowingTimeline, fetchTrendingTimeline,
-  fetchGuestTopicTimeline, fetchSearchTimeline, fetchBookmarksTimeline,
+  fetchGuestTopicTimeline, fetchGuestMix, fetchSearchTimeline, fetchBookmarksTimeline,
   fetchUserTweets, fetchUserMediaTimeline, fetchUserLikes, fetchTweetDetail, fetchTweetByRestId,
   fetchUserByScreenName, fetchUserByRestId, fetchViewer,
   mutateFavorite, mutateRetweet, mutateBookmark, mutateCreatePost, mutateCreateReply, mutateFriendship,
@@ -618,12 +618,12 @@ export async function homeFeed(cursor: string): Promise<HomeFeed> {
       res = await fetchTrendingTimeline("");
     }
   } else {
-    res = await fetchTrendingTimeline(cursor);
+    res = await fetchGuestMix("home", cursor);
   }
   const cards = res.tweets.map(tweetToCard);
   return {
     sections: cards.length
-      ? [{ id: signedIn ? "home" : "trending", title: signedIn ? "推荐" : "热门趋势", cards }]
+      ? [{ id: signedIn ? "home" : "trending", title: signedIn ? "推荐" : "热门", cards }]
       : [],
     next_cursor: res.nextCursor || undefined,
     has_more: Boolean(res.nextCursor && cards.length > 0),
@@ -796,13 +796,11 @@ export async function browseCatalog(q: BrowseQuery): Promise<BrowsePage> {
   if (kind === "video") {
     const feedKey = `video:${signedIn ? "auth" : "guest"}`;
     let res = await pagedTimeline(feedKey, page, (cur) =>
-      signedIn ? fetchSearchTimeline("filter:videos", "Top", cur) : fetchTrendingTimeline(cur),
+      signedIn ? fetchSearchTimeline("filter:videos", "Top", cur) : fetchGuestMix("video", cur, (t) => t.playable),
     );
     let cards = res.tweets.map(tweetToCard).filter((c) => c.playable === true);
-    if (page === 1 && cards.length === 0) {
-      const fb = signedIn
-        ? await fetchTrendingTimeline("").catch(() => ({ tweets: [], nextCursor: "" }))
-        : await fetchGuestTopicTimeline("Video", "").catch(() => ({ tweets: [], nextCursor: "" }));
+    if (signedIn && page === 1 && cards.length === 0) {
+      const fb = await fetchTrendingTimeline("").catch(() => ({ tweets: [], nextCursor: "" }));
       cards = fb.tweets.map(tweetToCard).filter((c) => c.playable === true);
       if (fb.nextCursor) {
         kvSet(cursorKey(feedKey, 2), fb.nextCursor);
@@ -843,7 +841,7 @@ export async function browseCatalog(q: BrowseQuery): Promise<BrowsePage> {
   if (cat === "home") {
     const feedKey = `cat:home:${signedIn ? "auth" : "guest"}`;
     let res = await pagedTimeline(feedKey, page, (cur) =>
-      signedIn ? fetchHomeTimeline(cur) : fetchTrendingTimeline(cur),
+      signedIn ? fetchHomeTimeline(cur) : fetchGuestMix("home", cur),
     );
     if (signedIn && page === 1 && res.tweets.length === 0) {
       res = await fetchTrendingTimeline("");
@@ -866,12 +864,10 @@ export async function shortDramaFeed(_sort: string, cursor: string, limit: numbe
   const signedIn = getSession().signedIn;
   let res = signedIn
     ? await fetchSearchTimeline("filter:videos", "Top", cursor)
-    : await fetchTrendingTimeline(cursor);
+    : await fetchGuestMix("video", cursor, (t) => t.playable);
   let playableTweets = res.tweets.filter((t) => t.playable);
-  if (!cursor && playableTweets.length === 0) {
-    const fb = signedIn
-      ? await fetchTrendingTimeline("").catch(() => ({ tweets: [], nextCursor: "" }))
-      : await fetchGuestTopicTimeline("Video", "").catch(() => ({ tweets: [], nextCursor: "" }));
+  if (signedIn && !cursor && playableTweets.length === 0) {
+    const fb = await fetchTrendingTimeline("").catch(() => ({ tweets: [], nextCursor: "" }));
     playableTweets = fb.tweets.filter((t) => t.playable);
     res = fb;
   }

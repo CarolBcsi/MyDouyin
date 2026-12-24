@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -456,7 +457,7 @@ func TestTwitterGuestFlowRefreshAndMediaNormalization(t *testing.T) {
 	if guestActivations.Load() != 2 {
 		t.Fatalf("guestActivations = %d, want 2 (initial + 403 refresh)", guestActivations.Load())
 	}
-	if len(feed.Sections) != 1 || len(feed.Sections[0].Cards) != 3 || feed.NextCursor != "guest-cur-2" {
+	if len(feed.Sections) != 1 || len(feed.Sections[0].Cards) != 3 {
 		t.Fatalf("unexpected guest HomeFeed: sections=%d cursor=%q", len(feed.Sections), feed.NextCursor)
 	}
 	cards := feed.Sections[0].Cards
@@ -2536,5 +2537,91 @@ func TestTwitterMutationFallbacksMeAndProfileFeeds(t *testing.T) {
 	}
 	if err := inst.Interact(ctx, "1890000000000000902", InteractCollect, true); err != nil || !bmFallbackHit {
 		t.Fatalf("bookmark fallback failed: hit=%v err=%v", bmFallbackHit, err)
+	}
+}
+
+// X shows a guest the same twenty trending posts all day (2026-12-24) and no
+// cursor to go on with, so 主页 and 视频 bring in its topic boards and leave
+// out what they gave before.
+func TestTwitterGuestHomeBringsNewPosts(t *testing.T) {
+	t.Parallel()
+	posts := func(board string) []map[string]any {
+		n := 0
+		for _, r := range board {
+			n = (n*31 + int(r)) % 9000
+		}
+		var out []map[string]any
+		for i := range 12 {
+			tw := xWebVideoTweet()
+			tw["rest_id"] = fmt.Sprintf("189%04d0000000%04d", n, i)
+			out = append(out, tw)
+		}
+		return out
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/1.1/guest/activate.json":
+			_ = json.NewEncoder(w).Encode(map[string]any{"guest_token": "gt"})
+		case strings.Contains(r.URL.Path, "/GlobalTrendingTimelineLoggedOut"):
+			_ = json.NewEncoder(w).Encode(xWebTimelineResponse("global_trending_timeline_logged_out", "timeline", posts("trending"), ""))
+		case strings.Contains(r.URL.Path, "/GlobalTrendingSearchTimelineLoggedOut"):
+			var vars struct{ Tag string }
+			_ = json.Unmarshal([]byte(r.URL.Query().Get("variables")), &vars)
+			_ = json.NewEncoder(w).Encode(xWebTimelineResponse("global_trending_search_timeline_logged_out", "timeline", posts(vars.Tag), ""))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	for _, kind := range []string{"home", "video"} {
+		t.Run(kind, func(t *testing.T) {
+			inst := openTwitterTestInstance(t, srv.URL)
+			seen := map[string]bool{}
+			load := func(page int) BrowsePage {
+				t.Helper()
+				pg, err := inst.BrowseCatalog(t.Context(), BrowseQuery{Kind: kind, Page: page})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return pg
+			}
+			fresh := func(what string, pg BrowsePage) {
+				t.Helper()
+				if len(pg.Cards) == 0 {
+					t.Fatalf("%s has no posts", what)
+				}
+				for _, c := range pg.Cards {
+					if seen[c.ID] {
+						t.Fatalf("%s repeats %s", what, c.ID)
+					}
+					seen[c.ID] = true
+				}
+			}
+			first := load(1)
+			fresh("the first page", first)
+			if want := posts("trending")[0]["rest_id"]; first.Cards[0].ID != want {
+				t.Errorf("the first post is %s, want trending's %s", first.Cards[0].ID, want)
+			}
+			fresh("a refresh", load(1))
+			pg := load(1)
+			fresh("another refresh", pg)
+			for page := 2; pg.HasMore; page++ {
+				if page > 30 {
+					t.Fatal("the list has no end")
+				}
+				if pg = load(page); len(pg.Cards) == 0 && !pg.HasMore {
+					break // the topics left had nothing unseen
+				}
+				fresh(fmt.Sprintf("page %d", page), pg)
+			}
+			if len(seen) != 16*12 {
+				t.Errorf("gave %d posts, want all of trending's and the topics' %d", len(seen), 16*12)
+			}
+			if again := load(1); len(again.Cards) == 0 || !again.HasMore {
+				t.Errorf("a refresh once everything was seen gives %d posts, more=%v", len(again.Cards), again.HasMore)
+			}
+		})
 	}
 }
