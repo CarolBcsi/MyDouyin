@@ -434,6 +434,7 @@ var enTextDouyin = map[string]string{
 	"窗口还没打开": "The window isn't open yet",
 	"TikTok 页面载入超时，请检查网络代理设置": "TikTok page timed out. Check your network proxy settings",
 	// ../dy/client.go
+	"抖音拦下了这次请求（blocked），可能是代理、VPN 或刷得太快触发了风控，请换个网络或过一会儿再试": "Douyin blocked this request, perhaps because of a proxy, a VPN or browsing too fast. Try another network, or again later",
 	"抖音要求先完成验证": "Douyin requires verification first",
 	"抖音暂时限制了 App 推荐，请稍后再试，或先看「推荐」": "Douyin is limiting App For You for now. Try again later, or watch For You",
 	"连不上抖音的 App 推荐，请检查网络后重试":       "Can't reach Douyin's App For You. Check your network and try again",

@@ -398,6 +398,11 @@ return { http: r.status, code, text: code === 0 ? t : t.slice(0, 300), passport:
 // no captcha: only the captcha's own iframe (…/verifycenter/captcha/v2) or its
 // frameless wrapper counts (2026-11-24, measured on www.douyin.com and signPage).
 func (c *Client) pageGet(path, query string) ([]byte, error) {
+	return c.pageFetch("GET", path, query)
+}
+
+// pageFetch is pageGet with any method, and no body.
+func (c *Client) pageFetch(method, path, query string) ([]byte, error) {
 	writeGate.lock(true)
 	defer writeGate.unlock()
 	if c.web == nil {
@@ -437,7 +442,7 @@ return await new Promise((resolve, reject) => {
     if (hasCaptcha()) finish({ http: 200, text: "", verify: true });
   }, 200);
   const to = setTimeout(() => finish({ http: 200, text: "", verify: true }), 10000);
-  fetch(url, { credentials: "include" }).then(async (r) => {
+  fetch(url, { method: "`+method+`", credentials: "include" }).then(async (r) => {
     const text = await r.text();
     finish({ http: r.status, text, verifyHeader: r.headers.get("x-vc-bdturing-parameters") || "" });
   }).catch((e) => {
@@ -470,6 +475,9 @@ return await new Promise((resolve, reject) => {
 		return nil, fmt.Errorf("dy: %s HTTP %d", path, r.HTTP)
 	case r.Text == "":
 		return nil, ErrVerify // the page is held back too: it has to pass first
+	}
+	if err := notJSON(path, nil, []byte(r.Text)); err != nil {
+		return nil, err
 	}
 	c.syncCookies()
 	return []byte(r.Text), nil
