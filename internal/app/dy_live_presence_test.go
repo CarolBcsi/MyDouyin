@@ -131,8 +131,8 @@ func TestDouyinSearchSurfacesLiveAccountsAndLiveTab(t *testing.T) {
 		t.Fatalf("click live search account: %v", err)
 	}
 	tt.Frame()
-	if a.cur() == p || len(a.cur().list) != 1 || a.cur().list[0].v.Live == nil {
-		t.Fatalf("clicking live account in search did not open live room")
+	if a.cur() == p || len(a.cur().list) != 2 || a.cur().idx != 0 || a.cur().list[0].v.Live == nil || a.cur().list[0].v.Live.RoomID != "501" {
+		t.Fatalf("clicking live account in search did not open live room strip: opened=%v len=%d idx=%d", a.cur() != p, len(a.cur().list), a.cur().idx)
 	}
 	if err := tt.Click("返回"); err != nil {
 		t.Fatalf("back from live room: %v", err)

@@ -3321,7 +3321,7 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 			space -= width
 			return space >= 0
 		}
-		if single {
+		if _, ok := a.shortVideoBookmarkItem(s); single && ok {
 			space -= barFolderNeed
 		}
 		showClock := reserve(110)
