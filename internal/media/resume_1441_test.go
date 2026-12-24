@@ -136,16 +136,29 @@ func TestMP4ResumeFarIntoAGigabyteReadsOnlyWhatPlays(t *testing.T) {
 	t.Parallel()
 	const size, at, reads = 1032510262, 293863424, 4 << 20
 	var mu sync.Mutex
-	sent := map[string]int64{}
-	done := make(chan string, 8)
+	var sent int64
+	var active int
+	done := make(chan struct{}, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "video/mp4")
+		start, _, _, _ := parseSingleByteRange(r.Header.Get("Range"), size)
+		if start < at { // preflight
+			http.ServeContent(w, r, "", time.Time{}, &zeros{size: size})
+			return
+		}
+		mu.Lock()
+		active++
+		mu.Unlock()
 		cw := &sentWriter{ResponseWriter: w}
 		http.ServeContent(cw, r, "", time.Time{}, &zeros{size: size})
 		mu.Lock()
-		sent[r.Header.Get("Range")] += cw.n
+		sent += cw.n
+		active--
 		mu.Unlock()
-		done <- r.Header.Get("Range")
+		select {
+		case done <- struct{}{}:
+		default:
+		}
 	}))
 	defer srv.Close()
 	proxy := &streamProxy{routes: map[string]*proxyRoute{}, client: srv.Client()}
@@ -171,16 +184,16 @@ func TestMP4ResumeFarIntoAGigabyteReadsOnlyWhatPlays(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond) // the player's buffer is full: it reads no more
 	leave()
-	want := "bytes=" + strconv.Itoa(at) + "-" + strconv.Itoa(size-1)
+	// A single player request may span several upstream windows.
 	for deadline := time.After(5 * time.Second); ; {
 		select {
-		case rg := <-done:
-			if rg != want {
-				continue // the preflight's own
-			}
+		case <-done:
 			mu.Lock()
-			n := sent[want]
+			n, remaining := sent, active
 			mu.Unlock()
+			if remaining != 0 {
+				continue
+			}
 			if n < reads || n > reads+(64<<20) {
 				t.Fatalf("the upstream sent %d bytes for the %d played", n, reads)
 			}

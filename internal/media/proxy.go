@@ -40,6 +40,7 @@ import (
 const (
 	maxPlaylistBytes = 4 << 20
 	vodHeadCacheSize = 256 << 10 // 256 KiB preflight head cache for instant VOD startup
+	vodRangeWindow   = 4 << 20   // bound a single upstream GET, not the player's response
 )
 
 var m3u8URIAttr = regexp.MustCompile(`URI="([^"]+)"`)
@@ -918,11 +919,15 @@ func (t *trackedWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+func vodWindowEnd(pos, end int64) int64 {
+	return pos + min(end-pos, vodRangeWindow-1)
+}
+
 // relayRootRange writes bytes pos..end of the root to w, from body when one is
 // already open there (nil: none yet). When the upstream breaks off short of
 // end, it asks again from where it stopped, up to proxyResumeMax times, so the
 // player gets every byte its Content-Length promised (#1198).
-func (r *proxyRoute) relayRootRange(ctx context.Context, w io.Writer, body io.Reader, pos, end int64) (written int64) {
+func (r *proxyRoute) relayRootRange(ctx context.Context, w io.Writer, body io.Reader, pos, partEnd, end, total int64) (written int64) {
 	out := &trackedWriter{w: w}
 	var open io.Closer
 	defer func() {
@@ -930,16 +935,25 @@ func (r *proxyRoute) relayRootRange(ctx context.Context, w io.Writer, body io.Re
 			_ = open.Close()
 		}
 	}()
-	for attempt := 0; ; attempt++ {
+	drops := 0
+	for pos <= end && ctx.Err() == nil {
 		if body == nil {
-			resp, err := r.fetchRoot(ctx, http.MethodGet, http.Header{"Range": {fmt.Sprintf("bytes=%d-%d", pos, end)}})
+			partEnd = vodWindowEnd(pos, end)
+			resp, err := r.fetchRoot(ctx, http.MethodGet, http.Header{"Range": {fmt.Sprintf("bytes=%d-%d", pos, partEnd)}})
 			if err == nil {
-				start, _, ok := rootSpan(resp)
-				if !ok || start != pos && (resp.StatusCode != http.StatusOK || start != 0) {
+				start, last, ok := rootSpan(resp)
+				if resp.StatusCode == http.StatusPartialContent {
+					size, _ := parseContentRangeTotal(resp.Header.Get("Content-Range"))
+					ok = ok && start == pos && size == total && last < size
+				} else {
+					ok = ok && resp.ContentLength == total
+				}
+				if !ok {
 					VideoDiagf("proxy resume got HTTP %d range=%q for bytes=%d-%d", resp.StatusCode, resp.Header.Get("Content-Range"), pos, end)
 					_ = resp.Body.Close()
 					return
 				}
+				partEnd = min(last, end)
 				open = resp.Body
 				body = &progressReader{r: resp.Body, onBytes: r.noteBytes}
 				if start != pos {
@@ -951,24 +965,31 @@ func (r *proxyRoute) relayRootRange(ctx context.Context, w io.Writer, body io.Re
 			}
 		}
 		if body != nil {
-			n, err := io.CopyN(out, body, end-pos+1)
+			n, err := io.CopyN(out, body, partEnd-pos+1)
 			pos += n
 			written += n
-			if err == nil || out.err != nil || ctx.Err() != nil {
+			if pos > end || out.err != nil || ctx.Err() != nil {
 				return
 			}
-			VideoDiagf("proxy upstream broke off at %d of %d: %v", pos, end, err)
+			if err != nil {
+				VideoDiagf("proxy upstream broke off at %d of %d: %v", pos, end, err)
+			}
 		}
 		if open != nil {
 			_ = open.Close()
 			open = nil
 		}
 		body = nil
-		if attempt >= proxyResumeMax || !sleepCtx(ctx, proxyRetryDelay) {
-			VideoDiagf("proxy gave up resuming at %d of %d after %d attempts", pos, end, attempt+1)
+		if pos > partEnd {
+			continue // normal window boundary, not a retry
+		}
+		drops++
+		if drops > proxyResumeMax || !sleepCtx(ctx, proxyRetryDelay) {
+			VideoDiagf("proxy gave up resuming at %d of %d after %d attempts", pos, end, drops)
 			return
 		}
 	}
+	return
 }
 
 // fetch sends req through client; a read of the response's body fails
@@ -2178,6 +2199,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 			detach       func() bool
 			resp         *http.Response
 			wantManifest bool
+			boundedHead  bool
 			lastErr      error
 			kept         vodHead // the head of the file kept from a route before, which resp goes on from
 		)
@@ -2211,14 +2233,16 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 					candKept = h
 				}
 			}
+			// Keep Emby Static probes bounded, including validation of a saved index.
+			boundedHead = opts.preloadHead || strings.EqualFold(req.URL.Query().Get("Static"), "true")
 			// Native live playback sniffs this response and keeps reading it
 			// after detecting TS or FLV. A one-byte range prevents both.
 			setRange := func(from int64) {
 				if !candWantManifest {
-					if vod && opts.preloadHead && from > 0 {
+					if vod && boundedHead && from > 0 {
 						// Only validate the cached index. A preload won't keep the body.
 						req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, from))
-					} else if vod && opts.preloadHead {
+					} else if vod && boundedHead {
 						req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, from+vodHeadCacheSize-1))
 					} else if vod {
 						req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
@@ -2425,7 +2449,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 			from := int64(len(kept.data))
 			toEnd := kept.continues(resp) && responseReachesEnd(resp) || from == 0 && wholeResponse(resp)
 			canMP4Split := opts.SplitMP4Audio && splitAudioSupported && !route.passthrough && !noHeadCache &&
-				resp.StatusCode == http.StatusPartialContent && (toEnd || opts.preloadHead) && resp.Header.Get("Content-Encoding") == ""
+				resp.StatusCode == http.StatusPartialContent && (toEnd || boundedHead) && resp.Header.Get("Content-Encoding") == ""
 			tryMP4Split := canMP4Split && ext == ".mp4"
 			probeRange := !noHeadCache && resp.Header.Get("Content-Encoding") == "" &&
 				(resp.ContentLength <= 0 || resp.ContentLength > vodHeadCacheSize && net.ParseIP(resp.Request.URL.Hostname()).IsLoopback())
@@ -2463,7 +2487,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 					route.headETag = resp.Header.Get("ETag")
 					route.headMod = resp.Header.Get("Last-Modified")
 					route.headRanges = true
-					if tryMP4Split && from == 0 && opts.preloadHead {
+					if tryMP4Split && from == 0 && boundedHead {
 						// A long video's moov goes on past what a preload reads:
 						// read the rest now, where it comes in soon at the head's
 						// speed, not as the video opens (#1201).
@@ -2478,7 +2502,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 					if finalURL := resp.Request.URL.String(); finalURL != "" {
 						route.setSource(finalURL)
 					}
-					if !opts.preloadHead && int64(len(head)) < total && toEnd && detach() {
+					if !boundedHead && int64(len(head)) < total && toEnd && detach() {
 						route.headRest, route.headRestAt = resp.Body, int64(len(head))
 					}
 				}
@@ -2954,6 +2978,7 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var resp *http.Response
+	var windowed bool
 	if isRoot {
 		extra := http.Header{}
 		if !route.liveEndless {
@@ -2961,6 +2986,15 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				if v := r.Header.Get(h); v != "" {
 					extra.Set(h, v)
 				}
+			}
+		}
+		// Without the head cache (or with validators), learn the file size
+		// from the first window before advertising the player's full range.
+		span := extra.Get("Range")
+		if method == http.MethodGet && !route.live && !strings.HasPrefix(span, "bytes=-") {
+			if start, end, partial, ok := parseSingleByteRange(span, math.MaxInt64); ok && partial && end-start >= vodRangeWindow {
+				windowed = true
+				extra.Set("Range", fmt.Sprintf("bytes=%d-%d", start, vodWindowEnd(start, end)))
 			}
 		}
 		resp, err = route.fetchRoot(reqCtx, method, extra)
@@ -3069,6 +3103,21 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		body = br
 	}
+	start, partEnd, ranged := rootSpan(resp)
+	end, total := partEnd, resp.ContentLength
+	if ranged && resp.StatusCode == http.StatusPartialContent {
+		total, _ = parseContentRangeTotal(resp.Header.Get("Content-Range"))
+		if windowed {
+			first, last, _, ok := parseSingleByteRange(r.Header.Get("Range"), total)
+			if !ok || first != start || partEnd > last {
+				http.Error(w, "inconsistent upstream range", http.StatusBadGateway)
+				return
+			}
+			end = last
+			resp.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, total))
+			resp.Header.Set("Content-Length", strconv.FormatInt(end-start+1, 10))
+		}
+	}
 	for _, h := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
 		if v := resp.Header.Get(h); v != "" {
 			w.Header().Set(h, v)
@@ -3102,8 +3151,8 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			copyLiveFlushing(w, body)
 			return
 		}
-		if start, end, ok := rootSpan(resp); ok && isRoot && !route.live {
-			route.relayRootRange(reqCtx, out, body, start, end)
+		if ranged && isRoot && !route.live {
+			route.relayRootRange(reqCtx, out, body, start, partEnd, end, total)
 			return
 		}
 		if _, err := io.Copy(out, body); err == nil {
@@ -3448,7 +3497,7 @@ func (p *streamProxy) serveCachedHead(w http.ResponseWriter, r *http.Request, ro
 	defer stop()
 
 	tailFirst = time.Since(t0)
-	fromFallback = route.relayRootRange(reqCtx, out, nil, pos, end)
+	fromFallback = route.relayRootRange(reqCtx, out, nil, pos, pos, end, total)
 	return true
 }
 
@@ -3574,13 +3623,13 @@ func (p *streamProxy) serveVODCached(
 			continue
 		}
 
-		holeEnd := route.vodCache.nextHoleEnd(pos, end)
+		holeEnd := route.vodCache.nextHoleEnd(pos, vodWindowEnd(pos, end))
 		// A bounded preload has no open response. Re-establish sequential
 		// reading when playback crosses its prefix, never for random seeks.
 		resume := route.slowMP4 && pos == headLen && holeEnd == end && end < route.headTotal-1
 		span := fmt.Sprintf("bytes=%d-%d", pos, holeEnd)
 		if resume {
-			span = fmt.Sprintf("bytes=%d-", pos)
+			span = fmt.Sprintf("bytes=%d-%d", pos, vodWindowEnd(pos, route.headTotal-1))
 		}
 		reqCtx, cancel := context.WithCancel(route.ctx)
 		stop := context.AfterFunc(r.Context(), cancel)
@@ -3596,7 +3645,7 @@ func (p *streamProxy) serveVODCached(
 			return true
 		}
 		*tailFirst = time.Since(t0)
-		if route.rangeProbed || resume {
+		if route.rangeProbed || resume || resp.StatusCode == http.StatusPartialContent {
 			start, end, total, ok := parseContentRange(resp.Header.Get("Content-Range"))
 			VideoDiagf("proxy relay HTTP %d requested=%d-%d returned=%d-%d total=%d", resp.StatusCode, pos, holeEnd, start, end, total)
 			if resp.StatusCode != http.StatusPartialContent || !ok || start != pos || total != route.headTotal || end >= total || resp.Header.Get("Content-Encoding") != "" {
@@ -3608,7 +3657,7 @@ func (p *streamProxy) serveVODCached(
 				}
 				return true
 			}
-			resume = resume && end == total-1
+			resume = resume && end > holeEnd
 			holeEnd = min(holeEnd, end)
 		}
 		switch resp.StatusCode {
@@ -3624,6 +3673,8 @@ func (p *streamProxy) serveVODCached(
 				return true
 			}
 		case http.StatusOK:
+			// An origin ignoring Range already sent the whole representation.
+			holeEnd = end
 			if pos > 0 {
 				if _, err := io.CopyN(io.Discard, resp.Body, pos); err != nil {
 					_ = resp.Body.Close()
