@@ -783,12 +783,13 @@ func (c *aheadCache) dropLocked(a *DASHAccel, k int, e *aheadEntry) {
 
 // ripSourceOf is ts as p's rips fetch it.
 func (p *dashPlan) ripSourceOf(ts *dashTrackState) *ripSource {
+	urls, hosts := ts.urls()
 	return &ripSource{
 		videoWithAudio: ts == p.video && p.audio != nil,
 		client:         p.client,
 		headers:        p.headers,
-		urls:           ts.track.URLs,
-		hosts:          ts.hosts,
+		urls:           urls,
+		hosts:          hosts,
 		note:           p.noteBytes,
 		total:          ts.setTotalSize,
 	}

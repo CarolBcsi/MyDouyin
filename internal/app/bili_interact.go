@@ -48,6 +48,57 @@ func toMediaDASH(ds *bili.DASHStream) *media.DASHSource {
 	return src
 }
 
+// biliPlayURL asks B 站 for a video's streams at a quality.
+type biliPlayURL func(ctx context.Context, qn int) (bili.Playback, error)
+
+// refresh is media.DASHSource.Refresh for cand: B 站's addresses now for the
+// same files, ranked by accelize as the first ones were (#1427).
+func (f biliPlayURL) refresh(cand *bili.DASHStream, accelize func(*media.DASHSource)) func(context.Context) (media.DASHAddresses, error) {
+	if f == nil {
+		return nil
+	}
+	return func(ctx context.Context) (media.DASHAddresses, error) {
+		pb, err := f(ctx, cand.Video.ID)
+		if err != nil {
+			return media.DASHAddresses{}, err
+		}
+		for _, ds := range append([]*bili.DASHStream{pb.DASH}, pb.FallbackDASH...) {
+			if ds == nil || !biliSameFile(ds.Video, cand.Video) {
+				continue
+			}
+			same := &bili.DASHStream{Video: ds.Video}
+			if cand.Audio != nil {
+				tracks := pb.AudioTracks
+				if ds.Audio != nil {
+					tracks = append([]bili.DASHMedia{*ds.Audio}, tracks...)
+				}
+				i := slices.IndexFunc(tracks, func(t bili.DASHMedia) bool { return biliSameFile(t, *cand.Audio) })
+				if i < 0 {
+					break
+				}
+				same.Audio = &tracks[i]
+			}
+			src := toMediaDASH(same)
+			if src == nil {
+				break
+			}
+			accelize(src)
+			got := media.DASHAddresses{Video: src.Video.URLs}
+			if src.Audio != nil {
+				got.Audio = src.Audio.URLs
+			}
+			return got, nil
+		}
+		return media.DASHAddresses{}, errors.New("bilibili no longer lists the same file")
+	}
+}
+
+// biliSameFile reports whether a and b, at whatever addresses, are one file:
+// the ranges of its index tell one encode from another.
+func biliSameFile(a, b bili.DASHMedia) bool {
+	return a.ID == b.ID && a.Codecs == b.Codecs && a.InitRange == b.InitRange && a.IndexRange == b.IndexRange
+}
+
 // --- Subtitles & Chapters (/x/player/wbi/v2) ---
 
 func (a *app) biliLoadPlayerInfo(bp *biliPlayer, cid int64) {

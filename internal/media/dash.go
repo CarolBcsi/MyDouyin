@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -56,6 +57,10 @@ type DASHSource struct {
 	// Accel, when set, fetches the tracks' bytes over parallel connections
 	// and CDN hosts and the next video subsegments ahead (dash_ripper.go).
 	Accel *DASHAccel
+	// Refresh, when set, asks the service for the tracks' addresses again, as
+	// those above fail or prove too slow (dash_readdress.go). They must be of
+	// the very same files: the plan keeps the indexes it read.
+	Refresh func(context.Context) (DASHAddresses, error)
 }
 
 type dashMuxMode int
@@ -75,7 +80,8 @@ type dashTrackState struct {
 	indexEnd   int64
 
 	mu           sync.Mutex
-	activeURLIdx int
+	activeURLIdx int   // of track.URLs, which setURLs replaces
+	slow         int   // subsegments in a row that took longer than they play
 	totalSize    int64 // real upstream entity length from Content-Range
 
 	// Cached head bytes covering initRange (and usually indexRange too) so
@@ -112,6 +118,8 @@ type dashPlan struct {
 	headers map[string]string
 	mode    dashMuxMode
 	accel   *DASHAccel // nil: one connection at a time, host after host
+	// addresses replaces the tracks' addresses; nil without DASHSource.Refresh.
+	addresses *readdresser
 
 	video *dashTrackState
 	audio *dashTrackState
@@ -262,6 +270,10 @@ func newDASHPlan(ctx context.Context, client *http.Client, src *DASHSource, head
 		if aState != nil {
 			p.audioM3U8 = buildFMP4MediaPlaylist(aState, "audio.m4s")
 		}
+	}
+	if src.Refresh != nil {
+		// Not before: an opening that fails has other streams to try.
+		p.addresses = newReaddresser(src.Refresh)
 	}
 	return p, nil
 }
@@ -481,27 +493,28 @@ func (ts *dashTrackState) getTotalSize() int64 {
 	return n
 }
 
-func (ts *dashTrackState) orderedURLIndices() []int {
+// orderedURLs returns the track's addresses, the one that worked last first.
+func (ts *dashTrackState) orderedURLs() []string {
 	ts.mu.Lock()
-	active := ts.activeURLIdx
-	ts.mu.Unlock()
-	n := len(ts.track.URLs)
-	out := make([]int, 0, n)
-	if active >= 0 && active < n {
-		out = append(out, active)
+	defer ts.mu.Unlock()
+	out := make([]string, 0, len(ts.track.URLs))
+	if i := ts.activeURLIdx; i >= 0 && i < len(ts.track.URLs) {
+		out = append(out, ts.track.URLs[i])
 	}
-	for i := range n {
-		if i != active {
-			out = append(out, i)
+	for i, u := range ts.track.URLs {
+		if i != ts.activeURLIdx {
+			out = append(out, u)
 		}
 	}
 	return out
 }
 
-func (ts *dashTrackState) setActiveURL(idx int) {
+func (ts *dashTrackState) setActiveURL(u string) {
 	ts.mu.Lock()
-	ts.activeURLIdx = idx
-	ts.mu.Unlock()
+	defer ts.mu.Unlock()
+	if i := slices.Index(ts.track.URLs, u); i >= 0 {
+		ts.activeURLIdx = i
+	}
 }
 
 // fetchRangeFailover returns exactly bytes [start, end] of the track.
@@ -516,10 +529,16 @@ func (p *dashPlan) fetchPrefixFailover(ctx context.Context, ts *dashTrackState, 
 }
 
 func (p *dashPlan) fetchUpstreamRange(ctx context.Context, ts *dashTrackState, start, end int64, allowEOF bool) ([]byte, error) {
-	want := end - start + 1
-	if want <= 0 || want > dashMaxSubsegBytes {
+	if want := end - start + 1; want <= 0 || want > dashMaxSubsegBytes {
 		return nil, fmt.Errorf("media: invalid DASH range %d-%d", start, end)
 	}
+	return p.fetchReaddressed(ctx, func(ctx context.Context) ([]byte, error) {
+		return p.fetchFromURLs(ctx, ts, start, end, allowEOF)
+	})
+}
+
+func (p *dashPlan) fetchFromURLs(ctx context.Context, ts *dashTrackState, start, end int64, allowEOF bool) ([]byte, error) {
+	want := end - start + 1
 	rangeHdr := fmt.Sprintf("bytes=%d-%d", start, end)
 	if p.accel != nil && !allowEOF {
 		buf, err := p.fetchAccel(ctx, ts, start, end)
@@ -529,11 +548,11 @@ func (p *dashPlan) fetchUpstreamRange(ctx context.Context, ts *dashTrackState, s
 		log.Printf("dash: accelerated fetch of %s: %v; one connection instead", rangeHdr, err)
 	}
 	var lastErr error
-	for _, idx := range ts.orderedURLIndices() {
+	for _, u := range ts.orderedURLs() {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.track.URLs[idx], nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
 			lastErr = err
 			continue
@@ -556,7 +575,7 @@ func (p *dashPlan) fetchUpstreamRange(ctx context.Context, ts *dashTrackState, s
 			resp.Body.Close()
 			atEOF := allowEOF && hasTotal && len(body) > 0 && start+int64(len(body)) == total
 			if rerr == nil && (int64(len(body)) == want || atEOF) {
-				ts.setActiveURL(idx)
+				ts.setActiveURL(u)
 				return body, nil
 			}
 			if rerr != nil {
@@ -582,7 +601,7 @@ func (p *dashPlan) fetchUpstreamRange(ctx context.Context, ts *dashTrackState, s
 			body, rerr := io.ReadAll(io.LimitReader(counted, want))
 			resp.Body.Close()
 			if rerr == nil && (int64(len(body)) == want || (allowEOF && len(body) > 0)) {
-				ts.setActiveURL(idx)
+				ts.setActiveURL(u)
 				return body, nil
 			}
 			if rerr == nil {
@@ -744,12 +763,16 @@ func (p *dashPlan) serveM4S(ctx context.Context, w http.ResponseWriter, r *http.
 		method = http.MethodGet
 	}
 
+	gen := 0
+	if p.addresses != nil {
+		gen, _ = p.addresses.now()
+	}
 	var lastErr error
-	for _, idx := range ts.orderedURLIndices() {
+	for _, u := range ts.orderedURLs() {
 		if ctx.Err() != nil {
 			return
 		}
-		upReq, err := http.NewRequestWithContext(ctx, method, ts.track.URLs[idx], nil)
+		upReq, err := http.NewRequestWithContext(ctx, method, u, nil)
 		if err != nil {
 			lastErr = err
 			continue
@@ -773,7 +796,7 @@ func (p *dashPlan) serveM4S(ctx context.Context, w http.ResponseWriter, r *http.
 			lastErr = fmt.Errorf("HTTP %d", resp.StatusCode)
 			continue
 		}
-		ts.setActiveURL(idx)
+		ts.setActiveURL(u)
 		defer resp.Body.Close()
 		ct := strings.TrimSpace(resp.Header.Get("Content-Type"))
 		if ct == "" || strings.EqualFold(ct, "application/octet-stream") {
@@ -790,6 +813,10 @@ func (p *dashPlan) serveM4S(ctx context.Context, w http.ResponseWriter, r *http.
 		if method == http.MethodGet {
 			_, _ = io.Copy(w, resp.Body)
 		}
+		return
+	}
+	if ctx.Err() == nil && p.readdress(ctx, gen, false) {
+		p.serveM4S(ctx, w, r, ts, defaultCT) // nothing is written yet
 		return
 	}
 	if lastErr != nil {
@@ -877,7 +904,9 @@ func (p *dashPlan) decryptedChunk(ctx context.Context, ts *dashTrackState, cur, 
 // fetchSubsegment returns bytes [start, end] of ts, where start is a sidx
 // subsegment start, decrypted when the track is CENC protected.
 func (p *dashPlan) fetchSubsegment(ctx context.Context, ts *dashTrackState, start, end int64) ([]byte, error) {
+	ended := p.pace(ctx, ts, start)
 	buf, err := p.fetchRangeFailover(ctx, ts, start, end)
+	ended(err == nil)
 	if err != nil || ts.cenc == nil {
 		return buf, err
 	}

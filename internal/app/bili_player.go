@@ -238,6 +238,8 @@ type biliPlayer struct {
 	detailGen     int
 
 	pb          bili.Playback
+	playURL     biliPlayURL // asks for pb again
+	reload      midplayReload
 	wantQN      int // 0 = auto (highest available durl in Phase 1)
 	wantAudioQN int
 	audioOnly   bool
@@ -1139,29 +1141,31 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 		accelize = a.biliAccelStart(bp)
 	}
 
-	go func() {
-		fetchPlayURL := func(reqQN int) (bili.Playback, error) {
-			rctx, rcancel := context.WithTimeout(ctx, biliRequestTimeout)
-			defer rcancel()
-			var pb bili.Playback
-			var err error
-			if pgcEPID > 0 {
-				pb, err = svc.PGCPlayURL(rctx, pgcEPID, cid, reqQN)
-			} else {
-				pb, err = svc.PlayURL(rctx, bvid, cid, reqQN)
-			}
-			if runtime.GOOS == "windows" {
-				var playable []bili.QualityOption
-				for _, o := range pb.AcceptAudioQualities {
-					if o.QN != 30250 && o.QN != 30251 {
-						playable = append(playable, o)
-					}
-				}
-				pb.AcceptAudioQualities = playable
-			}
-			return pb.WithAudio(wantAudioQN, audioTier), err
+	fetchPlayURL := biliPlayURL(func(ctx context.Context, reqQN int) (bili.Playback, error) {
+		rctx, rcancel := context.WithTimeout(ctx, biliRequestTimeout)
+		defer rcancel()
+		var pb bili.Playback
+		var err error
+		if pgcEPID > 0 {
+			pb, err = svc.PGCPlayURL(rctx, pgcEPID, cid, reqQN)
+		} else {
+			pb, err = svc.PlayURL(rctx, bvid, cid, reqQN)
 		}
-		pb, err := fetchPlayURL(qn)
+		if runtime.GOOS == "windows" {
+			var playable []bili.QualityOption
+			for _, o := range pb.AcceptAudioQualities {
+				if o.QN != 30250 && o.QN != 30251 {
+					playable = append(playable, o)
+				}
+			}
+			pb.AcceptAudioQualities = playable
+		}
+		return pb.WithAudio(wantAudioQN, audioTier), err
+	})
+	bp.playURL = fetchPlayURL
+
+	go func() {
+		pb, err := fetchPlayURL(ctx, qn)
 
 		var pl players
 		if err == nil && audioOnly {
@@ -1211,6 +1215,7 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 							continue
 						}
 						accelize(dashSrc)
+						dashSrc.Refresh = fetchPlayURL.refresh(cand, accelize)
 						if minTriedQN == 0 || (cand.Video.ID > 0 && cand.Video.ID < minTriedQN) {
 							minTriedQN = cand.Video.ID
 						}
@@ -1266,7 +1271,7 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 				// re-request PlayURL at that lower quality once (#408).
 				if lastErr != nil && errors.Is(lastErr, context.DeadlineExceeded) && ctx.Err() == nil {
 					if lowerQN := biliNextLowerQN(pb.AcceptQualities, minTriedQN); lowerQN > 0 {
-						if pb2, err2 := fetchPlayURL(lowerQN); err2 == nil && pb2.DASH != nil && pb2.DASH.Video.ID < minTriedQN {
+						if pb2, err2 := fetchPlayURL(ctx, lowerQN); err2 == nil && pb2.DASH != nil && pb2.DASH.Video.ID < minTriedQN {
 							if len(pb2.AcceptQualities) == 0 {
 								pb2.AcceptQualities = pb.AcceptQualities
 							}
@@ -1819,6 +1824,13 @@ func (a *app) biliTick(bp *biliPlayer, at, dur time.Duration) {
 		x.record(x.handle.Stats().Nodes)
 		x.nextRecord = time.Now().Add(time.Minute)
 	}
+	if !bp.loading && !bp.paused && !bp.finished && bp.localPath == "" && bp.currentCID() > 0 && bp.reload.take(bp.pl.vp) {
+		log.Printf("bilibili: reopen %s at %v: %s", bp.video.BVID, bp.resume.Round(time.Second), midplayCause(bp.pl.vp))
+		pos, audioOnly := bp.resume, bp.audioOnly
+		bp.releasePlayer()
+		a.biliLoadStreamMode(bp, bp.currentCID(), pos, audioOnly)
+		return
+	}
 	// Automatic mid-stream fallback if AVPlayer/Media Foundation rejects the
 	// active DASH track (e.g. CoreMedia -12927 after WaitReady) while a safer
 	// fallback track or durl remains available.
@@ -1846,6 +1858,7 @@ func (a *app) biliTick(bp *biliPlayer, at, dur time.Duration) {
 		a.biliFinish(bp, at, dur)
 		return
 	}
+	bp.reload.moved(at - bp.lastAt)
 	bp.lastAt = at
 	bp.resume = at
 	a.biliReportProgress(bp, at, false)
@@ -1945,6 +1958,7 @@ func (a *app) biliTryFallbackDASH(bp *biliPlayer) {
 	native := a.win != nil && media.NativeAvailable
 	openFn := a.biliStreamOpener(bp.video.BVID)
 	accelize := a.biliAccelStart(bp)
+	playURL := bp.playURL
 
 	fastRates := bp.fastRates
 	go func() {
@@ -1961,6 +1975,7 @@ func (a *app) biliTryFallbackDASH(bp *biliPlayer) {
 			if ds := toMediaDASH(cand); ds != nil {
 				ds.Duration = nextPB.Duration
 				accelize(ds)
+				ds.Refresh = playURL.refresh(cand, accelize)
 				opts.DASH = ds
 			}
 		}
