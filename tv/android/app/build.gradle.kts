@@ -107,9 +107,14 @@ android {
         // piling up in a single heap and turning full test runs into 15+ minute GC stalls.
         unitTests.all { test ->
             test.maxHeapSize = "1536m"
+            val defaultForks = if (providers.environmentVariable("CI").orNull.isNullOrBlank()) {
+                2
+            } else {
+                (Runtime.getRuntime().availableProcessors() / 3).coerceIn(2, 4)
+            }
             test.maxParallelForks = providers.gradleProperty("testParallelForks")
                 .map(String::toInt)
-                .getOrElse((Runtime.getRuntime().availableProcessors() / 3).coerceIn(2, 4))
+                .getOrElse(defaultForks)
             test.forkEvery = 30
         }
     }

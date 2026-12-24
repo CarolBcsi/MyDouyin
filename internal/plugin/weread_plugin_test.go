@@ -69,6 +69,7 @@ func compileWeRead(t *testing.T, mux http.Handler) *scriptInstance {
 	if err != nil {
 		t.Fatalf("newScriptInstance: %v", err)
 	}
+	inst.testMaxTimeout = 20 * time.Millisecond
 	t.Cleanup(func() { _ = inst.Close() })
 	return inst
 }

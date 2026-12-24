@@ -150,22 +150,39 @@ func (s *xhsSite) take() []xhsSent {
 	return out
 }
 
+var (
+	xhsCompiledOnce sync.Once
+	xhsCompiled     *compiledPlugin
+	xhsManifest     Manifest
+	xhsCompileErr   error
+)
+
 // open starts an xhs instance on the real hostnames, all routed to the site.
 func (s *xhsSite) open(t *testing.T, profileDir string) *scriptInstance {
 	t.Helper()
-	sub, err := fs.Sub(builtinFS, "builtin/xhs")
-	if err != nil {
-		t.Fatal(err)
+	xhsCompiledOnce.Do(func() {
+		sub, err := fs.Sub(builtinFS, "builtin/xhs")
+		if err != nil {
+			xhsCompileErr = err
+			return
+		}
+		m, err := readManifestFromFS(sub, true, "")
+		if err != nil {
+			xhsCompileErr = err
+			return
+		}
+		cp, err := compilePluginFS(m, sub)
+		if err != nil {
+			xhsCompileErr = err
+			return
+		}
+		xhsManifest = m
+		xhsCompiled = cp
+	})
+	if xhsCompileErr != nil {
+		t.Fatal(xhsCompileErr)
 	}
-	m, err := readManifestFromFS(sub, true, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cp, err := compilePluginFS(m, sub)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inst, err := newScriptInstance(m, RuntimeConfig{BaseURL: m.Network.BaseURL, ProfileDir: profileDir, Direct: true}, nil, cp)
+	inst, err := newScriptInstance(xhsManifest, RuntimeConfig{BaseURL: xhsManifest.Network.BaseURL, ProfileDir: profileDir, Direct: true}, nil, xhsCompiled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,6 +453,7 @@ func TestXHSStalledSecurityHostHoldsNeitherQRNorHomeFeed(t *testing.T) {
 	site := newXHSSite(t, confirmInBody)
 	site.stall = "as.xiaohongshu.com"
 	inst := site.open(t, t.TempDir())
+	inst.testMaxTimeout = 200 * time.Millisecond
 
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -492,6 +510,7 @@ func TestXHSImportsCookieWindowsDevToolsFormats1243(t *testing.T) {
 	}
 	for name, paste := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			inst := newXHSSite(t, confirmInBody).open(t, t.TempDir())
 			if err := inst.ImportCookie(paste); err != nil {
 				t.Fatalf("ImportCookie: %v", err)

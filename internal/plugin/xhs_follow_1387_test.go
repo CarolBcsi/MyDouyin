@@ -164,8 +164,10 @@ func TestXHSFollowListFails1387(t *testing.T) {
 // desktop waits 10 s for the channels. Most of the time here is for signing
 // under the race detector.
 func TestXHSFollowListHangs1387(t *testing.T) {
+	t.Parallel()
 	s := &xhsFollow1387{follows: 1, hang: make(chan struct{})}
 	inst := openXHSAt(t, s)
+	inst.testMaxTimeout = 200 * time.Millisecond
 	t.Cleanup(func() { close(s.hang) })
 	if err := inst.ImportCookie("a1=abc; web_session=s1"); err != nil {
 		t.Fatal(err)

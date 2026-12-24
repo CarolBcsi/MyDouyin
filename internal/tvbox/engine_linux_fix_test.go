@@ -154,7 +154,7 @@ func fakeMaven(t *testing.T, repos ...func(w http.ResponseWriter, r *http.Reques
 		t.Cleanup(func() { srv.CloseClientConnections(); srv.Close() })
 		mavenRepos = append(mavenRepos, srv.URL+"/")
 	}
-	mavenStall, mavenRetry, repairsUnidbg = 300*time.Millisecond, 20*time.Millisecond, true
+	mavenStall, mavenRetry, repairsUnidbg = 120*time.Millisecond, 20*time.Millisecond, true
 }
 
 // brokenEngine is a client whose installed engine has the broken unicorn.
@@ -227,20 +227,46 @@ func TestEngineStartsWhileUnidbgIsFetched(t *testing.T) {
 				whole(w, r, body)
 			},
 		}},
-		{name: "slow but never silent", stall: time.Second, repos: []func(http.ResponseWriter, *http.Request, string){
+		{name: "slow but never silent", stall: 250 * time.Millisecond, repos: []func(http.ResponseWriter, *http.Request, string){
 			func(w http.ResponseWriter, r *http.Request, body string) {
 				requests.Add(1)
-				// Longer in all than the client waits for a silent repository.
-				for i := range body {
-					_, _ = io.WriteString(w, body[i:i+1])
-					w.(http.Flusher).Flush()
-					if i == len(body)/2 {
-						<-started
-					}
-					if strings.Contains(r.URL.Path, "unicorn") {
-						time.Sleep(5 * time.Millisecond)
+				// Drip while waiting for the engine to start so the stream is never silent,
+				// then take longer in total for unicorn than the stall timeout.
+				i := 0
+				for i < len(body)-1 {
+					select {
+					case <-started:
+						goto finish
+					case <-r.Context().Done():
+						return
+					case <-time.After(25 * time.Millisecond):
+						_, _ = io.WriteString(w, body[i:i+1])
+						w.(http.Flusher).Flush()
+						i++
 					}
 				}
+				select {
+				case <-started:
+				case <-r.Context().Done():
+					return
+				}
+			finish:
+				if strings.Contains(r.URL.Path, "unicorn") {
+					rest := body[i:]
+					step := max(len(rest)/18, 1)
+					for pos := 0; pos < len(rest); pos += step {
+						_, _ = io.WriteString(w, rest[pos:min(pos+step, len(rest))])
+						w.(http.Flusher).Flush()
+						select {
+						case <-r.Context().Done():
+							return
+						case <-time.After(20 * time.Millisecond):
+						}
+					}
+					return
+				}
+				_, _ = io.WriteString(w, body[i:])
+				w.(http.Flusher).Flush()
 			},
 		}, check: func(t *testing.T) {
 			if n := requests.Load(); n != 4 {
