@@ -2093,6 +2093,28 @@ func (a *app) hgPrefetchEpisode(hp *hgPlayer, ep hg.Episode) {
 	}()
 }
 
+// hgOpensAhead reports whether the next episode opens beside the one playing.
+// Media Engines share one D3D11 device, and Source Reader uses none, so it
+// opens ahead on any GPU.
+func (a *app) hgOpensAhead() bool {
+	return a.hgOpenAhead && (!a.hgOneEngine || a.hgSourceReader)
+}
+
+// hgOldIntelDriver reports whether gpus, as gpuNames lists them, has an Intel
+// GPU on a driver numbered 20 or lower, the last Intel made for its 4th and
+// 5th generation. On an HD Graphics 4600 with 20.19.15.5171, opening the next
+// episode while one played hung the UI thread for good in the playing one's
+// TransferVideoFrame (#1442). Only that driver is known to; the older ones are
+// taken to be like it.
+func hgOldIntelDriver(gpus []string) bool {
+	return slices.ContainsFunc(gpus, func(gpu string) bool {
+		name, version, _ := strings.Cut(gpu, " 驱动 ")
+		major, _, _ := strings.Cut(version, ".")
+		n, err := strconv.Atoi(major)
+		return err == nil && n <= 20 && strings.HasPrefix(name, "Intel")
+	})
+}
+
 // hgOpenEpisodeAhead opens ep, resolved already, paused, so that the switch to
 // it only has to play it. Opening it takes Media Foundation 0.1s and up, and
 // where Source Reader plays it (#1196), as long as the whole file downloads.
@@ -2199,7 +2221,7 @@ func (a *app) hgTickAt(hp *hgPlayer, at, dur time.Duration, now time.Time) {
 			if hp.prefetchCh == nil && (at >= dur*3/4 || at >= hgPrefetchAfter && left <= hgPrefetchLeft) {
 				a.hgPrefetchEpisode(hp, nextEp)
 			}
-		} else if a.hgOpenAhead && hp.prefetchPB != nil && hp.prefetchAhead == nil && left <= onOff(a.hgSourceReader, hgAheadReaderLeft, hgAheadLeft) {
+		} else if a.hgOpensAhead() && hp.prefetchPB != nil && hp.prefetchAhead == nil && left <= onOff(a.hgSourceReader, hgAheadReaderLeft, hgAheadLeft) {
 			a.hgOpenEpisodeAhead(hp, nextEp)
 		}
 	}
