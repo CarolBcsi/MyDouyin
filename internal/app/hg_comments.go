@@ -547,7 +547,7 @@ func (a *app) hgReplyActions(c *ui.Context, f *hgCommentFeed, cm hg.Comment) {
 		}
 	})
 	if open {
-		th.auto.load(c, row, len(th.items), th.hasMore && !th.loading && th.err == "", func() { a.hgLoadCommentReplies(f, cm.ID, false) })
+		a.autoLoadReplies(c, &th.auto, row, len(th.items), th.hasMore && !th.loading && th.err == "", func() { a.hgLoadCommentReplies(f, cm.ID, false) })
 	}
 }
 

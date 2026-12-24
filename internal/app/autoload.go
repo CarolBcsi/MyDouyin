@@ -82,6 +82,15 @@ func (p *autoPager) loadWith(c *ui.Context, end ui.Element, rows int, can bool, 
 	c.Invalidate()
 }
 
+// autoLoadReplies is p.load for the replies opened under a comment, end their
+// last row: only with 楼中楼回复自动加载 on, off by default, as a long thread
+// loading on pushes the next comment out of reach (#1164, #1505).
+func (a *app) autoLoadReplies(c *ui.Context, p *autoPager, end ui.Element, rows int, can bool, more func()) {
+	if a.settingsSave.replyAutoLoad {
+		p.load(c, end, rows, can, more)
+	}
+}
+
 // footPager is the autoPager of a footer shared by lists that keep no
 // pager of their own (fqListFooter), by the footer's key: a list loaded
 // again from its start shows fewer rows, which starts its pager over.

@@ -423,8 +423,8 @@ func (a *app) biliCommentReplies(c *ui.Context, b *biliApp, bp biliCommentPanel,
 				a.biliToggleReplyThread(f, cm.RPID)
 			}
 		})
-		if open && a.settingsSave.biliReplyAutoLoad {
-			th.auto.load(c, row, len(th.items), th.hasMore && !th.loading && th.err == "", func() { a.biliLoadReplies(f, cm.RPID, th) })
+		if open {
+			a.autoLoadReplies(c, &th.auto, row, len(th.items), th.hasMore && !th.loading && th.err == "", func() { a.biliLoadReplies(f, cm.RPID, th) })
 		}
 	})
 }

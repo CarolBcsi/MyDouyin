@@ -2881,7 +2881,7 @@ func (a *app) rrCommentReplies(c *ui.Context, r *rrApp, f *rrCommentFeed, cm rr.
 			}
 		})
 		if open {
-			th.auto.load(c, row, len(th.items), th.hasMore && !th.loading && th.err == "", func() { a.rrLoadReplies(f, cm.ID, th) })
+			a.autoLoadReplies(c, &th.auto, row, len(th.items), th.hasMore && !th.loading && th.err == "", func() { a.rrLoadReplies(f, cm.ID, th) })
 		}
 	})
 }

@@ -48,7 +48,7 @@ func TestBiliReplyThreadAutoLoadSwitch1164(t *testing.T) {
 		t.Fatal("a click on 加载更多回复 went on loading by itself")
 	}
 
-	a.settingsSave.biliReplyAutoLoad = true
+	a.settingsSave.replyAutoLoad = true
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !th.loading {
@@ -64,17 +64,17 @@ func TestBiliReplyAutoLoadSettingPersists1164(t *testing.T) {
 	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	a.loadSettings(a.settingsFile)
-	if a.settingsSave.biliReplyAutoLoad {
+	if a.settingsSave.replyAutoLoad {
 		t.Fatal("楼中楼回复自动加载 is on by default")
 	}
-	a.openModeSettings(modeBili)
+	a.openSettings(settingsWatch)
 	tt.Frame()
 	clickScrolled(t, tt, "楼中楼回复自动加载开关")
 	tt.Frame()
 	flushTestSettings(t, a)
 	next, _, _ := newBiliTestApp(t, &stubBiliService{})
 	next.loadSettings(a.settingsFile)
-	if !next.settingsSave.biliReplyAutoLoad || !next.current().BiliReplyAutoLoad {
+	if !next.settingsSave.replyAutoLoad || !next.current().ReplyAutoLoad {
 		t.Fatal("楼中楼回复自动加载 did not persist")
 	}
 }

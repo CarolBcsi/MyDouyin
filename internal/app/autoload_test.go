@@ -131,8 +131,8 @@ func TestNotesLoadByThemselves(t *testing.T) {
 	}
 }
 
-// An open reply thread loads its next page by itself only while its 展开更多
-// row shows: a thread scrolled out of sight asks nothing, and one in sight
+// With 楼中楼回复自动加载 on, an open reply thread loads its next page by itself
+// only while its 展开更多 row shows: a thread scrolled out of sight asks nothing, and one in sight
 // stops after autoLoadFills pages, its link still there for more, until the
 // user scrolls away and back.
 func TestReplyThreadLoadsWhileInView(t *testing.T) {
@@ -143,6 +143,7 @@ func TestReplyThreadLoadsWhileInView(t *testing.T) {
 			return hg.CommentPage{}, nil
 		}}
 		a := &app{hg: &hgApp{svc: svc}, posted: make(chan func(), 8)}
+		a.settingsSave.replyAutoLoad = true
 		f := newHGCommentFeed("s", "ep")
 		f.loaded = true
 		for i := range 24 {
@@ -172,6 +173,7 @@ func TestReplyThreadLoadsWhileInView(t *testing.T) {
 			return hg.CommentPage{Items: []hg.Comment{{ID: next, Text: "回复" + next}}, Cursor: next, HasMore: true}, nil
 		}}
 		a := &app{hg: &hgApp{svc: svc}, posted: make(chan func(), 8)}
+		a.settingsSave.replyAutoLoad = true
 		f := newHGCommentFeed("s", "ep")
 		f.loaded = true
 		f.items = []hg.Comment{{ID: "cm", Text: "评论", ReplyCount: 500}}

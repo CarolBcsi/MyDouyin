@@ -6336,10 +6336,10 @@ func (a *app) replyThreadActions(c *ui.Context, sh *sheet, cm dy.Comment) {
 			a.toggleReplies(cm)
 		}
 	})
-	// TikTok's 展开更多 pages an open thread as its end shows; 抖音's
-	// 继续展开 reveals five at a time, as Douyin's does, at a press.
+	// 抖音's 继续展开 reveals five at a time, as Douyin's does, always at a
+	// press.
 	if open && a.isTikTok() {
-		th.auto.load(c, row, len(th.items), !th.fetching && !th.verifying && !th.done && th.msg == "" && len(th.items) < cm.Replies, func() { a.moreReplies(th) })
+		a.autoLoadReplies(c, &th.auto, row, len(th.items), !th.fetching && !th.verifying && !th.done && th.msg == "" && len(th.items) < cm.Replies, func() { a.moreReplies(th) })
 	}
 }
 

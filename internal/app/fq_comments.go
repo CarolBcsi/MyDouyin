@@ -1912,18 +1912,25 @@ func (a *app) fqCommentRepliesBlock(c *ui.Context, f *fqApp, th *fqCommentThread
 				}
 			})
 		case rt.hasMore:
-			moreBtn := ui.ButtonBase(c.Key("fq-rep-more:" + parent.ID)).Height(fs(24)).PaddingX(8).Radius(6).
-				Center().FocusRing(false).Label(tl("加载更多回复"))
-			if moreBtn.Hovered() {
-				moreBtn.Background(rp.hover)
+			link := func(key, label string, color ui.Color) ui.Element {
+				b := ui.ButtonBase(c.Key(key + parent.ID)).Height(fs(24)).PaddingX(8).Radius(6).
+					Center().FocusRing(false).Label(tl(label))
+				if b.Hovered() {
+					b.Background(rp.hover)
+				}
+				return b.Children(func() {
+					ui.Text(c, tl(label)).FontSize(fs(11)).FontWeight(500).TextColor(color).SingleLine()
+				})
 			}
-			moreBtn.Children(func() {
-				ui.Text(c, tl("加载更多回复")).FontSize(fs(11)).FontWeight(500).TextColor(rp.accent).SingleLine()
+			row := ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				if link("fq-rep-more:", "加载更多回复", rp.accent).Clicked() {
+					a.fqLoadMoreReplies(f, th, parent, false)
+				}
+				if link("fq-rep-close:", "收起", rp.muted).Clicked() {
+					rt.open = false
+				}
 			})
-			if moreBtn.Clicked() {
-				a.fqLoadMoreReplies(f, th, parent, false)
-			}
-			rt.auto.load(c, moreBtn, len(rt.items), !rt.loading && rt.err == "", func() { a.fqLoadMoreReplies(f, th, parent, false) })
+			a.autoLoadReplies(c, &rt.auto, row, len(rt.items), !rt.loading && rt.err == "", func() { a.fqLoadMoreReplies(f, th, parent, false) })
 		case rt.loaded && len(rt.items) == 0:
 			ui.Text(c, tl("暂无回复")).FontSize(fs(11)).TextColor(rp.faint)
 		}
