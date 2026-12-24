@@ -136,21 +136,23 @@ func (a *app) douyinLiveHistoryVideos() []dy.Video {
 			}
 		}
 		out = append(out, dy.Video{
-			ID:       id,
-			Desc:     title,
-			Author:   it.Author,
-			AuthorID: it.UID,
-			Cover:    it.Cover,
-			Poster:   it.Cover,
-			Created:  it.WatchedAt,
-			Live:     &dy.Live{WebRID: rid, RoomID: rid},
+			ID:        id,
+			Desc:      title,
+			Author:    it.Author,
+			AuthorID:  it.UID,
+			Cover:     it.Cover,
+			Poster:    it.Cover,
+			Created:   it.WatchedAt,
+			WatchedAt: it.WatchedAt,
+			Live:      &dy.Live{WebRID: rid, RoomID: rid},
 		})
 	}
 	return out
 }
 
-// douyinHistoryPager merges locally recorded Douyin live rooms with Douyin's
-// server VOD watch history according to a.historyFilter ("", "live", "video").
+// douyinHistoryPager is Douyin's history of videos watched with this
+// machine's of live rooms, by when each was watched, or one of the two, as
+// a.historyFilter ("", "live", "video") says.
 func (a *app) douyinHistoryPager() dy.Pager[dy.Video] {
 	filter := a.historyFilter
 	var remote dy.Pager[dy.Video]
@@ -161,41 +163,20 @@ func (a *app) douyinHistoryPager() dy.Pager[dy.Video] {
 }
 
 func (a *app) douyinHistoryPagerFrom(filter string, remote dy.Pager[dy.Video]) dy.Pager[dy.Video] {
-	first := true
+	if remote == nil || filter == dyFilterLive {
+		remote = func() ([]dy.Video, error) { return nil, nil }
+	}
+	if filter != dyFilterVideo {
+		remote = dy.WithWatched(remote, a.douyinLiveHistoryVideos)
+	}
 	seen := map[string]bool{}
 	return func() ([]dy.Video, error) {
-		if filter == dyFilterLive {
-			if !first {
-				return nil, nil
-			}
-			first = false
-			return a.douyinLiveHistoryVideos(), nil
-		}
-		var out []dy.Video
-		if first && filter != dyFilterVideo {
-			for _, lv := range a.douyinLiveHistoryVideos() {
-				if !seen[lv.ID] {
-					seen[lv.ID] = true
-					out = append(out, lv)
-				}
-			}
-		}
-		wasFirst := first
-		first = false
-		if remote == nil {
-			return out, nil
-		}
 		for {
 			vs, err := remote()
-			if err != nil {
-				if wasFirst && len(out) > 0 {
-					return out, nil
-				}
+			if err != nil || len(vs) == 0 {
 				return nil, err
 			}
-			if len(vs) == 0 {
-				return out, nil
-			}
+			var out []dy.Video
 			for _, v := range vs {
 				if filter == dyFilterVideo && v.Live != nil {
 					continue

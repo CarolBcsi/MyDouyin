@@ -150,8 +150,9 @@ type Video struct {
 	Ad               bool   // Douyin marks it a paid ad (is_ads): 千川's 带货 promotions, games' and apps' ads
 	Commerce         bool   // 挂车带货 or 商单 without is_ads: a product anchor, promotions, 星图 (#909)
 	Created          time.Time
-	Place            string // the region Douyin shows it was posted from (IP属地), as 广东; "" where the list names none
-	Pinned           bool   // the author pinned it atop their posts
+	WatchedAt        time.Time `json:"-"` // when the user last watched it, in History's list; zero in others
+	Place            string    // the region Douyin shows it was posted from (IP属地), as 广东; "" where the list names none
+	Pinned           bool      // the author pinned it atop their posts
 
 	Liked, Saved bool // whether the user logged in has liked it and saved it (收藏)
 	Recommended  bool // whether the user logged in has recommended it to friends
@@ -3849,16 +3850,54 @@ func (c *Client) History() Pager[Video] {
 	return pager(func() ([]Video, bool, error) {
 		var r struct {
 			awemeList
-			Cursor  int64 `json:"max_cursor"`
-			HasMore int   `json:"has_more"`
+			Watched map[string]int64 `json:"aweme_date"` // by video ID, in ms (seen 2026-12-24)
+			Cursor  int64            `json:"max_cursor"`
+			HasMore int              `json:"has_more"`
 		}
 		if err := c.getJSONOrPage("/aweme/v1/web/history/read/", fmt.Sprintf("max_cursor=%d&count=20", cursor), &r); err != nil {
 			return nil, false, err
 		}
 		more := r.HasMore != 0 && r.Cursor != cursor
 		cursor = r.Cursor
-		return videos(r.List), more, nil
+		vs := videos(r.List)
+		for i := range vs {
+			if ms := r.Watched[vs[i].ID]; ms > 0 {
+				vs[i].WatchedAt = time.UnixMilli(ms)
+			}
+		}
+		return vs, more, nil
 	})
+}
+
+// WithWatched pages through history, the latest watched first, with more's
+// entries, in the same order, each in its place by WatchedAt. One older than
+// all of a page waits for the page it belongs in, or for the end. A video of
+// no known time keeps its place in history and lets none in before it. more
+// is read as the first page comes.
+func WithWatched(history Pager[Video], more func() []Video) Pager[Video] {
+	var held []Video
+	read := false
+	return func() ([]Video, error) {
+		vs, err := history()
+		if err != nil {
+			return nil, err
+		}
+		if !read {
+			held, read = more(), true
+		}
+		if len(vs) == 0 {
+			vs, held = held, nil
+			return vs, nil
+		}
+		out := make([]Video, 0, len(vs))
+		for _, v := range vs {
+			for !v.WatchedAt.IsZero() && len(held) > 0 && held[0].WatchedAt.After(v.WatchedAt) {
+				out, held = append(out, held[0]), held[1:]
+			}
+			out = append(out, v)
+		}
+		return out, nil
+	}
 }
 
 const (

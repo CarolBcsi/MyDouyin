@@ -3350,15 +3350,17 @@ func TestHistoryLoadsAnew(t *testing.T) {
 
 func TestDouyinHistoryAutoNext(t *testing.T) {
 	t.Parallel()
-	h := stub("观看历史", 4)
-	h.list[0].v.Live = &dy.Live{}
-	h.watchHistory, h.idx = true, 3
+	h := stub("观看历史", 6)
+	for _, i := range []int{0, 2, 3} { // rooms watched after every video, and between two
+		h.list[i].v.Live = &dy.Live{}
+	}
+	h.watchHistory, h.idx = true, 5
 	a := withRoots(&app{pages: []*page{h}, autoNext: true, posted: make(chan func(), 8)})
-	for _, want := range []int{2, 1, 1} {
+	for _, want := range []int{4, 1, 1} {
 		a.advanceAfterFrame(h, h.list[h.idx])
 		(<-a.posted)()
 		if h.idx != want || a.toast != "" {
-			t.Fatalf("playing index %d, toast %q, want %d without crossing into live history", h.idx, a.toast, want)
+			t.Fatalf("playing index %d, toast %q, want %d, over the live rooms", h.idx, a.toast, want)
 		}
 	}
 }

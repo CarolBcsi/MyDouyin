@@ -370,7 +370,7 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 		if !m.signedIn() {
 			return FeedPage{}, ErrNeedLogin("登录抖音后查看观看历史")
 		}
-		start = m.api().History
+		start = func() dy.Pager[dy.Video] { return dy.WithWatched(m.api().History(), m.localLiveHistory) }
 	case "live":
 		start = m.c.LiveRooms
 	default:
@@ -420,9 +420,11 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 			items = prependUniqueCards(liveCards, items)
 		}
 	}
-	if q.Channel == "history" && q.Cursor == "" {
-		if liveCards := m.localLiveHistoryCards(); len(liveCards) > 0 {
-			items = prependUniqueCards(liveCards, items)
+	if q.Channel == "history" {
+		for i := range items {
+			if items[i].IsLive && items[i].Subtitle == "" {
+				items[i].Subtitle = "直播"
+			}
 		}
 	}
 	return FeedPage{Items: items, Filters: filters, NextCursor: next, HasMore: next != ""}, nil
@@ -649,12 +651,14 @@ func (m *dyMode) followLiveCards(rooms []dy.Video) []MediaCard {
 	return out
 }
 
-func (m *dyMode) localLiveHistoryCards() []MediaCard {
+// localLiveHistory is the live rooms watched on this device, which Douyin's
+// own history leaves out, the latest first.
+func (m *dyMode) localLiveHistory() []dy.Video {
 	if m.e == nil || m.e.hub == nil {
 		return nil
 	}
 	recent := m.e.hub.Recent(0)
-	var out []MediaCard
+	var out []dy.Video
 	seen := map[string]bool{}
 	for _, it := range recent {
 		if it.Source != hub.Douyin || (!it.Live && !strings.HasPrefix(it.ID, "live:")) {
@@ -665,23 +669,16 @@ func (m *dyMode) localLiveHistoryCards() []MediaCard {
 			continue
 		}
 		seen[it.ID] = true
-		v := dy.Video{
-			ID:       it.ID,
-			Desc:     firstNonEmptyString(it.Title, it.Author+"的直播"),
-			Author:   it.Author,
-			AuthorID: it.UID,
-			Cover:    it.Cover,
-			Poster:   it.Cover,
-			Live:     &dy.Live{RoomID: rid, WebRID: rid},
-		}
-		m.videos.put(it.ID, v)
-		card := shortCard(m.e, ModeDouyin, v)
-		card.IsLive = true
-		card.Badge = "直播"
-		if card.Subtitle == "" {
-			card.Subtitle = "直播"
-		}
-		out = append(out, card)
+		out = append(out, dy.Video{
+			ID:        it.ID,
+			Desc:      firstNonEmptyString(it.Title, it.Author+"的直播"),
+			Author:    it.Author,
+			AuthorID:  it.UID,
+			Cover:     it.Cover,
+			Poster:    it.Cover,
+			WatchedAt: it.WatchedAt,
+			Live:      &dy.Live{RoomID: rid, WebRID: rid},
+		})
 	}
 	return out
 }

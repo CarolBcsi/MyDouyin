@@ -119,8 +119,10 @@ func (p dyHubProvider) Recent(context.Context) ([]hub.Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 观看历史 carries no watch time: its items stay undated, so they fill in
-	// metadata and follow the timed ones rather than pass for just watched.
+	// The time 观看历史 gives is when Douyin was told, up to minutes after the
+	// watching: a video deleted from the timeline meanwhile would come back as
+	// watched since. Its items stay undated, filling in metadata and following
+	// the timed ones.
 	return dyHubItems(vs, hub.Douyin), nil
 }
 

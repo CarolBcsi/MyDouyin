@@ -1494,15 +1494,20 @@ func TestDouyinFollowLivePlayAndHistoryMerge(t *testing.T) {
 	api := &fakeDYAPI{
 		followLive:   []dy.Video{livePreview},
 		followPages:  [][]dy.Video{makeDYVideos("f", 1, 3)},
-		historyPages: [][]dy.Video{makeDYVideos("h", 1, 2)},
+		historyPages: [][]dy.Video{makeDYVideos("h", 1, 2), makeDYVideos("h", 3, 1)},
 		liveRooms:    map[string]dy.Video{"w1": liveFull},
 	}
+	watched := time.Now() // the room between h1 and h2, another older than page 1
+	api.historyPages[0][0].WatchedAt = watched.Add(time.Hour)
+	api.historyPages[0][1].WatchedAt = watched.Add(-time.Hour)
+	api.historyPages[1][0].WatchedAt = watched.Add(-3 * time.Hour)
 	m := newTestDYMode(t, api, true)
 	hlog, err := hub.OpenLog(filepath.Join(m.e.profileDir, "hub.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = hlog.Flush() })
+	hlog.Record(hub.Item{Source: hub.Douyin, ID: "live:w0", Title: "早些时候", Live: true, WatchedAt: watched.Add(-2 * time.Hour)})
 	m.e.hub = hlog
 
 	// 1. 关注 page 1 prepends live followed creator with 直播中 badge ahead of videos.
@@ -1528,13 +1533,21 @@ func TestDouyinFollowLivePlayAndHistoryMerge(t *testing.T) {
 		t.Fatalf("play live preview = %+v, err=%v, liveRoomCalls=%d", sess, err, api.liveRoomCalls)
 	}
 
-	// 4. 历史 channel merges the watched Douyin live room at the top with 直播 badge.
+	// 4. 历史 channel has each watched Douyin live room, with 直播 badge, among
+	// the videos by when it was watched, on the page it belongs in.
 	hp, err := m.Feed(t.Context(), FeedQuery{Channel: "history"})
 	if err != nil {
 		t.Fatalf("history feed: %v", err)
 	}
-	if len(hp.Items) != 3 || !hp.Items[0].IsLive || hp.Items[0].ID != "live:w1" || hp.Items[0].Badge != "直播" {
-		t.Fatalf("history feed items = %+v", hp.Items)
+	if got := cardIDs(hp.Items); !slices.Equal(got, []string{"h1", "live:w1", "h2"}) {
+		t.Fatalf("history page 1 = %q", got)
+	}
+	if room := hp.Items[1]; !room.IsLive || room.Badge != "直播" || room.Subtitle != "直播" {
+		t.Fatalf("history live card = %+v", room)
+	}
+	hp, err = m.Feed(t.Context(), FeedQuery{Channel: "history", Cursor: hp.NextCursor})
+	if got := cardIDs(hp.Items); err != nil || !slices.Equal(got, []string{"live:w0", "h3"}) {
+		t.Fatalf("history page 2 = %q, %v", got, err)
 	}
 
 	// 5. If FollowLive fails with ErrVerify, 关注 feed still returns videos cleanly.

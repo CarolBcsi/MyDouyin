@@ -161,7 +161,7 @@ func TestDouyinHistoryRecordsFiltersAndSearchesLiveRooms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vod := dy.Video{ID: "v-hist-1", Desc: "做饭教程", Author: "厨师甲"}
+	vod := dy.Video{ID: "v-hist-1", Desc: "做饭教程", Author: "厨师甲", WatchedAt: time.Now().Add(-time.Hour)}
 	liveRoom := dy.Video{
 		ID: "live:701", Desc: "深夜音乐电台", Author: "电台主播", AuthorID: "sec-dj",
 		Cover: "https://example.com/dj.jpg",

@@ -244,7 +244,7 @@ type page struct {
 	playing      bool   // a grid page playing its idx
 	liveOnly     bool   // dedicated 直播 page: never filtered by skipLive
 	dmShares     bool   // shares from one conversation occupy a single back-stack entry
-	watchHistory bool   // newest first, with any local live history at the front
+	watchHistory bool   // by when each was watched, the latest first, live rooms among the videos
 	allowLive    bool   // keep live rooms even when skipLive is on (e.g. 观看历史)
 	sheetAway    *sheet // the panel the live room at idx put away: the next video opens it again (#29)
 	gridList     ui.ListState
@@ -4254,10 +4254,16 @@ func (p *page) isWatchHistory() bool {
 	return p.watchHistory || p.from != nil && p.from.watchHistory
 }
 
-// History plays in watch order, while manual navigation follows the visible rows.
+// autoStep is how far 连播 goes from p's video to the next. History plays in
+// watch order, over the live rooms among its videos, while manual navigation
+// follows the visible rows.
 func (a *app) autoStep(p *page) int {
 	if p.isWatchHistory() {
-		return -1
+		i := p.idx - 1
+		for i >= 0 && i < len(p.list) && p.list[i].v.Live != nil {
+			i--
+		}
+		return i - p.idx
 	}
 	return onOff(a.reverseNext && p.ordered(), -1, 1)
 }
@@ -4268,7 +4274,7 @@ func (a *app) hasAutoNext(p *page) bool {
 	if i < 0 && p.worksFeed != nil && p.worksFeed.page == p && p.worksFeed.canLoadNewer() {
 		return true
 	}
-	return i >= 0 && i < len(p.list) && (!p.isWatchHistory() || p.list[i].v.Live == nil)
+	return i >= 0 && i < len(p.list)
 }
 
 // isLiveOnly reports whether p (or its orbit source) is a dedicated live tab.
@@ -6002,7 +6008,8 @@ func (a *app) step(d int) {
 }
 
 func (a *app) stepVideo(p *page, d int, now time.Time) {
-	if a.stepLocatedWorks(p, d, now) {
+	dir := cmp.Compare(d, 0) // 连播 may go over several at once (autoStep)
+	if a.stepLocatedWorks(p, dir, now) {
 		return
 	}
 	if p.worksDetour && p == a.cur() && (a.sheet == nil || a.sheet.tab != sheetTabAuthor) {
@@ -6010,7 +6017,7 @@ func (a *app) stepVideo(p *page, d int, now time.Time) {
 	}
 	i := p.idx + d
 	if p.plays() && i >= 0 && i < len(p.list) {
-		a.moveVideo(p, i, d, now)
+		a.moveVideo(p, i, dir, now)
 	} else if p.plays() && i < 0 {
 		if f := p.worksFeed; f != nil && f.page == p && f.canLoadNewer() {
 			if p.idx >= 0 && p.idx < len(p.list) {
