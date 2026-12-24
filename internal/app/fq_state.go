@@ -925,7 +925,11 @@ func (f *fqApp) initImages(a *app) {
 		f.imgHTTP = client
 	}
 	ua := fqFirstNonEmpty(f.cfg.UserAgent, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+	svc := f.svc
 	im := newImages(func(rawURL string) ([]byte, error) {
+		if data, ok, err := svc.LocalCover(rawURL); ok {
+			return data, err
+		}
 		u, err := url.Parse(strings.TrimSpace(rawURL))
 		if err != nil || u.Host == "" || u.User != nil {
 			return nil, fq.ErrInvalidURL
@@ -1031,8 +1035,8 @@ func (f *fqApp) sourceLabel(sourceID string) string {
 	if srcID == fq.BuiltinSourceID {
 		return "番茄"
 	}
-	if srcID == fq.LocalTXTSourceID {
-		return "TXT"
+	if srcID == fq.LocalSourceID {
+		return "本地"
 	}
 	if f != nil {
 		for _, s := range f.sources {

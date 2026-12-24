@@ -21,7 +21,7 @@ func TestFQImportTXTAndReadInPip(t *testing.T) {
 	t.Cleanup(func() { fqOpenDialogFn = old })
 	fqOpenDialogFn = func(mygo.OpenDialogOptions) ([]string, error) { return []string{path}, nil }
 	tt.Frame()
-	if err := tt.Click("导入 TXT"); err != nil {
+	if err := tt.Click("导入本地书"); err != nil {
 		t.Fatal(err)
 	}
 	waitFQ(t, a, tt, func() bool { return tt.HasText("孤舟") }, "import TXT")

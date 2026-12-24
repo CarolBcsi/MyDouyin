@@ -755,10 +755,7 @@ func (p *PluginInstance) Interact(ctx context.Context, workID, action string, on
 		entry.LatestUpdateTime = det.UpdateTime
 	}
 	if prog, hasProg := p.mgr.GetProgress(sourceKey, comicID); hasProg {
-		entry.LastChapterID = prog.ChapterID
-		entry.LastChapterTitle = prog.ChapterTitle
-		entry.LastChapterIndex = prog.ChapterIndex
-		entry.LastPageIndex = prog.PageIndex
+		entry.resumeAt(prog)
 	}
 	return p.mgr.AddToShelf(entry)
 }

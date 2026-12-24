@@ -749,6 +749,9 @@ func (m *Manager) Detail(ctx context.Context, sourceKey, comicID string) (ComicD
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if sourceKey == LocalSourceKey {
+		return m.localDetail(comicID)
+	}
 	src, err := m.sourceByKey(sourceKey)
 	if err != nil {
 		return ComicDetail{}, err
@@ -825,11 +828,15 @@ func (m *Manager) getCachedDetail(sourceKey, comicID string) (ComicDetail, bool)
 
 // ChapterPages loads page image keys for a chapter and populates navigation metadata.
 func (m *Manager) ChapterPages(ctx context.Context, sourceKey, comicID, chapterID string) (ComicChapter, error) {
-	src, err := m.sourceByKey(sourceKey)
-	if err != nil {
-		return ComicChapter{}, err
+	var pages []ComicPage
+	var err error
+	if sourceKey == LocalSourceKey {
+		pages, err = m.localPages(comicID, chapterID)
+	} else if src, serr := m.sourceByKey(sourceKey); serr != nil {
+		err = serr
+	} else {
+		pages, err = src.LoadEp(ctx, comicID, chapterID)
 	}
-	pages, err := src.LoadEp(ctx, comicID, chapterID)
 	if err != nil {
 		return ComicChapter{}, err
 	}
@@ -882,6 +889,9 @@ func flattenChapters(groups []ChapterGroup) []ChapterItem {
 
 // FetchImage fetches and processes an image using the target source's image pipeline.
 func (m *Manager) FetchImage(ctx context.Context, ticket ImageTicket) ([]byte, string, error) {
+	if ticket.SourceKey == LocalSourceKey {
+		return m.localImage(ticket)
+	}
 	src, err := m.sourceByKey(ticket.SourceKey)
 	if err != nil {
 		return nil, "", err
@@ -898,15 +908,19 @@ func (m *Manager) FetchImageByTicket(ctx context.Context, encodedTicket string) 
 	return m.FetchImage(ctx, ticket)
 }
 
-// Shelf returns a copy of all comics on the user's bookshelf.
+// Shelf returns a copy of all comics on the user's bookshelf, but the local
+// ones another device imported: the shelf syncs, their files do not.
 func (m *Manager) Shelf() []ShelfEntry {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make([]ShelfEntry, len(m.shelf))
-	for i, e := range m.shelf {
+	out := make([]ShelfEntry, 0, len(m.shelf))
+	for _, e := range m.shelf {
+		if e.SourceKey == LocalSourceKey && !m.hasLocal(e.ComicID) {
+			continue
+		}
 		cp := e
 		cp.Tags = append([]string(nil), e.Tags...)
-		out[i] = cp
+		out = append(out, cp)
 	}
 	return out
 }
@@ -940,7 +954,8 @@ func (m *Manager) AddToShelf(entry ShelfEntry) error {
 	return err
 }
 
-// RemoveFromShelf deletes a comic from the user's bookshelf.
+// RemoveFromShelf deletes a comic from the user's bookshelf, and with it the
+// copy a local one was imported as.
 func (m *Manager) RemoveFromShelf(sourceKey, comicID string) error {
 	m.mu.Lock()
 	m.shelf = slices.DeleteFunc(m.shelf, func(e ShelfEntry) bool {
@@ -948,6 +963,9 @@ func (m *Manager) RemoveFromShelf(sourceKey, comicID string) error {
 	})
 	err := m.saveShelfLocked()
 	m.mu.Unlock()
+	if err == nil && sourceKey == LocalSourceKey && m.hasLocal(comicID) {
+		err = os.Remove(m.localPath(comicID))
+	}
 	return err
 }
 

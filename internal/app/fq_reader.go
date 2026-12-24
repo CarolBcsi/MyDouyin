@@ -1020,7 +1020,7 @@ func (a *app) fqReaderPrefetchNext(f *fqApp, ch *fq.ChapterContent) {
 // fqChapterTimeout is how long reading a chapter may take. A custom source's
 // can be several pages, on sites that take seconds over each (#1482).
 func fqChapterTimeout(srcID string) time.Duration {
-	if srcID == fq.BuiltinSourceID || srcID == fq.LocalTXTSourceID || fq.IsExternalSource(srcID) {
+	if srcID == fq.BuiltinSourceID || srcID == fq.LocalSourceID || fq.IsExternalSource(srcID) {
 		return fqRequestTimeout
 	}
 	return time.Minute

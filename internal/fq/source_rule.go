@@ -303,7 +303,7 @@ func ValidateBookSource(src BookSource) error {
 	if !isSafeToken(id) {
 		return &SourceImportError{Kind: SourceErrField, Index: -1, Field: "id", Reason: "invalid_token", Sentinel: ErrInvalidSource}
 	}
-	if strings.EqualFold(id, BuiltinSourceID) || strings.EqualFold(id, LocalTXTSourceID) || IsExternalSource(strings.ToLower(id)) {
+	if strings.EqualFold(id, BuiltinSourceID) || strings.EqualFold(id, LocalSourceID) || IsExternalSource(strings.ToLower(id)) {
 		return &SourceImportError{Kind: SourceErrField, Index: -1, Field: "id", Reason: "reserved", Sentinel: ErrInvalidSource}
 	}
 	if strings.TrimSpace(src.Name) == "" {

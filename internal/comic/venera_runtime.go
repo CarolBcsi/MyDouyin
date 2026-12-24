@@ -250,6 +250,9 @@ func validateSourceKey(key string) error {
 	if key == "" || len(key) > 128 {
 		return fmt.Errorf("comic: invalid source key %q", key)
 	}
+	if key == LocalSourceKey {
+		return fmt.Errorf("comic: source key %q is reserved", key)
+	}
 	if strings.ContainsAny(key, "/\\\x00") || strings.Contains(key, "..") {
 		return fmt.Errorf("comic: unsafe source key %q", key)
 	}

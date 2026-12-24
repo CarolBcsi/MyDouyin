@@ -1062,7 +1062,7 @@ func (s *Service) GetShelfItem(sourceID, bookID string) (ShelfItem, bool) {
 }
 
 func (s *Service) ListShelf() []ShelfItem {
-	items := s.store.ListShelf()
+	items := s.onDevice(s.store.ListShelf())
 	s.fillShelfScoresFromCache(items)
 	return items
 }
@@ -1072,7 +1072,7 @@ func (s *Service) ListReadOf(sourceID string) []ShelfItem {
 }
 
 func (s *Service) ListRecent(limit int) []ShelfItem {
-	items := s.store.ListRecent(limit)
+	items := s.onDevice(s.store.ListRecent(limit))
 	s.fillShelfScoresFromCache(items)
 	return items
 }

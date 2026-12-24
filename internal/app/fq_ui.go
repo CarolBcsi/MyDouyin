@@ -374,8 +374,8 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 			}
 			return
 		}
-		if fqActionPill(c, "fq-shelf-txt", fqIconBookOpen, "导入 TXT", false).Clicked() {
-			a.fqImportTXT()
+		if fqActionPill(c, "fq-shelf-local", fqIconBookOpen, "导入本地书", false).Tooltip(tl("导入 TXT 或 EPUB 小说")).Clicked() {
+			a.fqImportLocalBooks()
 		}
 		if fqActionPill(c, "fq-shelf-import", fqIconImport, "导入", false).Tooltip(tl("导入书架备份")).Clicked() {
 			a.fqImportShelfAction()

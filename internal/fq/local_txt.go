@@ -12,27 +12,39 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"douyin/internal/atomicfile"
+	"douyin/internal/epub"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/unicode"
 )
 
-const LocalTXTSourceID = "local-txt"
-const txtChapterSize = 6000
+// LocalSourceID marks the books imported from files, TXT and EPUB. Shelves
+// saved before EPUB came have the name, so it stays.
+const LocalSourceID = "local-txt"
 
-var txtHeading = regexp.MustCompile(`(?i)^(?:第\s*[〇零一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾\d０-９]+\s*[章节回卷部篇話话]|chapter\s+(?:\d+|[ivxlcdm]+)\b|序章|序言|楔子|引子|尾声|后记|番外|终章)`)
+const (
+	txtChapterSize  = 6000
+	epubChapterSize = 20000
+	maxTXTBytes     = 64 << 20
+	maxCoverBytes   = 16 << 20
+
+	localCoverPrefix = "fanqie-local-cover:"
+)
 
 // The first line indexes byte ranges in the remaining UTF-8 text. This file
 // survives cache eviction and a chapter read never loads the whole novel.
 type txtIndex struct {
 	Title    string
+	Author   string `json:",omitempty"`
+	Cover    bool   `json:",omitempty"` // id.cover holds it
 	Words    int64
 	Chapters []txtSection
 }
@@ -41,13 +53,13 @@ type txtSection struct {
 	Start, End int
 }
 
-type localTXT string
+type localBooks string
 
-func (s *Service) localBooks() localTXT {
+func (s *Service) localBooks() localBooks {
 	if s.store.path == "" {
 		return ""
 	}
-	return localTXT(filepath.Join(filepath.Dir(s.store.path), "fanqie-books"))
+	return localBooks(filepath.Join(filepath.Dir(s.store.path), "fanqie-books"))
 }
 
 func decodeTXT(data []byte) (string, error) {
@@ -76,25 +88,27 @@ func decodeTXT(data []byte) (string, error) {
 func indexTXT(title, text string) txtIndex {
 	idx := txtIndex{Title: title}
 	start, size := 0, 0
-	heading := ""
+	heading, part := "", 1
 	flush := func(end int) {
-		if size == 0 && heading == "" {
+		if size == 0 && (heading == "" || part > 1) {
 			return
 		}
+		title := partTitle(heading, part)
 		if heading == "" {
-			heading = fmt.Sprintf("第%d章", len(idx.Chapters)+1)
+			title = fmt.Sprintf("第%d章", len(idx.Chapters)+1)
 		}
-		idx.Chapters = append(idx.Chapters, txtSection{heading, start, end})
-		heading, size = "", 0
+		idx.Chapters = append(idx.Chapters, txtSection{title, start, end})
+		size = 0
+		part++
 		start = end
 	}
 	pos := 0
 	for line := range strings.SplitAfterSeq(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		n := utf8.RuneCountInString(trimmed)
-		if n <= 80 && txtHeading.MatchString(trimmed) {
+		if n <= 80 && epub.Heading.MatchString(trimmed) {
 			flush(pos)
-			heading = trimmed
+			heading, part = trimmed, 1
 			start = pos + len(line)
 		} else if n > 0 {
 			if size > 0 && size+n > txtChapterSize {
@@ -115,33 +129,158 @@ func indexTXT(title, text string) txtIndex {
 	return idx
 }
 
-func (s *Service) ImportTXT(name string, data []byte) (ShelfItem, error) {
+// partTitle names the parts a chapter too long for one page is cut into.
+func partTitle(title string, part int) string {
+	if part > 1 {
+		return fmt.Sprintf("%s（%d）", title, part)
+	}
+	return title
+}
+
+// indexEPUB lays the book's text out as a TXT file has it: a paragraph a
+// line, headings left to the index.
+func indexEPUB(book *epub.Book) (txtIndex, string) {
+	idx := txtIndex{Title: book.Title, Author: book.Author}
+	var text strings.Builder
+	for _, ch := range book.Chapters {
+		start, size, part, first := text.Len(), 0, 1, true
+		flush := func() {
+			if size > 0 {
+				idx.Chapters = append(idx.Chapters, txtSection{partTitle(ch.Title, part), start, text.Len()})
+				idx.Words += int64(size)
+				start, size = text.Len(), 0
+				part++
+			}
+		}
+		for _, bl := range ch.Blocks {
+			if bl.Text == "" || first && strings.Join(strings.Fields(bl.Text), "") == strings.Join(strings.Fields(ch.Title), "") {
+				continue
+			}
+			first = false
+			n := utf8.RuneCountInString(bl.Text)
+			if size+n > epubChapterSize {
+				flush()
+			}
+			size += n
+			text.WriteString(bl.Text)
+			text.WriteByte('\n')
+		}
+		flush()
+	}
+	return idx, text.String()
+}
+
+// ImportLocalBook copies the .txt or .epub book at path onto the shelf, name
+// being the file name the user knows it by. The file is not needed again.
+func (s *Service) ImportLocalBook(path, name string) (ShelfItem, error) {
 	books := s.localBooks()
-	if books == "" || !strings.EqualFold(filepath.Ext(name), ".txt") {
+	if books == "" {
 		return ShelfItem{}, ErrInvalidID
 	}
-	text, err := decodeTXT(data)
+	f, err := os.Open(path)
 	if err != nil {
 		return ShelfItem{}, err
 	}
-	title := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
-	id := fmt.Sprintf("%x", sha256.Sum256([]byte(title+"\x00"+text)))
-	idx := indexTXT(title, text)
-	if idx.Words == 0 {
-		return ShelfItem{}, errors.New("TXT 没有正文")
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return ShelfItem{}, err
+	}
+	name = filepath.Base(name)
+	fileTitle := strings.TrimSuffix(name, filepath.Ext(name))
+	var (
+		idx   txtIndex
+		text  string
+		cover []byte
+	)
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".txt":
+		if st.Size() > maxTXTBytes {
+			return ShelfItem{}, errors.New("TXT 文件超过 64 MB")
+		}
+		data, err := io.ReadAll(f)
+		if err != nil {
+			return ShelfItem{}, err
+		}
+		if text, err = decodeTXT(data); err != nil {
+			return ShelfItem{}, err
+		}
+		if idx = indexTXT(fileTitle, text); idx.Words == 0 {
+			return ShelfItem{}, errors.New("TXT 没有正文")
+		}
+	case ".epub":
+		book, err := epub.Open(f, st.Size())
+		if err != nil {
+			return ShelfItem{}, err
+		}
+		if idx, text = indexEPUB(book); idx.Words == 0 {
+			return ShelfItem{}, errors.New("这本 EPUB 没有文字，如果是漫画请在漫画里导入")
+		}
+		if idx.Title == "" {
+			idx.Title = fileTitle
+		}
+		if book.Cover != "" {
+			data, err := book.ReadFile(book.Cover)
+			if err == nil && len(data) <= maxCoverBytes && strings.HasPrefix(http.DetectContentType(data), "image/") {
+				cover, idx.Cover = data, true
+			}
+		}
+	default:
+		return ShelfItem{}, errors.New("只支持 .txt 和 .epub 文件")
+	}
+
+	id := fmt.Sprintf("%x", sha256.Sum256([]byte(idx.Title+"\x00"+text)))
+	if idx.Cover {
+		if err := atomicfile.Write(filepath.Join(string(books), id+".cover"), cover, 0600); err != nil {
+			return ShelfItem{}, err
+		}
 	}
 	header, err := json.Marshal(idx)
 	if err != nil {
 		return ShelfItem{}, err
 	}
-	path := filepath.Join(string(books), id+".txt")
-	if err = atomicfile.Write(path, append(append(header, '\n'), text...), 0600); err != nil {
+	if err = atomicfile.Write(filepath.Join(string(books), id+".txt"), append(append(header, '\n'), text...), 0600); err != nil {
 		return ShelfItem{}, err
 	}
-	return s.AddToShelf(ShelfItem{SourceID: LocalTXTSourceID, BookID: id, Title: title, ChapterTotal: len(idx.Chapters)})
+	return s.AddToShelf(ShelfItem{SourceID: LocalSourceID, BookID: id, Title: idx.Title, Author: idx.Author, CoverURL: idx.coverURL(id), ChapterTotal: len(idx.Chapters)})
 }
 
-func (books localTXT) read(id string, order int) (txtIndex, string, error) {
+func (idx txtIndex) coverURL(id string) string {
+	if !idx.Cover {
+		return ""
+	}
+	return localCoverPrefix + id
+}
+
+// LocalCover reads the cover a local book's CoverURL names; ok is false for
+// any other URL.
+func (s *Service) LocalCover(rawURL string) (data []byte, ok bool, err error) {
+	id, ok := strings.CutPrefix(rawURL, localCoverPrefix)
+	if !ok {
+		return nil, false, nil
+	}
+	books := s.localBooks()
+	if books == "" || len(id) != 64 || !isSafeToken(id) {
+		return nil, true, ErrInvalidID
+	}
+	data, err = os.ReadFile(filepath.Join(string(books), id+".cover"))
+	return data, true, err
+}
+
+// onDevice leaves out the local books whose text is on another device: the
+// shelf syncs, the files do not.
+func (s *Service) onDevice(items []ShelfItem) []ShelfItem {
+	books := s.localBooks()
+	return slices.DeleteFunc(items, func(it ShelfItem) bool {
+		if it.SourceID != LocalSourceID {
+			return false
+		}
+		_, err := os.Stat(filepath.Join(string(books), it.BookID+".txt"))
+		return books == "" || err != nil
+	})
+}
+
+func (books localBooks) read(id string, order int) (txtIndex, string, error) {
 	var idx txtIndex
 	if books == "" || len(id) != 64 || !isSafeToken(id) {
 		return idx, "", ErrInvalidID
@@ -169,27 +308,27 @@ func (books localTXT) read(id string, order int) (txtIndex, string, error) {
 	return idx, string(body), err
 }
 
-func (books localTXT) BookDetail(_ context.Context, id string) (*BookDetail, error) {
+func (books localBooks) BookDetail(_ context.Context, id string) (*BookDetail, error) {
 	idx, _, err := books.read(id, 0)
 	if err != nil {
 		return nil, err
 	}
-	return &BookDetail{BookSummary: BookSummary{BookID: id, SourceID: LocalTXTSourceID, Title: idx.Title, ChapterCount: len(idx.Chapters), WordCount: idx.Words}}, nil
+	return &BookDetail{BookSummary: BookSummary{BookID: id, SourceID: LocalSourceID, Title: idx.Title, Author: idx.Author, CoverURL: idx.coverURL(id), ChapterCount: len(idx.Chapters), WordCount: idx.Words}}, nil
 }
 
-func (books localTXT) Directory(_ context.Context, id string) (*Directory, error) {
+func (books localBooks) Directory(_ context.Context, id string) (*Directory, error) {
 	idx, _, err := books.read(id, 0)
 	if err != nil {
 		return nil, err
 	}
-	dir := &Directory{BookID: id, SourceID: LocalTXTSourceID}
+	dir := &Directory{BookID: id, SourceID: LocalSourceID}
 	for i, ch := range idx.Chapters {
-		dir.Chapters = append(dir.Chapters, ChapterMeta{BookID: id, SourceID: LocalTXTSourceID, ItemID: strconv.Itoa(i + 1), Order: i + 1, Title: ch.Title})
+		dir.Chapters = append(dir.Chapters, ChapterMeta{BookID: id, SourceID: LocalSourceID, ItemID: strconv.Itoa(i + 1), Order: i + 1, Title: ch.Title})
 	}
 	return dir, nil
 }
 
-func (books localTXT) Chapter(_ context.Context, id, item string) (*ChapterContent, error) {
+func (books localBooks) Chapter(_ context.Context, id, item string) (*ChapterContent, error) {
 	order, err := strconv.Atoi(item)
 	if err != nil || order < 1 {
 		return nil, ErrInvalidID
@@ -198,7 +337,7 @@ func (books localTXT) Chapter(_ context.Context, id, item string) (*ChapterConte
 	if err != nil {
 		return nil, err
 	}
-	ch := &ChapterContent{BookID: id, SourceID: LocalTXTSourceID, BookName: idx.Title, ItemID: item, Order: order, Title: idx.Chapters[order-1].Title}
+	ch := &ChapterContent{BookID: id, SourceID: LocalSourceID, BookName: idx.Title, ItemID: item, Order: order, Title: idx.Chapters[order-1].Title}
 	if order > 1 {
 		ch.PrevItemID = strconv.Itoa(order - 1)
 	}
@@ -209,6 +348,9 @@ func (books localTXT) Chapter(_ context.Context, id, item string) (*ChapterConte
 		if p := strings.TrimSpace(line); p != "" {
 			ch.Paragraphs = append(ch.Paragraphs, p)
 		}
+	}
+	if len(ch.Paragraphs) == 0 { // a volume heading right before a chapter's
+		ch.Paragraphs = []string{ch.Title}
 	}
 	return ch, nil
 }

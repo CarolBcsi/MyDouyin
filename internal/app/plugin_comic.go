@@ -183,6 +183,7 @@ type pluginComicState struct {
 	sourcesOpen     bool
 	checkingUpdates bool
 	sources         pluginComicSourcesState
+	local           pluginComicLocalState
 	explore         pluginComicExploreState
 	cat             pluginComicCategoryState
 }
@@ -443,6 +444,10 @@ func (a *app) pluginComicToggleShelf(p *pluginApp, st *pluginComicDetailState) {
 		return
 	}
 	wantOn := !st.inShelf
+	if !wantOn && st.sourceKey == comic.LocalSourceKey {
+		p.comic.local.removing = st // asks first: the copy may be the only one left
+		return
+	}
 	mgr := pluginComicManager(p)
 	if mgr != nil && st.sourceKey != "" && st.comicID != "" {
 		var err error

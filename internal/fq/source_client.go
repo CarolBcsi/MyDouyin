@@ -558,7 +558,7 @@ const sourcePagesFormat = 1
 // lacksPages reports whether ch, a cached chapter of source srcID, was read
 // before the pages of a chapter were.
 func lacksPages(srcID string, ch *ChapterContent) bool {
-	return srcID != BuiltinSourceID && srcID != LocalTXTSourceID && !IsExternalSource(srcID) && ch.Format < sourcePagesFormat
+	return srcID != BuiltinSourceID && srcID != LocalSourceID && !IsExternalSource(srcID) && ch.Format < sourcePagesFormat
 }
 
 // Chapter executes src's declarative chapter rule on every page the chapter

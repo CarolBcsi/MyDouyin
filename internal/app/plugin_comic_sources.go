@@ -123,6 +123,7 @@ func (a *app) pluginComicTopRight(c *ui.Context, p *pluginApp) {
 		return
 	}
 	prefix := "pl-" + p.id
+	a.pluginComicLocalButton(c, p, prefix)
 	// Check shelf updates button.
 	updLbl := onOff(p.comic.checkingUpdates, "检查中…", "检查更新")
 	updBtn := ui.ButtonBase(c.Key(prefix+"-comic-check-updates")).Height(32).PaddingX(11).Gap(5).Radius(16).
@@ -182,6 +183,9 @@ func (a *app) pluginComicEmptyState(c *ui.Context, p *pluginApp) {
 		if cta.Clicked() {
 			p.comic.sourcesOpen = true
 			p.comic.sources.statusErr = ""
+		}
+		if ui.Button(c.Key(prefix+"-local"), tl("导入本地漫画")).Disabled(p.comic.local.busy).Clicked() {
+			p.comic.local.open = true
 		}
 	})
 }
@@ -1641,7 +1645,7 @@ func (a *app) pluginComicDialogs(c *ui.Context, p *pluginApp) bool {
 		a.pluginComicSourcesDialog(c, p)
 		return true
 	}
-	return false
+	return a.pluginComicLocalDialogs(c, p)
 }
 
 func (a *app) pluginComicPromptDialog(c *ui.Context, p *pluginApp, mgr *comic.Manager, req comic.PromptRequest) {
