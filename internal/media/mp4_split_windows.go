@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo/ui/video"
 )
@@ -77,7 +78,7 @@ func openProxiedVideo(ctx context.Context, original string, release func(), vod 
 	case route == nil:
 	case route.mp4 != nil:
 		openSplit = func() *Live {
-			l := openMP4Split(original, base, release, opts, route.mp4)
+			l := openMP4Split(ctx, original, base, release, opts, route.mp4)
 			if l != nil {
 				route.setPlayerURL(base + mp4SplitVideo)
 			}
@@ -136,22 +137,42 @@ func openProxiedVideo(ctx context.Context, original string, release func(), vod 
 	return l, nil
 }
 
-func openMP4Split(original, base string, release func(), opts StreamOptions, s *mp4Split) *Live {
+// mp4SplitOpenTimeout is how long the split sound may take to give its first
+// frame before Media Foundation plays the stream whole instead. A link too slow
+// for that is not split at all (proxyRoute.slowMP4).
+var mp4SplitOpenTimeout = 4 * time.Second
+
+// openMP4SplitSound is openMP4Sound; tests put a decoder that hangs here.
+var openMP4SplitSound = openMP4Sound
+
+func openMP4Split(ctx context.Context, original, base string, release func(), opts StreamOptions, s *mp4Split) *Live {
 	s.active.Store(true)
+	ctx, cancel := context.WithTimeout(ctx, mp4SplitOpenTimeout)
+	defer cancel()
 	// Let D3D and the sound decoder open together. Both readers share the
 	// proxy cache and we publish the player only after audio has decoded.
 	sound := make(chan *mp4Sound, 1)
-	go func() { sound <- openMP4Sound(base+mp4SplitAudio, s) }()
+	playback.jobs.Go(func() { sound <- openMP4SplitSound(base+mp4SplitAudio, s) })
 	vp, err := openVideoURL(base + mp4SplitVideo)
+	var d *mp4Sound
 	if err != nil {
-		s.disable()
 		VideoDiagf("split MP4 video open: %v", err)
+	} else {
+		select {
+		case d = <-sound:
+		case <-ctx.Done():
+			err = ctx.Err()
+			VideoDiagf("split MP4 audio open: %v", err)
+		}
 	}
-	d := <-sound
-	if err != nil || d == nil {
+	if d == nil {
 		s.disable()
-		if d != nil {
-			d.Close()
+		if err != nil { // the sound is still opening
+			playback.jobs.Go(func() {
+				if d := <-sound; d != nil {
+					d.Close()
+				}
+			})
 		}
 		if vp != nil {
 			closeWindowsPlayer(vp)
@@ -169,7 +190,11 @@ func openMP4Split(original, base string, release func(), opts StreamOptions, s *
 
 func openMP4Sound(source string, s *mp4Split) *mp4Sound {
 	ensureMTAAnchor()
-	dec, err := openAudioDecoder(source)
+	dec, err := openAudioReader(source, func() (uintptr, error) { return createMP4SplitReader(s) })
+	if err != nil && s.playCtx.Err() == nil {
+		VideoDiagf("split MP4 audio in process: %v", err)
+		dec, err = openAudioDecoder(source)
+	}
 	if err != nil {
 		VideoDiagf("split MP4 audio open: %v", err)
 		return nil

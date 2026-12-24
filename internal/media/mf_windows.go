@@ -181,14 +181,25 @@ func (r *proxyRoute) finishPreloadedMP4(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, vodPreflightIdle)
 	defer cancel()
-	tail := &mp4IndexTail{ctx: ctx, route: r, from: int64(len(r.headData))}
+	// The request lives with the route, so that the video goes on from the
+	// index on the same connection (#1501); until detached, ctx ends it.
+	restCtx, restCancel := context.WithCancel(r.ctx)
+	detach := context.AfterFunc(ctx, restCancel)
+	from := int64(len(r.headData))
+	tail := &mp4IndexTail{ctx: restCtx, route: r, from: from}
 	moov, head := mp4ProgressiveMoov(r.headData, uint64(r.headTotal), tail, mp4SplitMaxHead)
-	if !tail.close() {
-		return
-	}
-	if moov.size != 0 {
+	if moov.size != 0 && tail.body != nil {
+		r.headData = head
+		r.vodCache.put(from, head[from:])
 		r.mp4 = newMP4Split(r, head, r.headTotal, r.openMP4Range)
+		if r.mp4 != nil && int64(len(head)) < tail.end && detach() {
+			r.keepHead(&continuedBody{tail.body, restCancel}, int64(len(head)))
+			context.AfterFunc(r.ctx, r.dropHeadRest)
+			return
+		}
 	}
+	tail.close()
+	restCancel()
 }
 
 // Both presenters share Live's seek, rate, audio and shutdown protocol.

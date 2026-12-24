@@ -314,8 +314,8 @@ func TestMP4SplitRequiresProgressiveAAC(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			data, _ := mp4SplitFixture(test.codec, test.fragmented, 2*(mp4SplitBlock+vodHeadCacheSize))
-			if patch, ok := mp4AudioTrackPatch(data[:vodHeadCacheSize], uint64(len(data))); ok {
-				t.Fatalf("unsupported MP4 offered a patch at %d", patch.offset)
+			if _, _, ok := mp4SplitTracks(data[:vodHeadCacheSize], uint64(len(data))); ok {
+				t.Fatal("an unsupported MP4 splits")
 			}
 		})
 	}
@@ -991,5 +991,84 @@ func TestMP4SplitAsksForTheNextBlockAhead(t *testing.T) {
 	}
 	if from := next(); from != at(2) {
 		t.Fatalf("in the second block, asked for the bytes from %d, want the third, %d", from, at(2))
+	}
+}
+
+// The sound's own reader sees the file with the picture's track renamed, and
+// lets go of the blocks it skips over: it seldom reads one to its end (#1501).
+func TestMP4SplitReaderSkipsThePicture(t *testing.T) {
+	data, _ := mp4SplitFixture("mp4a", false, 12*mp4SplitBlock)
+	_, cdn := newCountingCDN(t, data)
+	proxyURL, route := openMP4SplitTestRoute(t, cdn)
+	s := route.mp4
+	s.active.Store(true)
+	video := strings.TrimSuffix(proxyURL, "stream.mp4") + mp4SplitVideo
+	r := &mp4SplitReader{split: s, ctx: t.Context()}
+	want := bytes.Clone(data)
+	copy(want[bytes.Index(want, []byte("trak")):], "free")
+	read := func(at int) {
+		t.Helper()
+		got := make([]byte, 1000)
+		if _, err := r.Seek(int64(at), io.SeekStart); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := io.ReadFull(r, got); err != nil || !bytes.Equal(got, want[at:at+len(got)]) {
+			t.Fatalf("read %d bytes at %d: %v", n, at, err)
+		}
+	}
+	read(0)
+	read(len(s.head) - 500) // across the head's end
+	for i := range 11 {
+		at := len(s.head) + i*mp4SplitBlock
+		readMP4ProxyRange(t, video, at, at+mp4SplitBlock-1)
+		read(at + 5000)
+	}
+	s.mu.Lock()
+	held := len(s.recent)
+	s.mu.Unlock()
+	if held > mp4SplitKeep {
+		t.Fatalf("%d blocks held behind both readers, want %d at most", held, mp4SplitKeep)
+	}
+	if _, err := r.Seek(0, io.SeekEnd); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := r.Read(make([]byte, 10)); n != 0 || err != io.EOF {
+		t.Fatalf("at the end of the file: %d, %v", n, err)
+	}
+}
+
+// A connection kept from the preflight that has gone silent gives way to a
+// new range after mp4SplitRestTimeout (#1501).
+func TestMP4SplitLeavesASilentPreflightConnection(t *testing.T) {
+	old := mp4SplitRestTimeout
+	mp4SplitRestTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { mp4SplitRestTimeout = old })
+	data, _ := mp4SplitFixture("mp4a", false, 2*vodHeadCacheSize)
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "bytes=0-" {
+			http.ServeContent(w, r, "stream.mp4", time.Time{}, bytes.NewReader(data))
+			return
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(data)-1, len(data)))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(data[:vodHeadCacheSize])
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	t.Cleanup(cdn.Close)
+	proxyURL, route := openMP4SplitTestRoute(t, cdn)
+	if route.headRest == nil {
+		t.Fatal("the preflight kept no connection")
+	}
+	route.mp4.active.Store(true)
+	start := time.Now()
+	got := readMP4ProxyRange(t, strings.TrimSuffix(proxyURL, "stream.mp4")+mp4SplitVideo, vodHeadCacheSize, vodHeadCacheSize+99)
+	if !bytes.Equal(got, data[vodHeadCacheSize:vodHeadCacheSize+100]) {
+		t.Fatal("wrong bytes from the new range")
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("waited %v on the silent connection", took)
 	}
 }

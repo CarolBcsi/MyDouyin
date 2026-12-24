@@ -138,12 +138,17 @@ func openSoundDecoder(source string) (audioSource, time.Duration, error) {
 // stereo, reading its length, so that the player's first Read does not wait
 // for the network.
 func openAudioDecoder(source string) (*AudioDecoder, error) {
+	return openAudioReader(source, func() (uintptr, error) { return createSourceReader(source, false) })
+}
+
+// openAudioReader is openAudioDecoder on the Source Reader create returns.
+func openAudioReader(source string, create func() (uintptr, error)) (*AudioDecoder, error) {
 	leave, err := enterMediaCOM()
 	if err != nil {
 		return nil, err
 	}
 	defer leave()
-	reader, err := createSourceReader(source, false)
+	reader, err := create()
 	if err != nil {
 		return nil, err
 	}

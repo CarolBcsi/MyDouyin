@@ -239,6 +239,11 @@ func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBu
 		s.playAt = time.Time{}
 		return
 	}
+	if s.mp4 != nil && !l.vpReady && v <= time.Millisecond && !s.p.Playing() {
+		// The sound can be ready long before the first picture is: started
+		// now it would run ahead, and stop again for the picture (#1501).
+		return
+	}
 	nearVideoEnd := l.vod && !l.loop && !vBuffering &&
 		(vEnded || (vDur > splitEndMargin && v >= vDur-splitEndMargin))
 	if s.waitForSound(v, now, nearVideoEnd, l.speed) {
