@@ -1425,3 +1425,37 @@ func (l *chanListener) Accept() (net.Conn, error) {
 }
 func (l *chanListener) Close() error   { l.once.Do(func() { close(l.done) }); return nil }
 func (l *chanListener) Addr() net.Addr { return l.addr }
+
+// www.dongpian.ai answers mode=preview with the first page whatever the
+// cursor, so 加载更多 brought the same shelves again; mode=page goes on.
+func TestDongpianHomeFeedPagesToTheEnd(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if q := r.URL.Query(); q.Get("mode") == "page" && q.Get("cursor") == "offset6" {
+			_, _ = io.WriteString(w, `{"sections":[{"id":"cold","title":"冷门好片","cards":[{"id":"av_2","title":"第二页"}]}],"meta":{"mode":"page"}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"sections":[{"id":"high","title":"高分电影","cards":[{"id":"av_1","title":"第一页"}]}],"next_cursor":"offset6","meta":{"mode":"preview","next_cursor":"offset6"}}`)
+	}))
+	defer srv.Close()
+	reg, err := NewRegistry(RegistryOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close()
+	inst, err := reg.NewInstance("dongpian", RuntimeConfig{BaseURL: srv.URL, Direct: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inst.Close()
+
+	first, err := inst.HomeFeed(context.Background(), "")
+	if err != nil || len(first.Sections) != 1 || first.Sections[0].ID != "high" || !first.HasMore {
+		t.Fatalf("first page = %+v, err=%v", first, err)
+	}
+	second, err := inst.HomeFeed(context.Background(), first.NextCursor)
+	if err != nil || len(second.Sections) != 1 || second.Sections[0].ID != "cold" || second.HasMore {
+		t.Fatalf("second page = %+v, err=%v; want 冷门好片 and the end", second, err)
+	}
+}

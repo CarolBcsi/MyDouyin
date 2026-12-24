@@ -2404,7 +2404,7 @@ func comicSummariesToCatalogCards(items []comic.ComicSummary, fallbackSource str
 	return out
 }
 
-func appendUniqueComicCards(dst, incoming []plugin.CatalogCard) ([]plugin.CatalogCard, int) {
+func appendUniqueCards(dst, incoming []plugin.CatalogCard) ([]plugin.CatalogCard, int) {
 	if len(incoming) == 0 {
 		return dst, 0
 	}

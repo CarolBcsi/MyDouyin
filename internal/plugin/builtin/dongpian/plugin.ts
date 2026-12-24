@@ -608,11 +608,12 @@ function wireToCatalogCard(w: any): CatalogCard {
 
 export async function homeFeed(cursor: string): Promise<HomeFeed> {
   const params = new URLSearchParams();
+  const cur = trimStr(cursor);
   params.set("scope", "public");
-  params.set("mode", "preview");
+  // "preview" is always the first page, whatever the cursor.
+  params.set("mode", cur ? "page" : "preview");
   params.set("sections", "6");
   params.set("cards", "12");
-  const cur = trimStr(cursor);
   if (cur) {
     params.set("cursor", cur);
   }

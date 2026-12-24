@@ -278,6 +278,24 @@ struct MediaShelf: Hashable, Sendable {
     let subtitle: String
     let aspect: MediaAspect
     let items: [MediaCard]
+
+    /// The next page's shelves after `shown`: one there already takes the new cards, the rest go below.
+    static func merging(_ next: [MediaShelf], into shown: [MediaShelf]) -> [MediaShelf] {
+        var merged = shown
+        for shelf in next {
+            guard let index = merged.firstIndex(where: { $0.id == shelf.id && $0.title == shelf.title }) else {
+                merged.append(shelf)
+                continue
+            }
+            let base = merged[index]
+            let seen = Set(base.items.map { "\($0.source.rawValue)/\($0.id)" })
+            let fresh = shelf.items.filter { !seen.contains("\($0.source.rawValue)/\($0.id)") }
+            merged[index] = MediaShelf(
+                id: base.id, title: base.title, subtitle: base.subtitle, aspect: base.aspect, items: base.items + fresh
+            )
+        }
+        return merged
+    }
 }
 
 struct FeedSnapshot: Hashable, Sendable {

@@ -352,9 +352,13 @@ private fun ShelvesFeed(
                 compact = modeSupportsSearch(vm.mode, vm.modeInfo()),
             )
         }
+        val listState = rememberLazyListState()
+        // Keyed by the rows shown, not the cursor: a page that only lengthens a row must not load the next at once.
+        if (page.hasMore && page.items.isEmpty()) LoadMoreNearEnd(listState, key, "${page.shelves.size}") { vm.loadMore(vm.mode, channel) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides ColumnPivot) {
             LazyColumn(
                 Modifier.fillMaxSize().focusRestorer(),
+                state = listState,
                 contentPadding = PaddingValues(
                     top = 12.dp,
                     bottom = if (isTv) 120.dp else if (compact) PhoneDockBottomClearance else 20.dp,

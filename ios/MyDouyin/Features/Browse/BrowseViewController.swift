@@ -1670,6 +1670,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                     let seen = Set(next.items.map { "\($0.source.rawValue)/\($0.id)" })
                     appendedItems = page.snapshot.gridItems.filter { !seen.contains("\($0.source.rawValue)/\($0.id)") }
                     next.items += appendedItems
+                    next.shelves = MediaShelf.merging(page.snapshot.shelves, into: next.shelves)
                 }
                 next.nextCursor = page.nextCursor
                 next.hasMore = page.hasMore && !page.nextCursor.isEmpty

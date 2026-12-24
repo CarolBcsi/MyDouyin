@@ -83,6 +83,7 @@ import dev.margbug.mydouyin.tv.core.Route
 import dev.margbug.mydouyin.tv.core.SavedAccount
 import dev.margbug.mydouyin.tv.core.SearchResponse
 import dev.margbug.mydouyin.tv.core.SearchSection
+import dev.margbug.mydouyin.tv.core.Shelf
 import dev.margbug.mydouyin.tv.core.SuggestResponse
 import dev.margbug.mydouyin.tv.core.ToastLevel
 import dev.margbug.mydouyin.tv.core.TvSettings
@@ -972,6 +973,16 @@ internal fun dedupCards(base: List<MediaCard>, extra: List<MediaCard>): List<Med
     val seen = base.mapTo(HashSet(base.size + extra.size)) { "${it.source.id}:${it.id}" }
     val fresh = extra.filter { seen.add("${it.source.id}:${it.id}") }
     return if (fresh.isEmpty()) base else base + fresh
+}
+
+/** The next page's shelves after [base]'s: one shown already takes the new cards, the rest go below. */
+internal fun mergeShelves(base: List<Shelf>, extra: List<Shelf>): List<Shelf> {
+    val merged = base.toMutableList()
+    for (shelf in extra) {
+        val i = merged.indexOfFirst { it.id == shelf.id && it.title == shelf.title }
+        if (i < 0) merged += shelf else merged[i] = merged[i].copy(items = dedupCards(merged[i].items, shelf.items))
+    }
+    return merged
 }
 
 internal const val BILI_HOME_REFRESH_CAP = 700
@@ -2562,6 +2573,7 @@ class AppViewModel internal constructor(
                     items
                 }
                 base.copy(
+                    shelves = mergeShelves(base.shelves, next.shelves),
                     items = boundedItems,
                     nextCursor = next.nextCursor,
                     hasMore = next.hasMore,

@@ -159,3 +159,22 @@ func TestPluginHomePreloadEmptyFirstPage(t *testing.T) {
 	}
 	env.wait(t, "page after empty start", func() bool { return env.tt.HasText("来自next") })
 }
+
+func TestPluginHomeNextPageJoinsShownSections(t *testing.T) {
+	env, p := homePreloadEnv(t, 64, "", `return page("首批", [{id:"n0", title:"作品0"}, {id:"fresh", title:"新到作品"}], "third");`)
+	env.tt.Scroll(640, 400, 0, p.homeScroll.MaxY)
+	env.tt.Advance(time.Second)
+	env.wait(t, "the next page", func() bool { return p.homeCursor == "third" })
+	if got := len(p.homeSections[0].Cards); got != 65 {
+		t.Fatalf("%d cards in 首批, want its 64 and 新到作品", got)
+	}
+}
+
+func TestPluginHomeDropsLoadMoreAtTheEnd(t *testing.T) {
+	env, p := homePreloadEnv(t, 64, "", `return page("首批", [{id:"n0", title:"作品0"}], "next");`)
+	env.tt.Scroll(640, 400, 0, p.homeScroll.MaxY)
+	env.tt.Advance(time.Second)
+	env.wait(t, "加载更多 to go once the next page is the one shown", func() bool {
+		return !p.homeLoading && !p.homeHasMore && !env.tt.HasText("加载更多")
+	})
+}

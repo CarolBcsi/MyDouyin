@@ -319,6 +319,48 @@ final class UnifiedPluginTests: XCTestCase {
         )
     }
 
+    /// 懂片帝's 推荐 pages by whole shelves: the next page's go below the ones shown.
+    func testShelfFeedShowsTheNextPagesShelves() async throws {
+        let harness = try DouyinHarness()
+        func shelf(_ title: String, _ ids: [String]) -> String {
+            let items = ids.map { #"{"source":"dongpian","id":"\#($0)","title":"影片\#($0)","aspect":"2:3"}"# }
+            return #"{"id":"\#(title)","title":"\#(title)","aspect":"2:3","items":[\#(items.joined(separator: ","))]}"#
+        }
+        let first = (0..<5).map { shelf("栏目\($0)", ["a\($0)", "b\($0)"]) } + [shelf("高分电影", ["h1", "h2"])]
+        let second = [shelf("高分电影", ["h2", "h3"]), shelf("冷门好片", ["c1"])]
+        let feed = "/api/v1/modes/dongpian/feed"
+        MockURLProtocol.route("/api/v1/modes/dongpian/channels", 200, Data(#"{"channels":[{"id":"home","title":"推荐","kind":"shelves"}]}"#.utf8))
+        MockURLProtocol.route(feed, 200, Data(#"{"shelves":[\#(first.joined(separator: ","))],"nextCursor":"offset6","hasMore":true}"#.utf8))
+        MockURLProtocol.route(feed + "?cursor=offset6", 200, Data(#"{"shelves":[\#(second.joined(separator: ","))]}"#.utf8))
+        harness.store.selectMode(dongpian)
+        let browse = BrowseViewController(store: harness.store, router: harness.router)
+        let window = harness.show(browse)
+        defer { window.isHidden = true }
+        func list() -> UICollectionView? {
+            browse.view.shown(UICollectionView.self).first { $0.contentSize.height > 1000 }
+        }
+        await waitFor("first page", in: window) { list() != nil }
+        let shelves = try XCTUnwrap(list())
+        await waitFor("冷门好片 at the bottom", in: window) {
+            shelves.contentOffset.y = max(0, shelves.contentSize.height - shelves.bounds.height)
+            shelves.layoutIfNeeded()
+            return shelves.shown(UILabel.self).contains { $0.text == "冷门好片" }
+        }
+        XCTAssertEqual(MockURLProtocol.captured(path: feed).count, 2, "the last page is the end")
+    }
+
+    func testNextPageAddsOnlyNewCardsToAShelfShown() throws {
+        let repository = try DouyinHarness().repository
+        func shelf(_ title: String, _ ids: [String]) -> MediaShelf {
+            MediaShelf(id: "s", title: title, subtitle: "", aspect: .portrait, items: ids.map {
+                repository.card(CoreMediaCard(source: dongpian, id: $0, title: $0))
+            })
+        }
+        let merged = MediaShelf.merging([shelf("高分电影", ["2", "3"]), shelf("冷门好片", ["2"])], into: [shelf("高分电影", ["1", "2"])])
+        XCTAssertEqual(merged.map(\.title), ["高分电影", "冷门好片"])
+        XCTAssertEqual(merged.map { $0.items.map(\.id) }, [["1", "2", "3"], ["2"]])
+    }
+
     // MARK: - Emby plugin & declarative settings
 
     func testEmbyPluginDescriptorCapabilitiesAndMarketChips() throws {

@@ -461,7 +461,8 @@ func (p *pluginMode) homeFeed(ctx context.Context, cursor string) (FeedPage, err
 			Items:  p.catalogCards(sec.Cards),
 		})
 	}
-	if hf.HasMore && hf.NextCursor != "" {
+	// A cursor that leads to itself is the end: the same page would come again.
+	if hf.HasMore && hf.NextCursor != "" && hf.NextCursor != cursor {
 		out.NextCursor = hf.NextCursor
 		out.HasMore = true
 	}

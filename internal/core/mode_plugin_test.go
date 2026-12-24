@@ -1167,3 +1167,30 @@ export async function resolvePlayable(token: string) {
 		t.Fatalf("unexpected live_hls PlaySession: isLive=%v type=%q body=%q", hlsSess.IsLive, hlsSess.StreamType, hlsBody)
 	}
 }
+
+// A plugin whose next page is the same one again has none: the app would
+// otherwise keep 正在加载 at the end for good.
+func TestPluginHomeFeedEndsWhenTheCursorRepeats(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"sections":[{"id":"high","title":"高分电影","cards":[{"id":"av_1","title":"第一页"}]}],"next_cursor":"same"}`)
+	}))
+	t.Cleanup(srv.Close)
+	c := startCore(t, Config{})
+	inst, err := c.plugins.Open("dongpian")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inst.Reconfigure(plugin.RuntimeConfig{BaseURL: srv.URL, ProfileDir: t.TempDir(), Direct: true}); err != nil {
+		t.Fatal(err)
+	}
+	for cursor, more := range map[string]bool{"": true, "same": false} {
+		var page FeedPage
+		if st := call(t, c, "GET", "/api/v1/modes/dongpian/feed?channel=home&cursor="+cursor, nil, &page); st != http.StatusOK {
+			t.Fatalf("cursor %q: status = %d", cursor, st)
+		}
+		if page.HasMore != more || (page.NextCursor != "") != more {
+			t.Fatalf("cursor %q: hasMore=%v next=%q, want hasMore=%v", cursor, page.HasMore, page.NextCursor, more)
+		}
+	}
+}
