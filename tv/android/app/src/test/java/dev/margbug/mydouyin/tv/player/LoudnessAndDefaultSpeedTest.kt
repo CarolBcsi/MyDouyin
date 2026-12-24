@@ -193,4 +193,40 @@ class LoudnessAndDefaultSpeedTest {
         assertEquals(0.281838f, output.float, 0.00001f)
         assertEquals(-0.98855f, output.float, 0.00001f)
     }
+
+    @Test
+    fun liveRoomTakesItsGainFromThePlaylist() {
+        assertEquals(1f, liveRoomGain(listOf("#EXTM3U", "#EXT-X-TARGETDURATION:1")))
+        assertEquals(6.31f, liveRoomGain(listOf("#EXTM3U", "#EXT-X-MYDOUYIN-GAIN:6.310")))
+        assertEquals(11f, liveRoomGain(listOf("#EXT-X-MYDOUYIN-GAIN:900")))
+        assertEquals(1f, liveRoomGain(listOf("#EXT-X-MYDOUYIN-GAIN:0.2")))
+        assertEquals(1f, liveRoomGain(listOf("#EXT-X-MYDOUYIN-GAIN:NaN")))
+    }
+
+    @Test
+    fun quietRoomPlaysLouderWithItsPeaksHeld() {
+        val processor = LoudnessAudioProcessor()
+        processor.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+        fun tone(amplitude: Int): List<Int> {
+            val input = ByteBuffer.allocateDirect(4 * 48_000).order(ByteOrder.nativeOrder())
+            repeat(48_000) { i ->
+                val v = if (i / 24 % 2 == 0) amplitude else -amplitude
+                input.putShort(v.toShort()).putShort((v / 2).toShort())
+            }
+            input.flip()
+            processor.queueInput(input)
+            val output = processor.output
+            return List(output.remaining() / 2) { output.short.toInt() }.takeLast(9_600)
+        }
+        assertEquals(500, tone(500).max())
+        processor.roomGain = 10f
+        assertEquals(5_000f, tone(500).max().toFloat(), 5f)
+        val loud = tone(20_000)
+        assertEquals(0.89125f * 32_768, loud.max().toFloat(), 5f)
+        assertEquals("both channels turn down together", loud.max() / 2f, loud.filterIndexed { i, _ -> i % 2 == 1 }.max().toFloat(), 5f)
+        processor.roomGain = 1f
+        tone(500)
+        assertEquals(500, tone(500).max())
+    }
 }

@@ -606,6 +606,9 @@ type flvPlan struct {
 	// the segments, where the player's stops at 1 (live_boost_darwin.go):
 	// float64 bits, 0 for none.
 	boost atomic.Uint64
+	// level is the gain the room's own loudness calls for (live_level.go):
+	// float64 bits, 0 before any is told.
+	level atomic.Uint64
 
 	// delayMs holds back live playlist publication behind the live edge (live_delay.go).
 	delayMs          int64
@@ -880,6 +883,9 @@ func (p *flvPlan) follow(cut liveCutter, d frameReader, pending []flvFrame, body
 	moved := false       // this connection ended a segment
 	var err error
 	feed := func(f flvFrame) bool {
+		if live {
+			p.hearLevel(f, d)
+		}
 		ended, ferr := cut.add(f, d)
 		moved = moved || ended
 		err = ferr
@@ -1143,6 +1149,9 @@ func (p *flvPlan) playlist(audio bool) string {
 			first = segs[0].seq
 		}
 		fmt.Fprintf(&b, "#EXT-X-MEDIA-SEQUENCE:%d\n#EXT-X-DISCONTINUITY-SEQUENCE:%d\n", first, dropDisc)
+		if liveLevelInPlaylist {
+			fmt.Fprintf(&b, "%s%.3f\n", liveLevelTag, p.levelGain())
+		}
 	case p.complete:
 		b.WriteString("#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MEDIA-SEQUENCE:0\n")
 	default:

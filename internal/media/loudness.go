@@ -24,6 +24,9 @@ const (
 	LoudnessSilenceGateDBFS = -50.0
 	MaxVolumeGain           = 3.0 // 300%: MyLive's own ceiling (#386, #778)
 	MaxVolumeBoost          = 5.0 // 500%: the most any player boosts, as 设置 allows (#922)
+
+	// maxSoundBoost is that on a room at the most its own loudness raises it.
+	maxSoundBoost = MaxVolumeBoost * 10.9
 )
 
 const (
@@ -197,7 +200,7 @@ func (p *LoudnessProcessor) Reset(sampleRate float64, channels int, meta Loudnes
 }
 
 // BoostInterleaved multiplies frames frames of interleaved PCM in place by
-// boost, up to MaxVolumeBoost, its gain moving there from the last block's
+// boost, up to maxSoundBoost, its gain moving there from the last block's
 // across this one, under the levelling's peak limiter: the volume above 1
 // that AVPlayer's own cannot give (#778). It does no levelling.
 func (p *LoudnessProcessor) BoostInterleaved(pcm []float32, frames, channels int, boost float64) {
@@ -205,7 +208,7 @@ func (p *LoudnessProcessor) BoostInterleaved(pcm []float32, frames, channels int
 		return
 	}
 	frames = min(frames, len(pcm)/channels)
-	boost = clamp(boost, 0, MaxVolumeBoost)
+	boost = clamp(boost, 0, maxSoundBoost)
 	if frames <= 0 || math.IsNaN(boost) {
 		return
 	}
@@ -232,7 +235,7 @@ func (p *LoudnessProcessor) BoostNonInterleaved(chans [][]float32, frames int, b
 	for _, ch := range chans {
 		frames = min(frames, len(ch))
 	}
-	boost = clamp(boost, 0, MaxVolumeBoost)
+	boost = clamp(boost, 0, maxSoundBoost)
 	if frames <= 0 || len(chans) == 0 || math.IsNaN(boost) {
 		return
 	}

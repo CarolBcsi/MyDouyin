@@ -1354,6 +1354,7 @@ class PlaybackController(
             .build()
             .also {
                 it.addListener(listener)
+                loudnessProcessor?.follow(it)
                 diagnostics.attach(it, managesFocus)
                 tvAudioFocus = if (managesFocus) TvAudioFocus(it, showsTv, clockMs, ::onFocusGivenUp).also(it::addListener) else null
                 it.addAnalyticsListener(DecoderSizeWatch(isTv, ::onDecoderSizeUnsupported))
