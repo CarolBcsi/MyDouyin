@@ -147,7 +147,8 @@ final class NativeReverseBridge: NSObject {
         monitor.pathUpdateHandler = { [weak self] _ in
             let proxy = CoreRuntime.currentSystemProxyURL()
             Task { @MainActor in
-                self?.publishProxy(proxy)
+                // Even when unchanged: the core drops the connections the old network or VPN carried.
+                self?.publishProxy(proxy, force: true)
                 await AppStore.shared.refreshLoopbackProxyProbe()
             }
         }

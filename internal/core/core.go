@@ -373,6 +373,7 @@ func (c *Core) Suspend() {
 	media.SuspendLoopback()
 	closeDefaultIdleConnections()
 	closeIdleImageConnections()
+	c.plugins.NetworkChanged()
 }
 
 // Resume recovers the core after OS background suspension or network changes:
@@ -384,6 +385,7 @@ func (c *Core) Resume() Info {
 
 	closeDefaultIdleConnections()
 	closeIdleImageConnections()
+	c.plugins.NetworkChanged()
 	media.DropIdleConnections()
 
 	c.mu.Lock()

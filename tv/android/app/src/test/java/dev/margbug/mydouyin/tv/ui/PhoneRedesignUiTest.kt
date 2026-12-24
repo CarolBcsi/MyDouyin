@@ -455,10 +455,10 @@ class PhoneRedesignUiTest {
         list.performScrollToNode(hasText("保存"))
         compose.onNode(hasSetTextAction()).performTextInput("http://127.0.0.1:7890")
         compose.onNodeWithText("保存").performClick()
-        awaitCondition {
-            recordedSettingsBodies.any { it.contains("127.0.0.1:7890") } &&
-                recordedProxyBodies.any { it.contains("127.0.0.1:7890") }
-        }
+        awaitCondition { vm.toast?.message?.contains("代理已保存") == true }
+        assertTrue(recordedSettingsBodies.any { it.contains("127.0.0.1:7890") })
+        // It is not the system proxy, which the core falls back to when this one is dead.
+        assertTrue(recordedProxyBodies.none { it.contains("127.0.0.1:7890") })
         assertEquals("http://127.0.0.1:7890", vm.settings.proxyUrl)
     }
 

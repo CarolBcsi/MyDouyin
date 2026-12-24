@@ -5618,14 +5618,8 @@ class AppViewModel internal constructor(
 
     fun saveProxyUrl(raw: String) {
         val trimmed = raw.trim()
-        val c = client ?: return
-        updateSettings { it.copy(proxyUrl = trimmed) }
-        viewModelScope.launch {
-            runCatching { c.reportProxy(trimmed) }
-                .onSuccess {
-                    showToast(if (trimmed.isEmpty()) "已清除代理，恢复跟随系统" else "代理已保存：$trimmed")
-                }
-                .onFailure(::showError)
+        saveSettings({ it.copy(proxyUrl = trimmed) }) {
+            showToast(if (trimmed.isEmpty()) "已清除代理，恢复跟随系统" else "代理已保存：$trimmed")
         }
     }
 

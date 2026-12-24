@@ -1474,5 +1474,6 @@ func (c *Core) nativeProxy(r *http.Request) (any, error) {
 	if err := netproxy.SetRuntimeSystemProxy(body.ProxyURL); err != nil {
 		return nil, errBadRequest(err.Error())
 	}
+	c.plugins.NetworkChanged()
 	return map[string]bool{"ok": true}, nil
 }

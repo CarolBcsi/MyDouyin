@@ -50,6 +50,7 @@ func startForwardProxy(t *testing.T, onHit func()) (*httptest.Server, string) {
 }
 
 func TestSystemPolicyPluginFallsBackToDirectAfterProxyShutdown(t *testing.T) {
+	t.Setenv("no_proxy", "*") // leave out the system proxy of the machine running this
 	var directHits atomic.Int32
 	directSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		directHits.Add(1)

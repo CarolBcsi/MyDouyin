@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -1018,6 +1019,19 @@ func (r *Registry) SetProxy(proxyURL string) error {
 		}
 	}
 	return firstErr
+}
+
+// NetworkChanged tells the open plugins that connections made so far may be
+// dead: the app was suspended, or the device's network, VPN or proxy changed.
+func (r *Registry) NetworkChanged() {
+	r.mu.Lock()
+	loaded := slices.Collect(maps.Values(r.loaded))
+	r.mu.Unlock()
+	for _, inst := range loaded {
+		if n, ok := inst.(interface{ networkChanged() }); ok {
+			n.networkChanged()
+		}
+	}
 }
 
 func (r *Registry) Close() error {

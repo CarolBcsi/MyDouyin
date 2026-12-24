@@ -459,11 +459,14 @@ const (
 	maxReplayableBodyBytes = 2 << 20
 )
 
-type bypassProxyKey struct{}
+// routeKey carries the *url.URL proxy a request must take, nil for none.
+type routeKey struct{}
 
-func withBypassProxy(req *http.Request) *http.Request {
-	return req.WithContext(context.WithValue(req.Context(), bypassProxyKey{}, struct{}{}))
+func withRoute(req *http.Request, px *url.URL) *http.Request {
+	return req.WithContext(context.WithValue(req.Context(), routeKey{}, px))
 }
+
+func withBypassProxy(req *http.Request) *http.Request { return withRoute(req, nil) }
 
 type pluginNetHost struct {
 	webLogin     bool
@@ -477,17 +480,16 @@ type pluginNetHost struct {
 	mediaClient  *http.Client
 	deadProxyTTL time.Duration
 
-	mu             sync.RWMutex
-	web            *webBinding
-	cfg            RuntimeConfig
-	baseURL        string
-	baseHost       string
-	baseOrigin     string
-	proxyURL       *url.URL
-	allowFn        func(*http.Request) error
-	lookupNetIP    func(ctx context.Context, network, host string) ([]netip.Addr, error)
-	deadProxy      string
-	deadProxyUntil time.Time
+	mu          sync.RWMutex
+	web         *webBinding
+	cfg         RuntimeConfig
+	baseURL     string
+	baseHost    string
+	baseOrigin  string
+	proxyURL    *url.URL
+	allowFn     func(*http.Request) error
+	lookupNetIP func(ctx context.Context, network, host string) ([]netip.Addr, error)
+	deadProxies map[string]time.Time // proxy URL -> when to try it again
 }
 
 func newPluginNetHost(m Manifest, cfg RuntimeConfig, onAuthState func(bool)) (*pluginNetHost, error) {
@@ -595,12 +597,20 @@ func (h *pluginNetHost) applyConfig(cfg RuntimeConfig) error {
 	h.baseOrigin = baseOrigin
 	h.proxyURL = parsedProxy
 	h.allowFn = allowFn
-	h.deadProxy = ""
-	h.deadProxyUntil = time.Time{}
+	h.deadProxies = nil
 	h.mu.Unlock()
 
 	h.closeIdleConnections()
 	return nil
+}
+
+// networkChanged forgets what the previous network left behind: connections
+// that no longer lead anywhere, and proxies that did not answer on it.
+func (h *pluginNetHost) networkChanged() {
+	h.mu.Lock()
+	h.deadProxies = nil
+	h.mu.Unlock()
+	h.closeIdleConnections()
 }
 
 func (h *pluginNetHost) closeIdleConnections() {
@@ -624,90 +634,97 @@ func (h *pluginNetHost) allowsDirectFallback() bool {
 	return policy == "system" || policy == ""
 }
 
-func (h *pluginNetHost) isProxyDead(proxyKey string) bool {
-	if proxyKey == "" {
-		return false
-	}
+func (h *pluginNetHost) isProxyDead(px *url.URL) bool {
 	h.mu.RLock()
-	dead := h.deadProxy == proxyKey && time.Now().Before(h.deadProxyUntil)
-	h.mu.RUnlock()
-	return dead
+	defer h.mu.RUnlock()
+	return time.Now().Before(h.deadProxies[px.String()])
 }
 
-func (h *pluginNetHost) markProxyDead(proxyKey string) {
-	if proxyKey == "" {
-		return
-	}
+func (h *pluginNetHost) markProxyDead(px *url.URL) {
 	ttl := h.deadProxyTTL
 	if ttl <= 0 {
 		ttl = defaultDeadProxyTTL
 	}
 	h.mu.Lock()
-	h.deadProxy = proxyKey
-	h.deadProxyUntil = time.Now().Add(ttl)
+	if h.deadProxies == nil {
+		h.deadProxies = map[string]time.Time{}
+	}
+	h.deadProxies[px.String()] = time.Now().Add(ttl)
 	h.mu.Unlock()
 	h.closeIdleConnections()
 }
 
-func (h *pluginNetHost) clearDeadProxy(proxyKey string) {
-	h.mu.Lock()
-	if h.deadProxy == proxyKey {
-		h.deadProxy = ""
-		h.deadProxyUntil = time.Time{}
+// routes lists the ways to send req, in the order to try them; nil is a direct
+// connection. A "system" policy plugin (懂片帝) goes on from the overseas proxy
+// set in the app to the system's: a phone often has the address of a proxy
+// that runs on the computer, while its own VPN app serves the system proxy.
+func (h *pluginNetHost) routes(req *http.Request) ([]*url.URL, error) {
+	first, err := h.proxyFor(req)
+	if err != nil || first == nil || !h.allowsDirectFallback() {
+		return []*url.URL{first}, err
 	}
-	h.mu.Unlock()
+	proxies := []*url.URL{first}
+	if strings.EqualFold(strings.TrimSpace(h.manifest.Network.ProxyPolicy), "system") {
+		if sys, err := ambientProxy(req.URL); err == nil && sys != nil && sys.String() != first.String() {
+			proxies = append(proxies, sys)
+		}
+	}
+	return append(slices.DeleteFunc(proxies, h.isProxyDead), nil), nil
 }
 
-// roundTrip sends req through the configured/system proxy when applicable.
-// For "system" policy plugins (e.g. 懂片帝), if the proxy becomes unreachable
-// after startup (proxy software quit, stale macOS/Windows system proxy cache,
-// or saved overseas ProxyURL while proxy is off), it falls back cleanly to a
-// direct connection without requiring an app restart (#1305).
+// roundTrip sends req by the first of its routes that works. Without that, a
+// proxy that went away after startup (proxy software quit, stale system proxy
+// cache, saved overseas ProxyURL while the proxy is off) would fail every
+// request until the app restarts (#1305).
 func (h *pluginNetHost) roundTrip(req *http.Request) (*http.Response, error) {
-	if !h.allowsDirectFallback() {
+	if _, pinned := req.Context().Value(routeKey{}).(*url.URL); pinned {
 		return h.roundTripOnce(req)
 	}
-	px, err := h.proxyFor(req)
-	if err != nil || px == nil {
-		return h.roundTripOnce(req)
+	routes, err := h.routes(req)
+	if err != nil {
+		if req.Body != nil {
+			req.Body.Close()
+		}
+		return nil, err
 	}
-	pxKey := px.String()
-	if h.isProxyDead(pxKey) {
-		return h.roundTripOnce(withBypassProxy(req))
+	if len(routes) == 1 {
+		return h.roundTripOnce(withRoute(req, routes[0]))
 	}
-	replayable, err := ensureReplayableBody(req)
+	req, err = ensureReplayableBody(req)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.roundTripOnce(replayable)
-	if err == nil {
-		h.clearDeadProxy(pxKey)
-		return resp, nil
-	}
-	if req.Context().Err() != nil {
-		return nil, err
-	}
-	proxyDown := isProxyConnectError(err, px)
-	if proxyDown {
-		h.markProxyDead(pxKey)
-	} else {
+	// What to report: a dead proxy only when no route got any further.
+	var failure error
+	failedAtProxy := true
+	for i, px := range routes {
+		attempt := req
+		if i > 0 {
+			if attempt, err = cloneRequestForRetry(req); err != nil {
+				return nil, failure
+			}
+		}
+		resp, err := h.roundTripOnce(withRoute(attempt, px))
+		if err == nil {
+			return resp, nil
+		}
+		proxyDown := isProxyConnectError(err, px)
+		if failedAtProxy {
+			failure, failedAtProxy = err, proxyDown
+		}
+		if req.Context().Err() != nil {
+			break
+		}
+		if proxyDown {
+			h.markProxyDead(px)
+			continue
+		}
 		if req.Method != http.MethodGet && req.Method != http.MethodHead {
-			return nil, err
+			break
 		}
 		h.closeIdleConnections()
 	}
-	retryReq, rerr := cloneRequestForRetry(replayable)
-	if rerr != nil {
-		return nil, err
-	}
-	dresp, derr := h.roundTripOnce(withBypassProxy(retryReq))
-	if derr != nil {
-		if proxyDown {
-			return nil, derr
-		}
-		return nil, err
-	}
-	return dresp, nil
+	return nil, failure
 }
 
 // roundTripOnce sends req over HTTP/1.1 only to a host whose TLS endpoint
@@ -1115,8 +1132,8 @@ func (h *pluginNetHost) proxyFor(req *http.Request) (*url.URL, error) {
 	if req == nil || req.URL == nil {
 		return nil, nil
 	}
-	if _, bypass := req.Context().Value(bypassProxyKey{}).(struct{}); bypass {
-		return nil, nil
+	if px, pinned := req.Context().Value(routeKey{}).(*url.URL); pinned {
+		return px, nil
 	}
 	h.mu.RLock()
 	direct := h.cfg.Direct
@@ -1129,17 +1146,22 @@ func (h *pluginNetHost) proxyFor(req *http.Request) (*url.URL, error) {
 	if override != nil {
 		return override, nil
 	}
+	return ambientProxy(req.URL)
+}
+
+// ambientProxy is the environment's proxy for u, else the system's.
+func ambientProxy(u *url.URL) (*url.URL, error) {
 	envCfg := httpproxy.FromEnvironment()
 	slot := &envCfg.HTTPProxy
-	if strings.EqualFold(req.URL.Scheme, "https") {
+	if strings.EqualFold(u.Scheme, "https") {
 		slot = &envCfg.HTTPSProxy
 	}
 	if *slot == "" {
-		if sys := netproxy.System(req.URL.Scheme); sys != nil {
+		if sys := netproxy.System(u.Scheme); sys != nil {
 			*slot = sys.String()
 		}
 	}
-	return envCfg.ProxyFunc()(req.URL)
+	return envCfg.ProxyFunc()(u)
 }
 
 type pluginRoundTripper struct {

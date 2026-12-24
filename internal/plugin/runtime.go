@@ -153,6 +153,8 @@ func (s *scriptInstance) Reconfigure(cfg RuntimeConfig) error {
 	return nil
 }
 
+func (s *scriptInstance) networkChanged() { s.net.networkChanged() }
+
 func (s *scriptInstance) scrubSecrets(text string) string {
 	if s == nil {
 		return text
