@@ -2471,8 +2471,7 @@ func (a *app) dockItem(c *ui.Context, g modeGroup, groupIdx int) (centerY float3
 	return centerY, hovered
 }
 
-// modeSettings is 设置 → 频道与账号's mode ordering, visibility, launch page
-// and edge dock controls (#197).
+// modeSettings is 设置 → 频道与账号's mode ordering and visibility (#197).
 func (a *app) modeSettings(c *ui.Context, group func(string, func()), row func(string, string, func()), seg func(string, string, string, []string, func(string))) {
 	a.ensurePluginRegistry()
 	group("频道顺序与显示", func() {
@@ -2518,12 +2517,15 @@ func (a *app) modeSettings(c *ui.Context, group func(string, func()), row func(s
 			}
 		})
 	})
-	group("启动与快捷切换", func() {
-		row("左边缘呼出频道浮窗", "播放时把鼠标停在窗口最左边，弹出频道列表", func() {
-			on := !a.dockOff
-			if ui.Switch(c.Key("edgeDock"), &on).Label(tl("左边缘模式浮窗开关")).Changed() {
-				a.dockOff = !on
-			}
-		})
+}
+
+// edgeDockRow is 设置 → 外观与窗口's switch for the mode dock at the window's
+// left edge (#197, #1465).
+func (a *app) edgeDockRow(s *settingsUI) {
+	s.row("左边缘弹出平台菜单", "鼠标停在窗口最左边时，弹出抖音、红果、长视频等平台图标。关闭后不再弹出，仍可用左上角的平台菜单或快捷键切换", func() {
+		on := !a.dockOff
+		if ui.Switch(s.c.Key("edgeDock"), &on).Label(tl("左边缘弹出平台菜单开关")).Changed() {
+			a.dockOff = !on
+		}
 	})
 }

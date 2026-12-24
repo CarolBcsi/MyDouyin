@@ -3552,6 +3552,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 				a.dockAwayMode = modes[slices.Index(labels, v)]
 			})
 		})
+		a.edgeDockRow(s)
 	})
 
 	s.group("窗口行为", func() {

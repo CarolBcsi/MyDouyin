@@ -174,10 +174,9 @@ var enTextCore = map[string]string{
 	"左边缘浮窗":       "Left-edge popup",
 	"窗口左边缘呼出模式浮窗": "Show mode popup at window's left edge",
 	"播放时把鼠标停在窗口最左边，弹出上面显示的模式，点一下直接切过去": "While playing, rest the mouse at the window's far left to pop up the modes above; click one to switch",
-	"左边缘模式浮窗开关": "Left-edge mode popup toggle",
-	"启动":        "Launch",
-	"抖音启动页":     "Douyin start page",
-	"抖音启动页选择":   "Douyin start page choice",
+	"启动":      "Launch",
+	"抖音启动页":   "Douyin start page",
+	"抖音启动页选择": "Douyin start page choice",
 	"打开 MyDouyin 进入抖音时先显示哪一页，下次启动生效": "Which page Douyin shows first when MyDouyin opens; applies from the next launch",
 	// orbit.go
 	"稍后":             "Later",
