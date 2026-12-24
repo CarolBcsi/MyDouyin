@@ -69,6 +69,7 @@ type Client struct {
 	activeID        string                 // the saved account the session is
 	hidden          Hidden                 // see hidden.go
 	recs            homeRecs               // see Home
+	scriptSTS       playerSTS              // see stsOf
 	refused         map[string]time.Time   // logins playback does not ask as first until then, see refuse
 	hiddenSaveMu    sync.Mutex             // one write of youtube-hidden.json at a time
 
@@ -973,7 +974,7 @@ func (c *Client) watchViaPlayer(ctx context.Context, id string, sts int, jsURL s
 // It asks as the web sign-in first when there is one, for what the account
 // is spared or given in playback, as Premium is (#1349), and anonymously
 // when that gets nothing to play. A TV login has no web session: it is
-// asked only once the anonymous answer opens with an ad.
+// asked only once the anonymous answer opens with an ad or wants a sign-in.
 func (c *Client) Watch(ctx context.Context, videoID string) (*WatchSession, error) {
 	id := ExtractVideoID(videoID)
 	if id == "" {
@@ -998,7 +999,7 @@ func (c *Client) Watch(ctx context.Context, videoID string) (*WatchSession, erro
 	if sts > 0 {
 		sess, ok := c.watchViaPlayer(ctx, id, sts, jsURL)
 		if ok {
-			c.skipPreroll(ctx, sess)
+			c.skipPreroll(ctx, sess, sts)
 			return sess, nil
 		}
 		botCheck = sess
@@ -1007,13 +1008,19 @@ func (c *Client) Watch(ctx context.Context, videoID string) (*WatchSession, erro
 	wp, signedIn, err := c.loadWatchPage(ctx, watchPath(id), signIn)
 	if err != nil {
 		if botCheck != nil {
-			return botCheck, nil
+			return c.passBotCheck(ctx, botCheck, sts, true), nil
 		}
 		return nil, err
 	}
 	sess := c.pageSession(id, wp, signedIn)
-	if sess.playable() && !signedIn {
-		c.skipPreroll(ctx, sess)
+	// Not kept in c.sts: /player answers leave out the author's avatar, views
+	// and likes, which a core that reads the page would then lose.
+	pageSTS := cmp.Or(asInt(wp.ytCfg["STS"]), sts)
+	switch {
+	case sess.NeedSignIn:
+		sess = c.passBotCheck(ctx, sess, pageSTS, sts > 0)
+	case sess.playable() && !signedIn:
+		c.skipPreroll(ctx, sess, pageSTS)
 	}
 	return sess, nil
 }

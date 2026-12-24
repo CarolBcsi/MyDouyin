@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -135,44 +137,104 @@ func (c *Client) watchSignedIn(ctx context.Context, id, cookie string, sts int, 
 	return nil
 }
 
-// watchAccount asks the TV client the account signed in with for id, nil
-// when it has no SABR stream this app can play. Without the player's
-// signatureTimestamp the TV client answers UNPLAYABLE whatever the login.
-func (c *Client) watchAccount(ctx context.Context, id string) *WatchSession {
-	c.mu.RLock()
-	sts := c.sts
-	c.mu.RUnlock()
-	if sts <= 0 || !c.hasOAuth() {
-		return nil
+// watchAccount asks the TV client the account signed in with for id. An
+// answer without a SABR stream this app can play is an error. Without sts, the player's
+// signatureTimestamp, the TV client answers UNPLAYABLE whatever the login.
+func (c *Client) watchAccount(ctx context.Context, id string, sts int) (*WatchSession, error) {
+	if !c.hasOAuth() {
+		return nil, ErrNeedLogin
+	}
+	if sts <= 0 {
+		return nil, errors.New("yt: no signatureTimestamp")
 	}
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
 	defer cancel()
 	player, err := c.accountPlayer(ctx, id, sts)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	if got := asString(getPath(player, "videoDetails", "videoId")); got != "" && got != id {
-		return nil
+		return nil, errors.New("yt: answer for another video")
 	}
 	sess := &WatchSession{VideoID: id, TVClient: true, fetched: c.now(),
 		ClientVersion: asString(getPath(c.tvContext(), "client", "clientVersion"))}
 	populateWatchFromPlayer(sess, player)
-	if sess.PlayabilityErr != "" || sess.ServerABRURL == "" || len(sess.UstreamerConfig) == 0 || len(sess.Formats) == 0 {
-		return nil
+	if sess.PlayabilityErr != "" {
+		return nil, errors.New(sess.PlayabilityErr)
 	}
-	return sess
+	if sess.ServerABRURL == "" || len(sess.UstreamerConfig) == 0 || len(sess.Formats) == 0 {
+		return nil, errors.New("yt: no playable stream")
+	}
+	return sess, nil
+}
+
+// playerSTS is the signatureTimestamp of the player script at url.
+type playerSTS struct {
+	url string
+	sts int
+}
+
+// stsOf reads the signatureTimestamp out of the player script itself, for a
+// watch page that leaves it out; 0 when it cannot.
+func (c *Client) stsOf(ctx context.Context, jsURL string) int {
+	c.mu.RLock()
+	known := c.scriptSTS
+	c.mu.RUnlock()
+	if known.url == jsURL {
+		return known.sts
+	}
+	code, err := c.FetchText(ctx, jsURL)
+	if err != nil {
+		return 0
+	}
+	sts := ExtractSTS(code)
+	if sts > 0 {
+		c.mu.Lock()
+		c.scriptSTS = playerSTS{jsURL, sts}
+		c.mu.Unlock()
+	}
+	return sts
+}
+
+// passBotCheck has s, an answer that wants a sign-in, play all the same
+// where another way to ask gets the video. /player and the watch page are
+// checked apart (#1071), and asked tells whether /player has had its turn: a
+// core whose companion signs for it never loads the player script, so only
+// the watch page tells it sts. The TV login comes last: it is the one account
+// a TV has, web sign-ins staying on the desktop (#1377).
+func (c *Client) passBotCheck(ctx context.Context, s *WatchSession, sts int, asked bool) *WatchSession {
+	if sts <= 0 {
+		sts = c.stsOf(ctx, s.PlayerJSURL)
+	}
+	if !asked && sts > 0 {
+		if player, err := c.postInnerTube(ctx, "player", playerBody(s.VideoID, sts)); err == nil {
+			if sess := c.playerSession(s.VideoID, s.PlayerJSURL, player); sess.playable() {
+				sess.YTCfgRaw, sess.BgChallenge = s.YTCfgRaw, s.BgChallenge
+				c.skipPreroll(ctx, sess, sts)
+				return sess
+			}
+		}
+	}
+	acc, err := c.watchAccount(ctx, s.VideoID, sts)
+	if err != nil {
+		log.Printf("youtube: %s wants a sign-in (%s), TV login: %v", s.VideoID, s.PlayabilityErr, err)
+		return s
+	}
+	s.playAs(acc)
+	s.DetailPending, s.AccountPending = s.Detail.CommentsToken == "", true
+	return s
 }
 
 // skipPreroll has s, an anonymous answer YouTube will hold back for an ad,
 // play as the TV account when that account gets the video without one, as
 // Premium does. Any other account would only trade one wait for another.
-func (c *Client) skipPreroll(ctx context.Context, s *WatchSession) {
+func (c *Client) skipPreroll(ctx context.Context, s *WatchSession, sts int) {
 	login := c.tvLogin()
 	if !s.preroll || !c.accountFirst() || c.isRefused(login) {
 		return
 	}
-	acc := c.watchAccount(ctx, s.VideoID)
-	if acc != nil && !acc.preroll {
+	acc, err := c.watchAccount(ctx, s.VideoID, sts)
+	if err == nil && !acc.preroll {
 		s.playAs(acc)
 	} else if ctx.Err() == nil {
 		c.refuse(login)

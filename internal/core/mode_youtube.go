@@ -760,8 +760,11 @@ func (m *ytMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 		if ws.NeedSignIn {
 			reason := strings.ToLower(ws.PlayabilityErr)
 			if strings.Contains(reason, "bot") || strings.Contains(reason, "机器人") || strings.Contains(reason, "機器人") {
-				return PlaySession{}, &Error{Status: http.StatusForbidden, Code: "youtube_verification", Action: ActionProxy,
-					Message: "YouTube 要求验证当前网络。请换一个代理节点后重试，重复扫码登录无法完成此验证。"}
+				msg := "YouTube 要求验证当前网络，已登录的账号也没能通过。请换一个代理节点后重试，重复扫码登录无法完成此验证。"
+				if !m.svc.HasSession() {
+					msg = "YouTube 要求验证当前网络。请登录 YouTube 账号，或换一个代理节点后重试。"
+				}
+				return PlaySession{}, &Error{Status: http.StatusForbidden, Code: "youtube_verification", Action: ActionProxy, Message: msg}
 			}
 			if m.svc.HasSession() {
 				return PlaySession{}, ErrUnsupported("YouTube 网页播放器限制了此视频：" + ws.PlayabilityErr)

@@ -26,7 +26,8 @@ func playerPlays(who, extra string) string {
 // loginYouTube answers playback requests by who asks: "web" with the web
 // sign-in's cookies, "tv" with the TV login's token, "anon" otherwise.
 type loginYouTube struct {
-	answers map[string]string // an answer starting with a digit is an HTTP status
+	answers map[string]string // by who, or "who /path" for one path alone; "401" is that HTTP status
+	ytcfg   string            // the watch page's ytcfg.set call
 	asked   []string          // who asked, and for what
 	last    http.Header
 }
@@ -47,12 +48,15 @@ func (f *loginYouTube) client(t *testing.T, cfg Config) *Client {
 				t.Error("the anonymous visitor's visitorData went out with the account's cookies")
 			}
 		}
-		answer := f.answers[who]
+		answer, ok := f.answers[who+" "+r.URL.Path]
+		if !ok {
+			answer = f.answers[who]
+		}
 		switch {
 		case strings.HasPrefix(answer, "401"):
 			http.Error(w, "no", http.StatusUnauthorized)
 		case r.URL.Path == "/watch":
-			_, _ = w.Write([]byte(`<script>var ytInitialPlayerResponse = ` + answer + `;</script>`))
+			_, _ = w.Write([]byte(`<script>` + f.ytcfg + `var ytInitialPlayerResponse = ` + answer + `;</script>`))
 		default:
 			_, _ = w.Write([]byte(answer))
 		}
