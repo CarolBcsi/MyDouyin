@@ -18,7 +18,7 @@ declare const host: {
   nowMillis(): number;
 };
 
-export const PLUGIN_VERSION = "0.1.0";
+export const PLUGIN_VERSION = "0.1.1";
 export const TICKS_PER_SECOND = 10_000_000;
 export const DEFAULT_DANMU_API = "https://api.dandanplay.net";
 export const DEFAULT_TMDB_API = "https://api.themoviedb.org";
@@ -634,13 +634,16 @@ export async function probeServerInfo(baseUrl: string): Promise<{ apiPrefix: str
   throw new Error(`无法连接到 Jellyfin 服务器：${lastNetworkErr || "请检查地址、端口或网络连通性"}`);
 }
 
+// Libraries of nothing to watch: their albums and books can't be played here.
+const UNPLAYABLE_LIBRARIES = ["music", "books"];
+
 function mapViewsToLibraryPrefs(items: JellyfinItem[]): JellyfinLibraryPref[] {
   const prevById = new Map<string, boolean>();
   for (const lib of getLibraries()) {
     prevById.set(lib.id, lib.enabled);
   }
   return items
-    .filter((it) => it && it.Id && it.Name)
+    .filter((it) => it && it.Id && it.Name && !UNPLAYABLE_LIBRARIES.includes((it.CollectionType || "").toLowerCase()))
     .map((it) => ({
       id: it.Id,
       name: it.Name,
@@ -711,6 +714,10 @@ export async function initiateQuickConnect(rawUrlInput?: string): Promise<{ code
     let initRes: { status: number; ok: boolean; data: JellyfinQuickConnectResult | null; rawText: string };
     try {
       initRes = await jellyfinFetchJson<JellyfinQuickConnectResult>(initUrl, { method: "POST" });
+      // 10.8 has it as a GET only.
+      if (initRes.status === 405) {
+        initRes = await jellyfinFetchJson<JellyfinQuickConnectResult>(initUrl, { method: "GET" });
+      }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e || "网络错误");
       throw new Error(`发起 Quick Connect 授权请求失败：${msg}`);
@@ -744,6 +751,36 @@ export async function initiateQuickConnect(rawUrlInput?: string): Promise<{ code
   }
 }
 
+// savedCredentials is what a password or key field left blank stands for. A
+// secret goes only to the server it was entered for, never to another one.
+export function savedCredentials(serverUrl: string, username: string): { password: string; apiKey: string } {
+  const target = extractOrigin(serverUrl);
+  const active = getActiveConn();
+  const draftUrl = getDraftConn().serverUrl ?? active?.serverUrl ?? "";
+  const drafted = !draftUrl || extractOrigin(draftUrl) === target;
+  const current = active?.origin === target ? active : null;
+  return {
+    password:
+      (drafted && host.secretGet(SEC_DRAFT_PASSWORD)) ||
+      (current?.authMode === "password" && current.username === username && host.secretGet(SEC_ACTIVE_PASSWORD)) ||
+      "",
+    apiKey:
+      (drafted && host.secretGet(SEC_DRAFT_API_KEY)) ||
+      (current?.authMode === "apikey" && host.secretGet(SEC_ACTIVE_API_KEY)) ||
+      "",
+  };
+}
+
+// dropDraftSecretsForOtherServer forgets what was typed for the server the form
+// named until now.
+export function dropDraftSecretsForOtherServer(nextUrl: string): void {
+  const prev = getDraftConn().serverUrl ?? getActiveConn()?.serverUrl ?? "";
+  if (prev && extractOrigin(prev) !== extractOrigin(nextUrl)) {
+    host.secretDelete(SEC_DRAFT_PASSWORD);
+    host.secretDelete(SEC_DRAFT_API_KEY);
+  }
+}
+
 export interface TestAndSaveInput {
   server_url?: string;
   serverUrl?: string;
@@ -772,17 +809,9 @@ export async function testAndSaveConnection(payload: TestAndSaveInput): Promise<
   const username = (payload.username ?? draft.username ?? active?.username ?? "").trim();
   const apiUserIdInput = (payload.api_user_id ?? payload.apiUserId ?? draft.apiUserId ?? active?.apiUserId ?? "").trim();
 
-  const providedPassword = payload.password ?? "";
-  const effectivePassword =
-    providedPassword !== ""
-      ? providedPassword
-      : host.secretGet(SEC_DRAFT_PASSWORD) || host.secretGet(SEC_ACTIVE_PASSWORD) || "";
-
-  const providedApiKey = payload.api_key ?? payload.apiKey ?? "";
-  const effectiveApiKey =
-    providedApiKey !== ""
-      ? providedApiKey
-      : host.secretGet(SEC_DRAFT_API_KEY) || host.secretGet(SEC_ACTIVE_API_KEY) || "";
+  const saved = savedCredentials(rawUrl, username);
+  const effectivePassword = payload.password || saved.password;
+  const effectiveApiKey = payload.api_key || payload.apiKey || saved.apiKey;
 
   const qcSecret = (host.secretGet(SEC_QC_SECRET) || "").trim();
 
@@ -941,17 +970,12 @@ export async function testAndSaveConnection(payload: TestAndSaveInput): Promise<
     syncConfiguredOrigins(committed, getPrefs());
 
     host.secretSet(SEC_ACTIVE_TOKEN, accessToken);
-    if (authMode === "password") {
-      if (effectivePassword) {
-        host.secretSet(SEC_ACTIVE_PASSWORD, effectivePassword);
-      }
-      host.secretDelete(SEC_DRAFT_PASSWORD);
-    } else if (authMode === "apikey") {
-      host.secretSet(SEC_ACTIVE_API_KEY, effectiveApiKey);
-      host.secretDelete(SEC_DRAFT_API_KEY);
-    } else {
-      host.secretDelete(SEC_QC_SECRET);
-    }
+    // Only what this connection signed in with stays saved.
+    host.secretSet(SEC_ACTIVE_PASSWORD, authMode === "password" && effectivePassword ? effectivePassword : null);
+    host.secretSet(SEC_ACTIVE_API_KEY, authMode === "apikey" ? effectiveApiKey : null);
+    host.secretDelete(SEC_DRAFT_PASSWORD);
+    host.secretDelete(SEC_DRAFT_API_KEY);
+    host.secretDelete(SEC_QC_SECRET);
 
     setActiveConn(committed);
     setDraftConn(null);
