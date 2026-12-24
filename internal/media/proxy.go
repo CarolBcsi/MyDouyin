@@ -200,9 +200,13 @@ type proxyRoute struct {
 	vodCache *vodRouteCache
 
 	// Upstream byte progress for low-bandwidth stall detection (#408).
-	bytesRead     atomic.Int64
-	lastReadAt    atomic.Int64 // UnixNano of the last upstream chunk received
-	hasByteRange  atomic.Bool  // true when rewritten m3u8 declares #EXT-X-BYTERANGE
+	bytesRead  atomic.Int64
+	lastReadAt atomic.Int64 // UnixNano of the last upstream chunk received
+	// partial is how far each segment got that did not arrive whole: received
+	// again up to there, it is no progress (#1434).
+	partialMu     sync.Mutex
+	partial       map[string]int64
+	hasByteRange  atomic.Bool // true when rewritten m3u8 declares #EXT-X-BYTERANGE
 	hasEncryption atomic.Bool
 }
 
@@ -212,6 +216,32 @@ func (r *proxyRoute) noteBytes(n int) {
 	}
 	r.bytesRead.Add(int64(n))
 	r.lastReadAt.Store(time.Now().UnixNano())
+}
+
+// segmentBytes counts a segment's bytes as they arrive from offset at, less
+// those that arrived before in a try that broke off. A CDN that stops at the
+// same place each time otherwise keeps a frozen picture looking like a slow
+// download. The caller says when the segment is whole.
+func (r *proxyRoute) segmentBytes(segment string, at int64) (onBytes func(int), whole func()) {
+	onBytes = func(n int) {
+		at += int64(n)
+		r.partialMu.Lock()
+		fresh := min(at-r.partial[segment], int64(n))
+		if fresh > 0 {
+			if r.partial == nil {
+				r.partial = map[string]int64{}
+			}
+			r.partial[segment] = at
+		}
+		r.partialMu.Unlock()
+		r.noteBytes(int(fresh))
+	}
+	whole = func() {
+		r.partialMu.Lock()
+		delete(r.partial, segment)
+		r.partialMu.Unlock()
+	}
+	return onBytes, whole
 }
 
 func (r *proxyRoute) progress() (int64, time.Time) {
@@ -3047,7 +3077,12 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	if method == http.MethodGet {
-		body = &progressReader{r: body, onBytes: route.noteBytes}
+		onBytes, whole := route.noteBytes, func() {}
+		if !isRoot && !route.live {
+			at, _, _ := rootSpan(resp)
+			onBytes, whole = route.segmentBytes(target+"#"+segByteRange, at)
+		}
+		body = &progressReader{r: body, onBytes: onBytes}
 		out := io.Writer(w)
 		if route.renamesHEV1(r.URL.Path, ct) {
 			pw := &hev1PatchWriter{dst: w}
@@ -3061,7 +3096,9 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			route.relayRootRange(reqCtx, out, body, start, end)
 			return
 		}
-		_, _ = io.Copy(out, body)
+		if _, err := io.Copy(out, body); err == nil {
+			whole()
+		}
 	}
 }
 

@@ -84,3 +84,62 @@ func TestBiliLongVideoGetsNewAddresses(t *testing.T) {
 		t.Fatalf("after a second failure opened %s, %d asks", third.url, asks.Load()-before)
 	}
 }
+
+// #1434: an anime on 懂片帝 stood still partway, until the user left it and
+// opened the same episode again: that resolves its line anew.
+func TestPluginMidplayFailureResolvesTheLineAgain(t *testing.T) {
+	for _, autoOff := range []bool{false, true} {
+		t.Run(fmt.Sprintf("autoLineOff=%v", autoOff), func(t *testing.T) {
+			r := newPluginLineRig(t, autoOff, func(string) string { return "ok" })
+			r.settle("opened", func() bool { return r.pl().pl.vp != nil && !r.pl().loading })
+			pl, primary := r.pl(), r.pl().stream.StreamURL
+			play := func(d time.Duration) time.Duration {
+				vp := pl.pl.vp.(*fakePluginClockVideo)
+				r.step(0) // a seek settles first
+				for end := vp.Position() + d; vp.Position() < end; {
+					vp.setPos(vp.Position() + time.Second)
+					r.step(time.Second)
+				}
+				return vp.Position()
+			}
+			fail := func() {
+				vp := pl.pl.vp.(*fakePluginClockVideo)
+				vp.mu.Lock()
+				vp.err = errNoPicture
+				vp.mu.Unlock()
+				r.step(0)
+				r.settle("settled", func() bool { return !pl.loading })
+			}
+
+			at := play(40 * time.Second)
+			fail()
+			if got := r.urls(); len(got) != 2 || got[1] != primary || pl.errMsg != "" {
+				t.Fatalf("opened %q (error %q), want the same line again", got, pl.errMsg)
+			}
+			if pos := pl.pl.vp.(*fakePluginClockVideo).Position(); pos != at {
+				t.Fatalf("goes on at %v, stopped at %v", pos, at)
+			}
+
+			// It fails again before it has played for long: no endless reopening.
+			play(5 * time.Second)
+			fail()
+			got := r.urls()
+			if autoOff {
+				if len(got) != 2 || pl.pl.vp.Err() == nil {
+					t.Fatalf("opened %q again, want its error shown", got)
+				}
+				return
+			}
+			if len(got) != 3 || got[2] != dp4K {
+				t.Fatalf("opened %q, want the next line third", got)
+			}
+
+			// That one plays on, so its own failure starts over.
+			play(40 * time.Second)
+			fail()
+			if got = r.urls(); len(got) != 4 || len(pl.autoTried) > 1 {
+				t.Fatalf("opened %q, tried %v", got, pl.autoTried)
+			}
+		})
+	}
+}

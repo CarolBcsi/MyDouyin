@@ -177,6 +177,7 @@ type pluginPlayer struct {
 	// or an episode, and the wait of the line playing for its picture.
 	autoTried map[string]bool
 	watch     pictureWatch
+	reload    midplayReload
 	extOnly   *extOnlyError // the first of those only an external player plays
 
 	hud            hgStageHUD
@@ -544,6 +545,7 @@ func (pl *pluginPlayer) resetEpisodeLinesState() {
 	pl.resolvedLines = nil
 	pl.failedLines = nil
 	pl.autoTried, pl.extOnly = nil, nil
+	pl.reload = midplayReload{}
 }
 
 func (pl *pluginPlayer) cacheResolvedLine(key string, resolved plugin.LineOption) {
@@ -1934,6 +1936,43 @@ func pluginActiveLineKey(pl *pluginPlayer) string {
 	return ""
 }
 
+// linePreference is what tells a plugin's ResolvePlayable to resolve line: its
+// provider, or line itself where lines share one.
+func (pl *pluginPlayer) linePreference(line plugin.LineOption) string {
+	pref := strings.TrimSpace(line.ProviderID)
+	if pref == "" {
+		return ""
+	}
+	shared := 0
+	for _, opt := range pl.lines {
+		if strings.EqualFold(strings.TrimSpace(opt.ProviderID), pref) {
+			shared++
+		}
+	}
+	if shared > 1 {
+		pref = pluginFirstNonEmpty(line.ID, line.Label, pref)
+	}
+	return pref
+}
+
+// pluginReopen resolves what plays again and opens it where it got to
+// (midplayReload): its address may no longer be good, though its line is.
+func (a *app) pluginReopen(p *pluginApp, pl *pluginPlayer) {
+	pref := pl.wantProviderID
+	if i := slices.IndexFunc(pl.lines, func(l plugin.LineOption) bool { return pluginIsLineActive(pl, l) }); i >= 0 {
+		pref = pluginFirstNonEmpty(pl.linePreference(pl.lines[i]), pref)
+	}
+	if i := slices.IndexFunc(pl.audioTracks, func(t plugin.AudioTrack) bool {
+		return t.ID == pl.activeAudioID && t.StreamURL != "" && t.StreamURL == pl.stream.StreamURL
+	}); i >= 0 {
+		pref = pl.activeAudioID // the sound the user picked is a stream of its own
+	}
+	pos := pl.resume
+	log.Printf("%s: reopen %s at %v: %s", p.id, pl.card.ID, pos.Round(time.Second), midplayCause(pl.pl.vp))
+	pl.releasePlayer()
+	a.pluginResolveAndPlay(p, pl, pl.currentEpisodeToken(), pref, pos)
+}
+
 // pluginSwitchLine opens line, keeping the video playing until it does. A
 // line that fails, on its own or in a round of 自动换线路 (auto), gives
 // way to the round's next line.
@@ -1989,18 +2028,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	headers := pl.stream.Headers
 	cachedOpt, hasCached := pl.lookupCachedLine(lineKey)
 
-	pref := pl.wantProviderID
-	if pref != "" {
-		shared := 0
-		for _, opt := range pl.lines {
-			if strings.EqualFold(strings.TrimSpace(opt.ProviderID), pref) {
-				shared++
-			}
-		}
-		if shared > 1 {
-			pref = pluginFirstNonEmpty(line.ID, line.Label, pref)
-		}
-	}
+	pref := pl.linePreference(line)
 
 	go func() {
 		var (
@@ -2411,6 +2439,10 @@ func (a *app) pluginTick(p *pluginApp, pl *pluginPlayer, at, dur time.Duration) 
 	if p == nil || pl == nil || pl.pl.vp == nil {
 		return
 	}
+	if !pl.loading && !pl.paused && !pl.finished && !pl.isLive() && pl.currentEpisodeToken() != "" && pl.reload.take(pl.pl.vp) {
+		a.pluginReopen(p, pl)
+		return
+	}
 	if verr := pl.pl.vp.Err(); verr != nil && !errors.Is(verr, io.EOF) && !pl.loading {
 		if !pl.autoRetried {
 			// A CDN can also fail after the player has opened the primary.
@@ -2471,6 +2503,10 @@ func (a *app) pluginTick(p *pluginApp, pl *pluginPlayer, at, dur time.Duration) 
 	}
 	if len(pl.mkvAudioTracks) == 0 && len(pl.mkvSubTracks) == 0 {
 		a.pluginSyncMKVTracks(p, pl)
+	}
+	pl.reload.moved(at - pl.lastAt)
+	if pl.reload.played >= vodReloadGap {
+		pl.autoTried, pl.autoRetried = nil, false // it played: a failure from here on is a new one
 	}
 	pl.lastAt = at
 	pl.resume = at

@@ -350,10 +350,12 @@ func (route *proxyRoute) fetchTS(ctx context.Context, target string) ([]byte, er
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("media: segment HTTP %d", resp.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxTSSegmentSize+1))
+	onBytes, whole := route.segmentBytes(target+"#", 0)
+	data, err := io.ReadAll(io.LimitReader(&progressReader{r: resp.Body, onBytes: onBytes}, maxTSSegmentSize+1))
 	if err != nil {
 		return nil, err
 	}
+	whole()
 	if len(data) > maxTSSegmentSize {
 		return nil, fmt.Errorf("media: segment over %d bytes", maxTSSegmentSize)
 	}
