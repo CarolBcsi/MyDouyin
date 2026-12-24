@@ -2822,8 +2822,8 @@ func (a *app) stage(c *ui.Context, p *page) {
 	})
 }
 
-// stageTopOverlay draws the top-left 退出网页全屏 back button over the
-// short-video stage in 网页全屏 (#549), matching biliStageTopOverlay. It fades
+// stageTopOverlay draws the top-left back button (theaterBack) over the
+// short-video stage in 网页全屏 (#549), as biliStageTopOverlay does. It fades
 // with the stage HUD, clears the OS window buttons, and keeps the HUD pinned
 // while hovered.
 func (a *app) stageTopOverlay(c *ui.Context, alpha float32, active bool) bool {
@@ -2836,7 +2836,7 @@ func (a *app) stageTopOverlay(c *ui.Context, alpha float32, active bool) bool {
 		Gradient(ui.RGBA(0, 0, 0, 0.56), ui.RGBA(0, 0, 0, 0), 180)
 	hovered := false
 	row.Children(func() {
-		back := iconButton(c.Key("theater-back"), iconBack, 18, white, "退出网页全屏")
+		back := iconButton(c.Key("theater-back"), iconBack, 18, white, onOff(a.sheet != nil, "返回", "退出网页全屏"))
 		if !active {
 			back.PassThrough()
 		}
@@ -2844,7 +2844,7 @@ func (a *app) stageTopOverlay(c *ui.Context, alpha float32, active bool) bool {
 			hovered = true
 		}
 		if back.Clicked() {
-			a.setFullScreen(false)
+			a.theaterBack()
 		}
 	})
 	return hovered

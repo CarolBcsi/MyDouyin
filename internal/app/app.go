@@ -4147,8 +4147,8 @@ func (a *app) escape() {
 		a.sheet.findBar = nil
 		return
 	}
-	if a.theater { // out of 网页全屏 or full screen first
-		a.setFullScreen(false)
+	if a.theater {
+		a.theaterBack()
 		return
 	}
 	if a.dms != nil && !a.dms.emojiOpen && a.cur().dmShares {
@@ -4197,6 +4197,17 @@ func (a *app) escape() {
 	if !wasGridPlaying && len(a.pages) == before {
 		a.refreshAtEscapeRoot()
 	}
+}
+
+// theaterBack goes back a step in a short video's 网页全屏 or 全屏: the panel
+// beside the video closes first, and only without one does the video leave
+// it (#1477).
+func (a *app) theaterBack() {
+	if a.sheet != nil {
+		a.sheet = nil
+		return
+	}
+	a.setFullScreen(false)
 }
 
 func (a *app) cur() *page { return a.pages[len(a.pages)-1] }
