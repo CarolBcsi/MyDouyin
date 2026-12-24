@@ -1684,6 +1684,8 @@ func (a *app) biliLoadDanmaku(bp *biliPlayer, cid int64, dur time.Duration) {
 				return
 			}
 			bp.dmLoading = false
+			log.Printf("bilibili: danmaku bvid=%s cid=%d segments=%d items=%d hidden=%t clear=%t blockedWords=%d error=%v",
+				bp.video.BVID, cid, wantSegs, len(items), a.dmHidden(modeBili), a.biliClear(bp.owner), len(a.dmBlock), err)
 			if err != nil {
 				bp.dmErr = err.Error()
 				return

@@ -110,34 +110,37 @@ func (r *protoReader) skip(wire int) error {
 //	  int32  weight   = 9;
 //	}
 func ParseDanmakuSeg(data []byte, limit int) []Danmaku {
-	if len(data) == 0 {
-		return nil
-	}
+	items, _ := parseDanmakuSeg(data, limit)
+	return items
+}
+
+func parseDanmakuSeg(data []byte, limit int) ([]Danmaku, error) {
 	var out []Danmaku
 	r := protoReader{buf: data}
 	for !r.eof() {
 		field, wire, ok, err := r.readTag()
-		if err != nil || !ok {
-			break
+		if err != nil {
+			return out, err
 		}
-		if field == 1 && wire == 2 {
+		if !ok || field == 0 || (field == 1 && wire != 2) {
+			return out, errProtoWireType
+		}
+		if field == 1 {
 			if limit > 0 && len(out) >= limit {
 				break
 			}
 			raw, err := r.readBytes()
 			if err != nil {
-				break
+				return out, err
 			}
 			if dm, ok := parseDanmakuElem(raw); ok {
 				out = append(out, dm)
 			}
-		} else {
-			if err := r.skip(wire); err != nil {
-				break
-			}
+		} else if err := r.skip(wire); err != nil {
+			return out, err
 		}
 	}
-	return out
+	return out, nil
 }
 
 func parseDanmakuElem(raw []byte) (Danmaku, bool) {
@@ -332,22 +335,30 @@ func isUnsafeDanmakuFormatRune(r rune) bool {
 //
 // Format: <d p="sec,mode,fontsize,color,ctime,pool,midHash,dmid,...">text</d>
 func ParseDanmakuXML(raw []byte, limit int) []Danmaku {
-	if len(raw) == 0 {
-		return nil
-	}
-	xmlBytes := decompressDanmakuBody(raw, "")
-	if !bytes.Contains(xmlBytes, []byte("<d ")) {
-		return nil
-	}
+	items, _ := parseDanmakuXML(decompressDanmakuBody(raw, ""), limit)
+	return items
+}
+
+func parseDanmakuXML(xmlBytes []byte, limit int) ([]Danmaku, error) {
 	dec := xml.NewDecoder(bytes.NewReader(xmlBytes))
 	dec.Strict = false
 	var out []Danmaku
+	var seenList bool
 	for {
 		tok, err := dec.Token()
-		if err != nil {
+		if err == io.EOF {
+			if !seenList {
+				return out, errors.New("bili: missing danmaku XML list")
+			}
 			break
 		}
+		if err != nil {
+			return out, err
+		}
 		se, ok := tok.(xml.StartElement)
+		if ok && se.Name.Local == "i" {
+			seenList = true
+		}
 		if !ok || se.Name.Local != "d" {
 			continue
 		}
@@ -363,13 +374,13 @@ func ParseDanmakuXML(raw []byte, limit int) []Danmaku {
 		}
 		var content string
 		if err := dec.DecodeElement(&content, &se); err != nil {
-			continue
+			return out, err
 		}
 		if dm, ok := parseDanmakuXMLElem(pAttr, content); ok {
 			out = append(out, dm)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func parseDanmakuXMLElem(pAttr, content string) (Danmaku, bool) {
@@ -471,10 +482,10 @@ func decompressDanmakuBody(body []byte, contentEncoding string) []byte {
 		// Only auto-try zlib/raw-deflate if the payload isn't already valid XML or JSON.
 		trimmed := bytes.TrimSpace(body)
 		if len(trimmed) > 0 && trimmed[0] != '{' && trimmed[0] != '<' {
-			if out, ok := tryZlib(body); ok && bytes.Contains(out, []byte("<d ")) {
+			if out, ok := tryZlib(body); ok && bytes.HasPrefix(bytes.TrimSpace(out), []byte("<")) {
 				return out
 			}
-			if out, ok := tryFlate(body); ok && bytes.Contains(out, []byte("<d ")) {
+			if out, ok := tryFlate(body); ok && bytes.HasPrefix(bytes.TrimSpace(out), []byte("<")) {
 				return out
 			}
 		}
@@ -492,7 +503,13 @@ func detectDanmakuBodyError(body []byte) error {
 	}
 	if trimmed[0] == '{' {
 		var env apiEnvelope
-		if json.Unmarshal(trimmed, &env) == nil && (env.Code != 0 || env.errText() != "") {
+		if json.Unmarshal(trimmed, &env) == nil {
+			if env.Code == 0 && isVoucherChallenge(env.Data) {
+				return &apiError{Code: riskCodeBlocked, Voucher: true}
+			}
+			if env.Code == 0 {
+				return errors.New("bili: unexpected JSON instead of danmaku")
+			}
 			return &apiError{Code: env.Code, Message: env.errText()}
 		}
 	}
