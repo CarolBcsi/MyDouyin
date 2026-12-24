@@ -2026,7 +2026,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         if let error = state.error {
             result.append(.status(Self.failure(error)))
         } else if !hasCards {
-            let followedLive = mode == .live && !["rec_bili", "rec_dy"].contains(channel.id)
+            let followedLive = mode == .live && !channel.id.hasPrefix("rec_")
             let empty: BrowseStatus
             if followedLive {
                 empty = .noLiveRooms
@@ -4683,7 +4683,7 @@ private final class BrowseStatusView: UIView {
         case .noLiveRooms:
             (spinning, message, actionTitle) = (
                 false,
-                "还没有开播的关注主播\n粘贴虎牙、斗鱼、B 站、抖音的直播间链接或房间号来关注，或到「B站热门」「抖音热门」逛逛",
+                "还没有开播的关注主播\n粘贴虎牙、斗鱼、B 站、抖音、Twitch 的直播间链接或房间号来关注，或到「虎牙热门」「Twitch热门」等频道逛逛",
                 "粘贴链接添加主播"
             )
         case .noComicSources(let text):

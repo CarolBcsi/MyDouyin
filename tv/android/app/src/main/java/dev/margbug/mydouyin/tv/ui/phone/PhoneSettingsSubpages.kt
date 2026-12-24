@@ -187,7 +187,7 @@ internal fun modeTagline(mode: Mode, info: ModeInfo): String = when (mode) {
     Mode.RENREN -> "美剧、韩剧、日剧、电影与动漫"
     Mode.TVBOX -> "订阅源、网盘与 M3U 直播"
     Mode.DONGPIAN -> "插件运行时 · 秒开切线与全量弹幕"
-    Mode.LIVE -> "虎牙、斗鱼、B 站、抖音四平台同播"
+    Mode.LIVE -> "虎牙、斗鱼、B 站、抖音、Twitch 直播"
     Mode.FANQIE -> "免登录直读免费章节与听书"
     Mode.XIMALAYA -> "有声书与播客 · 后台常驻续播"
     else -> info.name

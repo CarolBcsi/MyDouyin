@@ -11,6 +11,7 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/hg"
 	"douyin/internal/hub"
+	"douyin/internal/dy"
 	livepkg "douyin/internal/live"
 )
 
@@ -67,6 +68,10 @@ func (s *splitWinTestLiveService) CanSendDanmaku(livepkg.Platform) bool { return
 
 func (s *splitWinTestLiveService) SendDanmaku(context.Context, livepkg.Platform, string, string) (livepkg.DanmakuMsg, error) {
 	return livepkg.DanmakuMsg{}, nil
+}
+
+func (s *splitWinTestLiveService) Hot(context.Context, livepkg.Platform) dy.Pager[livepkg.SearchRoom] {
+	return func() ([]livepkg.SearchRoom, error) { return nil, nil }
 }
 
 func (s *splitWinTestLiveService) AccountFollows(context.Context) []livepkg.AccountFollows { return nil }

@@ -65,8 +65,8 @@ type Hub struct {
 
 	providers map[live.Platform]live.Provider
 
-	twitchMu        sync.Mutex
-	twitchDownUntil time.Time // all-platform search leaves Twitch out until then (search.go)
+	reachMu   sync.Mutex
+	downUntil map[live.Platform]time.Time // lists of every platform leave these out until then (hot.go)
 }
 
 func New(cfg Config) (*Hub, error) {
@@ -102,6 +102,7 @@ func New(cfg Config) (*Hub, error) {
 		dy:           cfg.Douyin,
 		douyinWSSign: cfg.DouyinWSSign,
 		douyinChat:   cfg.DouyinChat,
+		downUntil:    map[live.Platform]time.Time{},
 	}
 	h.providers = map[live.Platform]live.Provider{
 		live.PlatformHuya:   hyProv,

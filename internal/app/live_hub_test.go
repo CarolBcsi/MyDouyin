@@ -125,6 +125,14 @@ type stubLiveBackend struct {
 	searchErr     error
 	follows       []livepkg.AccountFollows
 	followsFn     func(context.Context) []livepkg.AccountFollows
+	hotFn         func(livepkg.Platform) dy.Pager[livepkg.SearchRoom]
+}
+
+func (s *stubLiveBackend) Hot(_ context.Context, p livepkg.Platform) dy.Pager[livepkg.SearchRoom] {
+	if s.hotFn != nil {
+		return s.hotFn(p)
+	}
+	return func() ([]livepkg.SearchRoom, error) { return nil, nil }
 }
 
 func (s *stubLiveBackend) AccountFollows(ctx context.Context) []livepkg.AccountFollows {

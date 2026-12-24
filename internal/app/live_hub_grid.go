@@ -3129,6 +3129,10 @@ func (a *app) liveEmptyCellStage(c *ui.Context, l *liveApp, slotIdx int) {
 		})
 		ui.Text(c, tl(fmt.Sprintf("画面 #%d 待播放", slotIdx+1))).FontSize(13.5).FontWeight(600).TextColor(pal.muted)
 		ui.Text(c, tl("点击左侧已关注主播，或粘贴直播间链接 / 口令立即开看")).FontSize(11.5).TextColor(pal.faint).TextAlign(ui.Center).MaxLines(2)
+		if !l.hot.open && ui.Button(c.Key(fmt.Sprintf("empty-hot-%d", slotIdx)), tl("逛逛热门直播")).Clicked() {
+			l.focusedSlot = slotIdx
+			a.liveOpenHot()
+		}
 
 		// Offer quick-open pills for up to 3 live followed streamers not currently playing.
 		var quick []livepkg.Channel

@@ -257,6 +257,7 @@ type liveService interface {
 	CanSendDanmaku(platform livepkg.Platform) bool
 	SendDanmaku(ctx context.Context, platform livepkg.Platform, roomID, text string) (livepkg.DanmakuMsg, error)
 	AccountFollows(ctx context.Context) []livepkg.AccountFollows
+	Hot(ctx context.Context, platform livepkg.Platform) dy.Pager[livepkg.SearchRoom]
 }
 
 // liveApp holds all runtime state for MyLive (modeLive).
@@ -357,6 +358,8 @@ type liveApp struct {
 	discoverVerifiedKw string
 	discoverResults    []livepkg.SearchRoom
 	discoverList       ui.ListState
+
+	hot liveHot // live_hot_1494.go
 
 	// Drag-to-partition state
 	drag liveChanDragTrack
@@ -1842,20 +1845,17 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 
 		// 2. Single Filter Bar: Official Platform Pills + Group Pills
 		ui.Column(c.Key("live-filter-sec")).Padding(8, 10).Gap(7).Children(func() {
+			if !l.discoverOpen {
+				a.liveListTabs(c, l)
+			}
 			ui.Row(c.Key("live-plat-pills")).Gap(3.5).Wrap().Children(func() {
 				liveFilterChip(c, "pf:all", nil, "全部", l.platformFilter == "", pal.accent, func() {
-					l.platformFilter = ""
-					if l.discoverOpen && l.discoverKeyword != "" {
-						a.liveRunSearch(l.discoverKeyword)
-					}
+					a.livePlatformPicked(l, "")
 				})
 				for _, p := range liveFilterPlatforms {
 					plat := p
 					liveFilterChip(c, "pf:"+string(plat), livePlatformLogo(plat), livePlatformLabel(plat), l.platformFilter == plat, livePlatformColor(plat), func() {
-						l.platformFilter = plat
-						if l.discoverOpen && l.discoverKeyword != "" {
-							a.liveRunSearch(l.discoverKeyword)
-						}
+						a.livePlatformPicked(l, plat)
 					})
 				}
 			})
@@ -1864,17 +1864,27 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 				ui.Row(c.Key("live-discover-bar")).Height(26).AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, iconSearch).Size(12, 12).TextColor(pal.accent)
 					rawText(c, l.discoverKeyword).FontSize(12).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					back := onOff(l.hot.open, "返回热门", "返回订阅")
 					backBtn := ui.ButtonBase(c.Key("live-discover-close")).Row().Height(24).PaddingX(8).Gap(4).Radius(6).
 						AlignItems(ui.Center).FocusRing(false).Background(pal.pillBg).Border(1, pal.pillBorder).
-						Label(tl("返回订阅"))
+						Label(tl(back))
 					if backBtn.Hovered() {
 						backBtn.Background(pal.pillHoverBg)
 					}
 					backBtn.Children(func() {
-						ui.Text(c, tl("返回订阅")).FontSize(11.5).TextColor(pal.text).SingleLine()
+						ui.Text(c, tl(back)).FontSize(11.5).TextColor(pal.text).SingleLine()
 					})
 					if backBtn.Clicked() {
 						l.leaveDiscover()
+					}
+				})
+				return
+			}
+			if l.hot.open {
+				ui.Row(c.Key("live-hot-bar")).Height(24).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, tl("各平台正在热播，点击即看")).FontSize(11.5).TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					if iconButton(c.Key("live-hot-refresh"), iconRefresh, 12, pal.muted, "刷新热门直播").Clicked() {
+						a.liveReloadHot(l)
 					}
 				})
 				return
@@ -2045,6 +2055,8 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 		// 3. Scrollable Shelf: Live Cross-Platform Search Results OR Followed Channels
 		if l.discoverOpen {
 			a.liveDiscoverShelf(c, l)
+		} else if l.hot.open {
+			a.liveHotShelf(c, l)
 		} else {
 			a.liveAccountNotices(c, l)
 			channels := l.filteredChannels()
@@ -2269,7 +2281,11 @@ func (a *app) liveDiscoverRow(c *ui.Context, l *liveApp, rm livepkg.SearchRoom) 
 			Drag(dragPayload).ContextMenu(a.liveRoomMenu(dragPayload))
 		a.browserCardInput(openBtn, openInTab)
 		openBtn.Children(func() {
-			livePlatformIconTile(c, rm.Platform, isLive)
+			if l.hot.open && !l.discoverOpen {
+				liveRoomThumb(c, l, rm)
+			} else {
+				livePlatformIconTile(c, rm.Platform, isLive)
+			}
 
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {

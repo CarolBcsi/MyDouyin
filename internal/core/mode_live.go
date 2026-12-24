@@ -62,8 +62,12 @@ const (
 	liveChDouyu   = "douyu"
 	liveChBili    = "bilibili"
 	liveChDouyin  = "douyin"
+	liveChTwitch  = "twitch"
 	liveChRecBili = "rec_bili"
 	liveChRecDY   = "rec_dy"
+	liveChRecHuya = "rec_huya"
+	liveChRecDyu  = "rec_douyu"
+	liveChRecTw   = "rec_twitch"
 	liveGroupPref = "group:"
 
 	liveH264RouteID     = "h264-fallback"
@@ -82,13 +86,18 @@ type liveMode struct {
 	bili          bili.Service
 	dy            *dy.Client
 	dyPages       *cursorPages[dy.Video]
+	hotPages      *cursorPages[live.SearchRoom]
+	hotCtx        context.Context // the hot lists', which outlive the request that starts one
+	stopHot       context.CancelFunc
 }
 
 func newLiveMode(e *env) (adapter, error) {
 	m := &liveMode{
-		e:       e,
-		dyPages: newCursorPages[dy.Video](),
+		e:        e,
+		dyPages:  newCursorPages[dy.Video](),
+		hotPages: newCursorPages[live.SearchRoom](),
 	}
+	m.hotCtx, m.stopHot = context.WithCancel(context.Background())
 	if e.settings != nil {
 		_ = m.SetProxy(e.settings.Get().ProxyURL)
 	}
@@ -162,10 +171,13 @@ func (m *liveMode) SetProxy(raw string) error {
 
 func (m *liveMode) Trim() {
 	m.dyPages.clear()
+	m.hotPages.clear()
 }
 
 func (m *liveMode) Close() {
+	m.stopHot()
 	m.dyPages.pending.Wait()
+	m.hotPages.pending.Wait()
 }
 
 // signDouyinWS signs Douyin live WebSocket X-MS-STUB -> X-Bogus using the
@@ -370,8 +382,12 @@ func (m *liveMode) Channels(context.Context) ([]ChannelTab, error) {
 		{ID: liveChDouyu, Title: "斗鱼", Kind: "live"},
 		{ID: liveChBili, Title: "B站", Kind: "live"},
 		{ID: liveChDouyin, Title: "抖音", Kind: "live"},
+		{ID: liveChTwitch, Title: "Twitch", Kind: "live"},
+		{ID: liveChRecHuya, Title: "虎牙热门", Kind: "live"},
+		{ID: liveChRecDyu, Title: "斗鱼热门", Kind: "live"},
 		{ID: liveChRecBili, Title: "B站热门", Kind: "live"},
 		{ID: liveChRecDY, Title: "抖音热门", Kind: "live"},
+		{ID: liveChRecTw, Title: "Twitch热门", Kind: "live"},
 	}
 	if fs := m.hub.Follows(); fs != nil {
 		channels := fs.List()
@@ -404,7 +420,18 @@ func (m *liveMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 		return m.feedRecBili(ctx, q.Cursor)
 	case liveChRecDY:
 		return m.feedRecDouyin(ctx, q.Cursor)
-	case liveChLive, liveChAll, liveChHuya, liveChDouyu, liveChBili, liveChDouyin:
+	case liveChRecHuya:
+		return m.feedHot(ctx, live.PlatformHuya, q.Cursor)
+	case liveChRecDyu:
+		return m.feedHot(ctx, live.PlatformDouyu, q.Cursor)
+	case liveChRecTw:
+		page, err := m.feedHot(ctx, live.PlatformTwitch, q.Cursor)
+		var said *Error
+		if err != nil && !errors.As(err, &said) && ctx.Err() == nil {
+			return page, ErrNeedProxy("连不上 Twitch，请检查设置里的海外代理")
+		}
+		return page, err
+	case liveChLive, liveChAll, liveChHuya, liveChDouyu, liveChBili, liveChDouyin, liveChTwitch:
 		return m.feedFollowed(ctx, ch, "")
 	default:
 		if g, ok := strings.CutPrefix(ch, liveGroupPref); ok && g != "" {
@@ -415,6 +442,22 @@ func (m *liveMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 		}
 		return FeedPage{}, errNotFound("未知直播频道：" + ch)
 	}
+}
+
+func (m *liveMode) feedHot(ctx context.Context, p live.Platform, cursor string) (FeedPage, error) {
+	rooms, next, err := m.hotPages.page(ctx, "hot_"+string(p), cursor, func() dy.Pager[live.SearchRoom] {
+		return m.hub.Hot(m.hotCtx, p)
+	})
+	if err != nil {
+		return FeedPage{}, err
+	}
+	items := make([]MediaCard, 0, len(rooms))
+	for _, r := range rooms {
+		c := m.searchRoomCard(r)
+		c.Extra["group"] = livePlatformLabel(p) + "热门"
+		items = append(items, c)
+	}
+	return FeedPage{Items: items, NextCursor: next, HasMore: next != ""}, nil
 }
 
 func (m *liveMode) feedRecBili(ctx context.Context, cursor string) (FeedPage, error) {
@@ -467,6 +510,8 @@ func liveTabMatchesPlatform(tab string, p live.Platform) bool {
 		return p == live.PlatformBili
 	case liveChDouyin:
 		return p == live.PlatformDouyin
+	case liveChTwitch:
+		return p == live.PlatformTwitch
 	default:
 		return true
 	}
@@ -883,7 +928,7 @@ func (m *liveMode) Search(ctx context.Context, q, cursor string) (SearchSection,
 	}
 
 	// 2. Concurrent keyword search across Bilibili, Douyin, and livehub providers
-	// (Huya, Douyu, plus Twitch when an overseas proxy is configured) on page 1;
+	// (Huya, Douyu, plus Twitch while it can be reached, by proxy or not) on page 1;
 	// subsequent pages continue paging Bilibili and Douyin without repeating hub results.
 	page, dyCursor := parseLiveSearchCursor(cursor)
 	var (
@@ -928,7 +973,7 @@ func (m *liveMode) Search(ctx context.Context, q, cursor string) (SearchSection,
 
 	if cursor == "" && m.hub != nil {
 		hubPlatforms := []live.Platform{live.PlatformHuya, live.PlatformDouyu}
-		if m.overseasProxy.Load() {
+		if m.overseasProxy.Load() || m.hub.TwitchReachable() {
 			hubPlatforms = append(hubPlatforms, live.PlatformTwitch)
 		}
 		hubLists = make([][]live.SearchRoom, len(hubPlatforms))

@@ -723,6 +723,11 @@ internal fun gridEmptyState(
             else -> GridEmptyState(message = "这里还没有内容")
         }
     }
+    if (mode == Mode.LIVE) {
+        return GridEmptyState(
+            if (tabId.startsWith("rec_")) "暂时没有热门直播" else "还没有开播的关注主播\n可以去「虎牙热门」「Twitch热门」等频道逛逛，或搜索主播名、直播间链接来关注",
+        )
+    }
     if (mode == Mode.BILI && tabId == "mine" && filter["tab"] == "collections") {
         return GridEmptyState("还没有收藏的合集或订阅夹")
     }

@@ -368,6 +368,26 @@ func (p *Provider) Search(ctx context.Context, keyword string, limit int) ([]liv
 	if err := p.requestError(ctx, err); err != nil {
 		return nil, err
 	}
+	return p.liveRooms(items, limit), nil
+}
+
+// HotRooms is what YouTube's Live channel shows, one page of it.
+func (p *Provider) HotRooms(ctx context.Context, page int) ([]live.SearchRoom, bool, error) {
+	if p.svc == nil {
+		return nil, false, errData
+	}
+	if page > 1 {
+		return nil, false, nil
+	}
+	feed, err := p.svc.TopicFeed(ctx, yt.LiveChannelID, "")
+	if err := p.requestError(ctx, err); err != nil {
+		return nil, false, err
+	}
+	return p.liveRooms(feed.Items, 0), false, nil
+}
+
+// liveRooms is the broadcasts on air among items, at most limit if above 0.
+func (p *Provider) liveRooms(items []yt.Video, limit int) []live.SearchRoom {
 	seen := make(map[string]bool)
 	var rooms []live.SearchRoom
 	for _, item := range items {
@@ -383,5 +403,5 @@ func (p *Provider) Search(ctx context.Context, keyword string, limit int) ([]liv
 			break
 		}
 	}
-	return rooms, nil
+	return rooms
 }

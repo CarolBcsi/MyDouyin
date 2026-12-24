@@ -230,7 +230,7 @@ struct ModeDescriptor: Hashable, Sendable {
         ModeDescriptor(id: .youtube, brandName: "MyYouTube", label: "YouTube", tagline: "纯原生硬解 · 双语字幕与章节", group: .videoCommunity, needsProxy: true),
         ModeDescriptor(id: .renren, brandName: "MyRenren", label: "人人视频", tagline: "美剧、韩剧、日剧、电影与动漫", group: .vodDrama),
         ModeDescriptor(id: .tvbox, brandName: "MyTV", label: "TVBox 影视", shortLabel: "影视", tagline: "订阅源、网盘与 M3U 直播", group: .vodDrama, supportsAccount: false),
-        ModeDescriptor(id: .live, brandName: "MyLive", label: "聚合直播", tagline: "虎牙、斗鱼、B 站、抖音四平台同播", group: .liveHub),
+        ModeDescriptor(id: .live, brandName: "MyLive", label: "聚合直播", tagline: "虎牙、斗鱼、B 站、抖音、Twitch 直播", group: .liveHub),
         ModeDescriptor(id: .fanqie, brandName: "MyFanqie", label: "番茄小说", shortLabel: "番茄", tagline: "免登录直读免费章节与听书", group: .readListen, content: .reader),
         ModeDescriptor(id: .ximalaya, brandName: "MyXimalaya", label: "喜马拉雅", tagline: "有声书与播客 · 后台常驻续播", group: .readListen, content: .audio),
     ].map { ($0.id, $0) })

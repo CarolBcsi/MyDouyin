@@ -380,6 +380,6 @@ private fun compactSubModeLabel(mode: Mode, info: ModeInfo): String = when (mode
 
 private fun singleModeTagline(mode: Mode, info: ModeInfo): String = when (mode) {
     Mode.HONGGUO -> "热门竖屏短剧 · 云端追剧"
-    Mode.LIVE -> "虎牙 · 斗鱼 · B站 · 抖音直播"
+    Mode.LIVE -> "虎牙 · 斗鱼 · B站 · 抖音 · Twitch"
     else -> info.name
 }

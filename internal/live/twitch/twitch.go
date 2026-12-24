@@ -282,6 +282,37 @@ func (c *Client) SearchRooms(ctx context.Context, keyword string, limit int) ([]
 	return out, nil
 }
 
+// HotRooms is the most watched channels on air. Twitch gives at most 30 and
+// refuses the cursor of a next page to clients without its integrity token
+// (seen 2026-12-24), so there is only page 1.
+func (c *Client) HotRooms(ctx context.Context, page int) ([]live.SearchRoom, bool, error) {
+	if page > 1 {
+		return nil, false, nil
+	}
+	var data struct {
+		Streams *struct {
+			Edges []struct {
+				Node *struct {
+					Broadcaster *gqlChannel `json:"broadcaster"`
+				} `json:"node"`
+			} `json:"edges"`
+		} `json:"streams"`
+	}
+	if err := c.gql(ctx, `query{streams(first:30){edges{node{broadcaster{`+channelFields+`}}}}}`, nil, &data); err != nil {
+		return nil, false, err
+	}
+	if data.Streams == nil {
+		return nil, false, errors.New("twitch: gql: no streams")
+	}
+	var rooms []live.SearchRoom
+	for _, e := range data.Streams.Edges {
+		if e.Node != nil && e.Node.Broadcaster != nil && e.Node.Broadcaster.Login != "" {
+			rooms = append(rooms, e.Node.Broadcaster.searchRoom())
+		}
+	}
+	return rooms, false, nil
+}
+
 // variant is one HLS rendition of a master playlist.
 type variant struct {
 	ID        string // its VIDEO group: "chunked" is the source
