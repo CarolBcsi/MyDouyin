@@ -428,6 +428,7 @@ func (a *app) view(c *ui.Context) {
 			a.syncLiveRoom(p)
 		}
 	}
+	a.checkDyMusic()
 	if m := a.collectFolders; m != nil && (a.mode != modeDouyin || p == nil || !p.plays() || a.clear || p.idx >= len(p.list) || p.list[p.idx] != m.slot) {
 		a.collectFolders = nil
 	}
@@ -1194,6 +1195,8 @@ func (a *app) pageBody(c *ui.Context, p *page, beside bool) {
 			a.replayList(c, p)
 		case p.dramas != nil:
 			a.dyDramaGrid(c, p)
+		case p.music != nil:
+			a.dyMusicPage(c, p)
 		default:
 			a.grid(c, p)
 		}
@@ -1573,7 +1576,7 @@ func (a *app) mineHeader(c *ui.Context) {
 				a.historyFindField(c)
 			})
 		}
-		if p := a.mine[a.mineTab]; (a.mineTab == "喜欢" || a.mineTab == "收藏") && p != nil && len(p.list) > 0 && p.find.hits == nil {
+		if p := a.mine[a.mineTab]; (a.mineTab == "喜欢" || a.mineTab == "收藏") && p != nil && p.music == nil && len(p.list) > 0 && p.find.hits == nil {
 			ui.Box(c).Grow(1)
 			if ui.Button(c.Key("mine-download-all"), tl(onOff(a.dls().batch != nil, "批量下载中…", "下载全部"))).Clicked() {
 				a.downloadAll(a.mineTab)
@@ -3088,7 +3091,8 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 		if bilingualCaption && s.descShowTrans && ttDiffersFromOriginal(s.v.Desc, s.descTrans) {
 			stageH -= 42
 		}
-		if !compact && s.v.Mix.ID != "" {
+		music := a.mode == modeDouyin && s.v.Live == nil && s.v.Music.ID != ""
+		if !compact && (s.v.Mix.ID != "" || music) {
 			stageH -= 38
 		}
 		a.captionDesc(c, p, s, descText, a.isTikTok(), stageH, &hovered)
@@ -3112,7 +3116,8 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 				a.toggleDescTranslation(s)
 			}
 		}
-		if m := s.v.Mix; !compact && m.ID != "" {
+		mix := func() {
+			m := s.v.Mix
 			text := "合集 · " + m.Name
 			if m.Episode > 0 {
 				text += fmt.Sprintf(" · 第%d集", m.Episode)
@@ -3130,9 +3135,25 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 				ui.Icon(c, iconLayers).Size(14, 14).TextColor(white)
 				ui.Text(c, tl(text)).FontSize(12.5).FontWeight(500).TextColor(white).SingleLine()
 			})
+			if music { // they share the row
+				b.Shrink(1).MinWidth(0).Margin(0)
+			}
 			if b.Clicked() { // 合集 beside the video, as the avatar opens TA的作品 (#266)
 				a.toggleVideoSheet(s, sheetTabMix)
 			}
+		}
+		switch {
+		case compact:
+		case music:
+			ui.Row(c.Key("mix-music")).Gap(10).AlignItems(ui.Center).Margin(4, 0, 0, 0).Children(func() {
+				if s.v.Mix.ID != "" {
+					mix()
+				}
+				ui.Box(c).Grow(1)
+				a.musicChip(c, s, &hovered)
+			})
+		case s.v.Mix.ID != "":
+			mix()
 		}
 	})
 	return hovered
@@ -7812,6 +7833,7 @@ var (
 	iconShrink         = strokeIcon(`<path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/>`)
 	iconLayers         = strokeIcon(`<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>`)
 	iconShare          = fillIcon(`<path d="M13.5 4.5v3.6C7.2 8.8 3.6 12.7 3 19.5c2.3-3.2 5.4-4.9 10.5-5v3.9L21 11z"/>`)
+	iconMusic          = strokeIcon(`<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>`)
 	iconHeadphones     = strokeIcon(`<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>`)
 	iconMore           = fillIcon(`<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>`)
 	iconLink           = strokeIcon(`<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>`)

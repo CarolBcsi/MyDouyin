@@ -1496,6 +1496,8 @@ func (a *app) otherModeAudioPlaying() bool {
 		return true
 	}
 	switch {
+	case a.dyMusicSounds():
+		return true
 	case a.isShortVideo():
 		if !a.paused && len(a.pages) > 0 && a.cur().plays() {
 			return true

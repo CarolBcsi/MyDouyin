@@ -74,7 +74,7 @@ func (a *app) loadSavesFolders(p *page, force bool) {
 			st.folders = folders
 			st.loaded = true
 			st.err = ""
-			if st.activeID != "" && st.activeID != savesMixesTabID && !slices.ContainsFunc(folders, func(f dy.CollectFolder) bool { return f.ID == st.activeID }) {
+			if st.activeID != "" && st.activeID != savesMixesTabID && st.activeID != savesMusicTabID && !slices.ContainsFunc(folders, func(f dy.CollectFolder) bool { return f.ID == st.activeID }) {
 				st.activeID = ""
 				p.restart = st.allPager
 				p.refreshBack, p.refreshForward = nil, nil
@@ -96,8 +96,15 @@ func (a *app) selectSavesFolder(p *page, folderID string) {
 		p.find = mineFind{}
 		p.playing = false
 		a.sheet, a.paused = nil, false
-		p.dramas = a.newCollectedMixesList("暂无收藏的合集")
+		p.dramas, p.music = a.newCollectedMixesList("暂无收藏的合集"), nil
 		a.moreDramas(p)
+		return
+	}
+	if folderID == savesMusicTabID {
+		p.find = mineFind{}
+		p.playing = false
+		a.sheet, a.paused = nil, false
+		p.dramas, p.music = nil, a.newDyMusicList()
 		return
 	}
 	if folderID == "" {
@@ -106,7 +113,7 @@ func (a *app) selectSavesFolder(p *page, folderID string) {
 		client := a.c
 		p.restart = func() dy.Pager[dy.Video] { return client.CollectFolderVideos(folderID) }
 	}
-	if same && p.dramas == nil {
+	if same && p.dramas == nil && p.music == nil {
 		a.refresh(p)
 		return
 	}
@@ -155,12 +162,18 @@ func (a *app) savesFoldersBar(c *ui.Context, p *page) {
 		p.dramas = a.newCollectedMixesList("暂无收藏的合集")
 		a.moreDramas(p)
 	}
+	if st.activeID == savesMusicTabID && p.music == nil {
+		p.music = a.newDyMusicList()
+	}
 	ui.ScrollHorizontal(c.Key("dy-saves-folders")).Height(36+barGutter).Padding(2, 24, barGutter, 24).Gap(8).AlignItems(ui.Center).Children(func() {
 		if a.biliPill(c, "dy-saves-all", "全部", st.activeID == "") {
 			a.selectSavesFolder(p, "")
 		}
 		if a.savesMixesPill(c, st.activeID == savesMixesTabID) {
 			a.selectSavesFolder(p, savesMixesTabID)
+		}
+		if a.biliPill(c, "dy-saves-music", "音乐", st.activeID == savesMusicTabID) {
+			a.selectSavesFolder(p, savesMusicTabID)
 		}
 		for _, f := range st.folders {
 			if savesFolderPill(c, "dy-saves-f:"+f.ID, f.Name, f.Total, st.activeID == f.ID) {

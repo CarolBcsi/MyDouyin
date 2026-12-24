@@ -158,6 +158,7 @@ type Video struct {
 
 	AwemeType int         // Douyin's aweme_type: 0 a video, 68 (legacy 2) a 图文 post; the writes about it pass it on
 	Album     *PhotoAlbum // a 图文 post's pictures and music; nil for a video or a live room
+	Music     Music       // its sound, to hear alone or save; no ID where the list does not say
 
 	Qualities []Quality       // the definitions to choose from, finest first; PlayURL is Douyin's 智能 pick
 	Subtitles []SubtitleTrack // optional WebVTT caption tracks (e.g. TikTok subtitleInfos)
@@ -1392,10 +1393,7 @@ type aweme struct {
 			} `json:"bit_rate"`
 		} `json:"video"`
 	} `json:"images"` // a 图文 post's pictures
-	Music *struct {
-		Title   string
-		PlayURL addr `json:"play_url"`
-	} `json:"music"`
+	Music      *rawMusic `json:"music"`
 	AlbumMusic *struct {
 		Begin  int `json:"begin_time"` // ms
 		End    int `json:"end_time"`
@@ -1611,7 +1609,7 @@ func videos(list []aweme) []Video {
 			Avatar: a.Author.Avatar.first(), Created: time.Unix(a.Created, 0), Place: strings.TrimPrefix(a.Place, "IP属地："),
 			Liked: a.Digged == 1, Saved: a.Saved == 1, Recommended: a.Recommended == 2, Pinned: a.Top == 1, CommentSearch: a.commentSearchPrompt(),
 			Mentions: a.mentions(), Chapters: a.chapters(), Thumbs: media.BigThumbFrames(a.Video.Thumbs),
-			Commerce: a.commerce()}
+			Commerce: a.commerce(), Music: a.Music.music()}
 		v.CoCreators, v.AuthorRole = a.coCreators()
 		if album := a.album(); album != nil {
 			first := album.Photos[0]

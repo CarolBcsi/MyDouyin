@@ -141,6 +141,8 @@ func (a *app) pausePlayback() func() {
 func (a *app) playToggle() func() {
 	var toggle func()
 	switch {
+	case a.dyMusicSounds():
+		toggle = a.toggleDyMusic
 	case a.isShortVideo():
 		if !a.paused {
 			toggle = a.flipPlayback

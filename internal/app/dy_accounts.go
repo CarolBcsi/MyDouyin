@@ -123,6 +123,7 @@ func (a *app) resetAccount() {
 	a.followLive, a.followLiveSync = nil, syncGate{}
 	a.authorLive = authorLiveState{}
 	a.followState, a.followBusy = nil, nil
+	a.forgetMusicAccount()
 	a.guess = dyGuess{gen: a.guess.gen + 1}
 	a.videoFeedback, a.feedbackNotice = nil, nil
 	a.unread, a.rawUnread, a.notesOpened, a.notesReadSynced, a.dySync = 0, 0, false, false, accountSync{}

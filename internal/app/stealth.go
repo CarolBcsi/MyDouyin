@@ -180,7 +180,7 @@ func (a *app) stealthApply(w stealthWindow, main stealthMain, p mygo.Point, hold
 }
 
 func (a *app) stealthPausePlayback(hiddenWin stealthWindow) {
-	if a.stealth.resume == nil && (!a.isShortVideo() || (len(a.pages) > 0 && a.cur().plays())) {
+	if a.stealth.resume == nil && (!a.isShortVideo() || a.dyMusicSounds() || (len(a.pages) > 0 && a.cur().plays())) {
 		a.stealth.resume = a.pausePlayback()
 	}
 	if a.stealth.sideResume == nil && a.win != nil && hiddenWin == stealthWindow(a.win) && a.splitWin == nil {

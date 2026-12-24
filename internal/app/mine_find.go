@@ -76,6 +76,12 @@ func (a *app) mineFindBar(c *ui.Context, p *page) {
 		}, func() { a.moreDramas(p) })
 		return
 	}
+	if l := p.music; l != nil {
+		p.find.bar(c, 24, &l.list, len(l.items), !l.done, l.fetching, func(i int, words []string) bool {
+			return matchesHistory(words, l.items[i].Title, l.items[i].Author)
+		}, func() { a.moreMusic(p) })
+		return
+	}
 	p.find.bar(c, 24, &p.gridList, len(p.list), !p.done && p.next != nil, p.fetching, func(i int, words []string) bool {
 		v := &p.list[i].v
 		return matchesHistory(words, v.Desc+"\n"+v.Mix.Name, v.Author+"\n"+v.AuthorHandle)

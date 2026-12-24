@@ -306,6 +306,7 @@ type page struct {
 
 	query        string          // a Douyin search's keyword, which its 综合/视频 select searches anew (#358)
 	savesFolders *dySavesFolders // 收藏's custom folders filter bar (#1097)
+	music        *dyMusicList    // the music saved, in place of the videos (#1481)
 }
 
 // stageHUD tracks auto-hide state for the video stage overlays (controls,
@@ -502,6 +503,8 @@ type app struct {
 	now       func() time.Time
 	appActive func() bool // whether the app is the active one: mygo's, a test's own
 	openMusic func(ctx context.Context, url string, opts media.StreamOptions, start, end time.Duration) (musicPlayer, error)
+	// openMusicTrack opens a video's music alone (#1481); a test puts its own.
+	openMusicTrack func(ctx context.Context, url string, opts media.StreamOptions) (xmAudioPlayer, error)
 	// clip is the 实况 clip of the picture shown, at most one open, and
 	// openLivePhoto how it opens (nil without a window, a test's own).
 	// clipPreload warms at most one next 实况 clip without opening a decoder.
@@ -844,6 +847,7 @@ type app struct {
 	// post), TikTok its author's secUid.
 	setLiked           func(id string, on bool) error
 	setSaved           func(v dy.Video, on bool) error
+	setMusicSaved      func(id string, on bool) error
 	setFollowed        func(uid, secUID string, on bool) (int, error)
 	followState        map[string]int  // latest follow_status by sec_uid (0, 1, 2)
 	followBusy         map[string]bool // follow/unfollow request in flight by sec_uid
@@ -1108,6 +1112,7 @@ type app struct {
 	feedSeen   map[string][]string        // per account session, the IDs 推荐 showed (feed_seen.go); nil until read
 	noticeSeen map[string]noticeSeenEntry // per account sec_uid, last viewed notice watermark (notice_seen.go); nil until read
 	dyMixes    dyMixStore                 // 合集 progress (dy_mix_1189.go); by dyMixStore()
+	dyMusic    dyMusicState               // 音乐收藏 (dy_music_1481.go); by dyMusicState()
 
 	diskWriters map[string]*atomicfile.Writer // by file, the writers of saveInBackground (disk_writers.go)
 }
@@ -2438,6 +2443,7 @@ func (a *app) setVolume(v float64, muted bool) {
 			a.clip.pl.live.SetVolume(g)
 		}
 	}
+	a.applyDyMusicVolume()
 	a.hgApplyVolume(a.sound(modeHongguo))
 	a.biliApplyVolume(a.sound(modeBili))
 	a.ytApplyVolume(a.sound(modeYouTube))
@@ -5035,7 +5041,7 @@ func (a *app) empty(p *page) {
 	p.list, p.idx, p.playing, p.done, p.msg, p.paused = nil, 0, false, false, "", false
 	p.gridList = ui.ListState{}
 	p.find = mineFind{}
-	p.dramas = nil
+	p.dramas, p.music = nil, nil
 }
 
 // play plays p's video i, from its covers.
@@ -5896,6 +5902,9 @@ func (a *app) syncAwake() {
 			on, display = vp != nil && vp.Playing(), true
 		}
 	}
+	if !on && a.dyMusicSounds() {
+		on = true // sound alone: the display may sleep
+	}
 	if sp, ok := a.sidePlayback(); !on && ok && sp.vp != nil && sp.vp.Playing() { // 分屏's side plays on
 		on, display = true, true
 	}
@@ -6497,6 +6506,9 @@ func (a *app) flipPlayback() {
 	a.pictureTap.pending = false // a click's pause waiting for a second press: this one is it
 	a.spaceTap.slot = nil
 	a.paused = !a.paused
+	if !a.paused {
+		a.stopDyMusic(false) // a video's music heard alone gives way to it
+	}
 	a.sync()
 	a.preloadNextVideo(a.cur())
 }
@@ -7046,6 +7058,7 @@ func (a *app) shutdown(source string) {
 		job.cancel()
 	}
 	a.closeAISubSession()
+	a.stopDyMusic(false)
 	a.preload.close()
 	a.clipPreload.close()
 	a.closeClip()
@@ -7107,10 +7120,10 @@ func (a *app) restoreLaunchWindow(goos string) {
 // bindDouyin has a window's app read from and write to Douyin through c,
 // which every window shares.
 func (a *app) bindDouyin(c *dy.Client) {
-	a.openMusic = openMusic
+	a.openMusic, a.openMusicTrack = openMusic, openXMAudioStream
 	a.openLivePhoto = a.openLiveClip
 	a.setLiked, a.setSaved, a.likeComment = c.SetLiked, douyinSave(c), c.SetCommentLiked
-	a.setFollowed = c.SetFollowed
+	a.setFollowed, a.setMusicSaved = c.SetFollowed, c.CollectMusic
 	a.publishComment, a.uploadCommentImage = c.PublishComment, c.UploadCommentImage
 	a.replies = c.Replies
 	a.friendsToShare = c.ShareFriends

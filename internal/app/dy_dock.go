@@ -344,6 +344,10 @@ func (a *app) openDyMineFromDock(tab, signedOutToast string) {
 		a.toast = "正在载入账号数据，请稍候"
 		return
 	}
+	if tab == "收藏" && len(a.dyMusicState().local) > 0 {
+		a.openLocalMusic()
+		return
+	}
 	a.toast = signedOutToast
 	if a.openLoginFn != nil {
 		a.openLoginFn()
