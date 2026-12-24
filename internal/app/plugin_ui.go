@@ -198,7 +198,11 @@ func (a *app) pluginView(c *ui.Context) {
 		a.coverMenu(root, p.img, pluginFirstNonEmpty(card.PosterURL, pl.card.PosterURL), p.id, pluginFirstNonEmpty(card.Title, pl.card.Title), pl.card.ID)
 	}
 	root.Children(func() {
-		a.mainVideo.background(c, pal.bg)
+		if pluginIsFeed(p) || pluginIsTimeline(p) {
+			a.mainVideo.background(c, pal.bg, pageWash())
+		} else {
+			a.mainVideo.background(c, pal.bg)
+		}
 		if a.theater && a.pluginPlaying() {
 			ui.Row(c.Key(prefix + "-theater-row")).Fill().AlignItems(ui.Stretch).Children(func() {
 				a.pluginPlayerView(c, p, p.top())
@@ -216,19 +220,18 @@ func (a *app) pluginView(c *ui.Context) {
 		}
 		a.pluginDock(c, p, winH)
 		a.topRight(c)
-		shell := ui.Column(c.Key(prefix + "-shell")).Fill()
-		if top := p.top(); pluginIsFeed(p) && (top == nil || top.kind == pluginPageSearch || top.kind == pluginPageFeedQuestion) {
-			// A wash of color for the glass bars and white sheets to stand on.
-			shell.Gradient(onOff(pal.dark, ui.Hex("#111726"), ui.Hex("#DFEAFB")), onOff(pal.dark, ui.Hex("#0B0A12"), ui.Hex("#F2EDF8")), 150)
-		}
-		shell.Children(func() {
+		ui.Column(c.Key(prefix + "-shell")).Fill().Children(func() {
 			a.pluginTopBar(c, p)
 			body := ui.Column(c.Key(prefix + "-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft())
 			if pluginIsTimeline(p) {
-				p.tl.wheel.feed = nil
+				p.tl.wheel.feed, p.tl.wheel.reader = nil, ui.Rect{}
+				a.pluginTimelineMeasure(c, p)
 				body.HandleInput(a.pluginTimelineWheel(p, body.Bounds()))
 			}
 			body.Children(func() {
+				if p.tl.readerW > 0 && a.pluginTimelineSplitView(c, p) {
+					return
+				}
 				if top := p.top(); top != nil {
 					switch top.kind {
 					case pluginPageSearch:
@@ -331,7 +334,7 @@ func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
 			}
 			ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 			for _, ch := range chans {
-				on := len(p.stack) == 0 && ch.ID == cur.ID
+				on := p.listPage() == nil && ch.ID == cur.ID
 				icon := pluginWaterfallChannelIcon(p, ch.ID)
 				if pluginIsTimeline(p) {
 					icon = pluginTimelineDockIcon(ch.ID)
@@ -387,14 +390,6 @@ func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {
 		if pluginReaderHome(p) {
 			return // the home's centered search field takes its place
 		}
-		if pluginIsTimeline(p) {
-			winW, _ := a.roomSize(c)
-			onSearch := p.top() != nil && p.top().kind == pluginPageSearch && p.top().user == nil
-			if onSearch || winW-a.pageLeft() >= timelineWideMin {
-				return // right sidebar or search header hosts the x.com search pill
-			}
-		}
-
 		left, fieldW := a.searchField(c)
 		focused := c.Focused(p.searchBox)
 		field := ui.Row(c.Key(prefix+"-search-field")).Absolute().Top(10).Left(left).Width(fieldW).Height(36).
@@ -479,6 +474,10 @@ func (a *app) pluginTopRight(c *ui.Context, nameW float32) {
 	}
 	if pluginIsFeed(p) {
 		a.pluginFeedTopRight(c, p)
+	}
+	if pluginIsTimeline(p) {
+		a.pluginTimelineAutoTranslateToggle(c, p, "pl-"+p.id+"-autotrans")
+		a.pluginScaleToggle(c, p, "pl-"+p.id+"-scale")
 	}
 	if p.webSession == nil && !p.hasCap(plugin.CapCookieAuth) {
 		return

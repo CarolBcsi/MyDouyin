@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -1131,9 +1132,25 @@ func feedGlass(bar ui.Element, h float32) ui.Element {
 		Shadow(0, 6, 20, -6, ui.RGBA(15, 23, 42, onOff(pal.dark, float32(0.5), 0.16)))
 }
 
-// feedHeader is the floating glass bar at the top of a pane.
-func feedHeader(c *ui.Context, key, label string) ui.Element {
-	return feedGlass(ui.Row(c.Key(key)), pluginFeedHeaderH).
+// feedBarWheel has the wheel over bar scroll what scrolls under it.
+func feedBarWheel(bar ui.Element, scroll *ui.ScrollState) ui.Element {
+	return bar.HandleInput(func(ev ui.InputEvent) bool {
+		if ev.Kind != ui.InputScroll || ev.Mods != 0 || math.Abs(float64(ev.DY)) <= math.Abs(float64(ev.DX)) {
+			return false
+		}
+		to := max(0, min(scroll.Y+ev.DY, scroll.MaxY))
+		if ev.Precise {
+			scroll.Y = to
+		} else {
+			scroll.ScrollTo(scroll.X, to, timelineWheelGlide)
+		}
+		return true
+	})
+}
+
+// feedHeader is the floating glass bar at the top of a pane, over scroll.
+func feedHeader(c *ui.Context, key, label string, scroll *ui.ScrollState) ui.Element {
+	return feedBarWheel(feedGlass(ui.Row(c.Key(key)), pluginFeedHeaderH), scroll).
 		Absolute().Top(0).Left(feedBarInset).Right(feedBarRight).
 		PaddingX(16).Gap(8).AlignItems(ui.Center).Label(tl(label))
 }
@@ -1807,7 +1824,7 @@ func (a *app) pluginFeedLeftPane(c *ui.Context, p *pluginApp, key string, src fe
 	l := src.list
 
 	// Subheader: channel title or ← 返回<origin> when drilled into a question
-	feedHeader(c, key+":head", "列表顶栏").Children(func() {
+	feedHeader(c, key+":head", "列表顶栏", scroll).Children(func() {
 		if src.isDrill && src.onExitDrill != nil {
 			back := ui.ButtonBase(c.Key(key+":drill-back")).Row().Height(26).Padding(0, 8, 0, 4).Gap(3).
 				Radius(6).AlignItems(ui.Center).FocusRing(false).Label(rawStr(fmt.Sprintf(tl("返回%s"), tl(src.drillOrigin))))
@@ -2070,7 +2087,7 @@ func feedContentKindLabel(card plugin.CatalogCard) string {
 }
 
 func (a *app) pluginFeedReaderPlaceholder(c *ui.Context, p *pluginApp, key string, src feedWorkspaceSource) {
-	feedHeader(c, key+":head", "阅读顶栏").Left(feedBarRight)
+	feedHeader(c, key+":head", "阅读顶栏", &p.feed.readerScroll).Left(feedBarRight)
 	ui.Column(c.Key(key)).Grow(1).FillWidth().MinHeight(0).Center().Padding(32).Gap(10).Children(func() {
 		ui.Icon(c, iconBookOpen).Size(28, 28).TextColor(pal.faint)
 		msg := "选择左侧条目开始阅读"
@@ -2127,7 +2144,7 @@ func (a *app) pluginFeedReaderPane(
 
 	// 1. Unified Top Header Rail (aligns pixel-for-pixel with Col 1 & Col 3)
 	author := feedCardAuthor(readCard)
-	feedHeader(c, key+":head", "阅读顶栏").Left(feedBarRight).Children(func() {
+	feedHeader(c, key+":head", "阅读顶栏", &p.feed.readerScroll).Left(feedBarRight).Children(func() {
 		if isNarrow {
 			backBtn := ui.ButtonBase(c.Key(key+":narrow-back")).Row().Height(28).Padding(0, 10, 0, 6).Gap(4).
 				Radius(6).AlignItems(ui.Center).FocusRing(false).Label(tl("返回列表"))
@@ -2887,7 +2904,7 @@ func (a *app) pluginFeedBottomBar(
 		}
 	}
 	dock.Children(func() {
-		feedGlass(ui.Row(c.Key(key)), pluginFeedFooterH).PaddingX(9).Gap(6).AlignItems(ui.Center).
+		feedBarWheel(feedGlass(ui.Row(c.Key(key)), pluginFeedFooterH), &p.feed.readerScroll).PaddingX(9).Gap(6).AlignItems(ui.Center).
 			Label(tl("阅读底栏")).Children(bar)
 	})
 }
@@ -2918,7 +2935,7 @@ func (a *app) pluginFeedCommentsPane(c *ui.Context, p *pluginApp, key string, ca
 	}
 
 	// Header: count + [ 默认 | 最新 ] + close ×
-	feedHeader(c, key+":head", "评论顶栏").Padding(0, 8, 0, 16).Children(func() {
+	feedHeader(c, key+":head", "评论顶栏", &p.feed.cmScroll).Padding(0, 8, 0, 16).Children(func() {
 		rawText(c, headTitle).FontSize(13).FontWeight(600).TextColor(pal.strong).Grow(1).SingleLine()
 		segBg := pal.hover
 		ui.Row(c.Key(key + ":sort")).Height(28).Padding(3).Gap(2).Radius(14).AlignItems(ui.Center).Background(segBg).Children(func() {
@@ -3014,7 +3031,7 @@ func (a *app) pluginFeedCommentsPane(c *ui.Context, p *pluginApp, key string, ca
 				}
 			})
 		}
-		feedGlass(ui.Row(c.Key(key+":comp-wrap")), pluginFeedFooterH).
+		feedBarWheel(feedGlass(ui.Row(c.Key(key+":comp-wrap")), pluginFeedFooterH), &p.feed.cmScroll).
 			Absolute().Left(feedBarInset).Right(feedBarRight).Bottom(feedBarInset).PaddingX(9).
 			AlignItems(ui.Center).Label(tl("评论底栏")).Children(func() {
 			a.pluginFeedCommentComposer(c, p, key+":post", cm)

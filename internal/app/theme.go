@@ -192,6 +192,16 @@ func paletteFor(dark bool, mode appMode) palette {
 	return p
 }
 
+// pageWash is the wash of color the glass bars and white sheets of 知乎 and X
+// stand on.
+func pageWash() ui.LinearGradient {
+	return ui.LinearGradient{
+		From:  onOff(pal.dark, ui.Hex("#111726"), ui.Hex("#DFEAFB")),
+		To:    onOff(pal.dark, ui.Hex("#0B0A12"), ui.Hex("#F2EDF8")),
+		Angle: 150,
+	}
+}
+
 // glassLook is the Liquid Glass of the bars and docks that float over a page,
 // tinted enough to read their controls over running text.
 func glassLook() glass.Glass {

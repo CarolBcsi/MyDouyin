@@ -1024,7 +1024,7 @@ func TestTimelineNativeAutoTranslationAndOnDemandFallback(t *testing.T) {
 		}
 	}
 	underName("@OpenAI", "我们刚刚在 X 上发布了原生翻译功能。")
-	for _, want := range []string{"由 Grok 翻译自英语", "显示原文", "自动翻译", "已开启", "翻译帖子"} {
+	for _, want := range []string{"由 Grok 翻译自英语", "显示原文", "自动翻译", "翻译帖子"} {
 		if !env.tt.HasText(want) {
 			t.Fatalf("timeline missing translation UI %q: %q", want, env.tt.Texts())
 		}
@@ -1057,13 +1057,13 @@ func TestTimelineNativeAutoTranslationAndOnDemandFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.tt.Frame()
-	if !p.tl.autoTranslateOff || !env.tt.HasText("已关闭") {
+	if !p.tl.autoTranslateOff {
 		t.Fatalf("expected auto-translate off, got autoTranslateOff=%v texts=%q", p.tl.autoTranslateOff, env.tt.Texts())
 	}
 	if !env.tt.HasText("We just shipped native translation on X.") || !env.tt.HasText("Grok translation now runs inline everywhere.") {
 		t.Fatalf("expected original texts when auto-translate disabled, got: %q", env.tt.Texts())
 	}
-	// Narrow layout (<1000px) still shows 自动翻译 in the sticky header and toggles it back ON.
+	// Narrow layout (<1000px) still shows 自动翻译 and toggles it back ON.
 	env.tt.SetSize(760, 1000)
 	env.tt.Frame()
 	if err := env.tt.Click("自动翻译"); err != nil {
@@ -1179,8 +1179,7 @@ func TestTimelineScaleSelectorPersistenceAndRetinaPhotoURL(t *testing.T) {
 	}
 	registerFakeTimelineTwitter(t, env.a, fake)
 
-	// 2. Default scale is 120% (1.20x), rendering 720px center column on 1680x1050,
-	//    fitting 3 columns cleanly on 1280x860, and collapsing right rail at 760x860.
+	// 2. Default scale is 120% (1.20x).
 	env.tt.SetSize(1680, 1050)
 	env.a.switchMode(pluginMode("twitter"))
 	p := env.a.activePlugin()
@@ -1190,70 +1189,39 @@ func TestTimelineScaleSelectorPersistenceAndRetinaPhotoURL(t *testing.T) {
 	if p.uiScalePct() != 120 || p.uiScale() != 1.20 {
 		t.Fatalf("default timeline scale = %d%% (%.2f), want 120%% (1.20)", p.uiScalePct(), p.uiScale())
 	}
-	for _, want := range []string{"显示大小", "100%", "110%", "120%", "125%"} {
-		if !env.tt.HasText(want) {
-			t.Fatalf("wide sidebar missing scale selector %q: %q", want, env.tt.Texts())
+	// The list widens with the scale, and beside it is room for a post; a
+	// narrow page has the list alone.
+	listAt := func(pct int) float32 {
+		t.Helper()
+		if got := p.uiScalePct(); got != pct {
+			t.Fatalf("scale = %d%%, want %d%%", got, pct)
 		}
-	}
-
-	measureCenterW := func() float32 {
-		r1, ok1 := env.tt.Find("为你推荐")
-		r2, ok2 := env.tt.Find("正在关注")
-		if !ok1 || !ok2 {
-			t.Fatalf("missing timeline tabs to measure width: ok1=%v ok2=%v texts=%q", ok1, ok2, env.tt.Texts())
+		if p.tl.readerW < 600 || !env.tt.HasText("有什么新鲜事") {
+			t.Fatalf("no room beside the list at %d%%: %v", pct, p.tl.readerW)
 		}
-		// Two equal tabs span centerInnerW = centerOuterW - 2.
-		return (r2.X + r2.W) - r1.X + 2
+		return p.tl.listW
 	}
-	if w120 := measureCenterW(); w120 < 718 || w120 > 722 {
-		t.Fatalf("1680x1050 at 120%% centerOuterW = %.1f, want ~720", w120)
-	}
-
-	// 1280x860 keeps all 3 columns (tabs + right sidebar) without clipping.
+	w120 := listAt(120)
 	env.tt.SetSize(1280, 860)
 	env.tt.Frame()
-	if !env.tt.HasText("有什么新鲜事") || !env.tt.HasText("显示大小") {
-		t.Fatalf("1280x860 should keep 3-column layout with sidebar, got: %q", env.tt.Texts())
-	}
-
-	// 760x860 collapses right sidebar cleanly.
+	listAt(120)
 	env.tt.SetSize(760, 860)
 	env.tt.Frame()
-	if env.tt.HasText("有什么新鲜事") {
-		t.Fatalf("760x860 should collapse right sidebar, got: %q", env.tt.Texts())
+	if p.tl.readerW != 0 || env.tt.HasText("有什么新鲜事") {
+		t.Fatalf("760x860 should show the list alone, got: %q", env.tt.Texts())
 	}
 
-	// 3. Clicking 100%, 110%, 125% updates scale live, shrinks/grows column width, and persists.
+	// 3. 显示大小 in the top bar steps the scale live, and persists it.
 	env.tt.SetSize(1680, 1050)
 	env.tt.Frame()
-	if err := env.tt.Click("100%"); err != nil {
-		t.Fatal(err)
-	}
-	env.tt.Frame()
-	if p.uiScalePct() != 100 || p.uiScale() != 1.00 {
-		t.Fatalf("after clicking 100%% got %d%% (%.2f)", p.uiScalePct(), p.uiScale())
-	}
-	if w100 := measureCenterW(); w100 < 598 || w100 > 602 {
-		t.Fatalf("1680x1050 at 100%% centerOuterW = %.1f, want ~600", w100)
-	}
-
-	if err := env.tt.Click("110%"); err != nil {
-		t.Fatal(err)
-	}
-	env.tt.Frame()
-	if p.uiScalePct() != 110 || p.uiScale() != 1.10 {
-		t.Fatalf("after clicking 110%% got %d%% (%.2f)", p.uiScalePct(), p.uiScale())
-	}
-
-	if err := env.tt.Click("125%"); err != nil {
-		t.Fatal(err)
-	}
-	env.tt.Frame()
-	if p.uiScalePct() != 125 || p.uiScale() != 1.25 {
-		t.Fatalf("after clicking 125%% got %d%% (%.2f)", p.uiScalePct(), p.uiScale())
-	}
-	if w125 := measureCenterW(); w125 < 748 || w125 > 752 {
-		t.Fatalf("1680x1050 at 125%% centerOuterW = %.1f, want ~750", w125)
+	for _, pct := range []int{125, 100, 110, 120, 125} {
+		if err := env.tt.Click("显示大小"); err != nil {
+			t.Fatal(err)
+		}
+		env.tt.Frame()
+		if w := listAt(pct); (w > w120) != (pct > 120) || pct == 100 && w >= w120 {
+			t.Fatalf("list %v wide at %d%%, %v at 120%%", w, pct, w120)
+		}
 	}
 
 	// 4. Coordinate-clicking post body at 125% still opens ← 帖子 detail & comments cleanly.
@@ -1396,16 +1364,16 @@ func TestTimelineVerifiedBadgesRetweetPinnedLinkCardAndCommentLike(t *testing.T)
 		cardsByKey: map[string][]plugin.CatalogCard{
 			"home:home": {
 				{
-					ID:                 "tw-pinned-blue",
-					Title:              "Pinned blue verified post",
-					Description:        "Pinned announcement with an X Article card.",
-					ContentKind:        plugin.ContentKindGallery,
-					Actors:             []string{"Blue Author"},
-					AuthorID:           "blue_author",
-					AuthorHandle:       "@blue_author",
-					AuthorVerified:     "blue",
-					Pinned:             true,
-					TimeText:           "1小时前",
+					ID:             "tw-pinned-blue",
+					Title:          "Pinned blue verified post",
+					Description:    "Pinned announcement with an X Article card.",
+					ContentKind:    plugin.ContentKindGallery,
+					Actors:         []string{"Blue Author"},
+					AuthorID:       "blue_author",
+					AuthorHandle:   "@blue_author",
+					AuthorVerified: "blue",
+					Pinned:         true,
+					TimeText:       "1小时前",
 					LinkCard: &plugin.LinkCard{
 						Kind:        "article",
 						URL:         "https://x.com/i/article/12345",
@@ -2143,4 +2111,71 @@ func TestTimelineRepliesReadAsPosts(t *testing.T) {
 	if tom != nasa || eve < tom+12 {
 		t.Errorf("words stand %v, %v and %v below the names; want only the third to say whom it answers", tom, nasa, eve)
 	}
+}
+
+// Beside a wide page's list a post opens without moving it: the next one takes
+// its place, the channel's own entry refreshes the list and leaves the post,
+// and closing it leaves the list where it was. A narrow page shows one at a time.
+func TestTimelinePostOpensBesideTheList(t *testing.T) {
+	t.Parallel()
+	env := newPluginTestEnv(t)
+	fake := &fakeTimelinePlugin{signedIn: true, cardsByKey: map[string][]plugin.CatalogCard{}}
+	for i := range 30 {
+		fake.cardsByKey["home:home"] = append(fake.cardsByKey["home:home"], plugin.CatalogCard{
+			ID: fmt.Sprintf("p%d", i), Description: fmt.Sprintf("第%d条正文", i), ContentKind: plugin.ContentKindGallery, Actors: []string{"NASA"},
+		})
+	}
+	registerFakeTimelineTwitter(t, env.a, fake)
+	env.tt.SetSize(1280, 900)
+	env.a.switchMode(pluginMode("twitter"))
+	p := env.a.activePlugin()
+	env.wait(t, "timeline", func() bool { return p.wf.scroll.MaxY > 900 })
+	p.wf.scroll.Y = 600
+	env.tt.Frame()
+	var shown []string
+	for i := range 30 {
+		text := fmt.Sprintf("第%d条正文", i)
+		if r, ok := env.tt.Find(text); ok && r.H > 0 && r.Y > 200 && r.Y < 700 {
+			shown = append(shown, text)
+		}
+	}
+	if len(shown) < 2 {
+		t.Fatalf("posts in view: %q", shown)
+	}
+	count := func(text string) (n int) {
+		for _, s := range env.tt.Texts() {
+			if s == text {
+				n++
+			}
+		}
+		return n
+	}
+	for _, text := range shown[:2] {
+		if err := env.tt.Click(text); err != nil {
+			t.Fatal(err)
+		}
+		env.wait(t, "post beside the list", func() bool { return count(text) == 2 })
+		if len(p.stack) != 1 || p.wf.scroll.Y != 600 {
+			t.Fatalf("opening %s: %d pages, list at %v", text, len(p.stack), p.wf.scroll.Y)
+		}
+	}
+	asked := func() int { fake.mu.Lock(); defer fake.mu.Unlock(); return len(fake.queries) }
+	before := asked()
+	if err := env.tt.Click("主页"); err != nil {
+		t.Fatal(err)
+	}
+	env.wait(t, "list refreshed", func() bool { return asked() > before && p.wf.scroll.Y == 0 })
+	if p.top().openPost() == "" {
+		t.Fatal("refreshing the list closed the post")
+	}
+	env.tt.SetSize(800, 900)
+	env.tt.Frame()
+	env.tt.Frame()
+	if env.tt.HasText("第0条正文") || !env.tt.HasText(shown[1]) {
+		t.Fatalf("a narrow page should show the post alone: %q", env.tt.Texts())
+	}
+	if err := env.tt.Click("返回"); err != nil {
+		t.Fatal(err)
+	}
+	env.wait(t, "the list again", func() bool { return len(p.stack) == 0 && env.tt.HasText("第0条正文") })
 }

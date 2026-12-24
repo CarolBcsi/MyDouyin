@@ -119,7 +119,7 @@ func (a *app) setPluginUIScalePct(p *pluginApp, pct int) {
 }
 
 // pluginScaleToggle is a compact pill showing the scale that steps to the
-// next preset, for headers without room for pluginScalePills.
+// next preset.
 func (a *app) pluginScaleToggle(c *ui.Context, p *pluginApp, key string) {
 	s := p.uiScale()
 	curPct := p.uiScalePct()
@@ -140,34 +140,4 @@ func (a *app) pluginScaleToggle(c *ui.Context, p *pluginApp, key string) {
 		}
 		a.setPluginUIScalePct(p, next)
 	}
-}
-
-// pluginScalePills is a row of one pill per preset, the current one in
-// accent.
-func (a *app) pluginScalePills(c *ui.Context, p *pluginApp, key string, accent ui.Color) {
-	s := p.uiScale()
-	curPct := p.uiScalePct()
-	pillH := tlPx(28, s)
-	ui.Row(c.Key(key)).FillWidth().Gap(tlPx(6, s)).AlignItems(ui.Center).Children(func() {
-		for _, pct := range pluginScalePresets {
-			val := pct
-			active := val == curPct
-			lbl := fmt.Sprintf("%d%%", val)
-			pb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-sc:%d", key, val))).Grow(1).MinWidth(0).Height(pillH).
-				Radius(pillH / 2).Center().FocusRing(false).Label(rawStr(lbl))
-			if active {
-				pb.Background(onOff(pb.Hovered(), accent.Alpha(0.22), accent.Alpha(0.16))).
-					Border(1, accent.Alpha(0.45))
-			} else {
-				pb.Background(onOff(pb.Hovered(), pal.hover, pal.pillBg)).Border(1, pal.hairline)
-			}
-			pb.Children(func() {
-				rawText(c, lbl).FontSize(tlFont(12, s)).FontWeight(onOff(active, 700, 600)).
-					TextColor(onOff(active, accent, pal.muted)).SingleLine()
-			})
-			if pb.Clicked() {
-				a.setPluginUIScalePct(p, val)
-			}
-		}
-	})
 }

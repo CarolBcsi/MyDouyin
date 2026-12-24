@@ -517,4 +517,11 @@ func TestZhihuRepliesUnfoldInPlace(t *testing.T) {
 	if !env.tt.HasText("展开 4 条回复") {
 		t.Fatal("not folded")
 	}
+
+	// The wheel over a floating bar scrolls what is under it.
+	y := p.feed.cmScroll.Y
+	env.tt.Scroll(head.Bounds.X+60, head.Bounds.Y+20, 0, 50)
+	if p.feed.cmScroll.Y == y {
+		t.Fatal("the wheel over 评论顶栏 scrolled nothing")
+	}
 }

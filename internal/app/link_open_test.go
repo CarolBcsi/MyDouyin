@@ -244,7 +244,7 @@ func TestLinksIntoAndOutOfAPlugin(t *testing.T) {
 	}
 	p := a.activePlugin()
 	card := &plugin.LinkCard{Title: "a video", URL: linkTestYT}
-	tt := ui.NewTester(func(c *ui.Context) { a.pluginTimelineLinkCard(c, p, "card", card, 400) }, 480, 300)
+	tt := ui.NewTester(func(c *ui.Context) { a.pluginTimelineLinkCard(c, p, "card", card, 400, false) }, 480, 300)
 	if err := tt.Click("a video"); err != nil {
 		t.Fatal(err)
 	}

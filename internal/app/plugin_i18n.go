@@ -527,6 +527,7 @@ func init() {
 
 	// Timeline native auto-translation (x.com Grok / on-demand translation).
 	enText["自动翻译"] = "Auto-translate"
+	enText["译"] = "Tr"
 	enText["显示大小"] = "Display size"
 	enText["显示原文"] = "Show original"
 	enText["显示翻译后的帖子"] = "Show translated post"

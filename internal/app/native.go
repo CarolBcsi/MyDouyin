@@ -283,7 +283,7 @@ func (s *nativeSurface) bounds() (ui.Rect, ui.Rect) {
 // Paint after the hidden web view's hole, before controls. Everything outside
 // the video stays opaque, including rounded corners: login/write pages cannot
 // show through a transparent parent, and scroll clipping stays aligned on resize.
-func (s *nativeSurface) background(c *ui.Context, color ui.Color) {
+func (s *nativeSurface) background(c *ui.Context, color ui.Color, wash ...ui.LinearGradient) {
 	ui.Box(c.Key("video-bg")).Absolute().Top(0).Left(0).Right(0).Bottom(0).ZIndex(-1).HandleInput(func(ev ui.InputEvent) bool {
 		if s.wheel != nil && s.wheel(ev) {
 			return true
@@ -294,35 +294,57 @@ func (s *nativeSurface) background(c *ui.Context, color ui.Color) {
 		if s.retiring != nil || s.hidingPlayer != nil {
 			p.After(16 * time.Millisecond)
 		}
-		if s.player == nil || s.player.layer == nil {
-			p.Fill(r, color, 0)
-			return
+		if s.player != nil && s.player.layer != nil {
+			s.frame, s.clip = s.bounds()
 		}
-		frame, clip := s.bounds()
-		s.frame, s.clip = frame, clip
-		if clip.W <= 0 || clip.H <= 0 {
-			p.Fill(r, color, 0)
-			return
-		}
-		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: clip.Y - r.Y}, color, 0)
-		p.Fill(ui.Rect{X: r.X, Y: clip.Y + clip.H, W: r.W, H: r.Y + r.H - clip.Y - clip.H}, color, 0)
-		p.Fill(ui.Rect{X: r.X, Y: clip.Y, W: clip.X - r.X, H: clip.H}, color, 0)
-		p.Fill(ui.Rect{X: clip.X + clip.W, Y: clip.Y, W: r.X + r.W - clip.X - clip.W, H: clip.H}, color, 0)
-		cornerBox := frame
-		if s.viewport.Valid() && frame.X < clip.X && frame.Y < clip.Y && frame.X+frame.W > clip.X+clip.W && frame.Y+frame.H > clip.Y+clip.H {
-			cornerBox = clip
-		}
-		radius := min(s.radius, cornerBox.W/2, cornerBox.H/2)
-		if radius <= 0 {
-			return
-		}
-		p.Clip(clip, 0, func() {
-			for _, corner := range [][4]float32{{cornerBox.X, cornerBox.Y, 1, 1}, {cornerBox.X + cornerBox.W, cornerBox.Y, -1, 1}, {cornerBox.X, cornerBox.Y + cornerBox.H, 1, -1}, {cornerBox.X + cornerBox.W, cornerBox.Y + cornerBox.H, -1, -1}} {
-				x, y, sx, sy := corner[0], corner[1], corner[2], corner[3]
-				var path ui.Path
-				path.MoveTo(x, y).LineTo(x+sx*radius, y).CubeTo(x+sx*radius*0.447715, y, x, y+sy*radius*0.447715, x, y+sy*radius).Close()
-				p.FillPath(&path, color)
+		s.fillAround(p, r, func() {
+			if len(wash) > 0 {
+				p.FillGradient(r, wash[0], 0)
+			} else {
+				p.Fill(r, color, 0)
 			}
 		})
+	})
+}
+
+// fillAround has fill paint r but for the video showing through the window,
+// its rounded corners painted: what lies under the video, as the page's
+// background and the sheet a post's video stands on, must leave it open.
+func (s *nativeSurface) fillAround(p *ui.Painter, r ui.Rect, fill func()) {
+	if s.player == nil || s.player.layer == nil {
+		fill()
+		return
+	}
+	frame, clip := s.bounds()
+	clip = videoIntersection(clip, r)
+	if clip.W <= 0 || clip.H <= 0 {
+		fill()
+		return
+	}
+	for _, part := range []ui.Rect{
+		{X: r.X, Y: r.Y, W: r.W, H: clip.Y - r.Y},
+		{X: r.X, Y: clip.Y + clip.H, W: r.W, H: r.Y + r.H - clip.Y - clip.H},
+		{X: r.X, Y: clip.Y, W: clip.X - r.X, H: clip.H},
+		{X: clip.X + clip.W, Y: clip.Y, W: r.X + r.W - clip.X - clip.W, H: clip.H},
+	} {
+		if part.W > 0 && part.H > 0 {
+			p.Clip(part, 0, fill)
+		}
+	}
+	cornerBox := frame
+	if s.viewport.Valid() && frame.X < clip.X && frame.Y < clip.Y && frame.X+frame.W > clip.X+clip.W && frame.Y+frame.H > clip.Y+clip.H {
+		cornerBox = clip
+	}
+	radius := min(s.radius, cornerBox.W/2, cornerBox.H/2)
+	if radius <= 0 {
+		return
+	}
+	p.Clip(clip, 0, func() {
+		for _, corner := range [][4]float32{{cornerBox.X, cornerBox.Y, 1, 1}, {cornerBox.X + cornerBox.W, cornerBox.Y, -1, 1}, {cornerBox.X, cornerBox.Y + cornerBox.H, 1, -1}, {cornerBox.X + cornerBox.W, cornerBox.Y + cornerBox.H, -1, -1}} {
+			x, y, sx, sy := corner[0], corner[1], corner[2], corner[3]
+			var path ui.Path
+			path.MoveTo(x, y).LineTo(x+sx*radius, y).CubeTo(x+sx*radius*0.447715, y, x, y+sy*radius*0.447715, x, y+sy*radius).Close()
+			p.ClipPath(&path, fill)
+		}
 	})
 }

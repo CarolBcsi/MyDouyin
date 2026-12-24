@@ -265,7 +265,7 @@ func (a *app) pluginWaterfallLoadWith(p *pluginApp, ch plugin.ChannelSpec, more,
 func (a *app) pluginWaterfallSelect(p *pluginApp, id string) {
 	a.pluginStopHoverPreview(p)
 	root := onOff(pluginIsTimeline(p), pluginRootTimeline, pluginRootWaterfall)
-	if len(p.stack) == 0 && (p.root == root || pluginIsSocialFeed(p)) {
+	if p.listPage() == nil && (p.root == root || pluginIsSocialFeed(p)) {
 		if cur, ok := p.waterfallChannel(); ok && cur.ID == id {
 			p.root = root
 			p.wf.chanID = id
