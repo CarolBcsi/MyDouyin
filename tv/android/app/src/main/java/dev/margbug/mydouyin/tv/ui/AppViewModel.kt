@@ -1754,7 +1754,13 @@ class AppViewModel internal constructor(
                     client = c
                     imageLoader = CoverImages.loader(app, c)
                     remoteWebUrl = r.endpoint.remoteWebUrl
-                    bridge = NativeReverseBridge(app, c, viewModelScope).also { it.start() }
+                    bridge = NativeReverseBridge(app, c, viewModelScope).also {
+                        it.signingInToDouyin = {
+                            login?.mode == Mode.DOUYIN ||
+                                webLogin?.let { w -> w.site == WebLoginSite.DOUYIN && w.searchQuery == null && !w.importing } == true
+                        }
+                        it.start()
+                    }
                     val modesJob = launch { loadModes() }
                     settings = runCatching { c.settings() }.getOrDefault(TvSettings())
                     bridge?.setLocalT3(settings.tvboxLocalT3)
@@ -5883,6 +5889,7 @@ class AppViewModel internal constructor(
 
         val m = current.site.mode
         webLogin = current.copy(importing = true, error = "")
+        if (m == Mode.DOUYIN) bridge?.importingDouyinLogin(cookies)
         viewModelScope.launch {
             val result = runCatching { c.importAuth(m, cookies) }.getOrElse {
                 if (it is CancellationException) throw it

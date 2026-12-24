@@ -159,6 +159,48 @@ class NativeReverseBridgeTest {
         assertTrue(healthy.writes.isEmpty())
     }
 
+    /** Has [bridge] run a script in Douyin's page with [session] as the core's login, up to its short timeout. */
+    private fun evalAs(bridge: NativeReverseBridge, session: String) {
+        val frame = """{"id":"1","method":"webview.eval","params":{"url":"https://www.douyin.com/user/self","js":"1","timeoutMs":300,
+            "seedCookies":[{"name":"sessionid","value":"$session","domain":".douyin.com","path":"/","localWeb":true}]}}"""
+        val done = CoroutineScope(Dispatchers.Default).async { bridge.handle(frame) }
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (!done.isCompleted && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
+            Thread.sleep(5)
+        }
+        assertTrue("the eval settles", done.isCompleted)
+    }
+
+    @Test
+    fun aLoginThePageRenewedOutlivesARestart() = runBlocking {
+        // #1455: the core seeded the session it had saved over the one the page had renewed since.
+        val context = RuntimeEnvironment.getApplication()
+        val manager = CookieManager.getInstance()
+        fun held() = manager.getCookie("https://www.douyin.com/").orEmpty().split("; ").filter { it.startsWith("sessionid=") }
+        fun bridge() = NativeReverseBridge(context, CoreClient(CoreEndpoint("http://localhost/", "")), this)
+
+        val first = bridge()
+        evalAs(first, "saved")
+        assertEquals(listOf("sessionid=saved"), held())
+        manager.setCookie("https://www.douyin.com/", "sessionid=renewed; Domain=.douyin.com; Path=/")
+        first.stop()
+
+        val restarted = bridge()
+        evalAs(restarted, "saved")
+        assertEquals("the renewed login stays for the core to read", listOf("sessionid=renewed"), held())
+        evalAs(restarted, "renewed")
+        evalAs(restarted, "another")
+        assertEquals("an account switched to in the core still takes over", listOf("sessionid=another"), held())
+
+        manager.setCookie("https://www.douyin.com/", "sessionid=unfinished; Domain=.douyin.com; Path=/")
+        restarted.signingInToDouyin = { true }
+        evalAs(restarted, "another")
+        assertEquals("a login under way is not a renewed one", listOf("sessionid=another"), held())
+        restarted.stop()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
     @Test
     fun clearingTheDouyinLoginAlsoClearsTheLiveRoomHost() {
         val manager = RecordingCookieManager(mapOf("https://live.douyin.com/" to "sessionid=old"))

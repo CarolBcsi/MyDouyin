@@ -3,6 +3,7 @@ package dev.margbug.mydouyin.tv.core
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -27,6 +28,7 @@ import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import java.io.ByteArrayInputStream
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -302,6 +304,10 @@ class NativeReverseBridge internal constructor(
     // Touched on the main thread only, except [pending], which the JS interface thread also reads.
     @Volatile private var webView: WebView? = null
     private var verifiedLogin: WebView? = null
+    private val agreedLogin = AgreedLogin(context.getSharedPreferences("douyin-web-login", Context.MODE_PRIVATE))
+
+    /** Whether the user is signing in to Douyin now, so a new session in the WebViews may be another account's. */
+    internal var signingInToDouyin: () -> Boolean = { false }
     private var pageUrl: String? = null
     private var pageReady: CompletableDeferred<Unit>? = null
     private var appliedProxyUrl: String = ""
@@ -387,10 +393,16 @@ class NativeReverseBridge internal constructor(
      * rather than showing the one in use (#787). The core keeps that one, and seeds it again on the next call.
      */
     internal fun forgetDouyinWebLogin() {
+        agreedLogin.clear()
         discardDouyinLogin()
         if (pageUrl != null && WebLoginSite.DOUYIN.allowsNavigation(pageUrl.orEmpty().removePrefix("blank:"))) pageUrl = null
         if (pageUrl == VERIFIED_DOUYIN) pageUrl = null
         runCatching { clearDouyinCookies(CookieManager.getInstance()) }
+    }
+
+    /** Notes the session a web login hands the core: the page it came from may renew it before the core asks again (#1455). */
+    internal fun importingDouyinLogin(cookies: List<WebAuthCookie>) {
+        cookies.firstOrNull { it.name == "sessionid" }?.let { agreedLogin.agree(it.value) }
     }
 
     /**
@@ -424,7 +436,11 @@ class NativeReverseBridge internal constructor(
                 }
                 if (seeds.isNotEmpty() && !params.blank) {
                     val manager = CookieManager.getInstance()
-                    val changedLogin = withContext(Dispatchers.IO) { seedWebCookies(manager, params.url, seeds) }
+                    val signingIn = signingInToDouyin()
+                    val changedLogin = withContext(Dispatchers.IO) {
+                        val current = if (WebLoginSite.DOUYIN.ownsUrl(params.url)) agreedLogin.current(manager, seeds, signingIn) else seeds
+                        seedWebCookies(manager, params.url, current)
+                    }
                     if (changedLogin) {
                         pageUrl = null
                         if (WebLoginSite.DOUYIN.allowsNavigation(params.url)) discardDouyinLogin()
@@ -637,7 +653,7 @@ class NativeReverseBridge internal constructor(
 }
 
 @Serializable
-internal class SeedCookie(
+internal data class SeedCookie(
     val name: String,
     val value: String,
     val domain: String = "",
@@ -648,6 +664,49 @@ internal class SeedCookie(
 )
 
 private val douyinWriteCookies = setOf("sessionid", "sessionid_ss", "sid_tt", "sid_guard", "passport_csrf_token", "passport_csrf_token_default")
+
+/**
+ * The Douyin session cookies.json and the WebViews last agreed on, kept (as a digest) from run to run. When the two
+ * differ it tells which one moved: the core's, by an import or an account switch, which the WebViews take; or the
+ * WebViews', by the page renewing its login, which the core has yet to read back. Seeding the core's over a renewed
+ * one signed the user out of both, for good (#1455).
+ */
+internal class AgreedLogin(private val prefs: SharedPreferences) {
+    fun agree(session: String) {
+        val digest = digest(session)
+        if (prefs.getString(KEY, null) != digest) prefs.edit().putString(KEY, digest).apply()
+    }
+
+    fun clear() = prefs.edit().remove(KEY).apply()
+
+    /** [seeds] with the login the WebViews renewed in place of the one it replaced, or [seeds] as they are. */
+    fun current(manager: CookieManager, seeds: List<SeedCookie>, signingIn: Boolean): List<SeedCookie> {
+        val saved = seeds.firstOrNull { it.name == "sessionid" }?.value ?: return seeds
+        if (signingIn) {
+            clear()
+            return seeds
+        }
+        val held = manager.getCookie(WebLoginSite.DOUYIN.cookieUrl).orEmpty().split(';').associate { part ->
+            part.substringBefore('=').trim() to part.substringAfter('=', "").trim()
+        }
+        val renewed = held["sessionid"].orEmpty()
+        if (renewed.isEmpty() || renewed == saved || prefs.getString(KEY, null) != digest(saved)) {
+            agree(saved)
+            return seeds
+        }
+        return seeds.mapNotNull { cookie ->
+            if (cookie.name !in douyinWriteCookies) return@mapNotNull cookie
+            held[cookie.name]?.takeIf { it.isNotEmpty() }?.let { cookie.copy(value = it, expires = 0) }
+        }
+    }
+
+    private fun digest(session: String) =
+        MessageDigest.getInstance("SHA-256").digest(session.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        const val KEY = "session"
+    }
+}
 
 /** Douyin's origins whose cookies hold its login: the site, its write host, the live rooms, and the login and creator pages. */
 private val douyinCookieOrigins = listOf(
