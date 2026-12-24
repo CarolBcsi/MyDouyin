@@ -406,7 +406,7 @@ func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {
 			}
 			in := ui.TextInputBase(c.Key(prefix+"-search"), &p.searchQuery).Bind(&p.searchBox).Grow(1).MinWidth(0).
 				Placeholder(tl(p.searchPlaceholder())).FontSize(13.5).Label(tl(searchLbl))
-			if in.Submitted() {
+			if searchEntered(c, in, p.searchQuery) {
 				if p.hasCap(plugin.CapSearch) {
 					a.pluginSearchFor(p, p.searchQuery)
 				} else if p.hasCap(plugin.CapAISearch) {
@@ -419,11 +419,7 @@ func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {
 				if iconButton(c.Key(prefix+"-search-clear"), iconClose, 12, pal.muted, "清空搜索").Clicked() {
 					p.searchQuery = ""
 					p.suggests, p.sugFor = nil, ""
-					p.sugSeq++
-					if p.sugTimer != nil {
-						p.sugTimer.Stop()
-						p.sugTimer = nil
-					}
+					p.cancelSuggest()
 				}
 			}
 			if p.hasCap(plugin.CapSearch) {

@@ -46,6 +46,11 @@ func guessClient(t *testing.T, w *guessWeb) *dy.Client {
 	t.Helper()
 	tr := &http.Transport{}
 	tr.RegisterProtocol("https", w)
+	return guessClientOn(t, tr)
+}
+
+func guessClientOn(t *testing.T, tr *http.Transport) *dy.Client {
+	t.Helper()
 	c, err := dy.NewAt(t.TempDir(), tr)
 	if err != nil {
 		t.Fatal(err)

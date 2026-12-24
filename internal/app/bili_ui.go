@@ -446,7 +446,7 @@ func (a *app) biliTopBar(c *ui.Context, b *biliApp) {
 		field.Children(func() {
 			in := ui.TextInputBase(c.Key("bili-search"), &a.query).Bind(&b.searchBox).Grow(1).MinWidth(0).
 				Placeholder(tl("搜索视频、番剧、UP主或粘贴 BV 号")).FontSize(13.5).Label(tl("搜索"))
-			if in.Submitted() {
+			if searchEntered(c, in, a.query) {
 				a.biliSearch(a.query)
 			} else if in.Changed() {
 				a.biliSuggest()

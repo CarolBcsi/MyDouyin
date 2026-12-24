@@ -1345,7 +1345,7 @@ func (a *app) pluginFeedTopBar(c *ui.Context, p *pluginApp) {
 				in.Focus()
 				p.feed.wantSearchFocus = false
 			}
-			if in.Submitted() {
+			if searchEntered(c, in, p.searchQuery) {
 				a.pluginSearchFor(p, p.searchQuery)
 			} else if in.Changed() {
 				a.pluginSuggestFor(p)
@@ -1354,11 +1354,7 @@ func (a *app) pluginFeedTopBar(c *ui.Context, p *pluginApp) {
 				if iconButton(c.Key(prefix+"-search-clear"), iconClose, 12, pal.muted, "清空搜索").Clicked() {
 					p.searchQuery = ""
 					p.suggests, p.sugFor = nil, ""
-					p.sugSeq++
-					if p.sugTimer != nil {
-						p.sugTimer.Stop()
-						p.sugTimer = nil
-					}
+					p.cancelSuggest()
 				}
 			}
 			ui.Box(c).Width(1).Height(16).Background(pal.hairline)

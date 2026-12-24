@@ -1808,7 +1808,7 @@ func (a *app) topBar(c *ui.Context, p *page) {
 			in := ui.TextInputBase(c.Key("search"), &a.query).Bind(&a.searchBox).Grow(1).MinWidth(0).
 				Placeholder(tl(hint)).FontSize(13.5).Label(tl("搜索"))
 			a.keyBadge(c, in, actFocusSearch)
-			if in.Submitted() {
+			if searchEntered(c, in, a.query) {
 				a.search(a.query)
 			} else if in.Changed() {
 				a.suggest()

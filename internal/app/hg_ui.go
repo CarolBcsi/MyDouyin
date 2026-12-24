@@ -171,7 +171,7 @@ func (a *app) hgTopBar(c *ui.Context, h *hgApp) {
 		field.Children(func() {
 			in := ui.TextInputBase(c.Key("hg-search"), &a.query).Bind(&h.searchBox).Grow(1).
 				Placeholder(tl("搜索短剧、漫剧、演员…")).FontSize(13.5).Label(tl("搜索"))
-			if in.Submitted() {
+			if searchEntered(c, in, a.query) {
 				a.hgSearch(a.query)
 			} else if in.Changed() {
 				a.hgSuggest()

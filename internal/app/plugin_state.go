@@ -1871,6 +1871,7 @@ func (a *app) pluginSearchFor(p *pluginApp, raw string) {
 	if p == nil || q == "" {
 		return
 	}
+	p.cancelSuggest()
 	p.searchQuery = q
 	if itemID, rawURL, sq, ok := p.manifest.MatchOpen(q); ok {
 		if itemID != "" && (rawURL != "" || itemID == q) {
@@ -1978,15 +1979,20 @@ func (a *app) pluginLoadSearchPage(p *pluginApp, pg *pluginPage, more bool) {
 	}()
 }
 
-func (a *app) pluginSuggestFor(p *pluginApp) {
-	if p == nil || p.inst == nil || !p.hasCap(plugin.CapSuggest) {
-		return
-	}
+// cancelSuggest drops the suggestions asked for and not yet in.
+func (p *pluginApp) cancelSuggest() {
 	p.sugSeq++
 	if p.sugTimer != nil {
 		p.sugTimer.Stop()
 		p.sugTimer = nil
 	}
+}
+
+func (a *app) pluginSuggestFor(p *pluginApp) {
+	if p == nil || p.inst == nil || !p.hasCap(plugin.CapSuggest) {
+		return
+	}
+	p.cancelSuggest()
 	q := strings.TrimSpace(p.searchQuery)
 	if q == "" || q == p.sugFor {
 		return

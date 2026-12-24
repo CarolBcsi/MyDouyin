@@ -142,7 +142,7 @@ func (a *app) rrTopBar(c *ui.Context, r *rrApp) {
 		field.Children(func() {
 			in := ui.TextInputBase(c.Key("rr-search"), &a.query).Bind(&r.searchBox).Grow(1).MinWidth(0).
 				Placeholder(tl("搜索美剧、韩剧、日剧、电影、动漫…")).FontSize(13.5).Label(tl("搜索人人视频"))
-			if in.Submitted() {
+			if searchEntered(c, in, a.query) {
 				a.rrSearch(a.query)
 			} else if in.Changed() {
 				a.rrSuggest()

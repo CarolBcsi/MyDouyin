@@ -1589,7 +1589,7 @@ func (a *app) orbitCenterHub(c *ui.Context, w, h float32) {
 			ui.Icon(c, iconSearch).Size(16, 16).TextColor(onOff(focused, pal.text, pal.muted))
 			in := ui.TextInputBase(c.Key("orbit-search"), &a.query).Bind(&a.searchBox).Grow(1).
 				Placeholder(tl("搜索…")).FontSize(15).Label(tl("搜索"))
-			if in.Submitted() {
+			if searchEntered(c, in, a.query) {
 				a.orbit.hotOpen = false
 				a.search(a.query)
 			} else if in.Changed() {

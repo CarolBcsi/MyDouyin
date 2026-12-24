@@ -1007,7 +1007,7 @@ func (a *app) pluginTimelineSearchPill(c *ui.Context, p *pluginApp, key string, 
 		ui.Icon(c, iconSearch).Size(iconSz, iconSz).TextColor(onOff(focused, pluginTimelineAccent(p), pal.muted)).Shrink(0)
 		in := ui.TextInputBase(c.Key(key+"-in"), &p.searchQuery).Bind(&p.searchBox).Grow(1).MinWidth(0).
 			Placeholder(tl("搜索 X")).FontSize(tlFont(14, s)).Label(tl("搜索 X"))
-		if in.Submitted() {
+		if searchEntered(c, in, p.searchQuery) {
 			a.pluginSearchFor(p, p.searchQuery)
 		} else if in.Changed() {
 			a.pluginSuggestFor(p)
@@ -1016,6 +1016,7 @@ func (a *app) pluginTimelineSearchPill(c *ui.Context, p *pluginApp, key string, 
 			if iconButton(c.Key(key+"-clear"), iconClose, tlPx(12, s), pal.muted, "清空搜索").Clicked() {
 				p.searchQuery = ""
 				p.suggests, p.sugFor = nil, ""
+				p.cancelSuggest()
 			}
 		}
 	})

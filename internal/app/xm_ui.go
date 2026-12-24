@@ -2659,7 +2659,7 @@ func (a *app) xmSearchField(c *ui.Context, x *xmApp, field ui.Element, showLabel
 	field.Children(func() {
 		in := ui.TextInputBase(c.Key("xm-search"), &a.query).Bind(&x.searchBox).Grow(1).MinWidth(0).
 			Placeholder(tl("搜索专辑、有声书、播客、声音…")).FontSize(13.5).Label(tl("搜索喜马拉雅"))
-		if in.Submitted() && !in.Composing() {
+		if searchEntered(c, in, a.query) {
 			a.xmSearch(a.query)
 		}
 		if a.query != "" {
@@ -2711,7 +2711,7 @@ func (a *app) xmSearchList(c *ui.Context) {
 						continue
 					}
 					chip := ui.Box(c.Key(fmt.Sprintf("xm-hot:%d:%s", i, w))).Height(26).PaddingX(10).Radius(13).
-						Center().Cursor(ui.CursorPointer).Label(rawStr(w)).KeepFocus()
+						Center().Cursor(ui.CursorPointer).Label(rawStr(w))
 					chip.Background(onOff(chip.Hovered(), pal.tabHoverBg, pal.pillBg)).Border(1, pal.pillBorder)
 					chip.HandleInput(func(ev ui.InputEvent) bool {
 						if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
@@ -2742,7 +2742,7 @@ func (a *app) xmSearchList(c *ui.Context) {
 				}
 				word := w
 				row := ui.Row(c.Key("xm-hot-match:" + word)).Height(30).PaddingX(8).Gap(8).Radius(7).
-					AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(rawStr(word)).KeepFocus()
+					AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(rawStr(word))
 				if row.Hovered() {
 					row.Background(pal.hover)
 				}

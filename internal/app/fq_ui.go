@@ -287,7 +287,7 @@ func (a *app) fqSearchField(c *ui.Context, f *fqApp, field ui.Element, label boo
 	field.Children(func() {
 		in := ui.TextInputBase(c.Key("fq-search"), q).Bind(&f.searchBox).Grow(1).MinWidth(0).
 			Placeholder(tl("搜索书名、作者、关键词…")).FontSize(13.5).Label(tl("搜索番茄小说"))
-		if in.Submitted() && !in.Composing() {
+		if searchEntered(c, in, *q) {
 			a.fqSearch(*q)
 		}
 		if *q != "" {

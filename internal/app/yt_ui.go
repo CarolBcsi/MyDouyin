@@ -125,7 +125,7 @@ func (a *app) ytTopBar(c *ui.Context, y *ytApp) {
 		field.Children(func() {
 			in := ui.TextInputBase(c.Key("yt-search"), &a.query).Bind(&y.searchBox).Grow(1).MinWidth(0).
 				Placeholder(tl("搜索 YouTube 视频、频道或粘贴链接/ID")).FontSize(13.5).Label(tl("搜索 YouTube"))
-			if in.Submitted() {
+			if searchEntered(c, in, a.query) {
 				a.ytSearch(a.query)
 			} else if in.Changed() {
 				a.ytSuggest()
