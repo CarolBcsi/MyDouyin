@@ -1030,6 +1030,9 @@ func (f *fqApp) sourceLabel(sourceID string) string {
 	if srcID == fq.BuiltinSourceID {
 		return "番茄"
 	}
+	if srcID == fq.LocalTXTSourceID {
+		return "TXT"
+	}
 	if f != nil {
 		for _, s := range f.sources {
 			if s.ID == srcID && strings.TrimSpace(s.Name) != "" {
@@ -1112,6 +1115,9 @@ func (a *app) fqSelectRoot(root fqRootKind) {
 	f := a.ensureFQ()
 	if top := f.top(); top != nil && top.kind == fqPageReader {
 		a.fqAutoReadStop()
+		if a.fqReaderPip() {
+			a.dismissPip()
+		}
 		a.fqTTSStop()
 		a.fqReaderCheckpoint()
 	}
@@ -1151,6 +1157,9 @@ func (a *app) fqPop() {
 	}
 	if f.stack[len(f.stack)-1].kind == fqPageReader {
 		a.fqAutoReadStop()
+		if a.fqReaderPip() {
+			a.dismissPip()
+		}
 		a.fqTTSStop()
 		a.fqReaderCheckpoint()
 		f.reader.chromeHidden = false

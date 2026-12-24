@@ -136,6 +136,14 @@ func (a *app) fqView(c *ui.Context) {
 	_, winH := a.fqRoom(c)
 	ui.Box(c.Key("fq-root")).Fill().Background(pal.bg).Children(func() {
 		if top := f.top(); top != nil && top.kind == fqPageReader {
+			if a.fqReaderPip() {
+				ui.Box(c).Fill().Center().Children(func() {
+					if ui.Button(c, tl("回到主窗口")).Clicked() {
+						a.leavePip()
+					}
+				})
+				return
+			}
 			a.fqReaderView(c)
 			return
 		}
@@ -364,6 +372,9 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 				a.fqOpenHongguoComics()
 			}
 			return
+		}
+		if fqActionPill(c, "fq-shelf-txt", fqIconBookOpen, "导入 TXT", false).Clicked() {
+			a.fqImportTXT()
 		}
 		if fqActionPill(c, "fq-shelf-import", fqIconImport, "导入", false).Tooltip(tl("导入书架备份")).Clicked() {
 			a.fqImportShelfAction()

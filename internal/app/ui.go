@@ -3536,6 +3536,11 @@ func (a *app) inPip(c *ui.Context, cover *ui.Bitmap) {
 // leaves the main window minimized (#177), as a browser's
 // picture-in-picture does (#178). Escape is 回到主窗口.
 func (a *app) pipView(c *ui.Context) {
+	if a.fqReaderPip() {
+		c.OnWindowShortcut(0, ui.KeyEscape, a.leavePip)
+		a.fqReaderView(c)
+		return
+	}
 	a.beginMenus(&a.pipMenus)
 	a.syncVideoMute() // the main window may not draw under 小窗
 	s := a.shownVideo()

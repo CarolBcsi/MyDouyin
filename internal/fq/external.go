@@ -46,6 +46,9 @@ func (s *Service) SetExternalSource(id string, src ExternalSource) {
 }
 
 func (s *Service) externalSource(id string) (ExternalSource, bool) {
+	if id == LocalTXTSourceID {
+		return s.localBooks(), true
+	}
 	if !IsExternalSource(id) {
 		return nil, false
 	}

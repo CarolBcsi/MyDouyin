@@ -2531,16 +2531,13 @@ func (a *app) setPip(on bool) {
 	if on == a.pipOn {
 		return
 	}
-	a.pipOn = on
-	a.pipGen++
-	a.pipPress = pipPress{}
 	if !on {
-		a.pipVideo.hide()
-		a.pip = nil
-		a.closePips()
-		a.redraw()
+		a.dismissPip()
 		return
 	}
+	a.pipOn = true
+	a.pipGen++
+	a.pipPress = pipPress{}
 	a.pipRatio = 0 // shaped to the picture as it first shows
 	open := a.newPip
 	if open == nil {
@@ -2578,6 +2575,16 @@ func (a *app) setPip(on bool) {
 	}
 }
 
+func (a *app) dismissPip() {
+	a.pipOn = false
+	a.pipGen++
+	a.pipPress = pipPress{}
+	a.pipVideo.hide()
+	a.pip = nil
+	a.closePips()
+	a.redraw()
+}
+
 // closePips closes every 小窗 window not yet closed, the one showing and
 // any left from before; each leaves pipWins as it reports closed.
 func (a *app) closePips() {
@@ -2587,7 +2594,7 @@ func (a *app) closePips() {
 }
 
 func (a *app) openPipWindow() pipWindow {
-	return mygo.NewWindow(mygo.WindowOptions{
+	opts := mygo.WindowOptions{
 		Title:           tl("MyDouyin 小窗"),
 		Width:           480,
 		Height:          270,
@@ -2598,7 +2605,13 @@ func (a *app) openPipWindow() pipWindow {
 		Frameless:       true,
 		BackgroundColor: "#000000",
 		Content:         ui.View(a.pipView),
-	})
+	}
+	if a.fqReaderPip() {
+		opts.StateKey = "fq-pip"
+		opts.MinWidth, opts.MinHeight = 340, 220
+		opts.Height = 420
+	}
+	return mygo.NewWindow(opts)
 }
 
 // pipMinSide is the least 小窗's shorter side can be.

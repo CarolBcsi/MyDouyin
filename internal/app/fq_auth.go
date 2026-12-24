@@ -1900,6 +1900,40 @@ func (a *app) fqExportShelfAction() {
 	}()
 }
 
+func (a *app) fqImportTXT() {
+	f := a.ensureFQ()
+	if f.svc == nil || f.authUI.shelfBusy {
+		return
+	}
+	f.authUI.shelfBusy = true
+	win, open, svc := a.win, fqOpenDialogFn, f.svc
+	go func() {
+		paths, err := open(mygo.OpenDialogOptions{Parent: win, Title: tl("导入 TXT"), Filters: []mygo.FileFilter{{Name: "TXT", Extensions: []string{"txt"}}}})
+		if err == nil && len(paths) > 0 {
+			var data []byte
+			data, err = fqReadFileBounded(paths[0], 64<<20)
+			if err == nil {
+				_, err = svc.ImportTXT(paths[0], data)
+			}
+		}
+		a.post(func() {
+			if a.fq != f {
+				return
+			}
+			f.authUI.shelfBusy = false
+			if err != nil {
+				a.toast = "导入书架失败：" + err.Error()
+				return
+			}
+			if len(paths) > 0 {
+				f.reloadLocal()
+				f.selectShelfGroup("")
+				a.toast = "已加入书架"
+			}
+		})
+	}()
+}
+
 func (a *app) fqImportShelfAction() {
 	f := a.ensureFQ()
 	if f == nil || f.svc == nil {
