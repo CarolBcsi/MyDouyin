@@ -278,17 +278,7 @@ const fetchInit = {
 };`
 	js := reqPrefix + `
 document.querySelectorAll("video,audio").forEach(m => { m.muted = true; try { m.pause(); } catch (_) {} });
-const signingReady = await (async () => {
-  for (let i = 0; i < 60; i++) {
-    const sdk = window.ucSecureConsumerSDK;
-    const status = sdk && typeof sdk.getStatus === "function" && sdk.getStatus();
-    if ((document.readyState === "complete" || document.readyState === "interactive") && typeof window.bdms === "object" && (!status || status.state === "ready")) return true;
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  return false;
-})();
-if (!signingReady) return { http: 0, text: "", notReady: true };
-if (!window.__mdPointerSeen) {
+` + waitForSigningJS + notSignedJS + `if (!window.__mdPointerSeen) {
   window.__mdPointerSeen = true;
   document.dispatchEvent(new MouseEvent("mousemove", { clientX: Math.round(innerWidth / 2), clientY: Math.round(innerHeight / 2), bubbles: true }));
   await new Promise(resolve => setTimeout(resolve, 300));
@@ -348,14 +338,13 @@ return { http: r.status, code, text: code === 0 ? t : t.slice(0, 300), passport:
 	}
 	var resp struct {
 		writeReply
-		Verify   bool
-		NotReady bool `json:"notReady"`
+		Verify bool
 	}
 	if err := json.Unmarshal(b, &resp); err != nil {
 		return Comment{}, err
 	}
 	if resp.NotReady {
-		return Comment{}, errors.New("抖音网页签名尚未就绪，请稍后重试")
+		return Comment{}, errNotSigned
 	}
 	if resp.Verify {
 		return Comment{}, ErrVerify

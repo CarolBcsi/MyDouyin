@@ -500,7 +500,7 @@ const identity = {instance: () => ({getIdentitySecurityToken: async (options, fo
 const proto = {Request:{decode:()=>({headers:{},device_id:'0'}), encode:m=>({finish:()=>m})}};
 const req = id => id === 'identity' ? {identity} : {proto};
 req.m = {identity:'getIdentitySecurityTokenRequest', proto:'SendMessageRequestBody='};
-const window = {webpackChunkdouyin_web:{push:args=>args[2](req)}, bdms:{},
+const window = {webpackChunkdouyin_web:{push:args=>args[2](req)}, bdms:{}, DTraitSDK:{},
   ucSecureConsumerSDK:{getStatus:()=>({state:ready?'ready':'starting'})}};
 class XMLHttpRequest {
   open() {} setRequestHeader() {} getResponseHeader() {}

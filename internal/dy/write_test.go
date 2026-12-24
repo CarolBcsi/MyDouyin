@@ -231,27 +231,59 @@ func TestSocialWritesWaitForPageSigning(t *testing.T) {
 	if err := c.SetSaved("7", 0, true); err != nil {
 		t.Fatal(err)
 	}
-	// Android's onPageFinished can precede both script initialization and
-	// the ticket guard's transition from starting to ready.
-	script := `
+	if err := c.Watched("7", "9", 0); err != nil { // the first write after a login, of itself (#1455)
+		t.Fatal(err)
+	}
+	for _, page := range []string{
+		// signPage: the ticket guard goes from starting to ready.
+		`window.bdms = {}; window.DTraitSDK = {}; window.__mdSignReady = true;
+  window.ucSecureConsumerSDK = {getStatus: () => ({state: ready ? 'ready' : 'starting'})};
+  setTimeout(() => { ready = true; }, 120);`,
+		// The full page as measured: complete with bdms, no consumer SDK to ask,
+		// and what binds the write to the login only later.
+		`window.bdms = {};
+  setTimeout(() => { window.DTraitSDK = {}; setTimeout(() => { ready = true; }, 150); }, 300);`,
+	} {
+		runSignedWrites(t, node, w.scripts, page)
+	}
+	if out := runNode(t, node, `
+const document = {readyState: 'complete'}, window = {bdms: {}}, setTimeout = f => queueMicrotask(f);
+let clock = 0;
+const Date = {now: () => clock += 100};
+const fetch = async () => { throw Error('sent unsigned'); };
+(async () => {`+w.scripts[0]+`})().then(r => console.log(JSON.stringify(r)));`); !strings.Contains(out, `"notReady":true`) {
+		t.Fatalf("a page that never signs: %s", out)
+	}
+	w.replies = []string{`{"http":0,"text":"","notReady":true}`}
+	sent := len(w.scripts)
+	if err := c.SetLiked("7", true); !errors.Is(err, errNotSigned) || len(w.scripts) != sent+1 {
+		t.Fatalf("unsigned like: err=%v after %d tries", err, len(w.scripts)-sent)
+	}
+}
+
+func runSignedWrites(t *testing.T, node string, scripts []string, page string) {
+	t.Helper()
+	runNode(t, node, `
 const document = {readyState: 'complete'}, window = {};
 let ready = false, calls = 0;
-setTimeout(() => {
-  window.bdms = {};
-  window.ucSecureConsumerSDK = {getStatus: () => ({state: ready ? 'ready' : 'starting'})};
-  setTimeout(() => { ready = true; }, 120);
-}, 10);
+setTimeout(() => { `+page+` }, 10);
 const fetch = async () => {
   calls++;
   if (!ready) throw Error('POST before signing ready');
   return {status: 200, text: async () => '{"status_code":0}', headers: {get: () => null}};
 };
-Promise.all([ (async () => {` + strings.Join(w.scripts, `})(), (async () => {`) + `})() ]).then(results => {
-  if (calls !== 3 || results.some(r => r.code !== 0)) throw Error('expected three signed POSTs');
-}).catch(e => { console.error(e.message); process.exitCode = 1; });`
-	if out, err := exec.CommandContext(t.Context(), node, "-e", script).CombinedOutput(); err != nil {
-		t.Fatalf("write scripts: %v: %s", err, out)
+Promise.all([ (async () => {`+strings.Join(scripts, `})(), (async () => {`)+`})() ]).then(results => {
+  if (calls !== results.length || results.some(r => r.code !== 0)) throw Error('expected every POST signed');
+}).catch(e => { console.error(e.message); process.exitCode = 1; });`)
+}
+
+func runNode(t *testing.T, node, script string) string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), node, "-e", script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("page script: %v: %s", err, out)
 	}
+	return string(out)
 }
 
 func TestFollowEmptyForbidden(t *testing.T) {

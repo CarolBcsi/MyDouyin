@@ -236,6 +236,7 @@ type writeReply struct {
 	Code     *int
 	Text     string
 	Passport string // x-tt-verify-passport-decision, when Douyin sent one
+	NotReady bool   // not sent: the page could not sign it (notSignedJS)
 }
 
 func parseWriteReply(b []byte) (writeReply, error) {
@@ -248,6 +249,8 @@ func parseWriteReply(b []byte) (writeReply, error) {
 // errRetry for an answer worth trying again.
 func (r writeReply) outcome() ([]byte, error) {
 	switch {
+	case r.NotReady:
+		return nil, errNotSigned
 	case r.HTTP == 200 && r.Code != nil && *r.Code == 0:
 		return []byte(r.Text), nil
 	case r.Code != nil && *r.Code == 8:
@@ -301,18 +304,33 @@ func (c *Client) sendOpt(path, query, body, typ string, tries int, interactive, 
 	return err
 }
 
-// Page load can precede signing readiness. Full pages may not expose getStatus.
+// waitForSigningJS sets signingReady once a write from the page carries all
+// Douyin binds a login to: bd-ticket-guard-* and x-tt-session-dtrait. The full
+// page has bdms and is "complete" some 2 s before it loads what adds those
+// (1.6-2.4 s against 3.5-4.1 s, guest page, 2026-12-24), and need not expose
+// ucSecureConsumerSDK. A write sent in between went out without either, which
+// Douyin answers 用户未登录 and logs the session out for (#1455). DTraitSDK comes
+// a moment before its header does; signPage says itself when it is set up.
 const waitForSigningJS = `
 const signingReady = await (async () => {
-  for (let i = 0; ; i++) {
+  for (const start = Date.now(); ;) {
     const sdk = window.ucSecureConsumerSDK;
     const status = sdk && typeof sdk.getStatus === "function" && sdk.getStatus();
-    if (document.readyState === "complete" && window.bdms && (!status || status.state === "ready")) return true;
-    if (i === 20) return false;
+    if (document.readyState === "complete" && window.bdms && window.DTraitSDK && (!status || status.state === "ready")) {
+      if (!window.__mdSigningSince) window.__mdSigningSince = Date.now();
+      if (window.__mdSignReady || Date.now() - window.__mdSigningSince >= 500) return true;
+    }
+    if (Date.now() - start >= 10000) return false; // by the clock: a hidden page's timers run late
     await new Promise(resolve => setTimeout(resolve, 100));
   }
 })();
 `
+
+// notSignedJS leaves a write unsent when signingReady is false.
+const notSignedJS = `if (!signingReady) return { http: 0, text: "", notReady: true };
+`
+
+var errNotSigned = errors.New("抖音网页签名尚未就绪，请稍后重试")
 
 func (c *Client) sendResult(endpoint, query, body, typ string, tries int, interactive, syncCookie bool) ([]byte, error) {
 	writeGate.lock(interactive)
@@ -338,12 +356,7 @@ func (c *Client) sendResult(endpoint, query, body, typ string, tries int, intera
 	args, _ := json.Marshal([]string{u, typ, body})
 	// Douyin exposes x-tt-verify-passport-decision to the page across
 	// origins (#260's log read it so).
-	js := "const [u, type, body] = " + string(args) + ";\n"
-	if interactive {
-		js += waitForSigningJS + `if (!signingReady) throw new Error("抖音网页签名尚未就绪，请稍后重试");
-`
-	}
-	js += `const r = await fetch(u, { method: "POST", credentials: "include", headers: { "content-type": type }, body });
+	js := "const [u, type, body] = " + string(args) + ";\n" + waitForSigningJS + notSignedJS + `const r = await fetch(u, { method: "POST", credentials: "include", headers: { "content-type": type }, body });
 const t = await r.text();
 let code = null;
 try { code = JSON.parse(t).status_code; } catch {}
