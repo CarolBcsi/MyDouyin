@@ -121,7 +121,9 @@ import dev.margbug.mydouyin.tv.player.TouchStageLayout
 import dev.margbug.mydouyin.tv.player.VerticalPan
 import dev.margbug.mydouyin.tv.player.WarmSlotFrame
 import dev.margbug.mydouyin.tv.player.canOpenCreatorPage
+import dev.margbug.mydouyin.tv.player.coverContentScale
 import dev.margbug.mydouyin.tv.player.feedPoolCapacity
+import dev.margbug.mydouyin.tv.player.forVideo
 import dev.margbug.mydouyin.tv.player.isLowRamDevice
 import dev.margbug.mydouyin.tv.player.listenTitleFor
 import dev.margbug.mydouyin.tv.player.resolveTouchStageLayout
@@ -455,7 +457,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         }
         // The embedded feed sits under the shell's floating header.
         val topChrome = topSafeInset + if (host.embedded) EmbeddedHeaderHeight else 52.dp
-        val layout = resolveTouchStageLayout(vm.settings.shortVideoScale, maxWidth, maxHeight, pb.videoAspect, topSafeInset)
+        val layout = resolveTouchStageLayout(vm.settings.shortVideoScale.forVideo(pb.isLandscapeVideo), maxWidth, maxHeight, pb.videoAspect, topSafeInset)
         if (!portrait && !layout.fillsParent && !vm.settings.oledPureBlack && coverUrl.isNotEmpty()) {
             Cover(coverUrl, Modifier.matchParentSize().blur(48.dp), alpha = 0.32f)
             Box(Modifier.matchParentSize().background(Color(0x66000000)))
@@ -474,7 +476,8 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         .background(Color.Black),
                 ) {
                     if (neighbor is MediaCard) {
-                        Cover(coverOf(neighbor), Modifier.fillMaxSize(), contentScale = layout.coverScale)
+                        val scale = vm.settings.shortVideoScale.forVideo(PlaybackController.expectedAspectFor(neighbor) > 1f)
+                        Cover(coverOf(neighbor), Modifier.fillMaxSize(), contentScale = scale.coverContentScale())
                     } else {
                         EpisodeSlideCard(coverUrl, at + 1, loading = false, modifier = Modifier.fillMaxSize())
                     }
@@ -1427,7 +1430,10 @@ private fun moreActions(
 ) = ShortMoreActions(
     onQuality = { vm.switchQuality(it.id) },
     onSpeed = { vm.playback.setPlaybackSpeed(it) },
-    onScale = { mode -> vm.updateSettings { it.copy(shortVideoScale = mode) } },
+    onScale = { mode ->
+        vm.updateSettings { it.copy(shortVideoScale = mode) }
+        if (mode.forVideo(vm.playback.isLandscapeVideo) != mode) vm.showToast("铺满裁剪只用于竖屏视频，横屏视频仍完整显示")
+    },
     onToggleClean = toggleClean,
     autoplayNext = vm.settings.autoplayNext.takeIf { session.source == Mode.HONGGUO && vm.swipeStepsEpisodes },
     onAutoplayNext = { enabled -> vm.updateSettings { it.copy(autoplayNext = enabled) } },
@@ -1503,5 +1509,5 @@ private fun WarmFrame(pool: PhoneFeedPlayerPool, vm: AppViewModel, modifier: Mod
     val index = vm.playbackQueue?.index ?: return
     val slot = pool.slotFor(index) ?: return
     if (pb.renderedFirstFrame || !slot.ready || pb.error != null) return
-    WarmSlotFrame(slot, vm.settings.shortVideoScale, modifier)
+    WarmSlotFrame(slot, vm.settings.shortVideoScale.forVideo(slot.aspect > 1f), modifier)
 }

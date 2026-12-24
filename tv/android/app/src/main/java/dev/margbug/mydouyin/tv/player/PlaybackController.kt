@@ -189,6 +189,14 @@ class PlaybackController(
     internal var measuredAspect by mutableStateOf<Float?>(null)
         private set
     val videoAspect: Float get() = measuredAspect ?: placeholderAspect
+    /**
+     * Whether the video is wider than tall as seen: Media3 reports its size already turned. Until it does, the
+     * core's word for the video stands, so a portrait one's codec opens cropping under 铺满裁剪 (#1204, #1461).
+     */
+    internal val isLandscapeVideo: Boolean
+        get() = measuredAspect?.let { it > 1f }
+            ?: session?.takeUnless { switching }?.let { !it.isVertical && it.aspectRatio > 1f }
+            ?: (placeholderAspect > 1f)
     internal var manualLandscape by mutableStateOf<Boolean?>(null)
     /** 锁定横屏 (#1021): a turn to landscape by hand outlives the swipe to the next video, until 竖屏 or the player closes. */
     internal var landscapeLocked by mutableStateOf(false)

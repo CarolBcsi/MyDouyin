@@ -120,6 +120,10 @@ internal fun VideoScaleMode.videoScalingMode(): Int = when (this) {
     else -> C.VIDEO_SCALING_MODE_SCALE_TO_FIT
 }
 
+/** How a touch feed shows a video under this setting: 铺满裁剪 is for portrait ones, and cuts most of a landscape one away (#1461). */
+internal fun VideoScaleMode.forVideo(landscape: Boolean): VideoScaleMode =
+    if (this == VideoScaleMode.CROP_ZOOM && landscape) VideoScaleMode.FIT_CENTER else this
+
 internal fun VideoScaleMode.coverContentScale(): ContentScale = when (this) {
     VideoScaleMode.FIT_CENTER, VideoScaleMode.FIT_TOP -> ContentScale.Fit
     VideoScaleMode.CROP_ZOOM -> ContentScale.Crop

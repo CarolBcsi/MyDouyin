@@ -253,7 +253,7 @@ internal fun videoScalePicker(vm: AppViewModel): SettingsPicker = SettingsPicker
             when (m) {
                 VideoScaleMode.FIT_CENTER -> "完整显示画面，四周可能留黑边"
                 VideoScaleMode.FIT_TOP -> "完整显示并贴顶，下方留给字幕与互动"
-                VideoScaleMode.CROP_ZOOM -> "铺满屏幕，裁掉超出的边缘"
+                VideoScaleMode.CROP_ZOOM -> "竖屏视频铺满屏幕，裁掉超出的边缘；横屏视频完整显示"
                 VideoScaleMode.STRETCH_FILL -> "拉伸填满屏幕，画面可能变形"
             },
         )
