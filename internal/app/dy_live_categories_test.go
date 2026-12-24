@@ -66,6 +66,18 @@ func TestLiveCategoryNavigation(t *testing.T) {
 	if tt.HasText("房间 4-101") || !tt.HasText("新游戏") || len(a.live.list) != 1 || a.live.list[0].v.Live == nil {
 		t.Fatalf("wrong grid: %q", tt.Texts())
 	}
+	click("射击游戏")
+	waitUntil(t, a, tt, "rooms of a group of games", func() bool { return tt.HasText("房间 1-1") })
+	click("CSGO")
+	waitUntil(t, a, tt, "rooms of a game in the group", func() bool { return tt.HasText("房间 1-1010003") })
+	if !tt.HasText("新游戏") || !tt.HasText("绝地求生") {
+		t.Fatalf("the levels above CSGO are gone: %q", tt.Texts())
+	}
+	click("搜索直播分区")
+	tt.Type("三角")
+	tt.Frame()
+	click("三角洲行动")
+	waitUntil(t, a, tt, "game rooms again", func() bool { return tt.HasText("房间 1-1011032") })
 	a.live.list[0].loading = true // keep the test from opening a real media decoder
 	click("房间 1-1011032")
 	if !a.live.plays() || tt.HasText("三角洲行动") {

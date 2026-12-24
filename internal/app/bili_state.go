@@ -286,6 +286,7 @@ type biliApp struct {
 
 	// Live lobby & active live room controller
 	liveLobby     *biliLiveList
+	liveNav       biliLiveNav
 	liveFollowing *biliLiveList
 	live          *biliLivePlayer
 

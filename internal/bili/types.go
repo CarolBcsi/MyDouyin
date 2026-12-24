@@ -974,6 +974,8 @@ type Service interface {
 	SearchLive(ctx context.Context, keyword string, page int) ([]LiveRoom, bool, error)
 	LiveRecommend(ctx context.Context, page int) ([]LiveRoom, bool, error)
 	LiveFollowing(ctx context.Context, page int) ([]LiveRoom, bool, error)
+	LiveAreas(ctx context.Context) ([]LiveAreaGroup, error)
+	LiveAreaRooms(ctx context.Context, groupID, areaID int64, page int) ([]LiveRoom, bool, error)
 	LiveRoomInfo(ctx context.Context, roomID int64) (LiveRoom, error)
 	LivePlayURL(ctx context.Context, roomID int64, qn int) (LivePlayback, error)
 	LiveDanmuInfo(ctx context.Context, roomID int64) (LiveDanmuInfo, error)

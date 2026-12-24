@@ -89,6 +89,8 @@ type stubBiliService struct {
 	searchPGCFn     func(ctx context.Context, keyword string, page int) ([]bili.PGCSeason, bool, error)
 	searchLiveFn    func(ctx context.Context, keyword string, page int) ([]bili.LiveRoom, bool, error)
 	liveRecFn       func(ctx context.Context, page int) ([]bili.LiveRoom, bool, error)
+	liveAreasFn     func(ctx context.Context) ([]bili.LiveAreaGroup, error)
+	liveAreaRoomsFn func(ctx context.Context, groupID, areaID int64, page int) ([]bili.LiveRoom, bool, error)
 	liveFollowingFn func(ctx context.Context, page int) ([]bili.LiveRoom, bool, error)
 	liveRoomInfoFn  func(ctx context.Context, roomID int64) (bili.LiveRoom, error)
 	livePlayURLFn   func(ctx context.Context, roomID int64, qn int) (bili.LivePlayback, error)
@@ -686,6 +688,26 @@ func (s *stubBiliService) LiveRecommend(ctx context.Context, page int) ([]bili.L
 	s.mu.Unlock()
 	if fn != nil {
 		return fn(ctx, page)
+	}
+	return nil, false, nil
+}
+
+func (s *stubBiliService) LiveAreas(ctx context.Context) ([]bili.LiveAreaGroup, error) {
+	s.mu.Lock()
+	fn := s.liveAreasFn
+	s.mu.Unlock()
+	if fn != nil {
+		return fn(ctx)
+	}
+	return nil, nil
+}
+
+func (s *stubBiliService) LiveAreaRooms(ctx context.Context, groupID, areaID int64, page int) ([]bili.LiveRoom, bool, error) {
+	s.mu.Lock()
+	fn := s.liveAreaRoomsFn
+	s.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, groupID, areaID, page)
 	}
 	return nil, false, nil
 }

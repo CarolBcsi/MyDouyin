@@ -189,6 +189,13 @@ func (a *app) biliLoadLiveLobby(reset bool) {
 			return
 		}
 		load = b.svc.LiveFollowing
+	} else {
+		a.biliLoadLiveAreas()
+		if group, area := b.liveNav.group, b.liveNav.area; group != 0 {
+			load = func(ctx context.Context, page int) ([]bili.LiveRoom, bool, error) {
+				return b.svc.LiveAreaRooms(ctx, group, area, page)
+			}
+		}
 	}
 	l := b.activeLiveList()
 	if reset {
@@ -717,6 +724,9 @@ func (a *app) biliLiveLobbyView(c *ui.Context, b *biliApp) {
 			return
 		}
 	}
+	if b.root == biliRootLive && b.liveNav.group != 0 {
+		action = "刷新"
+	}
 	l := b.activeLiveList()
 	winW, _ := a.roomSize(c)
 	inset := biliFeedMargin(winW - a.pageLeft())
@@ -734,6 +744,9 @@ func (a *app) biliLiveLobbyView(c *ui.Context, b *biliApp) {
 			a.biliLoadLiveLobby(true)
 		}
 	})
+	if b.root == biliRootLive {
+		a.biliLiveAreaBar(c, b, inset)
+	}
 	a.biliLiveRoomGrid(c, b, key, l, empty, func() {
 		a.biliLoadLiveLobby(false)
 	}, func() {
