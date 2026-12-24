@@ -357,7 +357,7 @@ func cloneCatalogCard(c CatalogCard) CatalogCard {
 	}
 	for _, s := range []*string{&out.ID, &out.WorkID, &out.Title, &out.ContentKind, &out.KindLabel, &out.Area, &out.Language,
 		&out.PosterURL, &out.BackdropURL, &out.Remarks, &out.Description, &out.Score, &out.CoverAspect, &out.Aspect, &out.AvatarURL,
-		&out.AuthorID, &out.AuthorToken, &out.AuthorHandle, &out.AuthorVerified, &out.RepostedBy, &out.TimeText,
+		&out.AuthorID, &out.AuthorToken, &out.AuthorHandle, &out.AuthorVerified, &out.RepostedBy, &out.ReplyTo, &out.TimeText,
 		&out.PreviewURL, &out.PreviewURLKind} {
 		*s = strings.Clone(*s)
 	}
@@ -751,6 +751,10 @@ func cloneCommentItem(in CommentItem) CommentItem {
 	out.AtUsers = cloneNoteUsers(in.AtUsers)
 	out.Translation = clonePostTranslation(in.Translation)
 	out.Replies = cloneCommentReplyItems(in.Replies)
+	if in.Card != nil {
+		card := cloneCatalogCard(*in.Card)
+		out.Card = &card
+	}
 	return out
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -2623,5 +2624,67 @@ func TestTwitterGuestHomeBringsNewPosts(t *testing.T) {
 				t.Errorf("a refresh once everything was seen gives %d posts, more=%v", len(again.Cards), again.HasMore)
 			}
 		})
+	}
+}
+
+// X puts "@author" before a reply's words and says where they start in
+// display_text_range, as x.com shows them (checked 2026-12-24).
+func TestTwitterReplyHidesLeadingMentions(t *testing.T) {
+	t.Parallel()
+	reply := func(id, text string, start int, more map[string]any) map[string]any {
+		tw := map[string]any{
+			"__typename": "Tweet", "rest_id": id, "is_translatable": true,
+			"core":                  map[string]any{"user_results": map[string]any{"result": xWebUser("42008", "teewhy", "teewhy", false)}},
+			"details":               map[string]any{"full_text": text, "display_text_range": []any{start, len([]rune(text))}, "created_at_ms": 1735690000000},
+			"reply_to_user_results": map[string]any{"result": map[string]any{"core": map[string]any{"screen_name": "nasa"}}},
+		}
+		maps.Copy(tw, more)
+		return tw
+	}
+	replies := []map[string]any{
+		reply("1890000000000000301", "@nasa it fits. ask @SpaceX too", 6, map[string]any{
+			"grok_translated_post_with_availability": map[string]any{"is_available": true, "data": map[string]any{
+				"source_language": "en", "translation": "@nasa 很合适。也问问 @SpaceX"}},
+			"quoted_tweet_results": map[string]any{"result": xWebPhotoTweet()},
+		}),
+		reply("1890000000000000302", "@nasa @bob @nasa hello", 11, nil),
+		reply("1890000000000000303", "@nasa is who I mean", 0, nil),
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/1.1/guest/activate.json":
+			_ = json.NewEncoder(w).Encode(map[string]any{"guest_token": "gt"})
+		case strings.Contains(r.URL.Path, "/TweetDetail"):
+			page := xWebTimelineResponse("thread", "timeline", replies, "")["data"].(map[string]any)["thread"].(map[string]any)["timeline"]
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"threaded_conversation_with_injections_v2": page}})
+		case strings.Contains(r.URL.Path, "/translation/service/translateTweet"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"translation": "@nasa @bob @nasa 你好", "sourceLanguage": "en"})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	inst := openTwitterTestInstance(t, srv.URL)
+	pg, err := inst.Comments(t.Context(), "1890000000000000101", "", "", "")
+	if err != nil || len(pg.Comments) != 3 {
+		t.Fatalf("comments = %+v, err=%v", pg.Comments, err)
+	}
+	for i, want := range []string{"it fits. ask @SpaceX too", "@nasa hello", "@nasa is who I mean"} {
+		c := pg.Comments[i]
+		if c.Text != want || c.Card == nil || c.Card.Description != want || c.Card.ReplyTo != "@nasa" {
+			t.Errorf("reply %d = %q, card %+v; want %q to @nasa", i, c.Text, c.Card, want)
+		}
+	}
+	first := pg.Comments[0]
+	if first.Translation == nil || first.Translation.Text != "很合适。也问问 @SpaceX" {
+		t.Errorf("translation = %+v", first.Translation)
+	}
+	if first.Card != nil && first.Card.Quoted == nil {
+		t.Error("the reply lost the post it quotes")
+	}
+	tr, err := inst.Translate(t.Context(), "1890000000000000302", "zh")
+	if err != nil || tr.Text != "@nasa 你好" {
+		t.Errorf("Translate = %+v, %v", tr, err)
 	}
 }

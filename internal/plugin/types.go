@@ -444,6 +444,7 @@ type CatalogCard struct {
 	AuthorVerified     string           `json:"author_verified,omitempty"`
 	AuthorAvatarSquare bool             `json:"author_avatar_square,omitempty"`
 	RepostedBy         string           `json:"reposted_by,omitempty"`
+	ReplyTo            string           `json:"reply_to,omitempty"` // "@handle" of whom a post replies to
 	Pinned             bool             `json:"pinned,omitempty"`
 	LinkCard           *LinkCard        `json:"link_card,omitempty"`
 	TimeText           string           `json:"time_text,omitempty"`
@@ -1004,6 +1005,9 @@ type CommentItem struct {
 	AtUsers      []NoteUser       `json:"at_users,omitempty"`
 	Translation  *PostTranslation `json:"translation,omitempty"`
 	Translatable bool             `json:"translatable,omitempty"`
+	// Card is the comment as a post of its own, on a site where a reply is
+	// one (X): what it quotes, links to and plays, and its counts.
+	Card *CatalogCard `json:"card,omitempty"`
 	// Replies are the first replies the site lists under the comment, as
 	// xiaohongshu.com shows them without a press; ReplyCursor and
 	// ReplyHasMore go on from there (Commenter with this comment's id).

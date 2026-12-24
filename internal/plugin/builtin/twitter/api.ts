@@ -264,6 +264,7 @@ export interface NormalizedTweet {
   translation?: NormalizedTranslation;
   translatable: boolean;
   inReplyToScreenName: string;
+  replyMentions: string[]; // 回复开头自动带上的 @，正文里已去掉
 }
 
 export interface TimelineResult {
@@ -1135,6 +1136,7 @@ function extractGrokTranslation(
   originalText: string,
   fallbackUrls: any[],
   selfMediaUrls: Set<string>,
+  replyMentions: string[] = [],
 ): NormalizedTranslation | undefined {
   if (!grokObj || grokObj.is_available !== true) return undefined;
   const data = grokObj.data;
@@ -1144,7 +1146,10 @@ function extractGrokTranslation(
   const rawTrans = trimStr(data.translation) || trimStr(data.preview_translation);
   if (!rawTrans) return undefined;
   const transUrls = Array.isArray(data.entities?.urls) ? data.entities.urls : [];
-  const cleaned = normalizeTranslationText(rawTrans, transUrls, fallbackUrls, selfMediaUrls);
+  const cleaned = dropReplyMentions(
+    normalizeTranslationText(rawTrans, transUrls, fallbackUrls, selfMediaUrls),
+    replyMentions,
+  );
   if (!cleaned || cleaned === trimStr(originalText)) return undefined;
   return {
     text: cleaned,
@@ -1279,6 +1284,28 @@ function deriveTitle(text: string, screenName: string, playable: boolean, hasPho
   return `${handle} 的推文`;
 }
 
+// 回复的 full_text 开头是 X 自动加的「@贴主 …」，官网不显示，正文从
+// display_text_range 的起点算起。返回藏起来的那几个用户名（小写）。
+function hiddenReplyMentions(tweet: any, fullText: string): string[] {
+  const range = tweet.details?.display_text_range ?? tweet.legacy?.display_text_range;
+  const start = Array.isArray(range) ? parseNum(range[0]) : 0;
+  const head = start > 0 ? Array.from(fullText).slice(0, start).join("") : "";
+  if (!/^(@\w+\s+)+$/.test(head)) return [];
+  return (head.match(/\w+/g) || []).map((n) => n.toLowerCase());
+}
+
+// 去掉 text 开头的这些 @，最多各去一次：写的人自己又打的一个会留下。
+function dropReplyMentions(text: string, hidden: string[]): string {
+  const left = [...hidden];
+  for (;;) {
+    const m = /^\s*@(\w+)\s*/.exec(text);
+    const i = m ? left.indexOf(m[1].toLowerCase()) : -1;
+    if (!m || i < 0) return text;
+    left.splice(i, 1);
+    text = text.slice(m[0].length);
+  }
+}
+
 export function normalizeTweet(raw: any, depth = 0): NormalizedTweet | null {
   let tweet = unwrapTweetObject(raw);
   if (!tweet) return null;
@@ -1365,7 +1392,8 @@ export function normalizeTweet(raw: any, depth = 0): NormalizedTweet | null {
   for (const mShort of mediaShortUrls) {
     text = text.split(mShort).join("");
   }
-  text = decodeHtmlEntities(text).replace(/[ \t]+\n/g, "\n").trim();
+  const replyMentions = hiddenReplyMentions(tweet, baseFullText);
+  text = dropReplyMentions(decodeHtmlEntities(text).replace(/[ \t]+\n/g, "\n").trim(), replyMentions);
 
   const selfMediaUrlSet = new Set<string>(mediaShortUrls);
   const translation = extractGrokTranslation(
@@ -1373,6 +1401,7 @@ export function normalizeTweet(raw: any, depth = 0): NormalizedTweet | null {
     text,
     urls,
     selfMediaUrlSet,
+    replyMentions,
   );
   const translatable = Boolean(tweet.is_translatable);
 
@@ -1697,7 +1726,12 @@ export function normalizeTweet(raw: any, depth = 0): NormalizedTweet | null {
     quoted,
     translation,
     translatable,
-    inReplyToScreenName: trimStr(tweet.details?.in_reply_to_screen_name || legacy.in_reply_to_screen_name),
+    inReplyToScreenName: trimStr(
+      tweet.reply_to_user_results?.result?.core?.screen_name ||
+        tweet.details?.in_reply_to_screen_name ||
+        legacy.in_reply_to_screen_name,
+    ),
+    replyMentions,
   };
   cacheTweet(normalized);
   return normalized;
@@ -2406,7 +2440,10 @@ export async function translateTweet(tweetId: string, destLang = ""): Promise<No
   const res = await restGet(path);
   const rawText = trimStr(res?.translation);
   const transUrls = Array.isArray(res?.entities?.urls) ? res.entities.urls : [];
-  const text = normalizeTranslationText(rawText, transUrls, [], new Set<string>());
+  const text = dropReplyMentions(
+    normalizeTranslationText(rawText, transUrls, [], new Set<string>()),
+    getCachedTweet(id)?.replyMentions || [],
+  );
   if (!text) {
     throw new Error("twitter: 暂无可用翻译");
   }

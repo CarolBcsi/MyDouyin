@@ -1563,6 +1563,8 @@ func (a *app) pluginTimelineTweetRow(c *ui.Context, p *pluginApp, key string, ca
 					}
 				})
 
+				a.pluginTimelineReplyTo(c, p, key+":to", card.ReplyTo)
+
 				// 2. Full readable body text (auto-translated by default when available) under its translation control line.
 				if body != "" {
 					var at []plugin.NoteUser
@@ -2208,6 +2210,12 @@ func (a *app) pluginTimelineDetailView(
 					a.pluginErrorBanner(c, key+":err", errMsg, onRetry)
 				}
 
+				to := card.ReplyTo
+				if detail != nil {
+					to = pluginFirstNonEmpty(to, detail.Card.ReplyTo)
+				}
+				a.pluginTimelineReplyTo(c, p, key+"-to", to)
+
 				// Scaled selectable focal body text (auto-translated by default when available).
 				if body != "" {
 					var at []plugin.NoteUser
@@ -2303,7 +2311,7 @@ func (a *app) pluginTimelineDetailView(
 				if _, ok := p.commentsPoster(); ok {
 					a.pluginTimelineReplyComposer(c, p, key+"-reply", cm)
 				}
-				a.pluginTimelineRepliesStream(c, p, key+"-cm", cm)
+				a.pluginTimelineRepliesStream(c, p, key+"-cm", cm, centerW)
 			}
 		},
 	)
@@ -2389,7 +2397,7 @@ func (a *app) pluginTimelineReplyComposer(c *ui.Context, p *pluginApp, key strin
 	})
 }
 
-func (a *app) pluginTimelineRepliesStream(c *ui.Context, p *pluginApp, key string, cm *pluginComments) {
+func (a *app) pluginTimelineRepliesStream(c *ui.Context, p *pluginApp, key string, cm *pluginComments, centerW float32) {
 	s := p.uiScale()
 	if !cm.loaded && !cm.loading && cm.err == "" {
 		a.pluginLoadComments(p, cm, true)
@@ -2414,7 +2422,7 @@ func (a *app) pluginTimelineRepliesStream(c *ui.Context, p *pluginApp, key strin
 			return
 		}
 		for _, it := range cm.items {
-			a.pluginTimelineCommentThread(c, p, key, cm, it)
+			a.pluginTimelineCommentThread(c, p, key, cm, it, centerW)
 		}
 		if cm.hasMore {
 			ui.Row(c).Justify(ui.Center).Padding(tlPx(16, s), tlPx(18, s)).Children(func() {
@@ -2436,7 +2444,7 @@ func (a *app) pluginTimelineRepliesStream(c *ui.Context, p *pluginApp, key strin
 
 // pluginTimelineCommentThread renders one root reply and its sub-replies
 // connected by a 2px vertical thread rail down the center of the avatar axis.
-func (a *app) pluginTimelineCommentThread(c *ui.Context, p *pluginApp, key string, cm *pluginComments, root plugin.CommentItem) {
+func (a *app) pluginTimelineCommentThread(c *ui.Context, p *pluginApp, key string, cm *pluginComments, root plugin.CommentItem, centerW float32) {
 	s := p.uiScale()
 	avSz := tlPx(timelineAvatarSize, s)
 	avGap := tlPx(timelineAvatarGap, s)
@@ -2450,13 +2458,17 @@ func (a *app) pluginTimelineCommentThread(c *ui.Context, p *pluginApp, key strin
 
 	ui.Column(c.Key(key + ":" + root.ID)).Children(func() {
 		// Root reply row.
-		a.pluginTimelineReplyItemRow(c, p, key+":"+root.ID, cm, root, "", hasThread, connectorCol)
+		a.pluginTimelineReplyItemRow(c, p, key+":"+root.ID, cm, root, "", centerW, hasThread, connectorCol)
 
 		// Sub-replies chained underneath on the same avatar axis.
 		if rs != nil && len(rs.items) > 0 {
+			above := root.AuthorHandle
 			for i, r := range rs.items {
 				moreBelow := i < len(rs.items)-1 || rs.hasMore
-				a.pluginTimelineReplyItemRow(c, p, key+":sub:"+r.ID, cm, r.CommentItem, r.ReplyTo, moreBelow, connectorCol)
+				// The line up to the reply above says whom this one answers.
+				to := onOff(strings.EqualFold(r.ReplyTo, above), "", r.ReplyTo)
+				a.pluginTimelineReplyItemRow(c, p, key+":sub:"+r.ID, cm, r.CommentItem, to, centerW, moreBelow, connectorCol)
+				above = r.AuthorHandle
 			}
 		}
 
@@ -2490,6 +2502,70 @@ func (a *app) pluginTimelineCommentThread(c *ui.Context, p *pluginApp, key strin
 	})
 }
 
+// timelineReplyCard is a reply as a post of its own: the plugin's card, or
+// one made of the comment where the plugin gives none.
+func timelineReplyCard(it plugin.CommentItem) plugin.CatalogCard {
+	if it.Card != nil {
+		return *it.Card
+	}
+	card := plugin.CatalogCard{
+		ID:                 it.ID,
+		WorkID:             it.ID,
+		Title:              it.Text,
+		Description:        it.Text,
+		ContentKind:        plugin.ContentKindGallery,
+		Actors:             []string{it.Author},
+		AvatarURL:          it.Avatar,
+		AuthorID:           it.AuthorID,
+		AuthorToken:        it.AuthorToken,
+		AuthorHandle:       it.AuthorHandle,
+		AuthorVerified:     it.AuthorVerified,
+		AuthorAvatarSquare: it.AuthorAvatarSquare,
+		TimeText:           it.TimeText,
+		Translation:        it.Translation,
+		Translatable:       it.Translatable,
+		Social: &plugin.NoteSocial{
+			AuthorID:           it.AuthorID,
+			AuthorToken:        it.AuthorToken,
+			AuthorName:         it.Author,
+			AuthorHandle:       it.AuthorHandle,
+			AuthorAvatar:       it.Avatar,
+			AuthorVerified:     it.AuthorVerified,
+			AuthorAvatarSquare: it.AuthorAvatarSquare,
+			TimeText:           it.TimeText,
+			Likes:              it.LikeCount,
+			Liked:              it.Liked,
+			Comments:           it.ReplyCount,
+			AtUsers:            it.AtUsers,
+		},
+	}
+	if len(it.Images) > 0 {
+		card.Media = make([]plugin.GalleryImage, len(it.Images))
+		for i, u := range it.Images {
+			card.Media[i] = plugin.GalleryImage{URL: u}
+		}
+		card.PosterURL = it.Images[0]
+	}
+	return card
+}
+
+// pluginTimelineReplyTo says whom a post answers, where the post answered is
+// not right above it.
+func (a *app) pluginTimelineReplyTo(c *ui.Context, p *pluginApp, key, to string) {
+	id := strings.TrimPrefix(strings.TrimSpace(to), "@")
+	if id == "" {
+		return
+	}
+	s := p.uiScale()
+	font := tlFont(13.5, s)
+	ui.Row(c.Key(key)).Gap(tlPx(4, s)).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, tl("回复")).FontSize(font).TextColor(pal.muted)
+		a.pluginPersonButton(c, p, key+":who", plugin.NoteUser{ID: id, Name: "@" + id}, func(over bool) {
+			rawText(c, "@"+id).FontSize(font).TextColor(hoverLinkInk(pluginTimelineAccent(p), over)).SingleLine()
+		})
+	})
+}
+
 func (a *app) pluginTimelineReplyItemRow(
 	c *ui.Context,
 	p *pluginApp,
@@ -2497,6 +2573,7 @@ func (a *app) pluginTimelineReplyItemRow(
 	cm *pluginComments,
 	it plugin.CommentItem,
 	replyTo string,
+	centerW float32,
 	drawConnectorDown bool,
 	connectorCol ui.Color,
 ) {
@@ -2512,19 +2589,22 @@ func (a *app) pluginTimelineReplyItemRow(
 	if !clickable {
 		cacheKey = key
 	}
-	tv := pluginTimelineResolveTrans(p, cacheKey, it.Text, it.Translation)
+	card := timelineReplyCard(it)
+	body := strings.TrimSpace(card.Description)
+	tv := pluginTimelineResolveTrans(p, cacheKey, body, it.Translation)
+	open := func() {
+		if tv.tr != nil {
+			card.Translation = tv.tr
+		}
+		a.pluginOpenCardFor(p, card)
+	}
 	row := ui.Row(c.Key(key)).Padding(padTop, padX, padBottom, padX).Gap(avGap).AlignItems(ui.Stretch)
 	if clickable {
 		row.Cursor(ui.CursorPointer)
 		if row.Hovered() {
 			row.Background(pal.hover)
 		}
-		a.pluginTimelinePostMenu(row, plugin.CatalogCard{
-			ID:           it.ID,
-			WorkID:       it.ID,
-			AuthorID:     it.AuthorID,
-			AuthorHandle: it.AuthorHandle,
-		}, nil)
+		a.pluginTimelinePostMenu(row, card, card.Social)
 	}
 	row.Children(func() {
 		itSquare := it.AuthorAvatarSquare || strings.EqualFold(strings.TrimSpace(it.AuthorVerified), "business")
@@ -2567,114 +2647,39 @@ func (a *app) pluginTimelineReplyItemRow(
 					rawText(c, it.TimeText).FontSize(timeFont).TextColor(pal.muted).SingleLine().Shrink(0)
 				}
 			})
-			if replyTo != "" {
-				repFont := tlFont(13, s)
-				ui.Row(c).Gap(tlPx(4, s)).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("回复")).FontSize(repFont).TextColor(pal.muted)
-					rawText(c, replyTo).FontSize(repFont).TextColor(pluginTimelineAccent(p))
+			a.pluginTimelineReplyTo(c, p, key+"-to", replyTo)
+			if body != "" {
+				a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, body, tv, it.Translatable, it.ID, false, false)
+				a.pluginTimelineText(c, p, key+"-txt", tv.text, timelineTextOpts{
+					size:       tlFont(15, s),
+					lineHeight: 1.52,
+					color:      pal.strong,
+					at:         it.AtUsers,
+					links:      true,
+					selectable: !clickable,
 				})
 			}
-			a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, it.Text, tv, it.Translatable, it.ID, false, false)
-			a.pluginTimelineText(c, p, key+"-txt", tv.text, timelineTextOpts{
-				size:       tlFont(15, s),
-				lineHeight: 1.52,
-				color:      pal.strong,
-				at:         it.AtUsers,
-				links:      true,
-				selectable: !clickable,
-			})
-			a.pluginNoteCommentPics(c, p, key, it)
-
-			// Mini reply action row.
-			miniIcon := tlPx(15.5, s)
-			miniFont := tlFont(12.5, s)
-			ui.Row(c).Gap(tlPx(20, s)).Margin(tlPx(4, s), 0, 0, 0).AlignItems(ui.Center).Children(func() {
-				if _, ok := p.commentsPoster(); ok {
-					rep := ui.ButtonBase(c.Key(key + "-rep")).Row().Gap(tlPx(4, s)).AlignItems(ui.Center).FocusRing(false).Label(tl("回复"))
-					col := onOff(rep.Hovered(), pluginTimelineAccent(p), pal.muted)
-					rep.Children(func() {
-						ui.Icon(c, iconCommentLine).Size(miniIcon, miniIcon).TextColor(col)
-						if it.ReplyCount > 0 {
-							rawText(c, fqFormatCompactCount(it.ReplyCount)).FontSize(miniFont).TextColor(col)
-						}
-					})
-					if rep.Clicked() {
+			mediaW := max(tlPx(200, s), centerW-2*padX-avSz-avGap)
+			a.pluginTimelineMediaBlock(c, p, key+"-media", card, nil, mediaW, open)
+			if card.LinkCard != nil {
+				a.pluginTimelineLinkCard(c, p, key+"-link", card.LinkCard, mediaW)
+			}
+			if card.Quoted != nil {
+				a.pluginTimelineQuotedCard(c, p, key+"-quote", card.Quoted, mediaW)
+			}
+			if clickable {
+				ui.Box(c).Margin(tlPx(4, s), 0, 0, 0).Children(func() {
+					a.pluginTimelineActionBar(c, p, key+"-act", card, p.timelineNoteState(card, nil), false, nil, func() {
 						cm.replyTo = it.ID
 						cm.replyName = it.Author
 						cm.wantFocus = true
-					}
-				}
-				if strings.TrimSpace(it.ID) != "" && p.hasCap(plugin.CapInteract) {
-					likeSt := p.noteState(it.ID, &plugin.NoteSocial{Likes: it.LikeCount, Liked: it.Liked})
-					liked := likeSt.social.Liked
-					likes := likeSt.social.Likes
-					lb := ui.ButtonBase(c.Key(key + "-like")).Row().Gap(tlPx(4, s)).AlignItems(ui.Center).FocusRing(false).Label(tl("赞"))
-					col := onOff(liked || lb.Hovered(), timelineLikeColor, pal.muted)
-					lb.Children(func() {
-						ui.Icon(c, onOff(liked, iconHeartFill, iconHeart)).Size(miniIcon, miniIcon).TextColor(col)
-						if likes > 0 {
-							rawText(c, fqFormatCompactCount(likes)).FontSize(miniFont).TextColor(col)
-						}
 					})
-					if lb.Clicked() {
-						a.pluginInteract(p, likeSt, it.ID, plugin.InteractLike)
-					}
-				} else {
-					ui.Row(c).Gap(tlPx(4, s)).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, onOff(it.Liked, iconHeartFill, iconHeart)).Size(miniIcon, miniIcon).
-							TextColor(onOff(it.Liked, timelineLikeColor, pal.muted))
-						if it.LikeCount > 0 {
-							rawText(c, fqFormatCompactCount(it.LikeCount)).FontSize(miniFont).TextColor(pal.muted)
-						}
-					})
-				}
-			})
+				})
+			}
 		})
 	})
 	if clickable && row.Clicked() {
-		rTr := it.Translation
-		if tv.tr != nil {
-			rTr = tv.tr
-		}
-		replyCard := plugin.CatalogCard{
-			ID:                 it.ID,
-			WorkID:             it.ID,
-			Title:              it.Text,
-			Description:        it.Text,
-			ContentKind:        plugin.ContentKindGallery,
-			Actors:             []string{it.Author},
-			AvatarURL:          it.Avatar,
-			AuthorID:           it.AuthorID,
-			AuthorToken:        it.AuthorToken,
-			AuthorHandle:       it.AuthorHandle,
-			AuthorVerified:     it.AuthorVerified,
-			AuthorAvatarSquare: it.AuthorAvatarSquare,
-			TimeText:           it.TimeText,
-			Translation:        rTr,
-			Translatable:       it.Translatable,
-			Social: &plugin.NoteSocial{
-				AuthorID:           it.AuthorID,
-				AuthorToken:        it.AuthorToken,
-				AuthorName:         it.Author,
-				AuthorHandle:       it.AuthorHandle,
-				AuthorAvatar:       it.Avatar,
-				AuthorVerified:     it.AuthorVerified,
-				AuthorAvatarSquare: it.AuthorAvatarSquare,
-				TimeText:           it.TimeText,
-				Likes:              it.LikeCount,
-				Liked:              it.Liked,
-				Comments:           it.ReplyCount,
-				AtUsers:            it.AtUsers,
-			},
-		}
-		if len(it.Images) > 0 {
-			replyCard.Media = make([]plugin.GalleryImage, len(it.Images))
-			for i, u := range it.Images {
-				replyCard.Media[i] = plugin.GalleryImage{URL: u}
-			}
-			replyCard.PosterURL = it.Images[0]
-		}
-		a.pluginOpenCardFor(p, replyCard)
+		open()
 	}
 }
 

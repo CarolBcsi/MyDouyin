@@ -2092,3 +2092,55 @@ func TestTimelineKeepsPhotosWhilePostIsOpen(t *testing.T) {
 		}
 	}
 }
+
+// A reply is a post: it shows what it quotes, has the whole action bar, and
+// names whom it answers only where the line above does not say.
+func TestTimelineRepliesReadAsPosts(t *testing.T) {
+	t.Parallel()
+	env := newPluginTestEnv(t)
+	post := plugin.CatalogCard{ID: "post", Title: "The post", Description: "The post", ContentKind: plugin.ContentKindGallery, Actors: []string{"NASA"}, AuthorHandle: "@nasa"}
+	reply := func(id, handle, text string) plugin.CommentItem {
+		return plugin.CommentItem{ID: id, Author: handle, AuthorHandle: "@" + handle, AuthorID: handle, Text: text}
+	}
+	root := reply("r1", "tom", "Look at this")
+	root.Card = &plugin.CatalogCard{
+		ID: "r1", Description: "Look at this", ContentKind: plugin.ContentKindGallery, ReplyTo: "@nasa", AuthorHandle: "@tom",
+		Quoted: &plugin.QuotedPost{ID: "q1", AuthorName: "Quoted One", Text: "The quoted words"},
+		Social: &plugin.NoteSocial{Shares: 31},
+	}
+	root.Replies = []plugin.CommentReplyItem{
+		{CommentItem: reply("r2", "nasa", "Thanks Tom"), ReplyTo: "@tom"},
+		{CommentItem: reply("r3", "eve", "I agree with Tom"), ReplyTo: "@tom"},
+	}
+	fake := &fakeTimelinePlugin{
+		signedIn:   true,
+		cardsByKey: map[string][]plugin.CatalogCard{"home:home": {post}},
+		comments:   map[string]plugin.CommentsPage{"post": {Comments: []plugin.CommentItem{root}}},
+	}
+	registerFakeTimelineTwitter(t, env.a, fake)
+	env.tt.SetSize(1280, 1400)
+	env.a.switchMode(pluginMode("twitter"))
+	p := env.a.activePlugin()
+	env.wait(t, "the timeline", func() bool { return env.tt.HasText("The post") })
+	env.a.pluginOpenCardFor(p, post)
+	env.wait(t, "the replies", func() bool { return env.tt.HasText("I agree with Tom") })
+	for _, want := range []string{"The quoted words", "31"} {
+		if !env.tt.HasText(want) {
+			t.Errorf("the reply does not show %q: %q", want, env.tt.Texts())
+		}
+	}
+	// tom answers the post and nasa the reply right above; only eve's has a
+	// line between the name and the words.
+	gap := func(name, text string) float32 {
+		n, ok1 := env.tt.Find(name)
+		w, ok2 := env.tt.Find(text)
+		if !ok1 || !ok2 {
+			t.Fatalf("no reply %q by %s: %q", text, name, env.tt.Texts())
+		}
+		return w.Y - n.Y
+	}
+	tom, nasa, eve := gap("tom", "Look at this"), gap("nasa", "Thanks Tom"), gap("eve", "I agree with Tom")
+	if tom != nasa || eve < tom+12 {
+		t.Errorf("words stand %v, %v and %v below the names; want only the third to say whom it answers", tom, nasa, eve)
+	}
+}
