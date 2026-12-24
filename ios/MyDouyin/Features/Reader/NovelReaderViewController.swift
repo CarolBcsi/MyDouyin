@@ -111,9 +111,10 @@ final class NovelReaderViewController: UIViewController {
     }
 
     private var accentColor: UIColor { Theme.accent(for: book.source) }
-    /// Official read-aloud voices are 番茄's own (/api/v1/fanqie/audio); any other book reads in
-    /// the system voice.
-    private var hasOfficialVoices: Bool { usesCore && book.source == .fanqie }
+    /// Official read-aloud voices are 番茄's own (/api/v1/fanqie/audio); any other book, an imported
+    /// one too, reads in the system voice.
+    private var hasOfficialVoices: Bool { usesCore && Self.hasOfficialVoices(book) }
+    nonisolated static func hasOfficialVoices(_ book: MediaCard) -> Bool { book.source == .fanqie && !book.isLocalBook }
     private var paperTheme: ReaderPaperTheme { store.settings.readerPaperTheme }
     private var fontSize: CGFloat { store.settings.readerFontSize }
     /// Auto read's pace in characters a minute; 0 is off.
@@ -124,7 +125,7 @@ final class NovelReaderViewController: UIViewController {
     init(book: MediaCard, chapterIndex: Int, store: AppStore) {
         self.book = book
         self.store = store
-        self.tts = FanqieAudioPlayer(client: book.source == .fanqie ? store.coreClient : nil)
+        self.tts = FanqieAudioPlayer(client: Self.hasOfficialVoices(book) ? store.coreClient : nil)
         self.currentChapterIndex = max(0, chapterIndex)
         self.chapterData = store.coreRepository == nil
             ? store.repository.chapter(for: book, chapterIndex: max(0, chapterIndex))

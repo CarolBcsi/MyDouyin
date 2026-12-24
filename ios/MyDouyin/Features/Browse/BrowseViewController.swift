@@ -810,6 +810,10 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             browseQuickActionButton.isHidden = false
             browseQuickActionButton.configure(symbolName: "plus", title: "添加")
             browseQuickActionButton.accessibilityLabel = "添加主播或开启多宫格同播"
+        case .fanqie where activeChannel?.id == "shelf":
+            browseQuickActionButton.isHidden = false
+            browseQuickActionButton.configure(symbolName: "square.and.arrow.down", title: "导入本地书")
+            browseQuickActionButton.accessibilityLabel = "导入本地书"
         default:
             if store.activeMode.capabilities.contains(.comicSources) {
                 browseQuickActionButton.isHidden = false
@@ -1510,6 +1514,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     }
 
     private func reloadFeedContent(scrollToTop: Bool, forceEmbeddedReload: Bool = false) {
+        updateBrowseHeaderActions()
         let mode = store.activeMode
         let currentChannel = activeChannel
         let immersive = currentChannel?.kind.isImmersiveSwipe ?? (mode.isVerticalFeed || mode.content == .drama)
@@ -2483,12 +2488,25 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         switch store.activeMode {
         case .live:
             presentLiveActions()
+        case .fanqie:
+            guard let client = store.coreClient else { return }
+            LocalBookImporter.present(client: client, from: self) { [weak self] in self?.reloadFanqieShelf() }
         default:
             if store.activeMode.capabilities.contains(.comicSources) {
                 router.openComicSources(mode: store.activeMode, from: self)
             } else if store.activeMode.hasSettingsPage {
                 presentPluginSettings(for: store.activeMode)
             }
+        }
+    }
+
+    private func reloadFanqieShelf() {
+        for key in feedStates.keys where key.mode == .fanqie && key.channelId == "shelf" {
+            feedTasks.removeValue(forKey: key)?.cancel()
+            feedStates[key] = nil
+        }
+        if store.activeMode == .fanqie, let key = currentFeedKey, key.channelId == "shelf" {
+            loadFeed(key, reset: true)
         }
     }
 

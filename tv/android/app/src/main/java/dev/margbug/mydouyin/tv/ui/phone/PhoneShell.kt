@@ -105,6 +105,7 @@ import dev.margbug.mydouyin.tv.ui.designsystem.modeAccentFor
 import dev.margbug.mydouyin.tv.ui.designsystem.rememberGlassBackdrop
 import dev.margbug.mydouyin.tv.ui.designsystem.rememberPhoneHaptics
 import dev.margbug.mydouyin.tv.ui.modeSupportsSearch
+import dev.margbug.mydouyin.tv.ui.rememberLocalBookPicker
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.valueOrNull
 import kotlin.math.roundToInt
@@ -359,6 +360,21 @@ private fun PhoneBrowseHeader(vm: AppViewModel, modifier: Modifier = Modifier) {
                     }
                 }
                 DouyinRecommendViewToggle(vm)
+                if (vm.mode == Mode.FANQIE && vm.channelId == "shelf") {
+                    val label = if (vm.importingBooks) "导入中…" else "导入本地书"
+                    Box(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(tokens.surface)
+                            .border(1.dp, tokens.hairline, CircleShape)
+                            .clickable(role = Role.Button, onClick = rememberLocalBookPicker(vm))
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PhoneText(label, style = PhoneTypography.meta.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    }
+                }
                 if (vm.supportsComicSources(vm.mode)) {
                     Box(
                         modifier = Modifier

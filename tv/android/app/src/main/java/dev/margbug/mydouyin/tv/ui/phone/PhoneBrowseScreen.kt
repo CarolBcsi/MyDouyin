@@ -106,6 +106,7 @@ import dev.margbug.mydouyin.tv.ui.designsystem.rememberPhoneHaptics
 import dev.margbug.mydouyin.tv.ui.gridEmptyState
 import dev.margbug.mydouyin.tv.ui.modeSearchButtonLabel
 import dev.margbug.mydouyin.tv.ui.modeSupportsSearch
+import dev.margbug.mydouyin.tv.ui.rememberLocalBookPicker
 import dev.margbug.mydouyin.tv.ui.reservationOnly
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.valueOrNull
@@ -685,6 +686,14 @@ internal fun TabletChannelStrip(vm: AppViewModel) {
             }
         }
         DouyinRecommendViewToggle(vm)
+        if (vm.mode == Mode.FANQIE && vm.channelId == "shelf") {
+            PhoneSecondaryButton(
+                label = if (vm.importingBooks) "导入中…" else "导入本地书",
+                onClick = rememberLocalBookPicker(vm),
+                height = 34.dp,
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         if (vm.supportsComicSources(vm.mode)) {
             PhoneSecondaryButton(
                 label = "漫源管理",

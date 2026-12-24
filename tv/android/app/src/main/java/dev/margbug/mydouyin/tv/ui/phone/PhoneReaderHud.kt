@@ -68,6 +68,7 @@ import dev.margbug.mydouyin.tv.ui.ReaderMode
 import dev.margbug.mydouyin.tv.ui.ReaderPageTransition
 import dev.margbug.mydouyin.tv.ui.ReaderWidth
 import dev.margbug.mydouyin.tv.ui.charsPerMinute
+import dev.margbug.mydouyin.tv.ui.isLocalBook
 import dev.margbug.mydouyin.tv.ui.nextReaderSleepPreset
 import dev.margbug.mydouyin.tv.ui.readerSleepTimerLabel
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcon
@@ -91,6 +92,7 @@ internal fun PhoneReaderHudOverlay(
     onDismissHud: () -> Unit,
 ) {
     val reader = vm.reader ?: return
+    val officialVoices = reader.book.source == Mode.FANQIE && !reader.book.isLocalBook
     val chapter = reader.chapter.valueOrNull
     val bookTitle = reader.book.title.ifEmpty { chapter?.bookTitle.orEmpty() }
     val chapterTitle = chapter?.title.orEmpty()
@@ -184,7 +186,7 @@ internal fun PhoneReaderHudOverlay(
                     onClick = {
                         when {
                             speaking -> onListen()
-                            reader.book.source == Mode.FANQIE -> vm.toggleReaderAudio()
+                            officialVoices -> vm.toggleReaderAudio()
                             else -> onListen()
                         }
                     },
@@ -353,7 +355,7 @@ internal fun PhoneReaderHudOverlay(
             }
 
             val audio = vm.readerAudio
-            val showToneRow = audio.active || audio.tones.isNotEmpty()
+            val showToneRow = officialVoices && (audio.active || audio.tones.isNotEmpty())
             if (showToneRow) {
                 val displayTones = audio.tones.ifEmpty { DEFAULT_READER_AUDIO_TONES }
                 LazyRow(
@@ -392,17 +394,19 @@ internal fun PhoneReaderHudOverlay(
                         onClick = onOpenToc,
                     )
                 }
-                item("audio_speed") {
-                    ReaderHudSettingChip(
-                        label = "语速·${formatReaderAudioSpeed(vm.readerAudioSpeed)}",
-                        leadingIcon = PhoneIcons.Headphones,
-                        selected = audio.active,
-                        accent = accent,
-                        containerColor = hudControl,
-                        borderColor = hudBorder,
-                        contentColor = hudInk,
-                        onClick = { vm.cycleReaderAudioSpeed() },
-                    )
+                if (officialVoices) {
+                    item("audio_speed") {
+                        ReaderHudSettingChip(
+                            label = "语速·${formatReaderAudioSpeed(vm.readerAudioSpeed)}",
+                            leadingIcon = PhoneIcons.Headphones,
+                            selected = audio.active,
+                            accent = accent,
+                            containerColor = hudControl,
+                            borderColor = hudBorder,
+                            contentColor = hudInk,
+                            onClick = { vm.cycleReaderAudioSpeed() },
+                        )
+                    }
                 }
                 item("sleep_timer") {
                     // 定时停止 (#1217): each tap steps to the next preset, round to 关闭.
@@ -417,18 +421,18 @@ internal fun PhoneReaderHudOverlay(
                         onClick = { vm.selectReaderSleepTimer(nextReaderSleepPreset(sleep.activePreset)) },
                     )
                 }
-                item("audio_stream") {
-                    ReaderHudSettingChip(
-                        label = "逐句流式",
-                        selected = vm.readerAudioStreamTts,
-                        accent = accent,
-                        containerColor = hudControl,
-                        borderColor = hudBorder,
-                        contentColor = hudInk,
-                        onClick = { vm.toggleReaderAudioStreamTts() },
-                    )
-                }
-                if (reader.book.source == Mode.FANQIE) {
+                if (officialVoices) {
+                    item("audio_stream") {
+                        ReaderHudSettingChip(
+                            label = "逐句流式",
+                            selected = vm.readerAudioStreamTts,
+                            accent = accent,
+                            containerColor = hudControl,
+                            borderColor = hudBorder,
+                            contentColor = hudInk,
+                            onClick = { vm.toggleReaderAudioStreamTts() },
+                        )
+                    }
                     item("local_tts") {
                         ReaderHudSettingChip(
                             label = if (speaking) "停止本地朗读" else "本地朗读",

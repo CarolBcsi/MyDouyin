@@ -529,6 +529,16 @@ final class CoreClient: Sendable {
         try await send("POST", ["fanqie", "audio", "stream"], body: request)
     }
 
+    /// Puts a .txt or .epub file on 番茄's shelf under its name (#1478); answers its card.
+    func importBook(at file: URL) async throws -> CoreMediaCard {
+        var upload = request(
+            try url(["fanqie", "books"], query: ["name": file.lastPathComponent]), method: "POST",
+            body: try Data(contentsOf: file, options: .mappedIfSafe), timeout: 300
+        )
+        upload.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        return try decode(try await execute(upload))
+    }
+
     func exportBackup(_ file: BackupFile) async throws -> Data {
         try await execute(request(try url(file.path), method: "GET"))
     }

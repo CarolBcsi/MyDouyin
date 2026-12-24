@@ -34,7 +34,7 @@ const (
 	txtChapterSize  = 6000
 	epubChapterSize = 20000
 	maxTXTBytes     = 64 << 20
-	maxCoverBytes   = 16 << 20
+	maxCoverBytes   = 12 << 20
 
 	localCoverPrefix = "fanqie-local-cover:"
 )
@@ -252,6 +252,9 @@ func (idx txtIndex) coverURL(id string) string {
 	return localCoverPrefix + id
 }
 
+// IsLocalCover reports whether LocalCover has the picture at rawURL.
+func IsLocalCover(rawURL string) bool { return strings.HasPrefix(rawURL, localCoverPrefix) }
+
 // LocalCover reads the cover a local book's CoverURL names; ok is false for
 // any other URL.
 func (s *Service) LocalCover(rawURL string) (data []byte, ok bool, err error) {
@@ -313,7 +316,7 @@ func (books localBooks) BookDetail(_ context.Context, id string) (*BookDetail, e
 	if err != nil {
 		return nil, err
 	}
-	return &BookDetail{BookSummary: BookSummary{BookID: id, SourceID: LocalSourceID, Title: idx.Title, Author: idx.Author, CoverURL: idx.coverURL(id), ChapterCount: len(idx.Chapters), WordCount: idx.Words}}, nil
+	return &BookDetail{BookSummary: BookSummary{BookID: id, SourceID: LocalSourceID, Title: idx.Title, Author: idx.Author, CoverURL: idx.coverURL(id), CreationStatus: "已完结", ChapterCount: len(idx.Chapters), WordCount: idx.Words}}, nil
 }
 
 func (books localBooks) Directory(_ context.Context, id string) (*Directory, error) {
@@ -321,7 +324,7 @@ func (books localBooks) Directory(_ context.Context, id string) (*Directory, err
 	if err != nil {
 		return nil, err
 	}
-	dir := &Directory{BookID: id, SourceID: LocalSourceID}
+	dir := &Directory{BookID: id, SourceID: LocalSourceID, CreationStatus: "已完结"}
 	for i, ch := range idx.Chapters {
 		dir.Chapters = append(dir.Chapters, ChapterMeta{BookID: id, SourceID: LocalSourceID, ItemID: strconv.Itoa(i + 1), Order: i + 1, Title: ch.Title})
 	}

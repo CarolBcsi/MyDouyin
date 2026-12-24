@@ -54,6 +54,7 @@
 		74474E2E379CD02F8EE3158A /* BackupTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCEC8F6D0FF980413DE56067 /* BackupTransfer.swift */; };
 		7ABE9B1C9D1EFC1C6D7DA93C /* DouyinCommentReplies1325Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD5E596B9954678F6B53A54 /* DouyinCommentReplies1325Tests.swift */; };
 		7BDE7E7EB3D11EC000B7C5C8 /* LoopbackResourceLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7FD5CEFB7616FCB8DC05464 /* LoopbackResourceLoader.swift */; };
+		7E849AD33E375FD0BABF20F6 /* LocalBooks1478Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4411532E0636798150E6DA4 /* LocalBooks1478Tests.swift */; };
 		7ED181B57C342D133FC62043 /* ArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2542468A1558D76CAEAC8D25 /* ArtworkView.swift */; };
 		83D03ED6BE62E9ECE5DBB15A /* PluginSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7ED42741FEC2F3F6B5F7406 /* PluginSettingsViewController.swift */; };
 		85C49E3D9097B78E77BB7496 /* PhotoNoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7FED96ADDE72A9E8E605BA8 /* PhotoNoteTests.swift */; };
@@ -111,6 +112,7 @@
 		FC2FE18B0C64C02C64E5BCAC /* FeedPlayerPool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0759B29B8DAB56DA0020D2AE /* FeedPlayerPool.swift */; };
 		FD35B2E8FBA9D8445D0C0699 /* BrowseViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5484FC7A33DB3609F82CD2D /* BrowseViewController.swift */; };
 		FDC2A547D3B659CD2B9633CB /* InteractiveSwipeBack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B952ED822C97B36A572F075 /* InteractiveSwipeBack.swift */; };
+		FDED2326440CB2580270E4F5 /* LocalBookImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617167A724BC34FF512EA685 /* LocalBookImporter.swift */; };
 		FE7C922E5A56F7D4C00535CB /* CoreContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82BB3B1F2569140B03E86AD /* CoreContractTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -163,6 +165,7 @@
 		55FB6CF561827FE68CFFD01C /* TweetDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TweetDetailViewController.swift; sourceTree = "<group>"; };
 		56B5EDB47BE8C3155C123DB3 /* PluginMarket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginMarket.swift; sourceTree = "<group>"; };
 		5B952ED822C97B36A572F075 /* InteractiveSwipeBack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractiveSwipeBack.swift; sourceTree = "<group>"; };
+		617167A724BC34FF512EA685 /* LocalBookImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalBookImporter.swift; sourceTree = "<group>"; };
 		61F56DA80D0775AB42794C81 /* ComicSourcesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicSourcesViewController.swift; sourceTree = "<group>"; };
 		620D57E87384D7B4590F4AEC /* AuthLoginControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthLoginControllers.swift; sourceTree = "<group>"; };
 		63BF7C9D70FEF7D56908130C /* DouyinRenewedLogin1455Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinRenewedLogin1455Tests.swift; sourceTree = "<group>"; };
@@ -227,6 +230,7 @@
 		F0A13861A76AA35A5D92B84C /* SettingsSubpages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSubpages.swift; sourceTree = "<group>"; };
 		F1E0039D55FB9BA5938DB64A /* DouyinVerifyController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinVerifyController.swift; sourceTree = "<group>"; };
 		F33242221B9B6F92F9D12519 /* CreatorProfileNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorProfileNavigationTests.swift; sourceTree = "<group>"; };
+		F4411532E0636798150E6DA4 /* LocalBooks1478Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalBooks1478Tests.swift; sourceTree = "<group>"; };
 		F48D85888DBC23054F493FC5 /* CommentComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentComponents.swift; sourceTree = "<group>"; };
 		F926A2D8F14110FEDA12B52E /* contract_fixtures.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = contract_fixtures.json; sourceTree = "<group>"; };
 		F9AA13946CEF1E2F111DBD73 /* FanqieRefreshParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanqieRefreshParityTests.swift; sourceTree = "<group>"; };
@@ -406,6 +410,7 @@
 			children = (
 				D95578F88BA32B668363B14E /* ComicReaderViewController.swift */,
 				61F56DA80D0775AB42794C81 /* ComicSourcesViewController.swift */,
+				617167A724BC34FF512EA685 /* LocalBookImporter.swift */,
 				BDC053F009EA1F37AF527B40 /* NovelReaderViewController.swift */,
 			);
 			path = Reader;
@@ -503,6 +508,7 @@
 				C47ADA0C96F284701D33CA8A /* FeatureContractTests.swift */,
 				07B7DAB2DA749C478D7050BC /* IOS15CompatibilityTests.swift */,
 				13083DC66279317E85A3F52A /* LiveGroupDeletionTests.swift */,
+				F4411532E0636798150E6DA4 /* LocalBooks1478Tests.swift */,
 				DA47A3982FF6C231D796A0C0 /* MobileChromeSeparationTests.swift */,
 				E7FED96ADDE72A9E8E605BA8 /* PhotoNoteTests.swift */,
 				51889208F75BD4B17A613925 /* PlaybackEngineTests.swift */,
@@ -648,6 +654,7 @@
 				AD30CD50C46B18D6CB314E4F /* FeatureContractTests.swift in Sources */,
 				04752988CFF376F31B0F45B8 /* IOS15CompatibilityTests.swift in Sources */,
 				E697B7B1C84D822095CD0FB2 /* LiveGroupDeletionTests.swift in Sources */,
+				7E849AD33E375FD0BABF20F6 /* LocalBooks1478Tests.swift in Sources */,
 				BA04CA765D3F8D19577E0F71 /* MobileChromeSeparationTests.swift in Sources */,
 				85C49E3D9097B78E77BB7496 /* PhotoNoteTests.swift in Sources */,
 				FBD91842C5CFF86C6FDB58DD /* PlaybackEngineTests.swift in Sources */,
@@ -703,6 +710,7 @@
 				1F4AE3D5E65D908919F2ADE7 /* ImagePipeline.swift in Sources */,
 				FDC2A547D3B659CD2B9633CB /* InteractiveSwipeBack.swift in Sources */,
 				CB6745BE953F51F4FC22D2CD /* LibraryViewController.swift in Sources */,
+				FDED2326440CB2580270E4F5 /* LocalBookImporter.swift in Sources */,
 				431E62886DBF078780AB4995 /* LongPlayerViewController.swift in Sources */,
 				7BDE7E7EB3D11EC000B7C5C8 /* LoopbackResourceLoader.swift in Sources */,
 				EF82801820B177CF0ABBEF7E /* MainShellController.swift in Sources */,

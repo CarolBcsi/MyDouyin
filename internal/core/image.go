@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"douyin/internal/fq"
 	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
 	"github.com/gen2brain/h265/heic"
@@ -249,6 +250,18 @@ func (c *Core) image(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := url.Parse(raw)
+	if m == ModeFanqie && fq.IsLocalCover(raw) {
+		a, err := c.mode(m)
+		if err == nil {
+			var data []byte
+			if data, _, _, err = a.Image(r.Context(), raw); err == nil {
+				servePoster(w, r, nil, "", data)
+				return
+			}
+		}
+		writeError(w, asError(err))
+		return
+	}
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		writeError(w, errBadRequest("图片地址无效"))
 		return

@@ -15,35 +15,8 @@ import (
 	"douyin/internal/hub"
 )
 
-const fqHubCustomPrefix = "src:"
-
 // fqHGLinkState holds Hongguo short-drama adaptation lookup state inside fqApp.
 type fqHGLinkState struct{}
-
-// fqHubEncodeID keeps built-in Fanqie book IDs plain on the hub timeline and
-// prefixes custom book sources as "src:<sourceID>:<bookID>".
-func fqHubEncodeID(sourceID, bookID string) string {
-	bookID = strings.TrimSpace(bookID)
-	if bookID == "" {
-		return ""
-	}
-	srcID := fqNormSource(sourceID)
-	if srcID == fq.BuiltinSourceID {
-		return bookID
-	}
-	return fqHubCustomPrefix + srcID + ":" + bookID
-}
-
-// fqHubDecodeID reverses fqHubEncodeID. Plain IDs resolve to fq.BuiltinSourceID.
-func fqHubDecodeID(id string) (sourceID, bookID string) {
-	id = strings.TrimSpace(id)
-	if rest, ok := strings.CutPrefix(id, fqHubCustomPrefix); ok {
-		if src, bid, ok := strings.Cut(rest, ":"); ok && src != "" && bid != "" {
-			return src, bid
-		}
-	}
-	return fq.BuiltinSourceID, id
-}
 
 func (a *app) fqRecordHubProgress(entry fq.ShelfItem) {
 	if a.incognito {
@@ -71,7 +44,7 @@ func (a *app) fqRecordHubProgress(entry fq.ShelfItem) {
 	if !a.fqRecordHistoryEnabled() {
 		return
 	}
-	id := fqHubEncodeID(entry.SourceID, entry.BookID)
+	id := fq.BookRef(entry.SourceID, entry.BookID)
 	if id == "" {
 		return
 	}
@@ -115,7 +88,7 @@ func (a *app) fqRecordHubSearch(query string) {
 // pushing the book detail page and jumping straight into the chapter reader
 // when local shelf progress or a numeric chapter ref is available.
 func (a *app) fqHubOpen(it hub.Item) {
-	sourceID, bookID := fqHubDecodeID(it.ID)
+	sourceID, bookID := fq.ParseBookRef(it.ID)
 	if bookID == "" {
 		return
 	}

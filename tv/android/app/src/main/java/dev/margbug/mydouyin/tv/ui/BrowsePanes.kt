@@ -183,6 +183,14 @@ internal fun ModeSearchBar(vm: AppViewModel, info: ModeInfo, tab: ChannelTab, ch
                 onFocus = { if (it) vm.onNonCardContentFocused() },
             )
         }
+        if (vm.mode == Mode.FANQIE && tab.id == "shelf") {
+            PillButton(
+                text = if (vm.importingBooks) "导入中…" else "导入本地书",
+                onClick = rememberLocalBookPicker(vm),
+                modifier = Modifier.padding(end = 8.dp),
+                onFocus = { if (it) vm.onNonCardContentFocused() },
+            )
+        }
         if (vm.supportsComicSources(vm.mode)) {
             PillButton(
                 text = "漫源管理",

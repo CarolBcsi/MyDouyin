@@ -468,7 +468,7 @@ func (p fqHubProvider) Search(ctx context.Context, q string) ([]hub.Item, error)
 	}
 	out := make([]hub.Item, 0, len(res.Items))
 	for _, b := range res.Items {
-		id := fqHubEncodeID(b.SourceID, b.BookID)
+		id := fq.BookRef(b.SourceID, b.BookID)
 		if id == "" {
 			continue
 		}

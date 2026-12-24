@@ -167,6 +167,10 @@ struct MediaCard: Hashable, Sendable {
         return measured > 0 ? CGFloat(min(max(measured, 0.5), 2)) : aspect.widthToHeight
     }
 
+    /// A book imported from a file (#1478); the core's `fq.BookRef` names them so. 番茄's voices
+    /// do not read it.
+    var isLocalBook: Bool { source == .fanqie && id.hasPrefix("src:local-txt:") }
+
     /// A 抖音 图文 post, which the short feed shows (#1388).
     var isPhotoPost: Bool { extra["photoCount"] != nil }
 

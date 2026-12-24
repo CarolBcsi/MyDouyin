@@ -918,6 +918,9 @@ func (a *app) fqTTSSetFanqieStreamTTS(f *fqApp, enabled bool) {
 
 func (a *app) fqTTSEngineOptions(f *fqApp) tts.EngineOptions {
 	provID := a.fqTTSProviderValue()
+	if provID == tts.ProviderFanqie && f != nil && fqNormSource(f.reader.sourceID) != fq.BuiltinSourceID {
+		provID = tts.ProviderSystem // 番茄's voices only read its own books
+	}
 	var primary tts.Provider
 	var fallback tts.Provider
 	var streamSource tts.StreamAudioSource

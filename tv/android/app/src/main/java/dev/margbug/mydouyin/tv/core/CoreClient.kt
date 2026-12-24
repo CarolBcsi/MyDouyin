@@ -572,6 +572,10 @@ class CoreClient(
         return decode(AuthModeStatus.serializer(), execute("POST", url, text.toRequestBody(TEXT), authImportHttp))
     }
 
+    /** Puts a .txt or .epub [file] on 番茄's shelf under its [name] (#1478); answers its card. */
+    suspend fun importBook(name: String, file: RequestBody): MediaCard =
+        send("POST", v1("fanqie", "books").addQueryParameter("name", name), file, comicLongHttp)
+
     suspend fun logout(mode: Mode) { post<Map<String, String>, Unit>(v1("auth", mode.id, "logout"), emptyMap()) }
 
     /** Tells the core the user passed the [VerifyChallenge] of a `need_verify` error. */

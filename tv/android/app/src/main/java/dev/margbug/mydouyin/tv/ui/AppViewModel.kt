@@ -5430,6 +5430,33 @@ class AppViewModel internal constructor(
         feeds[key] = st.copy(load = Load.Ready(page.copy(shelves = shelves)))
     }
 
+    var importingBooks by mutableStateOf(false)
+        private set
+
+    /** Copies the picked TXT and EPUB files onto 番茄's shelf (#1478). */
+    fun importLocalBooks(uris: List<Uri>) {
+        val c = client ?: return
+        if (uris.isEmpty() || importingBooks) return
+        val resolver = getApplication<Application>().contentResolver
+        importingBooks = true
+        viewModelScope.launch {
+            var done = 0
+            var last = ""
+            var failure: Throwable? = null
+            for (uri in uris) {
+                runCatching { withContext(Dispatchers.IO) { c.importBook(resolver.bookFileName(uri), DocumentBody(resolver, uri)) } }
+                    .onSuccess { done++; last = it.title }
+                    .onFailure { failure = it }
+            }
+            importingBooks = false
+            if (done > 0) {
+                invalidateFanqieShelves()
+                showToast(if (done == 1) "已导入《$last》" else "已导入 $done 本书")
+            }
+            failure?.let { showToast("导入失败：${errorOf(it).message}") }
+        }
+    }
+
     fun removeFanqieRecent(card: MediaCard) {
         val c = client ?: return
         val request = InteractRequest(Mode.FANQIE, card.id, InteractAction.REMOVE_RECENT)
@@ -6498,7 +6525,7 @@ class AppViewModel internal constructor(
             gen = gen,
         )
         saveReading()
-        readerAudio.loadTones(book.id)
+        if (!book.isLocalBook) readerAudio.loadTones(book.id)
         if (continueReaderAudioAfterLoad) {
             continueReaderAudioAfterLoad = false
             if (!ch.locked && ch.paragraphs.isNotEmpty()) {
