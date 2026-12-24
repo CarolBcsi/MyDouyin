@@ -124,6 +124,7 @@ func TestRecommendGridTopBarHasNoRatio1036(t *testing.T) {
 // #1036: 抖音's settings offer the four 推荐网格卡片比例, each shaping the grid
 // at once and kept for the next launch.
 func TestFeedGridCardRatioSettings1036(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(file)

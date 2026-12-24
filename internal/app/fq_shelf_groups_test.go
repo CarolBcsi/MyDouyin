@@ -13,6 +13,7 @@ import (
 )
 
 func TestFQShelfCloudGroups(t *testing.T) {
+	t.Parallel()
 	const first = `"book_shelf_info":[{"book_id":"7100000000000000001","group_id":7100000000000000123},{"book_id":"7100000000000000002","group_id":"b","group_name":"推理"},{"book_id":"7100000000000000003"}],"group_data":[{"group_id":"7100000000000000123","group_name":"科幻"}]`
 	const plain = `"book_shelf_info":[{"book_id":"7100000000000000001"},{"book_id":"7100000000000000002"},{"book_id":"7100000000000000003"}]`
 	responses := []string{

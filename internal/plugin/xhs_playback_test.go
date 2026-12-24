@@ -27,6 +27,7 @@ func xhsVideoServer(t *testing.T, video string, requests *atomic.Int32) *scriptI
 }
 
 func TestXHSPlayableQualitiesAndAudio(t *testing.T) {
+	t.Parallel()
 	var requests atomic.Int32
 	s := xhsVideoServer(t, `{"media":{"stream":{
 		"EF5":[{"master_url":"https://cdn/silent","backup_urls":["https://cdn/silent2"],"format":"fmp4","height":2160,"audio_bitrate":0,"audio_duration":0,"audio_channels":0},
@@ -67,6 +68,7 @@ func TestXHSPlayableQualitiesAndAudio(t *testing.T) {
 }
 
 func TestXHSAudioFallbacks(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, video, want string }{
 		{"legacy", `{"stream":{"h264":[{"height":720,"backupUrls":[{"url":"https://cdn/legacy"}]}]}}`, "https://cdn/legacy"},
 		{"prefer confirmed audio", `{"stream":{"h265":[{"height":2160,"master_url":"https://cdn/unknown"}],"h264":[{"height":1080,"master_url":"https://cdn/aac","audio_codec":"AAC"}]}}`, "https://cdn/aac"},
@@ -87,6 +89,7 @@ func TestXHSAudioFallbacks(t *testing.T) {
 }
 
 func TestXHSCatalogStreamDoesNotWaitForDetail(t *testing.T) {
+	t.Parallel()
 	started, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
 	s := openXHSAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +147,7 @@ func TestXHSCatalogStreamDoesNotWaitForDetail(t *testing.T) {
 }
 
 func TestXHSCanceledLoadReleasesNote(t *testing.T) {
+	t.Parallel()
 	started, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
 	s := openXHSAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -184,6 +188,7 @@ func TestXHSCanceledLoadReleasesNote(t *testing.T) {
 }
 
 func TestXHSNoteCacheEvictsLeastRecentlyUsed(t *testing.T) {
+	t.Parallel()
 	var calls atomic.Int32
 	s := xhsVideoServer(t, `{"origin_video_key":"clip"}`, &calls)
 	open := func(i int) {
@@ -208,6 +213,7 @@ func TestXHSNoteCacheEvictsLeastRecentlyUsed(t *testing.T) {
 }
 
 func TestXHSFailedLoadCanRetry(t *testing.T) {
+	t.Parallel()
 	var calls atomic.Int32
 	s := openXHSAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -229,6 +235,7 @@ func TestXHSFailedLoadCanRetry(t *testing.T) {
 }
 
 func TestXHSConcurrentOpenAndRevisit(t *testing.T) {
+	t.Parallel()
 	var requests atomic.Int32
 	s := xhsVideoServer(t, `{"stream":{"h264":[{"height":720,"master_url":"https://cdn/a"}]}}`, &requests)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -268,6 +275,7 @@ func TestXHSConcurrentOpenAndRevisit(t *testing.T) {
 // /feed 被风控拦（461 + verifytype）时，详情改读笔记网页的 __INITIAL_STATE__；
 // 网页跳 404 时报笔记不存在，网页也拿不到状态时仍报人机验证。
 func TestXHSDetailFallsBackToNotePageWhenFeedIsBlocked(t *testing.T) {
+	t.Parallel()
 	s := openXHSAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/sns/web/v1/feed":

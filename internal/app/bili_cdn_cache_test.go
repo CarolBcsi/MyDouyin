@@ -17,6 +17,7 @@ import (
 )
 
 func TestBiliCDNPlaybackCache(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	file := filepath.Join(dir, biliAccelFile)
 	if err := os.WriteFile(file, []byte(`{"on":true,"mirrors":true}`), 0600); err != nil {
@@ -68,6 +69,7 @@ type biliCDNTestService struct {
 func (s *biliCDNTestService) MediaClient() *http.Client { return s.client }
 
 func TestBiliCDNSettingsSequential(t *testing.T) {
+	t.Parallel()
 	var active, peak, calls atomic.Int32
 	var block atomic.Bool
 	winner := biliMirrorHosts[2]

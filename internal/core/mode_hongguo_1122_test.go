@@ -124,6 +124,7 @@ func (hgDiscover1122) Discover(context.Context, string, string) (hg.Page[hg.Seri
 // #1122: 刷剧 plays the dramas not watched yet, here or on the account,
 // before those watched, as the desktop's does.
 func TestHongguoBingeFeedPutsWatchedLast1122(t *testing.T) {
+	t.Parallel()
 	hist, _ := hg.NewHistoryStore("")
 	if err := hist.RecordProgress(hg.Series{ID: "watched"}, hg.Episode{ID: "w1", Index: 1}, time.Second); err != nil {
 		t.Fatal(err)

@@ -15,6 +15,7 @@ import (
 // Reading in 无痕模式 adds nothing to 阅读历史, which is hidden meanwhile and
 // back unchanged after, while the book open still follows the reader (#1151).
 func TestIncognitoReadingKeepsNoRecord(t *testing.T) {
+	t.Parallel()
 	const book, ch1, ch2 = "7300000000000001151", "7300000000000011511", "7300000000000011512"
 	paras := makeFQParagraphs(40, "无痕")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +109,7 @@ func TestIncognitoReadingKeepsNoRecord(t *testing.T) {
 // A reader plugin's book (MyWXRead) keeps to 无痕模式 too: neither its own
 // 继续阅读 nor the site hears of the reading.
 func TestIncognitoReaderPluginKeepsNoRecord(t *testing.T) {
+	t.Parallel()
 	fake := &fakeBookPlugin{}
 	env, p := newBookPluginEnv(t, fake)
 	a := env.a

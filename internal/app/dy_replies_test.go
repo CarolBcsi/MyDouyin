@@ -33,6 +33,7 @@ func replyTestPanel(t *testing.T, total, pageSize int) (*app, *ui.Tester, *atomi
 }
 
 func TestRepliesInSteps(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		total, pageSize int
 		steps           []int
@@ -78,6 +79,7 @@ func TestRepliesInSteps(t *testing.T) {
 }
 
 func TestRepliesShowPublishedReply(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{"new", "r17"} {
 		t.Run(id, func(t *testing.T) {
 			a, tt, _ := replyTestPanel(t, 20, 20)

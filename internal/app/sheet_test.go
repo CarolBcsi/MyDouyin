@@ -592,6 +592,7 @@ func TestSubLineKeepsLikes(t *testing.T) {
 }
 
 func TestCommentPagesKeepFirstOccurrence(t *testing.T) {
+	t.Parallel()
 	c, asked := fakeDouyin(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("cursor") {
 		case "0":
@@ -624,6 +625,7 @@ func TestCommentPagesKeepFirstOccurrence(t *testing.T) {
 }
 
 func TestReplyPageOverlapsPublishedReply(t *testing.T) {
+	t.Parallel()
 	a := &app{sheet: &sheet{}, posted: make(chan func(), 8)}
 	th := &thread{open: true, items: []dy.Comment{{ID: "mine", Text: "local"}}, next: func() ([]dy.Comment, error) {
 		return []dy.Comment{{ID: "mine"}, {ID: "b"}, {ID: "b"}, {Text: "one"}, {Text: "two"}}, nil

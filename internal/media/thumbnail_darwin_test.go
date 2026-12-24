@@ -13,6 +13,7 @@ import (
 // The system gives a picture of a video within the size asked, and an error
 // for a file that is not one.
 func TestFileThumbnail(t *testing.T) {
+	t.Parallel()
 	path, err := filepath.Abs("../../cmd/hevcdiag/testdata/std_hevc_720p.mp4")
 	if err != nil {
 		t.Fatal(err)

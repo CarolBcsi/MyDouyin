@@ -22,6 +22,7 @@ import (
 )
 
 func TestFQReaderCommentsDrawerBubblesRepliesLikesAndDetailReviews(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID      = "7143038691944959011"
 		ch1ID       = "7173216089122439711"
@@ -465,6 +466,7 @@ func TestFQReaderCommentsDrawerBubblesRepliesLikesAndDetailReviews(t *testing.T)
 }
 
 func TestFQCustomBookSourceGracefullyDisablesAppComments(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, nil)
 	tt.SetSize(960, 640)
 	a.switchMode(modeFanqie)
@@ -492,6 +494,7 @@ func TestFQCustomBookSourceGracefullyDisablesAppComments(t *testing.T) {
 }
 
 func TestFQReaderCommentSummaryDoesNotMutateParagraphTextOrLayout(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, nil)
 	tt.SetSize(1080, 640)
 	a.switchMode(modeFanqie)

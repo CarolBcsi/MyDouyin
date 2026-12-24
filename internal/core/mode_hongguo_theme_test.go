@@ -38,6 +38,7 @@ func (s *hgThemeService) ShortFilter(_ context.Context, genre string, selected m
 }
 
 func TestHongguoDiscoverThemes(t *testing.T) {
+	t.Parallel()
 	var asked []string
 	svc := &hgThemeService{hgDiscoverService: hgDiscoverService{channels: &asked}}
 	h := hongguoMode{svc: svc}
@@ -83,6 +84,7 @@ func TestHongguoDiscoverThemes(t *testing.T) {
 }
 
 func TestHongguoDiscoverRejectsInvalidTheme(t *testing.T) {
+	t.Parallel()
 	h := hongguoMode{}
 	for _, value := range []string{"sort:new", "category_dim_theme:", "cate_165"} {
 		_, err := h.Feed(t.Context(), FeedQuery{Channel: "discover", Filter: url.Values{"theme": {value}}})

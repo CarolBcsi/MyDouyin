@@ -27,27 +27,45 @@ import (
 	"github.com/MoeForge/moejs"
 )
 
+var (
+	wereadCompiledOnce sync.Once
+	wereadCompiled     *compiledPlugin
+	wereadManifest     Manifest
+	wereadCompileErr   error
+)
+
 // compileWeRead compiles the embedded mywxread bundle against mux.
 func compileWeRead(t *testing.T, mux http.Handler) *scriptInstance {
 	t.Helper()
-	sub, err := fs.Sub(builtinFS, "builtin/weread")
-	if err != nil {
-		t.Fatalf("fs.Sub builtin/weread: %v", err)
-	}
-	m, err := readManifestFromFS(sub, true, "")
-	if err != nil {
-		t.Fatalf("manifest: %v", err)
-	}
-	if !m.HasCapability(CapReader) {
-		t.Fatalf("reader capability missing: %v", m.Capabilities)
+	wereadCompiledOnce.Do(func() {
+		sub, err := fs.Sub(builtinFS, "builtin/weread")
+		if err != nil {
+			wereadCompileErr = fmt.Errorf("fs.Sub builtin/weread: %w", err)
+			return
+		}
+		m, err := readManifestFromFS(sub, true, "")
+		if err != nil {
+			wereadCompileErr = fmt.Errorf("manifest: %w", err)
+			return
+		}
+		if !m.HasCapability(CapReader) {
+			wereadCompileErr = fmt.Errorf("reader capability missing: %v", m.Capabilities)
+			return
+		}
+		cp, err := compilePluginFS(m, sub)
+		if err != nil {
+			wereadCompileErr = fmt.Errorf("compile: %w", err)
+			return
+		}
+		wereadManifest = m
+		wereadCompiled = cp
+	})
+	if wereadCompileErr != nil {
+		t.Fatal(wereadCompileErr)
 	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	cp, err := compilePluginFS(m, sub)
-	if err != nil {
-		t.Fatalf("compile: %v", err)
-	}
-	inst, err := newScriptInstance(m, RuntimeConfig{BaseURL: srv.URL}, nil, cp)
+	inst, err := newScriptInstance(wereadManifest, RuntimeConfig{BaseURL: srv.URL}, nil, wereadCompiled)
 	if err != nil {
 		t.Fatalf("newScriptInstance: %v", err)
 	}
@@ -56,6 +74,7 @@ func compileWeRead(t *testing.T, mux http.Handler) *scriptInstance {
 }
 
 func TestWeReadCompilesAndReadsChapter(t *testing.T) {
+	t.Parallel()
 	// 端到端 mock：正链路加密由插件内 encryptDT 测试镜像覆盖，这里验证
 	// 编译、hook 解析、空书架与未登录通路不 panic。
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -269,6 +288,7 @@ func md5sum(b []byte) [16]byte {
 // TestWeReadWireDecryptsEncryptedFragments serves real-shaped encrypted
 // fragments and requires the sandboxed plugin to decrypt them into text.
 func TestWeReadWireDecryptsEncryptedFragments(t *testing.T) {
+	t.Parallel()
 	// The chapter-head page is drawn on a basemap: its white-on-clear texture is
 	// decoration, its titles are text. Inline footnote marks are not pictures.
 	inst := weReadChapterServer(t, `<html><body class="copyright-basemap"><p class="bleed-pic">`+
@@ -299,6 +319,7 @@ func TestWeReadWireDecryptsEncryptedFragments(t *testing.T) {
 // An unbought chapter of an epub book comes back as a short plain-text trial
 // (no tags, ending in "..."): the trial is shown, then the buy notice.
 func TestWeReadTrialChapterShowsTrialThenLocks(t *testing.T) {
+	t.Parallel()
 	inst := weReadChapterServer(t, "你们不要论断人，免得你们被论断。\n《圣经·马太福音7:1》\n道德评判是其中的一种...")
 	ch, err := inst.ReadChapter(context.Background(), "b1", "7")
 	if err != nil {
@@ -344,6 +365,7 @@ func weReadOneChapter(t *testing.T, format string, wordCount int, serve func(fra
 // part of the text is asked for again rather than read as a locked chapter
 // or half of one.
 func TestWeReadChapterAsksAgainForEmptyAnswers(t *testing.T) {
+	t.Parallel()
 	frags := wxrEpubFrags("<html><body><p>第一段。</p><p>第二段。</p></body></html>")
 	inst := weReadOneChapter(t, "epub", 6, func(frag string, n int) string {
 		if n == 1 || n == 2 && frag == "e_3" { // all empty, then the last part missing
@@ -363,6 +385,7 @@ func TestWeReadChapterAsksAgainForEmptyAnswers(t *testing.T) {
 // An unbought chapter of a txt book is a few lines ending in "...", a small
 // part of its words: the trial is shown, then the buy notice, as for epub.
 func TestWeReadTxtTrialLocks(t *testing.T) {
+	t.Parallel()
 	full := wxrEncryptDT("韩立表面上还是露出恭敬之色的称谢。\n里面肯定有一点猫腻的。...")
 	inst := weReadOneChapter(t, "txt", 3059, func(frag string, _ int) string {
 		return map[string]string{"t_0": wxrMakeFrag(full[:len(full)/2]), "t_1": wxrMakeFrag(full[len(full)/2:])}[frag]
@@ -380,6 +403,7 @@ func TestWeReadTxtTrialLocks(t *testing.T) {
 // chapter they never bought: the notice says so instead of asking them to
 // buy a membership they have.
 func TestWeReadSoldOutBookSaysMembersCannotRead(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/web/book/info":
@@ -403,6 +427,7 @@ func TestWeReadSoldOutBookSaysMembersCannotRead(t *testing.T) {
 // A part's title page (two words in the table of contents) has no text: it
 // shows the part's title, not that the chapter has none.
 func TestWeReadPartTitlePage(t *testing.T) {
+	t.Parallel()
 	frags := wxrEpubFrags(`<html><body><div class="part"></div></body></html>`)
 	inst := weReadOneChapter(t, "epub", 2, func(frag string, _ int) string { return cmp.Or(frags[frag], "{}") })
 	ch, err := inst.ReadChapter(context.Background(), "b1", "7")
@@ -454,6 +479,7 @@ func weReadChapterServer(t *testing.T, plain string) *scriptInstance {
 // signs with the server's time from the Date header, so a computer whose
 // clock is an hour fast still reads.
 func TestWeReadChapterSignsWithServerTime(t *testing.T) {
+	t.Parallel()
 	serverNow := time.Now().Add(-time.Hour)
 	frags := wxrEpubFrags("<html><body><p>第一段。</p></body></html>")
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -489,6 +515,7 @@ func TestWeReadChapterSignsWithServerTime(t *testing.T) {
 // AuthInfo's JSON keys (signed_in), which the settings row, the shelf's
 // sign-in prompt and TV all show.
 func TestWeReadImportedCookieSignsIn(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/web/user" && r.URL.Query().Get("userVid") == "77" {
 			json.NewEncoder(w).Encode(map[string]any{"userVid": 77, "name": "读者"})
@@ -512,6 +539,7 @@ func TestWeReadImportedCookieSignsIn(t *testing.T) {
 // Search works signed out and takes its words as keyword: weread answers a
 // query= search 200 with no books, which showed every search as empty.
 func TestWeReadSearchSendsKeyword(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/web/search/global" || r.URL.Query().Get("keyword") != "三体" {
 			json.NewEncoder(w).Encode(map[string]any{"books": []any{}})
@@ -535,6 +563,7 @@ func TestWeReadSearchSendsKeyword(t *testing.T) {
 // 我的书架 is its own section, the books in progress first: 继续阅读 is the
 // desktop's, from the books read there.
 func TestWeReadShelfSection(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/web/shelf/sync" {
 			w.Write([]byte("{}"))
@@ -577,6 +606,7 @@ func TestWeReadShelfSection(t *testing.T) {
 // off the shelf), and the books read here, each at its latest progress.
 // The web's filler recommendations stay out.
 func TestWeReadReadingList(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/web/shelf/sync":
@@ -621,6 +651,7 @@ func TestWeReadReadingList(t *testing.T) {
 // 书评 come in pages of 20: /web/review/list answers the first maxIdx+count
 // reviews, so a page is what follows the ones already shown.
 func TestWeReadReviewsPage(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/web/review/list" {
 			w.Write([]byte("{}"))
@@ -653,6 +684,7 @@ func TestWeReadReviewsPage(t *testing.T) {
 // The home reads like weread.qq.com's: hot searches, then (signed in) the
 // shelf, then 大家都在看 and the rankings, each from the public endpoints.
 func TestWeReadHomeMirrorsWebIndex(t *testing.T) {
+	t.Parallel()
 	book := func(id, title string, n int) map[string]any {
 		return map[string]any{"bookInfo": map[string]any{"bookId": id, "title": title, "author": "作者",
 			"cover": "https://cdn.weread.qq.com/weread/cover/1/x/s_" + id + ".jpg"}, "readingCount": n}
@@ -718,6 +750,7 @@ func TestWeReadHomeMirrorsWebIndex(t *testing.T) {
 // 扫码登录 as the web page does it: a confirm?uid= QR, then getLoginInfo hands
 // back wr_vid/wr_skey, which sign the plugin in; LOGIN_TIMEOUT expires it.
 func TestWeReadQRLogin(t *testing.T) {
+	t.Parallel()
 	var confirm bool
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -759,6 +792,7 @@ func TestWeReadQRLogin(t *testing.T) {
 // recorded (any device), and progress goes up as the web reader sends it:
 // signed fields the server checks, renewing an expired wr_skey on the way.
 func TestWeReadResumeAndProgressUpload(t *testing.T) {
+	t.Parallel()
 	plain := "<html><body><p>标题一</p><p>第一段正文内容。</p><p>第二段正文内容。</p></body></html>"
 	frags := wxrEpubFrags(plain)
 	// Offsets count characters of the decrypted XHTML, as weread.qq.com's do.
@@ -862,6 +896,7 @@ func TestWeReadResumeAndProgressUpload(t *testing.T) {
 // The web reader's appId for the UA it runs under: the digits are the first
 // 12 UA words' lengths mod 10, as on a real account's recorded progress.
 func TestWeReadAppIDDigits(t *testing.T) {
+	t.Parallel()
 	inst := compileWeRead(t, http.NotFoundHandler())
 	var id string
 	ua := "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"

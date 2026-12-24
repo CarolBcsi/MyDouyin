@@ -133,6 +133,7 @@ func (z *zeros) Seek(off int64, whence int) (int64, error) {
 // to the end. The upstream sends what the player reads of it and little more,
 // and stops as the player leaves.
 func TestMP4ResumeFarIntoAGigabyteReadsOnlyWhatPlays(t *testing.T) {
+	t.Parallel()
 	const size, at, reads = 1032510262, 293863424, 4 << 20
 	var mu sync.Mutex
 	sent := map[string]int64{}

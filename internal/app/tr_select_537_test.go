@@ -29,6 +29,7 @@ func solidPNG(c color.RGBA) ([]byte, error) {
 // light and dark themes rather than inheriting the transparent window
 // Background used for the native video hole.
 func TestSearchTabSelectPopupOpaque(t *testing.T) {
+	t.Parallel()
 	green := color.RGBA{R: 0, G: 210, B: 90, A: 255}
 	pngBytes, err := solidPNG(green)
 	if err != nil {

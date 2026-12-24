@@ -31,6 +31,7 @@ func shown(o orientation) [4]int {
 // is turned, and a native layer, which takes mirrored side to side and a
 // turn alone, shows every orientation as MyGo paints it.
 func TestOrientationMirrorsOnScreenAndMapsToLayers(t *testing.T) {
+	t.Parallel()
 	for turns := range 4 {
 		for _, horizontal := range []bool{true, false} {
 			o := orientation{turns: turns}
@@ -110,6 +111,7 @@ func TestOrientedVideoPaintsMirrors(t *testing.T) {
 // unmirrored unless the orientation is locked, and Shift+R resetting the
 // mirror with the rotation.
 func TestVideoMirrorControls(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 3)
 	for i, s := range p.list {
 		s.v.ID = string(rune('1' + i))
@@ -197,6 +199,7 @@ func TestVideoMirrorControls(t *testing.T) {
 }
 
 func TestVideoMirrorShortcutsListedUnderPlayback(t *testing.T) {
+	t.Parallel()
 	for _, g := range keyGroups {
 		if g.title != "播放" {
 			continue

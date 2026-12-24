@@ -132,6 +132,7 @@ func TestHubHistoryPanel(t *testing.T) {
 }
 
 func TestHubHongguoMobileHistoryResumesFromAnotherMode(t *testing.T) {
+	t.Parallel()
 	p := hg.CloudProgress{
 		Series:    hg.Series{ID: "7201", Title: "手机追剧", CoverURL: "https://img.example/7201"},
 		EpisodeID: "ep-2", EpisodeIndex: 2, Position: 27 * time.Second,

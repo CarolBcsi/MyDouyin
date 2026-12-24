@@ -16,6 +16,7 @@ import (
 // replying, the next poll's server read_index clears the Desktop red dot,
 // tray badge, and persisted dm-unread.json.
 func TestDMReadOnPhoneClearsDesktopRedDot(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a, notices := dmTestApp(t)
 	a.settingsFile = file
@@ -67,6 +68,7 @@ func TestDMReadOnPhoneClearsDesktopRedDot(t *testing.T) {
 // #1241 inbound: messages read on mobile before Desktop polls (or partially
 // read before a newer message arrives) never leave stale red dots.
 func TestDMReadOnPhoneBeforePollAndPartialRead(t *testing.T) {
+	t.Parallel()
 	a, notices := dmTestApp(t)
 	now := a.clockNow()
 	chat := dy.Chat{
@@ -106,6 +108,7 @@ func TestDMReadOnPhoneBeforePollAndPartialRead(t *testing.T) {
 // unread messages when ReadIndex hasn't advanced into the window, yet must
 // clear once ReadIndex covers the latest message.
 func TestDMReadReconcileTruncatedWindow(t *testing.T) {
+	t.Parallel()
 	a, _ := dmTestApp(t)
 	now := a.clockNow()
 	pollTestDMs(t, a)

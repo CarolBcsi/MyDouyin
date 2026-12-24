@@ -13,6 +13,7 @@ import (
 // leaving full screen, and the list slides back once the pointer leaves it.
 // A pointer only crossing the edge leaves it be.
 func TestMyLiveFullscreenQuickSwitchDrawer(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a, tt := env.a, env.tt
 	a.switchMode(modeLive)

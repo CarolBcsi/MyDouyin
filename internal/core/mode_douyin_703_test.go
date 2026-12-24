@@ -12,6 +12,7 @@ import (
 // gives them, each one's messages, and what came since it was last opened
 // counted unread (#703).
 func TestDouyinDMInboxThreadAndUnread(t *testing.T) {
+	t.Parallel()
 	at := func(min int) time.Time { return time.Date(2026, 12, 15, 10, min, 0, 0, time.UTC) }
 	peer := dy.User{ID: "sec-peer", Name: "小明", Avatar: "https://p.example/a.jpg"}
 	chat := dy.Chat{ID: "c1", Peer: peer, Msgs: []dy.Message{

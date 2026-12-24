@@ -157,6 +157,7 @@ func TestDanmakuClearCanvasesOnModeSwitchAndStop(t *testing.T) {
 }
 
 func TestHGFeedReplacementReleasesDanmakuCanvases(t *testing.T) {
+	t.Parallel()
 	comments := []hg.Danmaku{
 		{At: time.Second, Text: "重叠弹幕"},
 		{At: 1100 * time.Millisecond, Text: "重叠弹幕"},
@@ -218,6 +219,7 @@ func (p *delayedSeekPlayer) completeSeek() {
 }
 
 func TestLongVideoReplayResetsDanmakuLanes(t *testing.T) {
+	t.Parallel()
 	const end = 12 * time.Minute
 	opening := dy.Danmaku{At: time.Second, Text: "片头弹幕"}
 	comments := []dy.Danmaku{opening}

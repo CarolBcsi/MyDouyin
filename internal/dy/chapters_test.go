@@ -9,6 +9,7 @@ import (
 // A video's chapter_list (aweme 7660823718877317466, read 2026-12-07) becomes
 // Video.Chapters in order, the untitled left out; null gives none.
 func TestChaptersFromChapterList(t *testing.T) {
+	t.Parallel()
 	var a aweme
 	raw := `{"aweme_id":"1","chapter_list":[{"desc":"去家里","detail":"","timestamp":106153,"url":""},
 		{"desc":"骑马","detail":"","timestamp":65448,"url":""},{"desc":" ","timestamp":120000}]}`
@@ -27,6 +28,7 @@ func TestChaptersFromChapterList(t *testing.T) {
 }
 
 func TestChapterAt(t *testing.T) {
+	t.Parallel()
 	v := Video{Chapters: []Chapter{{65 * time.Second, "骑马"}, {106 * time.Second, "去家里"}}}
 	for _, c := range []struct {
 		at   time.Duration

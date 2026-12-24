@@ -941,6 +941,7 @@ func (s orderedBiliSearch) SearchFiltered(_ context.Context, keyword string, pag
 }
 
 func TestBiliVideoSearchSort(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, orderedBiliSearch{&stubBiliService{}})
 	a.switchMode(modeBili)
 	a.biliSearch("猫")
@@ -1627,6 +1628,7 @@ func TestBiliPhase3DynamicMineSpacePGCAndLive(t *testing.T) {
 }
 
 func TestBiliMovieRedirectPlaysChineseEdition(t *testing.T) {
+	t.Parallel()
 	const epID, cid = 8709645, 44305089213
 	v := bili.Video{BVID: "BV1gnCizmEBU", Title: "【波斯王子：时之刃】中文版"}
 	svc := &stubBiliService{
@@ -1654,6 +1656,7 @@ func TestBiliMovieRedirectPlaysChineseEdition(t *testing.T) {
 }
 
 func TestBiliMovieRetryIgnoresArchiveCID(t *testing.T) {
+	t.Parallel()
 	var calls atomic.Int32
 	svc := &stubBiliService{
 		detailFn: func(context.Context, string) (bili.VideoDetail, error) {
@@ -1908,6 +1911,7 @@ func (landscapePlayer) Size() (int, int) { return 1920, 1080 }
 // bullet comments of a 16:9 video stay out of the black bars above and below
 // it in the tall stage.
 func TestBiliTheaterStageMovesWindowAndKeepsCommentsOnPicture(t *testing.T) {
+	t.Parallel()
 	svc := &stubBiliService{}
 	var texts []bili.Danmaku
 	for i := range 40 {
@@ -2375,6 +2379,7 @@ func TestBiliDescLinkOpensOnly(t *testing.T) {
 }
 
 func TestBiliPictureWheelSetting(t *testing.T) {
+	t.Parallel()
 	svc := &stubBiliService{commentsFn: func(context.Context, int64, string, int) (bili.CommentPage, error) {
 		var page bili.CommentPage
 		for i := range 36 {

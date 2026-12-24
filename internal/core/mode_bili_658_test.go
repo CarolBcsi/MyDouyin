@@ -39,6 +39,7 @@ func (f *filterBili) PGCPlayURL(context.Context, int64, int64, int) (bili.Playba
 }
 
 func TestBiliPGCFilterFeed(t *testing.T) {
+	t.Parallel()
 	f := &filterBili{}
 	m := &biliMode{e: &env{}, svc: f}
 	page, err := m.Feed(t.Context(), FeedQuery{Channel: "pgc"})
@@ -53,6 +54,7 @@ func TestBiliPGCFilterFeed(t *testing.T) {
 }
 
 func TestBiliAudioSetting(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(path, []byte(`{"biliAudioQuality":"bad"}`), 0600); err != nil {
 		t.Fatal(err)
@@ -70,6 +72,7 @@ func TestBiliAudioSetting(t *testing.T) {
 }
 
 func TestBiliAudioSession(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("the Windows muxer is AAC-only")
 	}

@@ -11,6 +11,7 @@ import (
 )
 
 func TestComicWebtoonWidthClampingAndPersistence(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in   int
 		want int
@@ -59,6 +60,7 @@ func TestComicWebtoonWidthClampingAndPersistence(t *testing.T) {
 }
 
 func TestComicWebtoonColumnWidthAndSideMargins(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		winW       float32
@@ -89,6 +91,7 @@ func TestComicWebtoonColumnWidthAndSideMargins(t *testing.T) {
 }
 
 func TestComicPageCounterAndScrollTracking(t *testing.T) {
+	t.Parallel()
 	// 0-page / loading state must not render "0/0" or "1/1".
 	if got := comicPageCounterText(0, 0); got != "" {
 		t.Fatalf("comicPageCounterText(0, 0) = %q, want empty", got)
@@ -156,6 +159,7 @@ func (s *stubCustomComicPlugin) SaveComicProgress(_ context.Context, _ plugin.Co
 }
 
 func TestComicReaderUIWidthPopoverAndLivePageCounter(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	env.a.settingsFile = filepath.Join(t.TempDir(), "settings.json")
 

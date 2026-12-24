@@ -26,6 +26,7 @@ import (
 // The signed feed request returns playable videos, and the first one downloads
 // as an mp4. Live: skipped unless LIVE is set.
 func TestLiveFeed(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -86,6 +87,7 @@ func TestLiveFeed(t *testing.T) {
 
 // pager skips pages left empty by dropped entries and stops after the last.
 func TestPager(t *testing.T) {
+	t.Parallel()
 	pages := [][]int{{}, {1, 2}, {}, {3}}
 	i := 0
 	p := pager(func() ([]int, bool, error) {
@@ -108,6 +110,7 @@ func TestPager(t *testing.T) {
 // Search (two pages), a user's posts and the logged-in user's following list.
 // Live: skipped unless LIVE is set.
 func TestLiveLists(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -161,6 +164,7 @@ func TestLiveLists(t *testing.T) {
 // bullet comments within its length; notifications page back in time, each
 // with who did it, and the unread count reads. Live: skipped unless LIVE is set.
 func TestLiveTabsDanmakuNotices(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -242,6 +246,7 @@ func pick(t *testing.T, c *Client) Video {
 // someone named on the other side and messages in time order, some of them
 // the user's own. Live: skipped unless LIVE is set.
 func TestLiveChats(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -289,6 +294,7 @@ func last1(ch Chat) string {
 // The hot search list, the user's likes, a video's related ones and a series'
 // episodes all read, the series in episode order. Live: skipped unless LIVE is set.
 func TestLiveHotLikedRelatedMix(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -349,6 +355,7 @@ func TestLiveHotLikedRelatedMix(t *testing.T) {
 // title and an https HLS stream that answers as a playlist. Live: skipped
 // unless LIVE is set, and when no room comes in ten pages.
 func TestLiveRoom(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -391,6 +398,7 @@ func TestLiveRoom(t *testing.T) {
 // list's rooms, each on air with a stream; and the user's own counts.
 // Live: skipped unless LIVE is set.
 func TestLiveSidebarPages(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -452,6 +460,7 @@ func TestLiveSidebarPages(t *testing.T) {
 // The user search finds accounts, whose profile reads with its counts, and
 // the search box's suggestions come for what is typed.
 func TestLiveSearchProfile(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -476,6 +485,7 @@ func TestLiveSearchProfile(t *testing.T) {
 // A comment's replies read, signed with the ticket guard's material the
 // app's page saved (guard.json). Live: skipped unless LIVE is set.
 func TestLiveReplies(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -493,6 +503,7 @@ func TestLiveReplies(t *testing.T) {
 // A video keeps the covers Douyin gives it: the list's, 精选's 16:9 one, and
 // the one at its own proportions, or the list's where it has none.
 func TestCovers(t *testing.T) {
+	t.Parallel()
 	var list []aweme
 	err := json.Unmarshal([]byte(`[{"aweme_id":"1","video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?1"]},
 		"cover":{"url_list":["c"]},"origin_cover":{"url_list":["o"]},"universal_cover_horizontal169_big":{"url_list":["w"]}}},
@@ -509,6 +520,7 @@ func TestCovers(t *testing.T) {
 
 // A comment's images and sticker, as the lists give them, are its pictures.
 func TestCommentPics(t *testing.T) {
+	t.Parallel()
 	var x comment
 	err := json.Unmarshal([]byte(`{"cid":"1","text":"好[赞]","user":{"nickname":"甲","sec_uid":"sec-a"},"reply_to_username":"乙","reply_to_user_sec_id":"sec-b","image_list":[{"medium_url":{"url_list":["i1","i2"]},"origin_url":{"url_list":["o1"]}},{"medium_url":{"url_list":["i3"]}},{"medium_url":{"url_list":[]}}],
 		"sticker":{"static_url":{"url_list":["s1"]},"animate_url":{"url_list":["a1"]}}}`), &x)
@@ -529,6 +541,7 @@ func TestCommentPics(t *testing.T) {
 }
 
 func TestLiveEmojis(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE not set")
 	}
@@ -606,6 +619,7 @@ const searchHeld = `{"status_code":0,"aweme_list":null,"has_more":0,"cursor":10,
 // passed (#34), and from the page while it is held back too. Once the page
 // has passed, its results come.
 func TestSearchHeldBack(t *testing.T) {
+	t.Parallel()
 	c := &Client{http: &http.Client{Transport: funcRT(func(*http.Request) (*http.Response, error) {
 		h := http.Header{"X-Vc-Bdturing-Parameters": {"eyJ0eXBlIjoidmVyaWZ5In0="}}
 		return &http.Response{StatusCode: 200, Status: "200 OK", Header: h, Body: io.NopCloser(strings.NewReader(searchHeld))}, nil
@@ -660,6 +674,7 @@ func liveSearchReply(rooms ...string) string {
 // The live search lists the rooms on air found, which open as the live
 // list's do; one that has ended is left out.
 func TestSearchLive(t *testing.T) {
+	t.Parallel()
 	var asked *http.Request
 	body := liveSearchReply(
 		`{"id_str":"9","status":2,"title":"巅峰赛","owner":{"nickname":"国一野猪","sec_uid":"s9","web_rid":"645585351083"},"stream_url":{"hls_pull_url":"http://pull-hls.test/9.m3u8"}}`,
@@ -696,6 +711,7 @@ const generalReply = `{"status_code":0,"has_more":1,"cursor":10,"extra":{"logid"
 // leaving its accounts and related words out (#358); the next page carries
 // the search_id the first gave.
 func TestSearchGeneral(t *testing.T) {
+	t.Parallel()
 	var asked []*http.Request
 	c := &Client{http: &http.Client{Transport: funcRT(func(r *http.Request) (*http.Response, error) {
 		asked = append(asked, r)
@@ -731,6 +747,7 @@ func TestSearchGeneral(t *testing.T) {
 // poking the throttled endpoint again. Held back on a later page, it seamlessly
 // continues on 视频 without duplicating already-returned videos (#459).
 func TestSearchGeneralElseVideos(t *testing.T) {
+	t.Parallel()
 	video := `{"status_code":0,"has_more":0,"cursor":10,"data":[
 		{"aweme_info":{"aweme_id":"1","video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?1"]}}}},
 		{"aweme_info":{"aweme_id":"7","video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?7"]}}}}]}`
@@ -785,6 +802,7 @@ func TestSearchGeneralElseVideos(t *testing.T) {
 // The live list goes on past a page of rooms already shown, as one with no
 // login gets often, and ends after three such pages in a row.
 func TestLiveRoomsPastRepeats(t *testing.T) {
+	t.Parallel()
 	roomJSON := func(id string) string {
 		return `{"type":1,"data":{"id_str":"` + id + `","owner":{"nickname":"n` + id + `","web_rid":"` + id + `"},"stream_url":{"hls_pull_url":"http://pull-hls.test/` + id + `.m3u8"}}}`
 	}
@@ -843,6 +861,7 @@ func (f funcRT) RoundTrip(r *http.Request) (*http.Response, error) { return f(r)
 const videoDetailReply = `{"aweme_detail":{"aweme_id":"42","video":{"play_addr":{"url_list":["https://cdn/aweme/v1/play/42"]}}}}`
 
 func TestVideoUsesVerifiedPage(t *testing.T) {
+	t.Parallel()
 	n := 0
 	c := &Client{http: &http.Client{Transport: verifyRT{&n}}, signer: sign.New(ua), configDir: t.TempDir()}
 	c.login.Store(&login{cookie: "sessionid=test"})
@@ -862,6 +881,7 @@ func TestVideoUsesVerifiedPage(t *testing.T) {
 }
 
 func TestVideoRefreshesOnlyGuestDeviceOnce(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                    string
 		status                  int
@@ -918,6 +938,7 @@ func TestVideoRefreshesOnlyGuestDeviceOnce(t *testing.T) {
 }
 
 func TestCheckLogin(t *testing.T) {
+	t.Parallel()
 	var gotQuery, gotCookie, gotUIFID string
 	var body string
 	var status int
@@ -1038,6 +1059,7 @@ func TestRepliesRecoverAfterCooldownAndReset(t *testing.T) {
 }
 
 func TestPageGetCaptchaFlagReturnsVerify(t *testing.T) {
+	t.Parallel()
 	c := &Client{signer: sign.New(ua)}
 	w := &fakeWeb{replies: []string{`{"http":200,"text":"","verify":true}`}}
 	c.SetWeb(w)
@@ -1097,6 +1119,7 @@ func TestRepliesEmptyDirectFallsBackToPage(t *testing.T) {
 }
 
 func TestCommentsFallsBackToPageOnVerifyOrEmpty(t *testing.T) {
+	t.Parallel()
 	c := &Client{
 		http: &http.Client{Transport: funcRT(func(r *http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
@@ -1129,6 +1152,7 @@ func fakeDouyin(reply func(*http.Request) string) (*Client, *[]*http.Request) {
 }
 
 func TestVideosCommentSearchPrompt(t *testing.T) {
+	t.Parallel()
 	const play = `"video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}}`
 	for _, tc := range []struct {
 		name, suggest string
@@ -1161,6 +1185,7 @@ func TestVideosCommentSearchPrompt(t *testing.T) {
 }
 
 func TestVideosPublicVisibility(t *testing.T) {
+	t.Parallel()
 	for status, want := range map[string]bool{
 		`{"private_status":0}`: true, `{"private_status":1}`: false,
 		`{"private_status":2}`: false, `{"private_status":0,"part_see":1}`: false, `{}`: false,
@@ -1177,6 +1202,7 @@ func TestVideosPublicVisibility(t *testing.T) {
 }
 
 func TestVideosRecommendationStatus(t *testing.T) {
+	t.Parallel()
 	const play = `"video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}}`
 	for _, status := range []int{0, 1, 2} {
 		var list awemeList
@@ -1191,6 +1217,7 @@ func TestVideosRecommendationStatus(t *testing.T) {
 }
 
 func TestVideosLoudness(t *testing.T) {
+	t.Parallel()
 	const play = `"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}`
 	for _, tc := range []struct {
 		name, meta string // meta is the JSON in video.meta's string
@@ -1229,6 +1256,7 @@ func TestVideosLoudness(t *testing.T) {
 
 // The suggest_words endpoint answers with no status_code.
 func TestCommentSearchPrompt(t *testing.T) {
+	t.Parallel()
 	body := `{"StabilityStatistics":{"1":"1"},"data":[{"source":"inbox","type":"inbox","words":[{"word":" "},{"word":"《奇遇》全集解说","id":"1"}]}]}`
 	c, reqs := fakeDouyin(func(*http.Request) string { return body })
 	p, err := c.CommentSearchPrompt("7708362520989355299")
@@ -1248,6 +1276,7 @@ func TestCommentSearchPrompt(t *testing.T) {
 // 猜你想搜 comes from suggest_words' AWEME_RECOMMEND_GUESS channel, with
 // blanks and repeats left out (#1188).
 func TestGuessSearch(t *testing.T) {
+	t.Parallel()
 	body := `{"StabilityStatistics":{"1":"1"},"data":[{"params":{"extra_info":{"qrec_channel":"AWEME_RECOMMEND_GUESS"}},"source":"inbox","type":"inbox","words":[{"word":"包子发面技巧","id":"1"},{"word":" "},{"word":"泡泡玛特"},{"word":"包子发面技巧"}]}],"errno":"0","msg":"success"}`
 	c, reqs := fakeDouyin(func(*http.Request) string { return body })
 	words, err := c.GuessSearch()
@@ -1271,6 +1300,7 @@ func TestGuessSearch(t *testing.T) {
 // Self reads the signed-in account the way Profile reads another's, so the
 // top bar's card has its 作品 and 收藏 counts, 抖音号 and IP属地.
 func TestSelf(t *testing.T) {
+	t.Parallel()
 	body := `{"status_code":0,"user":{"sec_uid":"MS4wLjAB","nickname":"我","signature":"签名","uid":"42","unique_id":"me_1","following_count":3,"follower_count":12,"total_favorited":45,"aweme_count":7,"favoriting_count":19,"ip_location":"IP属地：上海"}}`
 	c, reqs := fakeDouyin(func(*http.Request) string { return body })
 	u, err := c.Self()
@@ -1289,6 +1319,7 @@ func TestSelf(t *testing.T) {
 }
 
 func TestCollectedMixes(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(r *http.Request) string {
 		q := r.URL.Query()
 		if r.Method != "GET" || r.URL.Path != "/aweme/v1/web/mix/listcollection/" || q.Get("count") != "20" {
@@ -1320,6 +1351,7 @@ func TestCollectedMixes(t *testing.T) {
 }
 
 func TestMixVideosFrom(t *testing.T) {
+	t.Parallel()
 	c, reqs := fakeDouyin(func(r *http.Request) string {
 		cur := r.URL.Query().Get("cursor")
 		return fmt.Sprintf(`{"status_code":0,"cursor":20,"has_more":0,"aweme_list":[{"aweme_id":"ep-at-%s","video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}}}]}`, cur)
@@ -1368,6 +1400,7 @@ func feedJSON(n int, withSuggest, withMeta bool) []byte {
 // 2026-12-15, each once with their role, the author and accountless ones
 // left out; a video without any has none.
 func TestVideosCoCreators(t *testing.T) {
+	t.Parallel()
 	const play = `"video":{"duration":15000,"play_addr":{"width":1080,"height":1920,"url_list":["https://www.douyin.com/aweme/v1/play/?video_id=v"]}}`
 	body := `{"status_code":0,"aweme_list":[
 		{"aweme_id":"1","author":{"nickname":"主作者","sec_uid":"sec-author"},` + play + `,"cooperation_info":{"co_creators":[
@@ -1419,6 +1452,7 @@ func BenchmarkParseFeed(b *testing.B) {
 
 // 关注 carries the user's remark for each account, beside its own name (#1350).
 func TestFollowingRemark(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string {
 		return `{"status_code":0,"followings":[{"sec_uid":"MS4w_a","nickname":"郭庆梓律师","remark_name":"听八卦"},{"sec_uid":"MS4w_b","nickname":"乙","remark_name":""}]}`
 	})
@@ -1432,6 +1466,7 @@ func TestFollowingRemark(t *testing.T) {
 // comes back empty with more to come, as Douyin's did on 2026-12-02, and
 // stops when there is no more or the cursor stops moving.
 func TestFollowers(t *testing.T) {
+	t.Parallel()
 	pages := []string{
 		`{"status_code":0,"followers":[],"has_more":true,"min_time":1796202000,"max_time":1796202000}`,
 		`{"status_code":0,"followers":[{"sec_uid":"MS4w_a","nickname":"甲","signature":"签名","unique_id":"a_1","follow_status":0,"avatar_thumb":{"url_list":["https://p3/a.jpg"]}},{"sec_uid":"MS4w_b","nickname":"乙","short_id":"9","follow_status":1}],"has_more":true,"min_time":1761052763}`,
@@ -1474,6 +1509,7 @@ func TestFollowers(t *testing.T) {
 // #227: NewestFirst gives what comes out of order within its hold newest
 // first, page by page, and all of it, each once.
 func TestNewestFirst(t *testing.T) {
+	t.Parallel()
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	v := func(n int) Video { return Video{ID: fmt.Sprint(n), Created: day.AddDate(0, 0, n)} }
 	pages := [][]Video{{v(9), v(7), v(8)}, {v(5), v(6), v(4)}, {v(2), v(3)}, {v(1)}}
@@ -1508,6 +1544,7 @@ func TestNewestFirst(t *testing.T) {
 // tops up from search/item when general ends early with few videos; SearchLive
 // bounds consecutive empty pages; SearchUsers maps verify_check and need_login.
 func TestSearchRobustnessAndTopUp(t *testing.T) {
+	t.Parallel()
 	t.Run("sub_card_list and aweme_list extracted and pagination flags updated", func(t *testing.T) {
 		c, reqs := fakeDouyin(func(r *http.Request) string {
 			if r.URL.Query().Get("offset") == "0" {
@@ -1653,6 +1690,7 @@ func TestSearchRobustnessAndTopUp(t *testing.T) {
 // #461: Notices keeps is_mark_read=0 while NoticesRead sends is_mark_read=1
 // only on the first page and populates Notice.ID from nid_str / nid.
 func TestNoticesReadMarksFirstPageOnlyAndDecodesID(t *testing.T) {
+	t.Parallel()
 	c, reqs := fakeDouyin(func(r *http.Request) string {
 		if r.URL.Query().Get("max_time") == "0" {
 			return `{"status_code":0,"has_more":1,"max_time":1700000100,"notice_list_v2":[
@@ -1693,6 +1731,7 @@ func TestNoticesReadMarksFirstPageOnlyAndDecodesID(t *testing.T) {
 // #766: each notice carries its kind by Douyin's type, and a like folding
 // several likers keeps them all.
 func TestNoticesKindAndLikers(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string {
 		return `{"status_code":0,"has_more":0,"max_time":1,"notice_list_v2":[
 			{"nid_str":"c","type":31,"create_time":5,"aweme_id":"v1","comment":{"comment_type":2,"comment":{"text":"回复内容","user":{"sec_uid":"u1","nickname":"甲"}}}},
@@ -1718,6 +1757,7 @@ func TestNoticesKindAndLikers(t *testing.T) {
 }
 
 func TestPostsNewer(t *testing.T) {
+	t.Parallel()
 	type mockPost struct {
 		id     string
 		sec    int64
@@ -1895,6 +1935,7 @@ func TestPostsNewer(t *testing.T) {
 // (seen 2026-12-16): 综合 as one filter_selected, 视频 each row on its own
 // key and without 内容形式; nothing picked asks for no filter (#858).
 func TestSearchFilterQuery(t *testing.T) {
+	t.Parallel()
 	general := func(f SearchFilter) url.Values {
 		q, _ := url.ParseQuery(generalSearchQuery("猫", f, 0))
 		return q

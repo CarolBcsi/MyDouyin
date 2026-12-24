@@ -8,6 +8,7 @@ import (
 )
 
 func TestMineLikesFind1421(t *testing.T) {
+	t.Parallel()
 	a, _ := newSavesFoldersApp(t, &savesFoldersWeb{})
 	p := stub("喜欢", 2)
 	p.grid = true
@@ -35,6 +36,7 @@ func TestMineLikesFind1421(t *testing.T) {
 }
 
 func TestBiliFavFind1421(t *testing.T) {
+	t.Parallel()
 	videos := makeBiliTestVideos("fv", 61)
 	videos[60].Desc = "#旅行"
 	videos[60].Owner.Name = "Alice"

@@ -28,6 +28,7 @@ func TestEnvTruthy(t *testing.T) {
 }
 
 func TestLinuxHWCodecProbe(t *testing.T) {
+	t.Parallel()
 	t.Logf("detected: PreferH264=%v HEVC=%v AV1=%v SABR_AV1=%v",
 		PreferH264, SupportsHEVCHardware(), SupportsAV1Hardware(), SABRSupportsAV1())
 	if PreferH264 != !SupportsHEVCHardware() {
@@ -70,6 +71,7 @@ func (d *oneFrameDecoder) Rewind() error {
 }
 
 func TestLiveSyncReappliesMuteAndVolumeOnReady(t *testing.T) {
+	t.Parallel()
 	vp, err := ui.NewVideoPlayer(&oneFrameDecoder{})
 	if err != nil {
 		t.Fatalf("NewVideoPlayer: %v", err)

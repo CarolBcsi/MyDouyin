@@ -55,6 +55,7 @@ func (a *postsAPI) PostsNewer(_ string, afterMs, _, _ int64) func() ([]dy.Video,
 // The creator page opens at the video it was opened from, however far down,
 // and reads on both ways (#1390).
 func TestDouyinAuthorFeedAt(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
 	api := &postsAPI{pinned: []dy.Video{{ID: "pin", Pinned: true, Created: now.AddDate(-3, 0, 0), Author: "作者"}}}
 	for i := range 600 {

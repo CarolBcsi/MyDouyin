@@ -9,6 +9,7 @@ import (
 )
 
 func TestHGCategoryPreferences(t *testing.T) {
+	t.Parallel()
 	svc := &stubHGService{
 		newReleasesFn: func(_ context.Context, date, _ string) (hg.NewReleasePage, error) {
 			if date == "" {
@@ -53,6 +54,7 @@ func TestHGCategoryPreferences(t *testing.T) {
 }
 
 func TestHGInvalidCategoryPreferences(t *testing.T) {
+	t.Parallel()
 	a, _ := newHGTestApp(t, &stubHGService{})
 	if err := os.WriteFile(a.settingsFile, []byte(`{"hgNewKind":-1,"hgRankContent":"broken","hgOrbitSource":258,"hgDenseGrid":true}`), 0600); err != nil {
 		t.Fatal(err)

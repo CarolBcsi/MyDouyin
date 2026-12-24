@@ -62,6 +62,7 @@ func newCLIHongguoService(series []hg.Series, episodes []hg.Episode) *playerStub
 }
 
 func TestParseCLI(t *testing.T) {
+	t.Parallel()
 	t.Run("system noise and resume flag ignored", func(t *testing.T) {
 		cases := [][]string{
 			nil,
@@ -260,6 +261,7 @@ func TestParseCLI(t *testing.T) {
 }
 
 func TestRunCLI(t *testing.T) {
+	t.Parallel()
 	var out, errBuf bytes.Buffer
 	code, handled := RunCLI([]string{"--help"}, &out, &errBuf)
 	if !handled || code != 0 {
@@ -310,6 +312,7 @@ func TestRunCLI(t *testing.T) {
 }
 
 func TestCLIHongguoAutoPlayAndBackToSearch(t *testing.T) {
+	t.Parallel()
 	series := []hg.Series{{ID: "s-dragon", Title: "龙王赘婿", EpisodeCount: 3}}
 	episodes := []hg.Episode{
 		{ID: "ep-1", Index: 1, Title: "第1集"},
@@ -343,6 +346,7 @@ func TestCLIHongguoAutoPlayAndBackToSearch(t *testing.T) {
 }
 
 func TestCLIHongguoExplicitEpisode(t *testing.T) {
+	t.Parallel()
 	series := []hg.Series{{ID: "s-dragon", Title: "龙王赘婿", EpisodeCount: 3}}
 	episodes := []hg.Episode{
 		{ID: "ep-1", Index: 1, Title: "第1集"},
@@ -370,6 +374,7 @@ func TestCLIHongguoExplicitEpisode(t *testing.T) {
 }
 
 func TestCLIHongguoSearchOnlyAndEmptyResults(t *testing.T) {
+	t.Parallel()
 	series := []hg.Series{{ID: "s-dragon", Title: "龙王赘婿", EpisodeCount: 2}}
 	episodes := []hg.Episode{{ID: "ep-1", Index: 1}}
 	svc := newCLIHongguoService(series, episodes)
@@ -397,6 +402,7 @@ func TestCLIHongguoSearchOnlyAndEmptyResults(t *testing.T) {
 }
 
 func TestCLIHongguoReplacesRunningPlayer(t *testing.T) {
+	t.Parallel()
 	series := []hg.Series{
 		{ID: "s-a", Title: "甲剧", EpisodeCount: 1},
 		{ID: "s-b", Title: "乙剧", EpisodeCount: 1},
@@ -441,6 +447,7 @@ func TestCLIHongguoReplacesRunningPlayer(t *testing.T) {
 }
 
 func TestCLIInboxAndControlCommandsNoFocusSteal(t *testing.T) {
+	t.Parallel()
 	series := []hg.Series{{ID: "s-dragon", Title: "龙王赘婿", EpisodeCount: 3}}
 	episodes := []hg.Episode{
 		{ID: "ep-1", Index: 1},
@@ -511,6 +518,7 @@ func TestCLIInboxAndControlCommandsNoFocusSteal(t *testing.T) {
 }
 
 func TestCLIOtherModesAndHubSearch(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{
 		pages:  []*page{stub("推荐", 1)},
 		posted: make(chan func(), 64),
@@ -540,6 +548,7 @@ func TestCLIOtherModesAndHubSearch(t *testing.T) {
 }
 
 func TestCLIPluginModeFlagListAndVerify(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{
 		pages:  []*page{stub("推荐", 1)},
 		posted: make(chan func(), 64),
@@ -646,6 +655,7 @@ export async function browseCatalog(_q: { query?: string }) { return { cards: []
 }
 
 func TestCLISecondInstanceNewWindowForwardsToDetachedSplitWindow(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{
 		pages:  []*page{stub("推荐", 1)},
 		posted: make(chan func(), 64),

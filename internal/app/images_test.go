@@ -65,6 +65,7 @@ func TestImages(t *testing.T) {
 }
 
 func TestFeedCoversSurvivePlaybackAndTabSwitch(t *testing.T) {
+	t.Parallel()
 	const perTab = 20
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 64)})
 	a.initFeedImages()
@@ -123,6 +124,7 @@ func TestFeedCoversSurvivePlaybackAndTabSwitch(t *testing.T) {
 }
 
 func TestFeedCoverSignedURL(t *testing.T) {
+	t.Parallel()
 	const base = "https://p3-pc-sign.douyinpic.com/tos-cn/item~tplv-cover.webp?"
 	const expired = base + "x-expires=0&x-signature=expired&l=0"
 	const first = base + "x-expires=1&x-signature=old&l=1"

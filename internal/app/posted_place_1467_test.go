@@ -9,6 +9,7 @@ import (
 // #1467: after a video's author come its day and the region Douyin names,
 // and no dot stands for one that is missing.
 func TestCaptionNamesDayAndPlace(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		created time.Time

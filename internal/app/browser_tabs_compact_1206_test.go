@@ -66,6 +66,7 @@ func browserManyTabs(t *testing.T, n int) (*app, []*browserTab) {
 }
 
 func TestBrowserTopTabsFitIconsOnly1206(t *testing.T) {
+	t.Parallel()
 	a, tabs := browserManyTabs(t, 16)
 	tt := newTester(a)
 	tt.Frame()
@@ -104,6 +105,7 @@ func TestBrowserTopTabsFitIconsOnly1206(t *testing.T) {
 // of browserTopDragGapW stays between the tabs, scrolled to their end, and
 // the bar's buttons, where the window is dragged.
 func TestBrowserTopBarKeepsDragGap1206(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		winW, n    int
 		wantScroll bool

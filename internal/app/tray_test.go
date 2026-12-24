@@ -128,6 +128,7 @@ func TestIndicatorTrayMenu(t *testing.T) {
 }
 
 func TestAlwaysShowTrayLifecycle(t *testing.T) {
+	t.Parallel()
 	factory, created := fakeTrayFactory()
 	a := withRoots(&app{
 		pages:   []*page{stub("推荐", 1)},
@@ -217,6 +218,7 @@ func TestAlwaysShowTrayLifecycle(t *testing.T) {
 }
 
 func TestAlwaysShowTrayStartupPersistence(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
@@ -240,6 +242,7 @@ func TestAlwaysShowTrayStartupPersistence(t *testing.T) {
 }
 
 func TestTrayMenuActionsVisibleAndHidden(t *testing.T) {
+	t.Parallel()
 	factory, created := fakeTrayFactory()
 	p := stub("推荐", 1)
 	ready(t, p.list[0])
@@ -375,6 +378,7 @@ func TestMinimizeToTrayFollowsBlurAction(t *testing.T) {
 }
 
 func TestExternalTrayRestore(t *testing.T) {
+	t.Parallel()
 	factory, _ := fakeTrayFactory()
 	a := withRoots(&app{pages: []*page{stub("推荐", 2)}, newTray: factory})
 	newTester(a).Frame()
@@ -391,6 +395,7 @@ func TestExternalTrayRestore(t *testing.T) {
 }
 
 func TestPauseOnOpenWhileAway(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name             string
 		tray, keep, want bool

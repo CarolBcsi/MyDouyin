@@ -15,6 +15,7 @@ import (
 // #1427: a 4K video slowed down or went black after half an hour, and only
 // changing the line or opening it again, which ask B 站 for addresses, helped.
 func TestBiliLongVideoGetsNewAddresses(t *testing.T) {
+	t.Parallel()
 	var asks, encode atomic.Int32
 	svc := &stubBiliService{playURLFn: func(_ context.Context, bvid string, cid int64, _ int) (bili.Playback, error) {
 		n := asks.Add(1)
@@ -88,6 +89,7 @@ func TestBiliLongVideoGetsNewAddresses(t *testing.T) {
 // #1434: an anime on 懂片帝 stood still partway, until the user left it and
 // opened the same episode again: that resolves its line anew.
 func TestPluginMidplayFailureResolvesTheLineAgain(t *testing.T) {
+	t.Parallel()
 	for _, autoOff := range []bool{false, true} {
 		t.Run(fmt.Sprintf("autoLineOff=%v", autoOff), func(t *testing.T) {
 			r := newPluginLineRig(t, autoOff, func(string) string { return "ok" })

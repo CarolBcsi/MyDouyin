@@ -166,6 +166,7 @@ func TestRightClickFullScreenSettingPersists(t *testing.T) {
 // #963: on 聚合直播, a right click on the room's picture goes full screen and
 // back instead of opening the cell's menu; turned off, the menu opens.
 func TestRightClickFullScreenLiveCell(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.a.liveSetLayout(liveLayout1x1)

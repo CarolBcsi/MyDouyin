@@ -12,6 +12,7 @@ import (
 )
 
 func TestPluginWebSessionScope(t *testing.T) {
+	t.Parallel()
 	key := pluginWebSessionName("profile", "notes", "example.org")
 	if key != pluginWebSessionName("profile", "notes", "example.org") {
 		t.Fatal("same plugin cannot restore its session")
@@ -54,6 +55,7 @@ func webLoginTestPlugin(t *testing.T, source string) (*pluginTestEnv, *pluginApp
 }
 
 func TestPluginWebRestoreKeepsSearch(t *testing.T) {
+	t.Parallel()
 	env, p := webLoginTestPlugin(t, `
 		export function authStatus() {
 			host.kvSet("role", "member");
@@ -79,6 +81,7 @@ func TestPluginWebRestoreKeepsSearch(t *testing.T) {
 }
 
 func TestPluginWebLogoutFailedClear(t *testing.T) {
+	t.Parallel()
 	env, p := webLoginTestPlugin(t, `export function authStatus(){return {signed_in:true,user_id:"42"}}`)
 	a := env.a
 	p.webSession = &mygo.Session{}
@@ -106,6 +109,7 @@ func TestPluginWebLogoutFailedClear(t *testing.T) {
 }
 
 func TestPluginWebLoginVerification(t *testing.T) {
+	t.Parallel()
 	env, p := webLoginTestPlugin(t, `
 		export function authStatus() {
 			const n = Number(host.kvGet("attempt") || 0);

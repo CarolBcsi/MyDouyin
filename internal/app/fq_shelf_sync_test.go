@@ -18,6 +18,7 @@ import (
 )
 
 func TestFQShelfSyncAutoSyncAndCooldown(t *testing.T) {
+	t.Parallel()
 	var infoCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -106,6 +107,7 @@ func TestFQShelfSyncAutoSyncAndCooldown(t *testing.T) {
 }
 
 func TestFQShelfSyncFailureShowsBannerAndKeepsLocal(t *testing.T) {
+	t.Parallel()
 	var mode atomic.Int32 // 0=HTTP 500, 1=code 101119 expired, 2=ok
 	var infoCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -203,6 +205,7 @@ func TestFQShelfSyncFailureShowsBannerAndKeepsLocal(t *testing.T) {
 }
 
 func TestFQShelfSyncBuiltinAddRemoveAndRollback(t *testing.T) {
+	t.Parallel()
 	var addMode, delMode atomic.Int32 // 0=ok, 1=error 100103, 2=unauth 101108
 	var addCalls, delCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -327,6 +330,7 @@ func TestFQShelfSyncBuiltinAddRemoveAndRollback(t *testing.T) {
 }
 
 func TestFQShelfSyncCustomSourceAndLoggedOutLocalOnly(t *testing.T) {
+	t.Parallel()
 	var cloudReqs atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cloudReqs.Add(1)
@@ -376,6 +380,7 @@ func TestFQShelfSyncCustomSourceAndLoggedOutLocalOnly(t *testing.T) {
 }
 
 func TestFQShelfSyncPartialHydrationRendersBooksAndWarning(t *testing.T) {
+	t.Parallel()
 	var multiCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

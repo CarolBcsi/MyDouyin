@@ -66,6 +66,7 @@ func TestShortVideoVODSplitsMP4Audio(t *testing.T) {
 // sound apart, and letting go goes back to the speed before: by SetSpeed
 // alone, no seek, and the bullet comments fly on without starting over.
 func TestPluginXHSHoldForwardBoost(t *testing.T) {
+	t.Parallel()
 	h := newXHSCommentHarness(t)
 	a, p, tt := h.a, h.p, h.env.tt
 	pl := h.open(t, "a")

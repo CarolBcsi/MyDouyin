@@ -32,6 +32,7 @@ func newDyDramaAppClient(t *testing.T, fn func(*http.Request) string) *dy.Client
 }
 
 func TestDyCreatorDramaTabAndEpisodePlayback(t *testing.T) {
+	t.Parallel()
 	client := newDyDramaAppClient(t, func(r *http.Request) string {
 		switch r.URL.Path {
 		case "/aweme/v1/web/series/list/":
@@ -105,6 +106,7 @@ func TestDyCreatorDramaTabAndEpisodePlayback(t *testing.T) {
 }
 
 func TestDyDramaDockReuseAndSavedTab(t *testing.T) {
+	t.Parallel()
 	dramaCount := 0
 	for _, id := range dyDockCatalog.order {
 		if dyDockCatalog.byID[id].label == "短剧" {

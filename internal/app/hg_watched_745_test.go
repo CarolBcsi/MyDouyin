@@ -14,6 +14,7 @@ import (
 // within 5 s of it, here or by the account's record. One opened for a few
 // seconds keeps its resume position and stays unmarked (#745).
 func TestHGEpisodeDrawerMarksPlayedThrough(t *testing.T) {
+	t.Parallel()
 	svc := &playerStubHGService{resolveFn: func(_ context.Context, id string) (hg.Playback, error) {
 		return hg.Playback{EpisodeID: id, Duration: time.Minute, Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + id + ".mp4"}}}, nil
 	}}

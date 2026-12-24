@@ -330,6 +330,7 @@ func TestMKVPCMLimits(t *testing.T) {
 }
 
 func TestMKVPCMConcurrentSeek(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		p := testPCMPlan()
 		cluster := testPCMCluster(testMKVSimpleBlock(2, 0, true, []byte{0, 0}))
@@ -393,6 +394,7 @@ func TestMKVPCMConcurrentSeek(t *testing.T) {
 }
 
 func TestMKVPCMVerbatimFLACBitExactRoundTrip(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg not installed")

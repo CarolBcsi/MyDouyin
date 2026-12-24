@@ -91,6 +91,7 @@ func TestYouTubeAccountChangeForgetsTheOldAccount(t *testing.T) {
 
 // Past its limit a token cache lets the oldest go, never the page just listed (#758).
 func TestYouTubeTokensOutliveTheLimit(t *testing.T) {
+	t.Parallel()
 	m := &ytMode{}
 	page := func(n int) []yt.Video {
 		vs := make([]yt.Video, 30)

@@ -59,6 +59,7 @@ func currentSession(t *testing.T, c *Core) string {
 // A desktop's Douyin accounts come over with its sync and switch with one
 // tap here, beside a login made on this device, which the sync keeps (#787).
 func TestDouyinAccountsSyncAndSwitch(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{ConfigDir: t.TempDir()})
 	a, err := c.mode(ModeDouyin)
 	if err != nil {
@@ -136,6 +137,7 @@ func TestDouyinAccountsSyncAndSwitch(t *testing.T) {
 }
 
 func TestMergeDouyinLoginsKeepsThisDevicesAccounts(t *testing.T) {
+	t.Parallel()
 	kept := []dy.SavedLogin{{SecUID: "sec-a", Name: "A", Avatar: "a.jpg", Cookies: dyLogin("a-old")}, {Cookies: dyLogin("local")}}
 	in := []dy.SavedLogin{{SecUID: "sec-a", Cookies: dyLogin("a-new")}, {SecUID: "sec-b", Cookies: dyLogin("b")}, {SecUID: "sec-x"}}
 	got := dy.MergeLogins(kept, in)
@@ -213,6 +215,7 @@ func wantNames(t *testing.T, when string, got []string, want ...string) {
 // #1474: logging in again while whose login it is cannot be read adds a
 // nameless 抖音账号 each time. Once it can be read, one account is left.
 func TestDouyin1474LoggingInAgainKeepsOneAccount(t *testing.T) {
+	t.Parallel()
 	f := &relogin{live: map[string]string{"wuyue-1": "无月"}}
 	_, login, names := reloginMode(t, f)
 	login("wuyue-1")
@@ -238,6 +241,7 @@ func TestDouyin1474LoggingInAgainKeepsOneAccount(t *testing.T) {
 // A nameless login that still works is an account of its own: it gets its
 // name rather than going, and one of an account already listed joins it.
 func TestDouyin1474NamelessLoginsThatWorkStay(t *testing.T) {
+	t.Parallel()
 	f := &relogin{live: map[string]string{"a": "甲", "b": "乙", "a-old": "甲"}}
 	m, _, names := reloginMode(t, f)
 	if err := m.c.SaveLogins([]dy.SavedLogin{
@@ -257,6 +261,7 @@ func TestDouyin1474NamelessLoginsThatWorkStay(t *testing.T) {
 // The file older versions left can list one session twice, under its
 // account and without a name.
 func TestDouyin1474ParseLoginsJoinsOneSession(t *testing.T) {
+	t.Parallel()
 	b, _ := json.Marshal([]dy.SavedLogin{
 		{SecUID: "sec-a", Name: "A", Cookies: dyLogin("1")}, {Cookies: dyLogin("1")}, {SecUID: "sec-b", Name: "B", Cookies: dyLogin("2")}, {Cookies: dyLogin("3")},
 	})

@@ -78,6 +78,7 @@ func TestVideoSignedInNullDetailFallsBackToPageAndWrapsVerify1324(t *testing.T) 
 }
 
 func TestChatDMVideoDecodeAndDecrypt1324(t *testing.T) {
+	t.Parallel()
 	key := bytes.Repeat([]byte{7}, 32)
 	block, err := aes.NewCipher(key)
 	if err != nil {

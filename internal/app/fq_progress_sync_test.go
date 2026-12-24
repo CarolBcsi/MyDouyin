@@ -21,6 +21,7 @@ import (
 )
 
 func TestFQProgressSyncShelfUnreadAdoptsCloudAndResumes(t *testing.T) {
+	t.Parallel()
 	const bookID = "7300000000000000001"
 	const ch12ID = "7300000000000000112"
 	clock := time.Date(2026, 12, 8, 14, 0, 0, 0, time.UTC)
@@ -87,6 +88,7 @@ func TestFQProgressSyncShelfUnreadAdoptsCloudAndResumes(t *testing.T) {
 }
 
 func TestFQProgressSyncReaderConflictBannerJumpIgnoreAndAutoSync(t *testing.T) {
+	t.Parallel()
 	const bookID = "7300000000000000002"
 	const ch3ID = "7300000000000000203"
 	const ch10ID = "7300000000000000210"
@@ -340,6 +342,7 @@ func TestFQProgressSyncReaderConflictBannerJumpIgnoreAndAutoSync(t *testing.T) {
 }
 
 func TestFQProgressSyncIncrementalUploadDedupCooldownAndClose(t *testing.T) {
+	t.Parallel()
 	const bookID = "7300000000000000003"
 	const ch1ID = "7300000000000000301"
 	const ch2ID = "7300000000000000302"
@@ -540,6 +543,7 @@ func TestFQProgressSyncIncrementalUploadDedupCooldownAndClose(t *testing.T) {
 }
 
 func TestFQProgressSyncMobileBook(t *testing.T) {
+	t.Parallel()
 	const book = "7300000000000000584"
 	const old = "7300000000000003352"
 	const mobile = "7300000000000003439"
@@ -596,6 +600,7 @@ func TestFQProgressSyncMobileBook(t *testing.T) {
 }
 
 func TestFQProgressSyncBackgroundOpenRefreshAndSameChapterPagedJump(t *testing.T) {
+	t.Parallel()
 	const bookID = "7300000000000000004"
 	const ch5ID = "7300000000000000405"
 	base := time.Date(2026, 12, 8, 20, 0, 0, 0, time.UTC)
@@ -688,6 +693,7 @@ func TestFQProgressSyncBackgroundOpenRefreshAndSameChapterPagedJump(t *testing.T
 // TestFQProgressSyncCrossDeviceShelfUpdateAndNoReopenClobber reproduces #422:
 // local bookshelf is at chapter 298 while mobile App read to chapter 405.
 func TestFQProgressSyncCrossDeviceShelfUpdateAndNoReopenClobber(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID  = "7300000000000000422"
 		ch298ID = "7300000000000422298"

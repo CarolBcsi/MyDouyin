@@ -15,6 +15,7 @@ import (
 )
 
 func TestFeedLiveCandidateTimeoutRecovery(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		v := dy.Video{Live: &dy.Live{Streams: []dy.LiveStream{{FLV: "slow", URL: "backup", H264: true}}}}
 		a := &app{openLive: func(ctx context.Context, url string, native bool) (players, error) {

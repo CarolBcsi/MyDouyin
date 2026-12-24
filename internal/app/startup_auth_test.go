@@ -21,6 +21,7 @@ import (
 )
 
 func TestBiliStartupAuth(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, body string
 		want       bool
@@ -83,6 +84,7 @@ type startupTransport func(*http.Request) (*http.Response, error)
 func (f startupTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 func TestBiliStartupAuthDuringSwitch(t *testing.T) {
+	t.Parallel()
 	var c *desktopBili
 	tr := startupTransport(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Path != "/x/web-interface/nav" {

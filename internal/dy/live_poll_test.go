@@ -16,6 +16,7 @@ type livePollTransport func(*http.Request) (*http.Response, error)
 func (f livePollTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 func TestLivePollContinuesAfterEmptyBatch(t *testing.T) {
+	t.Parallel()
 	gift := pb(nil).str(1, "WebcastGiftMessage").bytes(2, pb(nil).uint(6, 3).bytes(15, pb(nil).str(16, "小心心"))).uint(3, 17)
 	var calls int
 	var uniqueID string
@@ -51,6 +52,7 @@ func TestLivePollContinuesAfterEmptyBatch(t *testing.T) {
 }
 
 func TestLiveH264SkipsHEVCAndAudioOnly(t *testing.T) {
+	t.Parallel()
 	data := `{"data":{
 		"hd":{"main":{"hls":"https://example.test/hevc.m3u8","sdk_params":"{\"VCodec\":\"h265\"}"}},
 		"ao":{"main":{"hls":"https://example.test/audio.m3u8","sdk_params":"{\"VCodec\":\"h264\"}"}},

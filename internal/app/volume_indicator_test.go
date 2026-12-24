@@ -29,6 +29,7 @@ func says(t *testing.T, tt *ui.Tester, label, value string) ui.Rect {
 // The wheel over a MyLive picture says the volume on that picture, as the
 // other players do, and one muted comes back from 0 rather than at full.
 func TestMyLiveWheelSaysVolumeOnThePicture(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.a.liveSetLayout(liveLayout2x2)

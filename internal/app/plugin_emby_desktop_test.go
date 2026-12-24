@@ -393,6 +393,7 @@ func registerFakeEmbyDesktop(a *app, fake *fakeEmbyDesktopPlugin) plugin.Manifes
 }
 
 func TestPluginEmbySubtitleParsersSRTVTTAndASS(t *testing.T) {
+	t.Parallel()
 	srtRaw := "1\r\n00:00:01,500 --> 00:00:04,250\r\n<i>第一行字幕</i>\r\n第二行 &amp; 文本\r\n\r\n2\r\n00:00:05,000 --> 00:00:08,000\r\nSecond cue\r\n"
 	srtCues := parsePluginSubtitle(srtRaw, "srt")
 	if len(srtCues) != 2 {
@@ -425,6 +426,7 @@ func TestPluginEmbySubtitleParsersSRTVTTAndASS(t *testing.T) {
 }
 
 func TestPluginEmbySettingsPasswordFullDraftAndEmptyState(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	registerFakeEmbyDesktop(env.a, fake)
@@ -528,6 +530,7 @@ func TestPluginEmbySettingsPasswordFullDraftAndEmptyState(t *testing.T) {
 }
 
 func TestPluginEmbyDynamicChannelsAndCatalogReload(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	fake.configured = true
@@ -576,6 +579,7 @@ func TestPluginEmbyDynamicChannelsAndCatalogReload(t *testing.T) {
 }
 
 func TestPluginEmbyMultiSeasonDrawerAndHeaderInteract(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	fake.configured = true
@@ -848,6 +852,7 @@ func TestPluginEmbyMKVDirectPlayAudioAndEmbeddedSubtitles(t *testing.T) {
 // Opening a 继续观看 card plays the card's own episode, also when it is past the
 // first page of its series' list (#1358).
 func TestPluginEmbyEpisodeCardPlaysItsEpisode(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	fake.configured = true
@@ -875,6 +880,7 @@ func TestPluginEmbyEpisodeCardPlaysItsEpisode(t *testing.T) {
 
 // History from before #1351 reads like today's, and a film has no episode.
 func TestPluginEmbyContinueRailEpisodeTitles(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	fake.configured = true
@@ -900,6 +906,7 @@ func TestPluginEmbyContinueRailEpisodeTitles(t *testing.T) {
 // The player says season and episode; the drawer's cells, under their season,
 // say the episode alone.
 func TestPluginEmbyPlayerEpisodeTitles(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	fake.configured = true
@@ -920,6 +927,7 @@ func TestPluginEmbyPlayerEpisodeTitles(t *testing.T) {
 }
 
 func TestHubPluginEpisodeLine(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		it   hub.Item
 		want string
@@ -937,6 +945,7 @@ func TestHubPluginEpisodeLine(t *testing.T) {
 // The rail and the player show the plugin's type; history saved before it had
 // one takes it from the home page. A film's drawer counts no episodes (#1352).
 func TestPluginEmbyKindLabels(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := newFakeEmbyDesktopPlugin()
 	fake.configured = true

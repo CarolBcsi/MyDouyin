@@ -85,6 +85,7 @@ func TestBiliWindowsPlayOnBetweenOwnWindows(t *testing.T) {
 }
 
 func TestBiliWindowsPauseBetweenOwnWindows(t *testing.T) {
+	t.Parallel()
 	a, w1, w2, testers := biliTwoWindowsPlaying(t, blurKeep)
 	main := testers[0]
 	a.openModeSettings(modeBili)

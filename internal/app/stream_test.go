@@ -32,6 +32,7 @@ func (d *streamFrames) Seek(at time.Duration) (time.Duration, error) {
 }
 
 func TestStreamSourceReaderWithReducedMotion(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		vp, err := media.NewSourcePlayer(&streamFrames{})
 		if err != nil {
@@ -300,6 +301,7 @@ func TestStreamLiveLoopbackTimeoutAndRecovery(t *testing.T) {
 }
 
 func TestStreamLiveMediaRequestKeepsOriginalTimeout(t *testing.T) {
+	t.Parallel()
 	start := time.Now()
 	unreached := true
 	p := &streamPlayer{room: true, unreachedFn: func() bool { return unreached }}

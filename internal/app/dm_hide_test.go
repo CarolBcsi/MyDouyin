@@ -42,6 +42,7 @@ func hideDMRow(t *testing.T, tt *ui.Tester, name string) {
 }
 
 func TestDMHidePersistsPerAccount(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	chats := []dy.Chat{
 		{ID: "shared", Peer: dy.User{Name: "同学群"}, Group: true, Msgs: []dy.Message{{Time: time.Now().Add(-time.Hour)}}},
@@ -74,6 +75,7 @@ func TestDMHidePersistsPerAccount(t *testing.T) {
 }
 
 func TestDMHideNewMessage(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	latest := time.Now().Add(time.Hour).Truncate(time.Millisecond)
 	// #553 still resurfaces direct conversations. Groups wait for Restore all (#958).
@@ -111,6 +113,7 @@ func TestDMHideNewMessage(t *testing.T) {
 }
 
 func TestDMHideGroupUnread(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	group := dy.Chat{ID: "group", Group: true, Peer: dy.User{Name: "同学群"}}
 	friend := dy.Chat{ID: "friend", Peer: dy.User{Name: "小明"}}
@@ -194,6 +197,7 @@ func TestDMHideGroupUnread(t *testing.T) {
 }
 
 func TestDMHideStaleUnreadOnRestart(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a, _ := dmTestApp(t)
 	a.settingsFile = file
@@ -228,6 +232,7 @@ func TestDMHideStaleUnreadOnRestart(t *testing.T) {
 }
 
 func TestDMHidePollKeepsOpenDraft(t *testing.T) {
+	t.Parallel()
 	chats := []dy.Chat{{ID: "one", Peer: dy.User{Name: "小明"}}, {ID: "two", Peer: dy.User{Name: "小红"}}}
 	a, tt := dmInbox(t, filepath.Join(t.TempDir(), "settings.json"), "A", chats)
 	hideDMRow(t, tt, "小明")

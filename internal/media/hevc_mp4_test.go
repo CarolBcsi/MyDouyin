@@ -14,6 +14,7 @@ import (
 )
 
 func TestHEVCMP4Playback(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg needed to generate the test video")

@@ -14,6 +14,7 @@ import (
 )
 
 func TestHGTrackEpisodeUpdates(t *testing.T) {
+	t.Parallel()
 	var count, calls atomic.Int32
 	count.Store(40)
 	s := hg.Series{ID: "4001", Title: "追光", EpisodeCount: 40}
@@ -127,6 +128,7 @@ func TestHGTrackEpisodeUpdates(t *testing.T) {
 }
 
 func TestHGTrackSeasonUpdates(t *testing.T) {
+	t.Parallel()
 	var released atomic.Bool
 	s := hg.Series{ID: "5001", Title: "漫剧第一季", EpisodeCount: 40, Finished: true, MultiSeason: true}
 	svc := &stubHGService{
@@ -179,6 +181,7 @@ func TestHGTrackSeasonUpdates(t *testing.T) {
 }
 
 func TestHGTrackChecksRotate(t *testing.T) {
+	t.Parallel()
 	var batches [][]string
 	svc := &stubHGService{batchFn: func(_ context.Context, ids []string) ([]hg.Series, error) {
 		batches = append(batches, slices.Clone(ids))

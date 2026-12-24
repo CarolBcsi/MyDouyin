@@ -55,6 +55,7 @@ func timelineManifest() plugin.Manifest {
 }
 
 func TestPluginTimelineLayoutForwardsRichTweetFieldsAndNoHero(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &fakeTimelineInstance{
 		cards: []plugin.CatalogCard{
@@ -122,15 +123,15 @@ func TestPluginTimelineLayoutForwardsRichTweetFieldsAndNoHero(t *testing.T) {
 				},
 			},
 			{
-				ID:          "tweet-text-only",
-				WorkID:      "tweet-text-only",
-				Title:       "纯文字推文没有媒体图",
-				ContentKind: "gallery",
-				Actors:      []string{"JetSquirrel"},
-				Description: "DuckLocal 开源近 3 个月，终于收获了第 1000 GitHub Star!",
-				AuthorID:    "JetSquirrel2048",
+				ID:           "tweet-text-only",
+				WorkID:       "tweet-text-only",
+				Title:        "纯文字推文没有媒体图",
+				ContentKind:  "gallery",
+				Actors:       []string{"JetSquirrel"},
+				Description:  "DuckLocal 开源近 3 个月，终于收获了第 1000 GitHub Star!",
+				AuthorID:     "JetSquirrel2048",
 				AuthorHandle: "@JetSquirrel2048",
-				TimeText:    "11 小时前",
+				TimeText:     "11 小时前",
 			},
 		},
 		detail: plugin.WorkDetail{

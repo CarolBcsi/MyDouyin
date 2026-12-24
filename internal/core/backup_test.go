@@ -14,6 +14,7 @@ import (
 )
 
 func TestAndroidPortableSettings(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	writeProfileFile(t, c, "Douyin/bilibili-session.json", `{"cookie":"login-secret"}`)
 	if _, err := c.applySettings([]byte(`{"proxyUrl":"http://user:proxy-secret@localhost:8080","defaultSpeed":1.5,"danmaku":true,"hiddenModes":["bili"],"douyinFilter":{"blockedAuthors":[{"secUid":"sec-ad","name":"官方号"}]}}`)); err != nil {
@@ -58,6 +59,7 @@ func TestAndroidPortableSettings(t *testing.T) {
 }
 
 func TestAndroidSettingsOnlyWebDAV(t *testing.T) {
+	t.Parallel()
 	dav := davtest.New("/dav/")
 	srv := httptest.NewServer(dav)
 	defer srv.Close()
@@ -81,6 +83,7 @@ func TestAndroidSettingsOnlyWebDAV(t *testing.T) {
 }
 
 func TestAndroidSessionVault(t *testing.T) {
+	t.Parallel()
 	phone, tv := startCore(t, Config{}), startCore(t, Config{})
 	const login = "Douyin/bilibili-session.json"
 	writeProfileFile(t, phone, login, "secret-cookie")
@@ -110,6 +113,7 @@ func TestAndroidSessionVault(t *testing.T) {
 // A backup of the desktop fits the phone, and the other way round: they count
 // the danmaku size in other units and name Bilibili differently.
 func TestSettingsBackupIsTheDesktops(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	in := `{"format":"mydouyin-settings","version":1,"platform":"windows/amd64","settings":{"danmakuSize":22.5,"hiddenModes":["bilibili","live"]}}`
 	if st := call(t, c, "POST", "/api/v1/backup/settings/import", map[string]string{"data": in}, nil); st != 200 {

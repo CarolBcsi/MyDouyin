@@ -642,6 +642,7 @@ func TestHGFilterPanelReloadAndDropStaleGen(t *testing.T) {
 }
 
 func TestSearchSuggestionsCancelOnModeSwitch(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var requests []string
 		svc := &stubHGService{suggestFn: func(_ context.Context, q string) ([]string, error) {

@@ -60,6 +60,7 @@ func checkPanelAutoScroll(t *testing.T, a *app, tt *ui.Tester, x, y float32, fir
 }
 
 func TestAutoScrollDouyinComments1050(t *testing.T) {
+	t.Parallel()
 	sh := &sheet{done: true}
 	for i := range 80 {
 		sh.items = append(sh.items, dy.Comment{ID: fmt.Sprint(i), Author: fmt.Sprintf("用户%d", i), Text: fmt.Sprintf("第 %d 条评论", i)})

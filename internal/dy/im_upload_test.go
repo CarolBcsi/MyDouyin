@@ -17,6 +17,7 @@ import (
 )
 
 func TestDMFavoritesPaging(t *testing.T) {
+	t.Parallel()
 	c := &Client{signer: sign.New(ua), http: &http.Client{Transport: funcRT(func(r *http.Request) (*http.Response, error) {
 		q := r.URL.Query()
 		if r.URL.Path != "/aweme/v1/web/im/resource/list/aggregation/" || !slices.Equal(q["aid"], []string{"1128"}) || q.Get("app_id") != "1128" {
@@ -52,6 +53,7 @@ func TestDMFavoritesPaging(t *testing.T) {
 
 // Uploads use HTTP. The final send goes through the signed-in page.
 func TestDMNativeAttachments(t *testing.T) {
+	t.Parallel()
 	var kinds []uint64
 	var ids []string
 	var uploads, parts int

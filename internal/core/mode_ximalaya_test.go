@@ -215,6 +215,7 @@ func TestModeXimalayaVerticalSliceAndEndpoints(t *testing.T) {
 }
 
 func TestParseOpenXimalayaLinks(t *testing.T) {
+	t.Parallel()
 	cases := map[string]openTarget{
 		"https://www.ximalaya.com/album/12580785":                {Source: ModeXimalaya, ID: "12580785", URL: "https://www.ximalaya.com/album/12580785"},
 		"听书分享 https://m.ximalaya.com/album/12580785?from=pc 快来听": {Source: ModeXimalaya, ID: "12580785", URL: "https://m.ximalaya.com/album/12580785?from=pc"},

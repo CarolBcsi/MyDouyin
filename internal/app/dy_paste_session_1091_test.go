@@ -34,6 +34,7 @@ func newDyPasteTestClient(t *testing.T, body string) *dy.Client {
 }
 
 func TestDyPasteParseCookiesFormats(t *testing.T) {
+	t.Parallel()
 	// Raw Cookie header with prefix, newlines, and later duplicate override.
 	cs, err := parseDouyinPastedCookies("Cookie: ttwid=abc%3D1;\r\n sessionid=sess_old; msToken=tok99; sessionid=sess_new;\n")
 	if err != nil || dy.SessionOf(cs) != "sess_new" || len(cs) != 3 {

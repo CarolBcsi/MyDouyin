@@ -42,6 +42,7 @@ func wave12TempSettings(t *testing.T) string {
 
 // #1183: cover preview wheel zoom, drag pan, reset, and Settings-gated right/middle click fill & fullscreen.
 func TestWave12CoverPreviewZoomPanAndMouseFullscreen(t *testing.T) {
+	t.Parallel()
 	settingsFile := wave12TempSettings(t)
 	a, tt := coverFeed(t)
 	a.loadSettings(settingsFile)
@@ -148,6 +149,7 @@ func TestWave12CoverPreviewZoomPanAndMouseFullscreen(t *testing.T) {
 
 // #1147: 弹幕字体大小 in 设置 → 播放与弹幕 → 弹幕与 AI 字幕 syncs & persists.
 func TestWave12DanmakuFontSizeSetting(t *testing.T) {
+	t.Parallel()
 	settingsFile := wave12TempSettings(t)
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(settingsFile)
@@ -181,6 +183,7 @@ func TestWave12DanmakuFontSizeSetting(t *testing.T) {
 
 // #1224: per-plugin Up/Down key and wheel overrides across waterfall & VOD.
 func TestWave12PluginUpDownAndWheelControl(t *testing.T) {
+	t.Parallel()
 	settingsFile := wave12TempSettings(t)
 	env := newPluginTestEnv(t)
 	env.a.loadSettings(settingsFile)

@@ -15,6 +15,7 @@ import (
 //
 //	XHS_LIVE_TEST=1 go test -count=1 -v -run TestXHSLiveSmoke ./internal/plugin/
 func TestXHSLiveSmoke(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("XHS_LIVE_TEST") != "1" {
 		t.Skip("set XHS_LIVE_TEST=1 to run the live smoke test")
 	}
@@ -96,7 +97,9 @@ func TestXHSLiveSmoke(t *testing.T) {
 		} else {
 			t.Logf("comments=%d hasMore=%v", len(cp.Comments), cp.HasMore)
 			for i, cm := range cp.Comments {
-				if i >= 3 { break }
+				if i >= 3 {
+					break
+				}
 				t.Logf("  [%d] %s: %.40q replies=%d", i, cm.Author, cm.Text, cm.ReplyCount)
 			}
 			if len(cp.Comments) > 0 && cp.Comments[0].ReplyCount > 0 {

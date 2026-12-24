@@ -51,6 +51,7 @@ func noteWheelEnv(t *testing.T, layout string) (*pluginTestEnv, *pluginApp, func
 }
 
 func TestNoteWheelStepsItsPictures1463(t *testing.T) {
+	t.Parallel()
 	env, p, pass := noteWheelEnv(t, `"layout":"waterfall",`)
 	tt := env.tt
 	picture, ok := tt.Find("查看原图")
@@ -118,6 +119,7 @@ func TestNoteWheelStepsItsPictures1463(t *testing.T) {
 
 // 画面滚轮 set to 调节音量 keeps the wheel on the volume, Alt on the pictures.
 func TestNoteWheelKeepsTheVolumeChoice1463(t *testing.T) {
+	t.Parallel()
 	env, p, pass := noteWheelEnv(t, `"layout":"waterfall",`)
 	env.a.volume = 0.5
 	env.a.setPluginInputPref(p.id, pluginInputPrefs{Wheel: pluginInputVolume})
@@ -138,6 +140,7 @@ func TestNoteWheelKeepsTheVolumeChoice1463(t *testing.T) {
 }
 
 func TestGalleryWheelOutsideNoteLayout1463(t *testing.T) {
+	t.Parallel()
 	env, p, _ := noteWheelEnv(t, "")
 	picture, _ := env.tt.Find("查看原图")
 	env.tt.Wheel(picture.X+picture.W/2, picture.Y+picture.H/2, 0, 120)
@@ -147,6 +150,7 @@ func TestGalleryWheelOutsideNoteLayout1463(t *testing.T) {
 }
 
 func TestPictureViewerWheelStepsAPost1463(t *testing.T) {
+	t.Parallel()
 	env, _, pass := noteWheelEnv(t, `"layout":"waterfall",`)
 	tt, v := env.tt, &env.a.picViewer
 	if err := tt.Click("查看原图"); err != nil {

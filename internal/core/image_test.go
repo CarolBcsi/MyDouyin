@@ -81,6 +81,7 @@ func hongguoCardCover(t *testing.T, c *Core) string {
 }
 
 func TestHEIFCoverBrands(t *testing.T) {
+	t.Parallel()
 	cover := heicCover(t)
 	for _, brand := range []string{"heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"} {
 		copy(cover[8:12], brand)

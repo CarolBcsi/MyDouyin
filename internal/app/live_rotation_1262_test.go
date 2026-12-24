@@ -10,6 +10,7 @@ import (
 )
 
 func TestLiveRotationGridMenuIndependentAndLifecycle(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -169,6 +170,7 @@ func TestLiveRotationIndependentWindowPopOutAndDockBack(t *testing.T) {
 }
 
 func TestLiveRotationPiPBindingAndNoLeakToNonLive(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.pages = []*page{stub("推荐", 1)}

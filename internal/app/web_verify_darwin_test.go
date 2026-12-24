@@ -21,6 +21,7 @@ func TestWebWaitsForTheDocumentItLoaded(t *testing.T) {
 	if testing.Short() {
 		t.Skip("launches a native WKWebView")
 	}
+	t.Parallel()
 	if os.Getenv("MYDOUYIN_WEBKIT_TEST_DIR") == "" {
 		dir := t.TempDir()
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

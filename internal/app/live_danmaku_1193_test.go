@@ -9,6 +9,7 @@ import (
 // #1193: MyLive's 全部弹幕 starts on, and stays as the user last left it
 // across a restart: in MyLive and in a MyLive tab opened then.
 func TestMyLiveAllDanmakuKept1193(t *testing.T) {
+	t.Parallel()
 	first := newMyLiveTestEnv(t)
 	first.a.switchMode(modeLive)
 	first.settle()

@@ -41,6 +41,7 @@ func nowPlaying(a *app) string {
 // step along the author's works from the video playing, no 正在播放 pressed,
 // the panel staying on TA的作品 and 推荐 where it was.
 func TestWorksStep1003WheelAndKeysStepWorks(t *testing.T) {
+	t.Parallel()
 	a, tt, rec := worksStepEnv(t, false)
 	tt.Wheel(400, 300, 0, 40)
 	tt.Frame()
@@ -69,6 +70,7 @@ func TestWorksStep1003WheelAndKeysStepWorks(t *testing.T) {
 // #1003: off TA的作品, by its 评论 tab or with the panel closed, the next step
 // goes on in 推荐 from the video it was left on; the panel stays as it is.
 func TestWorksStep1003LeavingWorksResumesFeed(t *testing.T) {
+	t.Parallel()
 	for _, leave := range []string{"评论", "Esc"} {
 		t.Run(leave, func(t *testing.T) {
 			a, tt, rec := worksStepEnv(t, false)
@@ -102,6 +104,7 @@ func TestWorksStep1003LeavingWorksResumesFeed(t *testing.T) {
 // #1003: turned off, TA的作品 open leaves the wheel and the keys on 推荐
 // until 正在播放 is pressed, as before.
 func TestWorksStep1003OffKeepsFeed(t *testing.T) {
+	t.Parallel()
 	a, tt, rec := worksStepEnv(t, true)
 	tt.Wheel(400, 300, 0, 40)
 	tt.Frame()
@@ -114,6 +117,7 @@ func TestWorksStep1003OffKeepsFeed(t *testing.T) {
 // next older work down and the next newer one up, by publish time, past
 // the pinned one; with no time to go by, or the works by 最热, to the first.
 func TestWorksStep1003EntersWorksAroundUnlistedVideo(t *testing.T) {
+	t.Parallel()
 	day := 24 * time.Hour
 	at := time.Unix(1790000000, 0)
 	works := []dy.Video{
@@ -157,6 +161,7 @@ func TestWorksStep1003EntersWorksAroundUnlistedVideo(t *testing.T) {
 // #1003: while the works are still on their way, a step waits for them
 // rather than going on in 推荐.
 func TestWorksStep1003WaitsForWorksLoading(t *testing.T) {
+	t.Parallel()
 	rec := stub("推荐", 2)
 	rec.list[0].v = dy.Video{ID: "v", AuthorID: "au", Author: "作者"}
 	a := withRoots(&app{pages: []*page{rec}, posted: make(chan func(), 64)})
@@ -173,6 +178,7 @@ func TestWorksStep1003WaitsForWorksLoading(t *testing.T) {
 // steps the author's works; F again turns it back to the comments, and
 // 下一个 goes on in 推荐.
 func TestWorksStep1003ThreeColF(t *testing.T) {
+	t.Parallel()
 	e := newThreeColEnv(t, true, 1600, 900, portrait916, portrait916)
 	rec := e.a.cur()
 	down := func() {
@@ -200,6 +206,7 @@ func TestWorksStep1003ThreeColF(t *testing.T) {
 
 // #1003: on by default; settings.json keeps it turned off, and on again.
 func TestWorksStep1003SettingPersists(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	saved := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	saved.loadSettings(file)

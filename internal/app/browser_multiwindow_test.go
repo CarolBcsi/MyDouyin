@@ -122,6 +122,7 @@ func TestWindowsDragTabIntoAnother(t *testing.T) {
 
 // The first window's last tab leaves: that window goes, the other stays.
 func TestWindowsFirstWindowEmpties(t *testing.T) {
+	t.Parallel()
 	a, tab, vp := newWindowsApp(t)
 	a.tearOffTab(tab.id, mygo.Rectangle{X: 2000, Y: 50, Width: 1100, Height: 700})
 	dy := a.browser.tabs[0]
@@ -158,6 +159,7 @@ func TestWindowsCloseAndReopenTab(t *testing.T) {
 }
 
 func TestWindowsMergeFollowsOpenPosition(t *testing.T) {
+	t.Parallel()
 	for position, want := range map[browserTabOpenPosition]int{browserTabsAfterActive: 1, browserTabsEnd: 2} {
 		a, tab, _ := newWindowsApp(t)
 		a.setBrowserTabOpenPosition(position)
@@ -173,6 +175,7 @@ func TestWindowsMergeFollowsOpenPosition(t *testing.T) {
 }
 
 func TestWindowsRestoreAcrossRestart(t *testing.T) {
+	t.Parallel()
 	a, tab, _ := newWindowsApp(t)
 	tab.muted = true
 	at := mygo.Rectangle{X: 1500, Y: 80, Width: 1000, Height: 700}
@@ -246,6 +249,7 @@ func TestWindowsShareSettings(t *testing.T) {
 
 // 老板键 takes every window, however they are brought back.
 func TestWindowsBossKey(t *testing.T) {
+	t.Parallel()
 	a, tab, vp := newWindowsApp(t)
 	a.newTray = func() (trayHandle, error) { return &fakeTray{}, nil }
 	a.tearOffTab(tab.id, a.nextFrame())

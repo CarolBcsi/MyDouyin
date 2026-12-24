@@ -157,6 +157,7 @@ func TestBoostRateDouyinHoldAndRelease(t *testing.T) {
 }
 
 func TestBiliPausedForwardResumes(t *testing.T) {
+	t.Parallel()
 	a, tt := newBiliPlayingApp(t, &stubBiliService{})
 	bp := a.bili.player
 	waitUntil(t, a, tt, "video ready", func() bool { return bp.pl.vp != nil && !bp.loading })

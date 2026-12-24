@@ -12,6 +12,7 @@ import (
 )
 
 func TestLiveReplayPages(t *testing.T) {
+	t.Parallel()
 	const episode = `{"episode_id_str":"7664443285972980787","attach_room_id_str":"23","owner_user_id":42,"title":"足球","cover":{"url_list":["cover"]},"episode_extra_basic_info":{"room_start_time":1784544262},"season_basic_info":{"season_type":7},"video_info":{"duration":6803,"unfold_play_info":{"format":"mp4","play_urls":[{"main":"https://cdn/audio","backup":"https://cdn/audio2"},{"main":"https://cdn/small","width":854,"height":480,"definition":"480p"},{"main":"https://cdn/large","backup":"https://cdn/alt","width":1280,"height":720,"definition":"720p"}]}}}`
 	id := "7664443285972980787"
 	c := &Client{http: &http.Client{}, signer: sign.New(ua)}

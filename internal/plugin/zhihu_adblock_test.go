@@ -43,6 +43,7 @@ func compileZhihuWithProfile(t *testing.T, handler http.Handler, profileDir stri
 }
 
 func TestZhihuAdblockHardAdsAndAutoRefill(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	recommendFetches := 0
 	followFetches := 0
@@ -190,6 +191,7 @@ func TestZhihuAdblockHardAdsAndAutoRefill(t *testing.T) {
 }
 
 func TestZhihuAdblockShillAnswersDropStripAndZeroFalsePositives(t *testing.T) {
+	t.Parallel()
 	const (
 		qid        = "2118024555562399900"
 		mcnAid     = "2117923350311859001"
@@ -401,6 +403,7 @@ func TestZhihuAdblockShillAnswersDropStripAndZeroFalsePositives(t *testing.T) {
 }
 
 func TestZhihuAdblockSettingsSaltPaywallKeywordsAndStats(t *testing.T) {
+	t.Parallel()
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {

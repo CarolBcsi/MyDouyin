@@ -163,6 +163,7 @@ var (
 )
 
 func TestComicInstallBuiltinFactoryAndUninstall(t *testing.T) {
+	t.Parallel()
 	var created *fakeNativeComicInstance
 	RegisterBuiltinFactory("comic", func(m Manifest, _ RuntimeConfig, h *HistoryStore) (Instance, error) {
 		created = &fakeNativeComicInstance{

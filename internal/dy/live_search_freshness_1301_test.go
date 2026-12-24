@@ -13,6 +13,7 @@ import (
 )
 
 func TestSearchUsersEnrichesStaleOfflineLiveStatusFromProfile(t *testing.T) {
+	t.Parallel()
 	var discoverHits, profileHits atomic.Int32
 	c := &Client{
 		http: &http.Client{Transport: funcRT(func(r *http.Request) (*http.Response, error) {
@@ -58,6 +59,7 @@ func TestSearchUsersEnrichesStaleOfflineLiveStatusFromProfile(t *testing.T) {
 }
 
 func TestSearchUsersLiveProbeBoundedAndPrioritizesMatch(t *testing.T) {
+	t.Parallel()
 	var profileHits, inFlight, maxInFlight atomic.Int32
 	var probedMatch, probedAlreadyLive atomic.Bool
 
@@ -133,6 +135,7 @@ func TestSearchUsersLiveProbeBoundedAndPrioritizesMatch(t *testing.T) {
 }
 
 func TestProfileLiveReflowFallbackWhenRoomDataOmitted(t *testing.T) {
+	t.Parallel()
 	c := &Client{
 		http: &http.Client{Transport: funcRT(func(r *http.Request) (*http.Response, error) {
 			switch {

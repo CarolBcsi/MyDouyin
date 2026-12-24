@@ -10,6 +10,7 @@ import (
 )
 
 func TestWheelZoomGestures(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		ev   ui.InputEvent
@@ -50,6 +51,7 @@ func TestWheelZoomGestures(t *testing.T) {
 // pans a zoomed picture, clamped to its stage, without pausing, focusing
 // elsewhere or maximizing; another room or a closed one starts at 100%.
 func TestMyLiveWheelZoomAndDragPan(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.settle()
@@ -173,6 +175,7 @@ func TestMyLiveWheelZoomAndDragPan(t *testing.T) {
 // #933: a Douyin live room's zoom and pan go as it does, stepping to
 // another item or leaving the feed; between videos the zoom stays (#484).
 func TestDouyinLiveRoomZoomResets(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 4)
 	for _, s := range p.list {
 		s.v.Duration = time.Minute

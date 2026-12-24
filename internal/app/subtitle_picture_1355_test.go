@@ -198,6 +198,7 @@ func TestTVPGSSubtitles(t *testing.T) {
 // A subtitle lies on the video as on the disc's frame, at any window size,
 // also on a video whose black bars were cut off; the controls push it up.
 func TestSubtitlePictureRects(t *testing.T) {
+	t.Parallel()
 	pic := &media.SubtitlePicture{W: 1920, H: 1080, Parts: []media.SubtitlePart{
 		{X: 480, Y: 40, Image: image.NewRGBA(image.Rect(0, 0, 960, 40))},
 		{X: 480, Y: 960, Image: image.NewRGBA(image.Rect(0, 0, 960, 40))},

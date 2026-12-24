@@ -72,6 +72,7 @@ func (b *fakeFQKeychainBackend) Delete(key string) error {
 }
 
 func TestFQKeychainReadsOnce(t *testing.T) {
+	t.Parallel()
 	b := &fakeFQKeychainBackend{items: map[string][]byte{"session": []byte("a")}}
 	s := newFQKeychainSecretStore(b)
 	var wg sync.WaitGroup
@@ -248,6 +249,7 @@ func TestFQAuthSecretStoreIsolationAndKeychainAdapter(t *testing.T) {
 }
 
 func TestFQAuthDialogCookiePasteVerifyAndLogout(t *testing.T) {
+	t.Parallel()
 	var expired atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/reader/user/info" {
@@ -404,6 +406,7 @@ func TestFQAuthWebViewCookieExtractionAndImport(t *testing.T) {
 }
 
 func TestFQWebLoginURLTargetsOfficialLoginRoute(t *testing.T) {
+	t.Parallel()
 	if !fqIsOfficialLoginURL(fqWebLoginURL) {
 		t.Fatalf("fqWebLoginURL = %q, want official Fanqie login route", fqWebLoginURL)
 	}
@@ -426,6 +429,7 @@ func TestFQWebLoginURLTargetsOfficialLoginRoute(t *testing.T) {
 }
 
 func TestFQAuthSidecarValidationTokenStorageAndHealth(t *testing.T) {
+	t.Parallel()
 	var gotAuth atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/health" {

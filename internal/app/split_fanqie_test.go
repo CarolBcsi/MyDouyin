@@ -49,6 +49,7 @@ func splitFQServer(t *testing.T) *httptest.Server {
 // chips and search box and no picture; its reader leaves the main pane's
 // player its keys; it swaps, goes full and vertical, and closes.
 func TestSplitReadsFanqieBesideDouyin(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, splitFQServer(t))
 	const winW = float32(1100)                // newTester's
 	const firstPara = "\u3000\u3000第1段，雨还在下。" // indented as the reader shows it
@@ -151,6 +152,7 @@ func TestSplitReadsFanqieBesideDouyin(t *testing.T) {
 
 // A side pane 320 wide fits MyFanqie's shelf, chips and book detail.
 func TestSplitFanqieFitsANarrowSide(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, nil)
 	a.dropMode(modeFanqie)
 	a.split.percent = 100 * (1 - 320.0/1100)
@@ -168,6 +170,7 @@ func TestSplitFanqieFitsANarrowSide(t *testing.T) {
 // (even when the main pane has no player capturing keys), while zooming the
 // side pane restores reader shortcuts in both scroll and paged modes.
 func TestSplitFanqieSidePaneShortcutGuard(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, splitFQServer(t))
 	// Clear main-pane videos so playerKeys registers nothing; any shortcut firing
 	// proves the reader itself registered a window shortcut.

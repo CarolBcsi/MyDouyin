@@ -25,6 +25,7 @@ func (s *biliCatalogService) PGCIndexFiltered(_ context.Context, q bili.PGCIndex
 }
 
 func TestBiliCatalogFilters(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &biliCatalogService{&stubBiliService{}})
 	a.switchMode(modeBili)
 	a.biliSelectRoot(biliRootPGC)
@@ -60,6 +61,7 @@ func TestBiliCatalogFilters(t *testing.T) {
 }
 
 func TestBiliAudioMenuResumesVideo(t *testing.T) {
+	t.Parallel()
 	track := func(id int, path string) bili.DASHMedia {
 		return bili.DASHMedia{ID: id, URLs: []string{"https://cdn.example/" + path}, InitRange: "0-99", IndexRange: "100-199", Codecs: "mp4a.40.2"}
 	}
@@ -97,6 +99,7 @@ func TestBiliAudioMenuResumesVideo(t *testing.T) {
 }
 
 func TestBiliAudioSettingsPersist(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	a.switchMode(modeBili)
 	tt.Frame()

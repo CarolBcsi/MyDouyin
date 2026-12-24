@@ -42,6 +42,7 @@ func TestSendLiveCommentLogsWhyItIsUnconfirmed(t *testing.T) {
 }
 
 func TestSendLiveCommentRequiresExplicitConfirmation(t *testing.T) {
+	t.Parallel()
 	room := Live{RoomID: "7709459422975970086", WebRID: "615189692839"}
 	for _, tc := range []struct {
 		body string

@@ -12,6 +12,7 @@ import (
 // A companion sync replaces the TV's TVBox sources but never the OpenList /
 // WebDAV libraries the user added on the TV alone (#872).
 func TestCompanionSyncKeepsLocalNetworkDrives(t *testing.T) {
+	t.Parallel()
 	c := newTVBoxImportCore(t)
 	store := func() *tvbox.Store {
 		t.Helper()

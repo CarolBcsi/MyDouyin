@@ -77,6 +77,7 @@ func followTabs1387(t *testing.T, inst *scriptInstance) (ids []string, tabs []Fi
 // #1387: 关注 has a tab for each person followed, which shows their notes, and
 // asks a guest to sign in.
 func TestXHSFollowChannel1387(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := &xhsFollow1387{follows: 3}
 	inst := openXHSAt(t, s)
@@ -127,6 +128,7 @@ func TestXHSFollowChannel1387(t *testing.T) {
 
 // #1387: a list that fails leaves the other channels, and 关注 says why.
 func TestXHSFollowListFails1387(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := &xhsFollow1387{down: true}
 	inst := openXHSAt(t, s)

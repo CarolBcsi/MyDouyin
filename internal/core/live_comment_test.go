@@ -121,6 +121,7 @@ func strconvQuote(s string) string {
 }
 
 func TestDouyinLiveCommentRefusesBeforeTouchingThePage(t *testing.T) {
+	t.Parallel()
 	e := &env{profileDir: t.TempDir(), bridge: &bridge{}}
 	ctx := t.Context()
 	if _, err := e.sendDouyinLiveComment(ctx, liveCommentRoom, "  "); coreErrCode(err) != "bad_request" {
@@ -143,6 +144,7 @@ func TestDouyinLiveCommentRefusesBeforeTouchingThePage(t *testing.T) {
 }
 
 func TestLiveModeCommentsOnlyInDouyinRooms(t *testing.T) {
+	t.Parallel()
 	m := &liveMode{e: &env{profileDir: t.TempDir()}}
 	if _, err := m.SendLiveComment(t.Context(), "huya:660000", "hi"); coreErrCode(err) != "unsupported" {
 		t.Errorf("huya room: %v", err)
@@ -157,6 +159,7 @@ func TestLiveModeCommentsOnlyInDouyinRooms(t *testing.T) {
 }
 
 func TestDouyinLiveRoomKeepsAKnownRoomID(t *testing.T) {
+	t.Parallel()
 	fetched := 0
 	fetch := func(_ context.Context, rid string) (dy.Video, error) {
 		fetched++
@@ -206,6 +209,7 @@ func TestLiveCommentPageReadinessScriptAndDiagnostics(t *testing.T) {
 }
 
 func TestManualCookieImportUsesLoginURLAndCompanionRouteRecordsDiagnostics(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	defer c.Close()
 	conn := dialWS(t, c, "/api/v1/native/bridge")
@@ -263,6 +267,7 @@ func TestManualCookieImportUsesLoginURLAndCompanionRouteRecordsDiagnostics(t *te
 }
 
 func TestDouyinPostCommentVerifyErrorsAndDiagEventsEndpoint(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	defer c.Close()
 

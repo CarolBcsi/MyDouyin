@@ -364,6 +364,7 @@ func registerFakeDongpian(t *testing.T, c *Core, cdnURL string) *fakeDongpianIns
 }
 
 func TestModePluginDongpianVerticalSliceAndEndpoints(t *testing.T) {
+	t.Parallel()
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/ok/") {
 			http.NotFound(w, r)
@@ -679,6 +680,7 @@ func TestPluginCoverFetchHonorsManifestImageReferer(t *testing.T) {
 }
 
 func TestParseOpenAndRemotePluginLinks(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	registerFakeDongpian(t, c, "")
 
@@ -745,6 +747,7 @@ func TestParseOpenAndRemotePluginLinks(t *testing.T) {
 }
 
 func TestDynamicPluginHotInstallAndEndToEndFlow(t *testing.T) {
+	t.Parallel()
 	t.Cleanup(func() { hub.UnregisterSource("novavod") })
 
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1171,6 +1174,7 @@ export async function resolvePlayable(token: string) {
 // A plugin whose next page is the same one again has none: the app would
 // otherwise keep 正在加载 at the end for good.
 func TestPluginHomeFeedEndsWhenTheCursorRepeats(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"sections":[{"id":"high","title":"高分电影","cards":[{"id":"av_1","title":"第一页"}]}],"next_cursor":"same"}`)

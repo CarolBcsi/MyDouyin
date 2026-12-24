@@ -39,6 +39,7 @@ func variant(flv, hls, codec string) map[string]any {
 // feed lists as 原画: 原画 carries it, signed query intact, before the
 // re-encode; no other quality does.
 func TestLiveOriginGivesTheAnchorsPush(t *testing.T) {
+	t.Parallel()
 	const signed = "expire=6a1b2c3d&sign=0f9e8d7c6b5a&major_anchor_level=common&unique_id=stream-120622934391522110_829_flv"
 	raw := liveRoomJSON(t, "sd", []map[string]any{
 		{"name": "标清", "sdk_key": "ld", "level": 1},

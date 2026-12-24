@@ -8,6 +8,7 @@ import (
 // After a long pause app.log gets one line telling how far the sound came
 // with the picture in the first seconds (#347); a short pause gets none.
 func TestResumeWatch(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 	at := func(d time.Duration) time.Time { return t0.Add(d) }
 	s := time.Second

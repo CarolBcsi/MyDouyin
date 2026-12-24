@@ -538,6 +538,7 @@ func TestDASHAccelHTTPSBaseClientSpeaksHTTP11(t *testing.T) {
 }
 
 func TestDASHAccelWarmRanking(t *testing.T) {
+	t.Parallel()
 	data := accelBlob(2<<20, 916)
 	var blocked atomic.Bool
 	fast, hits := accelHost(t, data, func(w http.ResponseWriter, r *http.Request) bool {

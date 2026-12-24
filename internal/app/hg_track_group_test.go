@@ -168,6 +168,7 @@ func TestHGSeasonGroupingRules(t *testing.T) {
 }
 
 func TestHGTrackBareSeasonsAcrossTabsAndLayouts(t *testing.T) {
+	t.Parallel()
 	a, tt := newHGTestApp(t, &stubHGService{})
 	a.switchMode(modeHongguo)
 	for i, title := range []string{"《天道余途： 苍途问道》", "天道余途:苍途问道2", "天道余途：苍途问道3", "天道余途 : 苍途问道4", "天道余途： 苍途问道5", "《天道余途： 苍途问道6》", "天道余途： 苍途问道2026"} {
@@ -521,6 +522,7 @@ func TestHGTrackWaterfallToggleDenseAndPersistence(t *testing.T) {
 }
 
 func TestHGTrackWaterfallAlignedRows(t *testing.T) {
+	t.Parallel()
 	a, tt := newHGTestApp(t, &stubHGService{})
 	a.switchMode(modeHongguo)
 	a.setHGTrackWaterfall(true)
@@ -609,6 +611,7 @@ func TestHGTrackWaterfallAlignedRows(t *testing.T) {
 // #570: Large track and reservation collections in waterfall mode must be
 // virtualized so scrolling builds only a bounded window of cards per frame.
 func TestHGTrackWaterfallVirtualizesLargeCollections(t *testing.T) {
+	t.Parallel()
 	a, tt := newHGTestApp(t, &stubHGService{})
 	a.switchMode(modeHongguo)
 	a.setHGTrackWaterfall(true)

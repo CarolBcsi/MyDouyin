@@ -11,6 +11,7 @@ import (
 // nothing (#1360). It is "stalled" then; an overlay that shows is waited for,
 // however long the user takes.
 func TestPassportVerifyOverlay(t *testing.T) {
+	t.Parallel()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is needed to execute the WebView script")

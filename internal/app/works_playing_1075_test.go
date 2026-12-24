@@ -157,6 +157,7 @@ func TestWorksPlayingCardStandsOut(t *testing.T) {
 // #1075: The bars bounce while the video plays, repainting on their own, and
 // stand still asking for no frames while it is paused.
 func TestWorksPlayingBarsMoveOnlyWhilePlaying(t *testing.T) {
+	t.Parallel()
 	a, tt := worksPlayingGrid(t)
 	label, _ := tt.Find("播放中")
 	bars := ui.Rect{X: label.X + label.W/2 - 10, Y: label.Y - 22, W: 20, H: 18}
@@ -189,6 +190,7 @@ func TestWorksPlayingBarsMoveOnlyWhilePlaying(t *testing.T) {
 }
 
 func TestWorksPlayingBarHeights(t *testing.T) {
+	t.Parallel()
 	at := time.Unix(1786357800, 0)
 	if playingBarHeights(at, false) != playingBarHeights(at.Add(time.Second), false) {
 		t.Fatal("still bars change with time")

@@ -362,9 +362,13 @@ let code = null;
 try { code = JSON.parse(t).status_code; } catch {}
 return { http: r.status, code, text: code === 0 ? t : t.slice(0, 300), passport: r.headers.get("x-tt-verify-passport-decision") || "" };`
 	var r writeReply
+	retryDelay := c.writeRetryDelay
+	if retryDelay <= 0 {
+		retryDelay = time.Second
+	}
 	for try := range tries {
 		if try > 0 {
-			time.Sleep(time.Second) // a page just loaded may sign only once its scripts settle
+			time.Sleep(retryDelay) // a page just loaded may sign only once its scripts settle
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		var b []byte

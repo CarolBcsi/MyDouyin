@@ -52,6 +52,7 @@ func TestNeedsKDEWindowButtons(t *testing.T) {
 }
 
 func TestKWinButtonOverrides(t *testing.T) {
+	t.Parallel()
 	const section = "[org.kde.kdecoration2]\n"
 	for _, tc := range []struct{ config, want string }{
 		{"", "menu:minimize,maximize,close"},

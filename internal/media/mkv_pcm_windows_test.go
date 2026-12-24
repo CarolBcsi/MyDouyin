@@ -11,6 +11,7 @@ import (
 // #1354: Media Foundation stamps the sound of a FLAC frame one frame late, so
 // an MKV's PCM comes after its picture by as much as a frame is long.
 func TestWindowsMKVPCMKeepsWithThePicture(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg required to generate an MKV")

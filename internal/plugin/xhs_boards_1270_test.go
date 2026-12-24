@@ -11,6 +11,7 @@ import (
 )
 
 func TestXHSCollectionBoardsListAndCollectToBoard(t *testing.T) {
+	t.Parallel()
 	b, ok := BuiltinBundle("xhs")
 	if !ok {
 		t.Fatal("missing builtin xhs bundle")

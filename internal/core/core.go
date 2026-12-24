@@ -81,9 +81,10 @@ type Core struct {
 	reportMu   sync.Mutex
 	reportTail map[Mode]<-chan struct{}
 
-	api    *http.Server
-	apiLn  net.Listener
-	remote *http.Server
+	api      *http.Server
+	apiLn    net.Listener
+	apiConns sync.WaitGroup
+	remote   *http.Server
 	// remotePort is the phone remote's port on every interface.
 	remotePort string
 	// remoteKey is the phone remote's secret, in the URL its QR code holds.
@@ -230,7 +231,18 @@ func (c *Core) listen() error {
 		return err
 	}
 	apiBase := "http://" + ln.Addr().String()
-	apiSrv := &http.Server{Handler: c.routes(), ReadHeaderTimeout: 10 * time.Second}
+	apiSrv := &http.Server{
+		Handler:           c.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ConnState: func(_ net.Conn, st http.ConnState) {
+			switch st {
+			case http.StateNew:
+				c.apiConns.Add(1)
+			case http.StateHijacked, http.StateClosed:
+				c.apiConns.Done()
+			}
+		},
+	}
 	c.mu.Lock()
 	c.apiLn = ln
 	c.api = apiSrv
@@ -504,7 +516,9 @@ func (c *Core) Stop() {
 	c.mu.Unlock()
 	for _, s := range []*http.Server{apiSrv, c.remote} {
 		if s != nil {
-			_ = s.Shutdown(ctx)
+			if err := s.Shutdown(ctx); err == nil && s == apiSrv {
+				c.apiConns.Wait()
+			}
 		}
 	}
 	if apiLn != nil {

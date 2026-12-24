@@ -3,6 +3,7 @@ package media
 import "testing"
 
 func TestLiveCountsTrackOpenAndClose(t *testing.T) {
+	t.Parallel()
 	a0, tot0 := LiveCounts()
 	noteLiveOpen()
 	noteLiveOpen()

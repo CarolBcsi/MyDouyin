@@ -10,6 +10,7 @@ import (
 // the real endpoints and dumps each stage's status. Only runs with
 // XHS_LIVE_TEST=1.
 func TestXHSLiveProbe(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("XHS_LIVE_TEST") != "1" {
 		t.Skip("set XHS_LIVE_TEST=1 to run")
 	}

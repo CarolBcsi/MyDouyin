@@ -12,6 +12,7 @@ import (
 // 设置, and keeps it across a restart; anything else is turned away and
 // leaves the minutes set.
 func TestBrowserSleepCustomMinutes1211(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 2)}})
 	a.loadSettings(file)
@@ -84,6 +85,7 @@ func TestBrowserSleepCustomMinutes1211(t *testing.T) {
 // #1211: after custom minutes idle a background tab sleeps, unless 禁止自动
 // 休眠此标签页 is checked on it; 休眠此标签页 still sleeps that one at once.
 func TestBrowserNoAutoSleepTab1211(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }

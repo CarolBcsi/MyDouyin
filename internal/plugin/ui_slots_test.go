@@ -11,6 +11,7 @@ import (
 )
 
 func TestChannelSpecEffectiveViewAndClampAspect(t *testing.T) {
+	t.Parallel()
 	wfManifest := Manifest{Layout: LayoutWaterfall}
 	tlManifest := Manifest{Layout: LayoutTimeline}
 	feedManifest := Manifest{Layout: LayoutFeed}
@@ -103,6 +104,7 @@ func TestChannelSpecEffectiveViewAndClampAspect(t *testing.T) {
 }
 
 func TestCloneDeclarativeUISlotsDeepCopy(t *testing.T) {
+	t.Parallel()
 	origCh := []ChannelSpec{{
 		ID:         "feed",
 		Title:      "Feed",

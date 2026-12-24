@@ -26,6 +26,7 @@ func above(t *testing.T, tt *ui.Tester, a, b string) bool {
 // card in place and the new one sat just above the top, out of sight, while
 // the tab counted it.
 func TestHGNewFavoriteShowsAtTheTopOfTrack(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	acct := &fakeHGAccount{loggedIn: true, account: hg.Account{BizUserID: "1"}, shelfFront: true}
 	for i := range 12 {
@@ -62,6 +63,7 @@ func TestHGNewFavoriteShowsAtTheTopOfTrack(t *testing.T) {
 // account sends it in: Hongguo may list the series watched last first.
 // Watching an older favorite does not lift it above a newer one.
 func TestHGTrackSortsTheShelfByCollectTime(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	older := hg.Series{ID: "7300000000000000401", Title: "去年收藏刚重看"}
 	newer := hg.Series{ID: "7300000000000000402", Title: "上周新收藏"}

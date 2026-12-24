@@ -12,6 +12,7 @@ import (
 // Six locally removed records still exist on the account. A newer watch
 // restores one of them without changing which shows the user follows.
 func TestHGWatchedSummaryHiddenCloud1277(t *testing.T) {
+	t.Parallel()
 	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
 	a.switchMode(modeHongguo)
 	tt.Frame()

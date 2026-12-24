@@ -165,6 +165,7 @@ func TestSystemPolicyPluginFallsBackToDirectAfterProxyShutdown(t *testing.T) {
 }
 
 func TestSystemPolicyPluginFallsBackFromStaleSystemProxyInJSFetch(t *testing.T) {
+	t.Parallel()
 	directSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"sections":[{"id":"rec","title":"推荐","cards":[{"id":"v1","title":"直连成功"}]}]}`)
@@ -228,6 +229,7 @@ func TestSystemPolicyPluginFallsBackFromStaleSystemProxyInJSFetch(t *testing.T) 
 }
 
 func TestProxyPolicyPluginDoesNotSilentlyBypassDeadProxy(t *testing.T) {
+	t.Parallel()
 	var directHits atomic.Int32
 	directSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		directHits.Add(1)

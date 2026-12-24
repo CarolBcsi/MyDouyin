@@ -29,6 +29,7 @@ func groupTitles(entries []hgTrackEntry) [][]string {
 // number them, and Hongguo's album id "0", which is no album, neither folds
 // two dramas together nor keeps a season from its drama.
 func TestHGSeasonsFoldTogether978(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		entries []hgTrackEntry
@@ -55,6 +56,7 @@ func TestHGSeasonsFoldTogether978(t *testing.T) {
 // unfinished seasons under 未看完, and keeps its finished seasons under 已看完
 // so len(未看完)+len(已看完) == len(全部) and finished seasons are never lost.
 func TestHGTrackSplitKeepsSeasonsTogether978(t *testing.T) {
+	t.Parallel()
 	s1 := trackEntry("1", "双季剧第1季", "")
 	s1.EpisodeIndex, s1.EpisodeCount, s1.Finished = 2, 2, true
 	s2 := trackEntry("2", "双季剧第2季", "")
@@ -82,6 +84,7 @@ func TestHGTrackSplitKeepsSeasonsTogether978(t *testing.T) {
 // with no new season reserved, 已追剧 for one watched whose new season is
 // reserved and still to come. Expanded, each season says its own.
 func TestHGTrackStatusesCardAndList978(t *testing.T) {
+	t.Parallel()
 	ep := func(i int) hg.Episode { return hg.Episode{ID: fmt.Sprintf("e%d", i), Index: i, Duration: time.Minute} }
 	type progress struct {
 		series hg.Series

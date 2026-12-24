@@ -19,6 +19,7 @@ func TestPluginCookieWebKitNativeSafariUAAndSessionCookies(t *testing.T) {
 	if testing.Short() {
 		t.Skip("launches a native WKWebView")
 	}
+	t.Parallel()
 	if os.Getenv("MYDOUYIN_WEBKIT_TEST_DIR") == "" {
 		dir := t.TempDir()
 		ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
@@ -44,9 +45,9 @@ func TestPluginCookieWebKitNativeSafariUAAndSessionCookies(t *testing.T) {
 
 	mygo.RunOnMain(func() {
 		a.win = mygo.NewWindow(mygo.WindowOptions{
-			Hidden:  true,
-			Width:   960,
-			Height:  680,
+			Hidden: true,
+			Width:  960,
+			Height: 680,
 			Content: ui.View(func(c *ui.Context) {
 				if wv != nil {
 					ui.WebView(c.Key("tw-login-wv"), wv).Size(900, 620)

@@ -77,6 +77,7 @@ func has(tt *ui.Tester, label string) bool {
 // #1469: 番茄听书 goes on as another platform is browsed, chapter after
 // chapter, with its place kept, and pauses once that platform plays.
 func TestFanqieReadsOnBehindOtherModes(t *testing.T) {
+	t.Parallel()
 	a, tt, _, _, end := readingAloud(t)
 	a.switchMode(modeBili)
 	tt.Frame()
@@ -143,6 +144,7 @@ func trayLabels(a *app) (labels []string) {
 
 // By default 抖音, which plays as it opens, pauses 番茄听书 as it does 喜马拉雅.
 func TestFanqieYieldsToDouyinByDefault(t *testing.T) {
+	t.Parallel()
 	a, tt, _, _, _ := readingAloud(t)
 	a.switchMode(modeDouyin)
 	waitFQ(t, a, tt, func() bool { return a.fq.tts.state.Paused }, "pause for 抖音")
@@ -151,6 +153,7 @@ func TestFanqieYieldsToDouyinByDefault(t *testing.T) {
 // With 听书时允许其他平台同时出声 on, neither audiobook pauses for 抖音 or a
 // video, 老板键 silences both, and the two audiobooks still take turns.
 func TestAudiobooksPlayAlongside(t *testing.T) {
+	t.Parallel()
 	a, tt, svc, tracker, _ := readingAloud(t)
 	a.bookOverlap = true
 	playing := func() bool { return a.fq.tts.state.Playing && !a.fq.tts.state.Paused }
@@ -204,6 +207,7 @@ func TestAudiobooksPlayAlongside(t *testing.T) {
 // In a tabbed window the audiobook keeps its tab, and the platform switched
 // to opens beside it; with the setting off the tab is the platform's.
 func TestAudiobookKeepsItsTab(t *testing.T) {
+	t.Parallel()
 	for _, on := range []bool{false, true} {
 		a := newBrowserOpenTestApp(t)
 		a.bookOverlap = on

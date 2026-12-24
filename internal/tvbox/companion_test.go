@@ -1242,6 +1242,7 @@ func TestCompanionPackageVersionAndOutdatedHint(t *testing.T) {
 // loaders says so, keeps the original exception, and points to what can run
 // it, instead of a bare 站点暂不可用 (#1058).
 func TestSpiderErrorExplainsAndroidDexLoaders(t *testing.T) {
+	t.Parallel()
 	site := Site{Key: "db", Name: "🔥|豆瓣|推荐", Type: SiteSpider, API: "csp_Douban"}
 	for _, detail := range []string{
 		"com.github.catvod.spider.Init: java.lang.NoClassDefFoundError: dalvik/system/DexClassLoader",

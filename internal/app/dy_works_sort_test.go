@@ -13,6 +13,7 @@ import (
 )
 
 func TestAuthorWorksSort(t *testing.T) {
+	t.Parallel()
 	client, _ := fakeDouyin(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/aweme/v1/web/user/profile/other/" {
 			fmt.Fprint(w, `{"status_code":0,"user":{"sec_uid":"au","nickname":"作者"}}`)

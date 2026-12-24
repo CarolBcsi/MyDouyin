@@ -9,6 +9,7 @@ import (
 // #1432: the episodes watched outlive every later save of where the work is,
 // a restart, and a backup older than what is here.
 func TestHistoryWatchedEpisodesAddUp(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "history.json")
 	s, err := NewHistoryStore(path)
 	if err != nil {
@@ -42,6 +43,7 @@ func TestHistoryWatchedEpisodesAddUp(t *testing.T) {
 }
 
 func TestPlayedThrough(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		pos, dur float64
 		want     bool

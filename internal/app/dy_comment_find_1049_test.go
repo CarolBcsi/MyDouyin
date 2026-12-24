@@ -10,6 +10,7 @@ import (
 )
 
 func TestCommentFindMatchesEachOccurrence1049(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		s, q string
 		want [][2]int
@@ -42,6 +43,7 @@ func inkIn(tt *ui.Tester, r ui.Rect, ink ui.Color) int {
 }
 
 func TestCommentFindInlineOccurrences1049(t *testing.T) {
+	t.Parallel()
 	const many = "猫咪 猫 和 猫"
 	const mention = "@猫王 你好"
 	sh := &sheet{done: true, items: []dy.Comment{
@@ -140,6 +142,7 @@ func TestCommentFindInlineOccurrences1049(t *testing.T) {
 // A translation shown in a comment's place has none of the find's marks:
 // they are bytes of the text searched.
 func TestCommentFindMarksOnlySearchedText1049(t *testing.T) {
+	t.Parallel()
 	sh := &sheet{findBar: &commentFind{query: "cat", pageStart: -1}, items: []dy.Comment{{ID: "1", Author: "Cathy", Text: "a cat"}}}
 	sh.rows = []commentRow{{kind: rowComment, ci: 0}}
 	sh.findBar.update(sh)

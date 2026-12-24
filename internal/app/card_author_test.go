@@ -7,6 +7,7 @@ import (
 )
 
 func TestCardAuthorOpensAuthorNotVideo(t *testing.T) {
+	t.Parallel()
 	for _, label := range []string{"搜索", "精选"} {
 		t.Run(label, func(t *testing.T) {
 			a := withRoots(&app{pages: []*page{stub("推荐", 1)}})

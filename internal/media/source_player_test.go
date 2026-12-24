@@ -14,6 +14,7 @@ import (
 )
 
 func TestSourceReaderFallback(t *testing.T) {
+	t.Parallel()
 	dash := func(codec string) StreamOptions {
 		return StreamOptions{DASH: &DASHSource{Video: DASHTrack{Codecs: codec}}}
 	}
@@ -97,6 +98,7 @@ func (d *sourceClip) Seek(at time.Duration) (time.Duration, error) {
 func (d *sourceClip) Close() error { close(d.closed); return nil }
 
 func TestSourcePlayerControls(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		d := &sourceClip{closed: make(chan struct{})}
 		p, err := NewSourcePlayer(d)
@@ -140,6 +142,7 @@ func TestSourcePlayerControls(t *testing.T) {
 }
 
 func TestSourcePlayerCloseDuringDecode(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		d := &sourceClip{closed: make(chan struct{}), block: make(chan struct{})}
 		p, err := NewSourcePlayer(d)

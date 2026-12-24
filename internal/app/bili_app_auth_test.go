@@ -103,6 +103,7 @@ func newTestBiliAppAuthServer(t *testing.T) (*httptest.Server, *bili.Client, fun
 }
 
 func TestBiliHomepageAppAuthPromptDismissAndOneClickQRAuthorize(t *testing.T) {
+	t.Parallel()
 	_, client, getQueries := newTestBiliAppAuthServer(t)
 	client.SetSession(bili.Session{
 		SESSDATA:   "SESS_U2",

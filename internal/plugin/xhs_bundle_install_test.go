@@ -6,6 +6,7 @@ import (
 )
 
 func TestXHSBundleInstallAndOpen(t *testing.T) {
+	t.Parallel()
 	b, ok := BuiltinBundle("xhs")
 	if !ok {
 		t.Fatal("BuiltinBundle(xhs) not found")

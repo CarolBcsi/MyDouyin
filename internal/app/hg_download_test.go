@@ -159,6 +159,7 @@ func TestHGDownloadCancelLeavesNoFile(t *testing.T) {
 
 // A body shorter than it said is no file.
 func TestSaveStreamRefusesShortBody(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "10")
 		w.Write([]byte("abc"))

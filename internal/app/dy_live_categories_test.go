@@ -27,6 +27,7 @@ func (liveCategoryTransport) RoundTrip(req *http.Request) (*http.Response, error
 }
 
 func TestLiveCategoryNavigation(t *testing.T) {
+	t.Parallel()
 	tr := &http.Transport{}
 	tr.RegisterProtocol("https", liveCategoryTransport{})
 	client, err := dy.NewAt(t.TempDir(), tr)

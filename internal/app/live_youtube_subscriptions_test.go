@@ -20,6 +20,7 @@ func (b *accountSyncLiveBackend) AccountFollows(ctx context.Context) []livepkg.A
 }
 
 func TestMyLiveYouTubeAccountSubscriptionUsesSharedService(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	const channelID = "UC1234567890123456789012"
 	svc := &stubYTService{hasSession: true, subsFn: func(context.Context, string) (yt.FeedPage, error) {
@@ -47,6 +48,7 @@ func TestMyLiveYouTubeAccountSubscriptionUsesSharedService(t *testing.T) {
 }
 
 func TestMyLiveYouTubePartialSubscriptions(t *testing.T) {
+	t.Parallel()
 	env := newLiveAccountEnv(t, &stubYTService{hasSession: true})
 	env.backend.follows = []livepkg.AccountFollows{{Platform: livepkg.PlatformYouTube, Sync: livepkg.FollowSynced, Partial: true, Rooms: []livepkg.RoomStatus{{
 		Platform: livepkg.PlatformYouTube, RoomID: "UC1234567890123456789012", RealRoomID: "live0000001", Anchor: "Partial channel", State: livepkg.StateLive,
@@ -59,6 +61,7 @@ func TestMyLiveYouTubePartialSubscriptions(t *testing.T) {
 }
 
 func TestMyLiveYouTubeAccountSubscriptionRows(t *testing.T) {
+	t.Parallel()
 	env := newLiveAccountEnv(t, &stubYTService{hasSession: true})
 	l := env.a.ml
 	l.platformFilter = livepkg.PlatformYouTube
@@ -103,6 +106,7 @@ func TestMyLiveYouTubeAccountSubscriptionRows(t *testing.T) {
 }
 
 func TestMyLiveYouTubeAccountSubscriptionEmptyStates(t *testing.T) {
+	t.Parallel()
 	env := newLiveAccountEnv(t, &stubYTService{hasSession: true})
 	l := env.a.ml
 	l.platformFilter = livepkg.PlatformYouTube
@@ -135,6 +139,7 @@ func TestMyLiveYouTubeAccountSubscriptionEmptyStates(t *testing.T) {
 }
 
 func TestMyLiveYouTubeAccountSubscriptionChangeCancelsAndDropsOldRows(t *testing.T) {
+	t.Parallel()
 	env := newLiveAccountEnv(t, &stubYTService{hasSession: true})
 	l := env.a.ml
 	l.platformFilter = livepkg.PlatformYouTube

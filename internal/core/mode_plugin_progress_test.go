@@ -13,6 +13,7 @@ import (
 // and opening the series again (from 继续观看 or a new search) goes on from that episode and second,
 // from the start when it was barely begun or played through.
 func TestDongpianProgressResumesAcrossRestart(t *testing.T) {
+	t.Parallel()
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		_, _ = io.WriteString(w, "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:5.0,\n/ok/seg0.ts\n#EXT-X-ENDLIST\n")
@@ -146,6 +147,7 @@ func (s slowReporter) Report(_ context.Context, r ProgressReport) error {
 // The site still busy with an older position hears of the newer one after it,
 // so playing over from the start does not come back to where it was.
 func TestPlayReportsReachTheModeInOrder(t *testing.T) {
+	t.Parallel()
 	c := &Core{}
 	s := slowReporter{got: make(chan int, 3)}
 	want := []int{315, 4, 9}
@@ -163,6 +165,7 @@ func TestPlayReportsReachTheModeInOrder(t *testing.T) {
 }
 
 func TestResumeSecStartsOverWhenBarelyBegunOrPlayedThrough(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ pos, dur, want int }{
 		{0, 0, 0}, {5, 100, 0}, {6, 100, 6}, {94, 100, 94}, {95, 100, 0},
 		{1367, 1440, 1367}, {1368, 1440, 0}, {54, 60, 54}, {55, 60, 0}, {300, 0, 300},

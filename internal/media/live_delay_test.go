@@ -14,6 +14,7 @@ import (
 )
 
 func TestClampLiveDelay(t *testing.T) {
+	t.Parallel()
 	if got := ClampLiveDelay(-5 * time.Second); got != 0 {
 		t.Fatalf("negative delay = %v, want 0", got)
 	}
@@ -29,6 +30,7 @@ func TestClampLiveDelay(t *testing.T) {
 }
 
 func TestFLVPlanDelaySlidingWindowTSAndFMP4(t *testing.T) {
+	t.Parallel()
 	t.Run("TS live delay monotonic and buffering state", func(t *testing.T) {
 		p := &flvPlan{live: true, grew: make(chan struct{})}
 		p.setDelay(6 * time.Second)
@@ -111,6 +113,7 @@ func TestFLVPlanDelaySlidingWindowTSAndFMP4(t *testing.T) {
 }
 
 func TestHLSDelayBufferDurationByteRangeAndReset(t *testing.T) {
+	t.Parallel()
 	// 1-second segments at full 30-second delay must retain enough history by actual duration.
 	buf := newHLSDelayBuffer(30 * time.Second)
 	if buf == nil {
@@ -175,6 +178,7 @@ func TestHLSDelayBufferDurationByteRangeAndReset(t *testing.T) {
 }
 
 func TestHLSDelayStoreMultiRenditionAndProxyFirstGet(t *testing.T) {
+	t.Parallel()
 	// 1. Concurrent multi-rendition isolation with rotating signed URLs.
 	store := newHLSDelayStore(4 * time.Second)
 	var wg sync.WaitGroup

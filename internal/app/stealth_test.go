@@ -36,6 +36,7 @@ func (w *fakeStealthMain) Minimize()             { w.minimized = true }
 func (w *fakeStealthMain) SetAlwaysOnTop(v bool) { w.topmost = v }
 
 func TestStealthMainOverFullscreen(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	a.stealth.on = true
 	main := &fakeStealthMain{visible: true}

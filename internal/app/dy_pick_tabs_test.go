@@ -9,6 +9,7 @@ import (
 )
 
 func TestDouyinPickTabSettings(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(file)

@@ -22,6 +22,7 @@ func (d *delayedPCM) Read(buf []float32) (int, error) {
 }
 
 func TestWindowsSplitWaitsForStarvedAudio(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	dec := &delayedPCM{silentPCMDecoder{frames: 10 * sampleRate}, make(chan struct{})}
 	release := sync.OnceFunc(func() { close(dec.ready) })
@@ -53,6 +54,7 @@ func TestWindowsSplitWaitsForStarvedAudio(t *testing.T) {
 }
 
 func TestWindowsSplitSeekWaitsForMovingPicture(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	ap := audio.NewPlayer(&silentPCMDecoder{frames: 10 * sampleRate})
 	ap.SetVolume(0)
@@ -74,6 +76,7 @@ func TestWindowsSplitSeekWaitsForMovingPicture(t *testing.T) {
 // monotonically at 0.85x must not backward-seek audio, and a subsequent genuine
 // backward video jump (20s -> 5s) must immediately seek audio to 5s.
 func TestWindowsSplitAudio2xSlowVideoNoBackwardSeek(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.paused = false
 	l.loop = false
@@ -131,6 +134,7 @@ func TestWindowsSplitAudio2xSlowVideoNoBackwardSeek(t *testing.T) {
 // #507: Setting speed != 1 before Media Foundation becomes ready marks
 // ratePending so Live.Sync re-applies the target rate once vp.Ready() is true.
 func TestWindowsLiveRatePendingAppliedOnReady(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.SetSpeed(2.0)
 	l.Play()
@@ -159,6 +163,7 @@ func TestWindowsLiveRatePendingAppliedOnReady(t *testing.T) {
 // #1085: the player stretches only what splitPreservesPitch says, and goes
 // back to the user's speed exactly.
 func TestWindowsSplitAudio1xBypassesWSOLAAndSnapsExactTarget(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.paused = false
 	ap := audio.NewPlayer(&silentPCMDecoder{frames: int64(sampleRate) * 30})

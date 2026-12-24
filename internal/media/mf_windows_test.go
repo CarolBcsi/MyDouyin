@@ -27,6 +27,7 @@ func (endedWindowsPlayer) Err() error  { return nil }
 func (endedWindowsPlayer) Ended() bool { return true }
 
 func TestWindowsLiveFrameEnded(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		vod, loop bool
 		want      error
@@ -45,6 +46,7 @@ func TestWindowsLiveFrameEnded(t *testing.T) {
 // A large fast-start index must not turn a preloaded Douyin clip into a
 // muxed MF player, which stops delivering pictures on boost and release.
 func TestWindowsBoostAfterPreload(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg required to generate a fast-start MP4")
@@ -187,6 +189,7 @@ func TestWindowsSourceReaderPlaybackSeeksAndCleansUp(t *testing.T) {
 // Media Foundation can dispatch a close from inside a player call (#177).
 // Its Source Reader file must outlive that call, including any final seek.
 func TestWindowsSourceReaderCloseDuringPlayerCall(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("../../testdata/silent.mp4")
 	if err != nil {
 		t.Fatal(err)
@@ -317,6 +320,7 @@ func (p shutdownProbe) Close() {
 }
 
 func TestWindowsReaderLeavesCOMBeforeShutdownNotification(t *testing.T) {
+	t.Parallel()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	probe := shutdownProbe{apartment: make(chan uint32, 2)}
@@ -539,6 +543,7 @@ func within(t *testing.T, what string, fn func()) {
 // A frame the engine draws inside a call, as the picture-in-picture view
 // does, gets its answers (#177).
 func TestWindowsLiveAnswersAFrameDrawnInsideAnEngineCall(t *testing.T) {
+	t.Parallel()
 	l, dec := reenteringLive(t)
 	frames := 0
 	dec.frame = func() {
@@ -563,6 +568,7 @@ func TestWindowsLiveAnswersAFrameDrawnInsideAnEngineCall(t *testing.T) {
 // A frame drawn inside an engine call may close the Live, as leaving the
 // video does: the player stays open until the call on it returns.
 func TestWindowsLiveClosedInsideAnEngineCallClosesAfterIt(t *testing.T) {
+	t.Parallel()
 	l, dec := reenteringLive(t)
 	vp := l.Player()
 	vp.Play() // a player plays until it ends, which Close makes it
@@ -631,6 +637,7 @@ func (f *trackingSplitSource) setPlayhead(t time.Duration) { f.playhead = t }
 // Position follows audio, restoring returns audio's exact position without
 // pausing audio during seek settle, and non-looping end reports EOF.
 func TestSplitAudioParkedLoopAndRestoreSync(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.paused = false
 	l.loop = true
@@ -705,6 +712,7 @@ func TestSplitAudioParkedLoopAndRestoreSync(t *testing.T) {
 // back to 0 (which would look like a loop and skip the video prematurely).
 // When the audio already reached the end before parking, it loops back to 0.
 func TestSplitAudioParkedMidVideoDoesNotJumpToZero(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.paused = false
 	l.loop = true
@@ -749,6 +757,7 @@ func TestSplitAudioParkedMidVideoDoesNotJumpToZero(t *testing.T) {
 // completion, and reports Ended() == true and Frame() == io.EOF with no UI
 // frame ever rendered.
 func TestSplitAudioNewlyOpenedUnseenPlaysAndEnds(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.loop = false
 
@@ -784,6 +793,7 @@ func TestSplitAudioNewlyOpenedUnseenPlaysAndEnds(t *testing.T) {
 // blocking behind an active Read, and Live.Seek updates the split playhead and
 // pauses non-parked DASH/HLS split audio immediately.
 func TestSplitDecoderCanSeekBufferedAndLiveSeekUpdatesPlayhead(t *testing.T) {
+	t.Parallel()
 	d := &splitDecoder{
 		dec:     &AudioDecoder{},
 		histAt:  2 * sampleRate,

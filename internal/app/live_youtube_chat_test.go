@@ -19,6 +19,7 @@ func (b *youtubeChatTestBackend) ConnectDanmaku(ctx context.Context, p livepkg.P
 }
 
 func TestMyLiveYouTubeChatReceivesReadOnlyAndCancels(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -50,6 +51,7 @@ func TestMyLiveYouTubeChatReceivesReadOnlyAndCancels(t *testing.T) {
 }
 
 func TestMyLiveYouTubeChatTerminalAndStaleCallbacks(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -97,6 +99,7 @@ func TestMyLiveYouTubeChatTerminalAndStaleCallbacks(t *testing.T) {
 }
 
 func TestMyLiveYouTubeChatFollowsResolvedPlayback(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)

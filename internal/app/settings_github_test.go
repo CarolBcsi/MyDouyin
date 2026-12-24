@@ -3,6 +3,7 @@ package app
 import "testing"
 
 func TestSettingsGitHubHome(t *testing.T) {
+	t.Parallel()
 	var opened string
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsOpen: true, settingsWasOpen: true, settingsPage: settingsAbout, openExternalURL: func(url string) error { opened = url; return nil }})
 	tt := newTester(a)
@@ -17,6 +18,7 @@ func TestSettingsGitHubHome(t *testing.T) {
 }
 
 func TestSettingsSponsorOpensAfdian(t *testing.T) {
+	t.Parallel()
 	var opened string
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsOpen: true, settingsWasOpen: true, settingsPage: settingsAbout, openExternalURL: func(url string) error { opened = url; return nil }})
 	tt := newTester(a)
@@ -31,6 +33,7 @@ func TestSettingsSponsorOpensAfdian(t *testing.T) {
 }
 
 func TestSettingsSearchFindsSponsor(t *testing.T) {
+	t.Parallel()
 	for _, q := range []string{"赞助", "sponsor"} {
 		a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsOpen: true, settingsWasOpen: true, settingsQuery: q})
 		tt := newTester(a)

@@ -184,6 +184,7 @@ func TestReaderPluginHomeAndQRSignIn(t *testing.T) {
 
 // A plugin's Cookie import takes DevTools "Copy as cURL" as well as a header.
 func TestPluginCookieFromInput(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"wr_vid=1; wr_skey=abc": "wr_vid=1; wr_skey=abc",
 		"curl 'https://weread.qq.com/web/user?userVid=1' \\\n  -H 'accept: application/json' \\\n  -b 'wr_vid=1; wr_skey=abc' \\\n  -H 'user-agent: x'": "wr_vid=1; wr_skey=abc",
@@ -541,6 +542,7 @@ func TestReaderPluginUploadsWhileReading(t *testing.T) {
 // 继续阅读 puts the books read here and the home's cards read elsewhere
 // (ReadAt) together, latest first, one card per book.
 func TestReaderPluginReadingSection(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	entries := []plugin.HistoryEntry{
 		{VariantID: "here", Title: "这里读的", EpisodeTitle: "第三章", UpdatedAt: now.Add(-time.Hour)},

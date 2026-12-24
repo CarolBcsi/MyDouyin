@@ -42,6 +42,7 @@ func TestMyLiveNarrowToolbarAccounts(t *testing.T) {
 }
 
 func TestMyLiveYouTubeAccountRailAndFocusedEntry(t *testing.T) {
+	t.Parallel()
 	env := newLiveAccountEnv(t, &stubYTService{})
 	a, l := env.a, env.a.ml
 	a.liveOpenVideoInSlot(0, liveChanDrag{Platform: livepkg.PlatformYouTube, RoomID: "UC1234567890123456789012", VideoID: "live0000001"})
@@ -135,6 +136,7 @@ func TestMyLiveYouTubeLogoutReflectsService(t *testing.T) {
 }
 
 func TestMyLiveYouTubeSessionExpired(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	var expire func()
@@ -159,6 +161,7 @@ func TestMyLiveYouTubeSessionExpired(t *testing.T) {
 }
 
 func TestMyLiveYouTubeLoginStaysInLiveMode(t *testing.T) {
+	t.Parallel()
 	svc := &stubYTService{}
 	allow := make(chan struct{})
 	svc.pollLoginFn = func(context.Context, string) (yt.DeviceAuthPollResult, error) {
@@ -204,6 +207,7 @@ func TestMyLiveYouTubeLoginStaysInLiveMode(t *testing.T) {
 }
 
 func TestMyLiveYouTubeAccountChangeInvalidatesPausedPlan(t *testing.T) {
+	t.Parallel()
 	env := newLiveAccountEnv(t, &stubYTService{})
 	a, l := env.a, env.a.ml
 	cell := l.cells[0]

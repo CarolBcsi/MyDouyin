@@ -10,6 +10,7 @@ import (
 )
 
 func TestHGDiscoverHydratesHeatAcrossChannelsAndLeavesMissingBlank(t *testing.T) {
+	t.Parallel()
 	var (
 		mu         sync.Mutex
 		batchCalls [][]string
@@ -108,6 +109,7 @@ func TestHGDiscoverHydratesHeatAcrossChannelsAndLeavesMissingBlank(t *testing.T)
 }
 
 func TestHGDiscoverHeatFailureLeavesCardsUsableWithoutError(t *testing.T) {
+	t.Parallel()
 	svc := &stubHGService{
 		discoverFn: func(_ context.Context, _, _ string) (hg.Page[hg.Series], error) {
 			return hg.Page[hg.Series]{

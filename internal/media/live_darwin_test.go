@@ -141,6 +141,7 @@ func TestLiveBuffersLongAndLargeVideos(t *testing.T) {
 // and its two tracks copied to video.mp4 and audio.mp4. Measure new pictures
 // across each rate change, including the gap from the last picture before it.
 func TestLiveBoostFrameIntervals(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("DY_TEST_BOOST_DIR")
 	if dir == "" {
 		t.Skip("DY_TEST_BOOST_DIR not set")

@@ -731,6 +731,7 @@ func TestLoudnessHeavyBassNoClippingDistortion(t *testing.T) {
 // #778: a boost over 1 raises a quiet stream by its full gain, keeps a loud
 // one under the limiter's ceiling, and moves between boosts without a step.
 func TestBoostRaisesQuietAndLimitsLoud(t *testing.T) {
+	t.Parallel()
 	const rate, frames = 48000, 1024
 	interleave := func(amp float64, block int) []float32 {
 		pcm := make([]float32, 2*frames)

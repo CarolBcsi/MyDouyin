@@ -51,6 +51,7 @@ func openTwitterTestInstance(t *testing.T, baseURL string) *scriptInstance {
 }
 
 func TestTwitterBundleMarketAndMatchOpen(t *testing.T) {
+	t.Parallel()
 	b, ok := BuiltinBundle("twitter")
 	if !ok {
 		t.Fatal("BuiltinBundle(\"twitter\") not found")
@@ -344,6 +345,7 @@ func xWebTimelineResponse(rootKey, subKey string, tweets []map[string]any, botto
 }
 
 func TestTwitterGuestFlowRefreshAndMediaNormalization(t *testing.T) {
+	t.Parallel()
 	var guestActivations atomic.Int32
 	var trendingHits atomic.Int32
 	var lastTopicTag string
@@ -555,6 +557,7 @@ func TestTwitterGuestFlowRefreshAndMediaNormalization(t *testing.T) {
 }
 
 func TestTwitterAuthenticatedFlowCommentsAndInteract(t *testing.T) {
+	t.Parallel()
 	var (
 		sawHome        bool
 		sawFollowing   bool
@@ -1030,6 +1033,7 @@ func TestTwitterAuthenticatedFlowCommentsAndInteract(t *testing.T) {
 }
 
 func TestTwitterVerifyGifRetweetPaginationAndSettingsFallback(t *testing.T) {
+	t.Parallel()
 	var seenCursors []string
 
 	gifTweet := map[string]any{
@@ -1171,6 +1175,7 @@ func TestTwitterVerifyGifRetweetPaginationAndSettingsFallback(t *testing.T) {
 }
 
 func TestTwitterLiveXWebDetailAndFlatEntities(t *testing.T) {
+	t.Parallel()
 	// Live 2026 x-web TweetDetail returns a shallow summary in data.tweet_result_by_rest_id
 	// (omitting video_info) while threaded_conversation_with_injections_v2 holds the full
 	// focal tweet with video_info, flat url_entities/mention_entities/details.hashtag_entities,
@@ -1318,6 +1323,7 @@ func TestTwitterLiveXWebDetailAndFlatEntities(t *testing.T) {
 }
 
 func TestTwitterImportCookieFormatsDomainAndExpiry(t *testing.T) {
+	t.Parallel()
 	var lastCookieHeader string
 	var lastCSRFHeader string
 
@@ -1499,6 +1505,7 @@ func TestTwitterImportCookieFormatsDomainAndExpiry(t *testing.T) {
 }
 
 func TestTwitterProxyPolicyHonorsSystemProxyWithoutExplicitProxyURL(t *testing.T) {
+	t.Parallel()
 	b, ok := BuiltinBundle("twitter")
 	if !ok {
 		t.Fatal("BuiltinBundle(twitter) missing")
@@ -1533,6 +1540,7 @@ func TestTwitterProxyPolicyHonorsSystemProxyWithoutExplicitProxyURL(t *testing.T
 }
 
 func TestTwitterNativeAutoTranslationAndStratoOnDemand(t *testing.T) {
+	t.Parallel()
 	var (
 		sawClientLang        string
 		sawAcceptLang        string
@@ -1912,6 +1920,7 @@ func TestTwitterNativeAutoTranslationAndStratoOnDemand(t *testing.T) {
 }
 
 func TestTwitterVerifiedBadgesRetweetPinnedAndLinkCards(t *testing.T) {
+	t.Parallel()
 	blueUser := xWebUser("51001", "blue_dev", "Blue Dev", false)
 	blueUser["verification"] = map[string]any{"is_blue_verified": true}
 
@@ -2226,6 +2235,7 @@ func TestTwitterVerifiedBadgesRetweetPinnedAndLinkCards(t *testing.T) {
 }
 
 func TestTwitterMutationFallbacksMeAndProfileFeeds(t *testing.T) {
+	t.Parallel()
 	var (
 		retweetPrimaryHit  bool
 		retweetFallbackHit bool

@@ -13,6 +13,7 @@ import (
 )
 
 func TestBiliHistorySearch(t *testing.T) {
+	t.Parallel()
 	page := bili.HistoryPage{HasMore: true, Next: bili.HistoryCursor{Max: 20}}
 	for i := range 20 {
 		page.Items = append(page.Items, bili.HistoryItem{Video: bili.Video{

@@ -27,6 +27,7 @@ func activeTabIndex(a *app) int { return a.browserTabIndex(a.browser.activeID) }
 
 // #1208: off, as it starts, a modifier and the wheel switch no tab.
 func TestBrowserWheelSwitchOffByDefault1208(t *testing.T) {
+	t.Parallel()
 	a, tt := wheelTabsApp(t)
 	if a.browser.wheelKey != browserWheelOff {
 		t.Fatalf("wheel switching starts as %q, want off", a.browser.wheelKey)
@@ -46,6 +47,7 @@ func TestBrowserWheelSwitchOffByDefault1208(t *testing.T) {
 // picture too, goes down to the next tab and up to the one before, or the
 // other way round reversed; the wheel without Alt still steps 推荐.
 func TestBrowserWheelSwitchAltAnywhere1208(t *testing.T) {
+	t.Parallel()
 	a, tt := wheelTabsApp(t)
 	a.browser.wheelKey = browserWheelAlt
 	p := a.cur()
@@ -86,6 +88,7 @@ func TestBrowserWheelSwitchAltAnywhere1208(t *testing.T) {
 // everywhere else while both are on; with the zoom off, Ctrl switches
 // anywhere.
 func TestBrowserWheelSwitchCtrlSharesWithZoom1208(t *testing.T) {
+	t.Parallel()
 	a, tt := wheelTabsApp(t)
 	a.browser.wheelKey = browserWheelCtrl
 	a.wheelZoom = true
@@ -113,6 +116,7 @@ func TestBrowserWheelSwitchCtrlSharesWithZoom1208(t *testing.T) {
 // #1208: a touchpad's small moves add up to a notch before they switch one
 // tab, and its fling's momentum switches none.
 func TestBrowserWheelSwitchTouchpadThreshold1208(t *testing.T) {
+	t.Parallel()
 	a, _ := wheelTabsApp(t)
 	a.browser.wheelKey = browserWheelShift
 	swipe := func(dy float32, momentum bool) bool {
@@ -147,6 +151,7 @@ func TestBrowserWheelSwitchTouchpadThreshold1208(t *testing.T) {
 }
 
 func TestBrowserWheelSwitchSettings1208(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.wheelZoom = true
 	a.openSettings(settingsLook)

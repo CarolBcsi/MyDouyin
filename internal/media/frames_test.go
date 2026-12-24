@@ -9,6 +9,7 @@ import (
 
 // big_thumbs as read on 2026-12-07: 119 frames of 136×240, 5×5 a sheet, 5 sheets.
 func TestBigThumbFramesAt(t *testing.T) {
+	t.Parallel()
 	var bt []BigThumb
 	raw := `[{"duration":356.6,"fext":"jpg","img_num":119,"img_url":"s0",
 		"img_urls":["s0","s1","s2","s3","s4"],"img_x_len":5,"img_x_size":136,"img_y_len":5,"img_y_size":240,"interval":3.003}]`
@@ -62,6 +63,7 @@ func TestBigThumbFramesAt(t *testing.T) {
 // videoshot of BV1GJ411x7h7 as read on 2026-12-11: one 10×10 sheet of 160×90,
 // index [0,0,5,11,17,…] for its 32 frames.
 func TestVideoshotFramesAt(t *testing.T) {
+	t.Parallel()
 	index := []int64{0, 0, 5, 11, 17, 23}
 	f := VideoshotFrames([]string{"v0"}, 10, 10, 160, 90, index)
 	if f == nil || f.N != 5 {
@@ -88,6 +90,7 @@ func TestVideoshotFramesAt(t *testing.T) {
 
 // The spec of dQw4w9WgXcQ as read on 2026-12-11.
 func TestStoryboardFramesPicksLevel(t *testing.T) {
+	t.Parallel()
 	spec := "https://i.ytimg.com/sb/ID/storyboard3_L$L/$N.jpg?sqp=Q" +
 		"|48#27#100#10#10#0#default#rs$A" +
 		"|80#45#108#10#10#2000#M$M#rs$B" +

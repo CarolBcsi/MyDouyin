@@ -59,6 +59,7 @@ func callXHSHook(t *testing.T, inst *scriptInstance, name string, args ...moejs.
 }
 
 func TestXHSManifestAndCompile(t *testing.T) {
+	t.Parallel()
 	inst := openXHSInstance(t)
 	if inst.Manifest().ID != "xhs" {
 		t.Fatalf("manifest id = %q", inst.Manifest().ID)
@@ -76,6 +77,7 @@ func TestXHSManifestAndCompile(t *testing.T) {
 // The golden vector from guides/dev/xhs-web-signing-spec.md §F: fixed version, ts,
 // loadts, seq, envConst, a1 — must reproduce the captured x-s and x3 exactly.
 func TestXHSSignGoldenVector(t *testing.T) {
+	t.Parallel()
 	inst := openXHSInstance(t)
 	raw, err := callXHSHook(t, inst, "selfTest")
 	if err != nil {
@@ -107,6 +109,7 @@ func TestXHSSignGoldenVector(t *testing.T) {
 
 // crypto 原语单元自检：CRC32、SHA-1、Base64 变体、AES-128 已知向量。
 func TestXHSCryptoPrimitives(t *testing.T) {
+	t.Parallel()
 	inst := openXHSInstance(t)
 
 	check := func(name string, args []moejs.Value, want any) {
@@ -141,6 +144,7 @@ func TestXHSCryptoPrimitives(t *testing.T) {
 }
 
 func TestXHSWireSearchAndDetail(t *testing.T) {
+	t.Parallel()
 	var sawXS, sawXSC, sawRap bool
 	var rapCount int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -296,6 +300,7 @@ func TestXHSWireSearchAndDetail(t *testing.T) {
 
 // Confirms unreachable hosts surface a fetch error (not a false sign/verify error).
 func TestXHSUnreachableHostError(t *testing.T) {
+	t.Parallel()
 	sub, _ := fs.Sub(builtinFS, "builtin/xhs")
 	m, _ := readManifestFromFS(sub, true, "")
 	m.Network.BaseURL = "http://127.0.0.1:1" // unreachable

@@ -23,6 +23,7 @@ import (
 )
 
 func TestFQReaderDualPageSpreadNavigationSpinePersistenceAndChapterTurn(t *testing.T) {
+	t.Parallel()
 	const bookID = "7200000000000090001"
 	const ch1ID = "7200000000000090101"
 	const ch2ID = "7200000000000090102"
@@ -217,6 +218,7 @@ func TestFQReaderDualPageSpreadNavigationSpinePersistenceAndChapterTurn(t *testi
 }
 
 func TestFQReaderDualPageCrossPageParagraphSplitNoContinuationIndentAndSingleBubble(t *testing.T) {
+	t.Parallel()
 	const bookID = "7200000000000090002"
 	const ch1ID = "7200000000000090201"
 
@@ -314,6 +316,7 @@ func TestFQReaderDualPageCrossPageParagraphSplitNoContinuationIndentAndSingleBub
 }
 
 func TestFQReaderDualPageFacingColophonOnRightLeaf(t *testing.T) {
+	t.Parallel()
 	const bookID = "7200000000000090003"
 	const ch1ID = "7200000000000090301"
 	const ch2ID = "7200000000000090302"
@@ -371,6 +374,7 @@ func TestFQReaderDualPageFacingColophonOnRightLeaf(t *testing.T) {
 }
 
 func TestFQReaderDualPageResponsiveFallbackSplitPaneAndAnchorPreservation(t *testing.T) {
+	t.Parallel()
 	const bookID = "7200000000000090004"
 	const ch1ID = "7200000000000090401"
 
@@ -679,6 +683,7 @@ func TestFQReaderDualPageSearchBookmarksAutoReadAndEnglishI18n(t *testing.T) {
 }
 
 func TestFQReaderDualPageInlineBubblePlacementAndStableTTSSpeedControl(t *testing.T) {
+	t.Parallel()
 	const bookID = "7200000000000090006"
 	const ch1ID = "7200000000000090601"
 
@@ -850,6 +855,7 @@ func TestFQReaderDualPageInlineBubblePlacementAndStableTTSSpeedControl(t *testin
 }
 
 func TestFQReaderDualPageTapTurnSwipeChromeHideAndAlwaysVisibleEdges(t *testing.T) {
+	t.Parallel()
 	const bookID = "7200000000000096001"
 	const ch1ID = "7200000000000096101"
 	const ch2ID = "7200000000000096102"

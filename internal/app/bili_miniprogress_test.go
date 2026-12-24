@@ -14,6 +14,7 @@ import (
 // #335: when the controls hide, a thin progress line stays at the foot of
 // the video; it goes when the controls come back and in 清屏.
 func TestBiliMiniProgressWhenControlsHide(t *testing.T) {
+	t.Parallel()
 	svc := &stubBiliService{}
 	a, tt := newBiliPlayingApp(t, svc)
 	waitUntil(t, a, tt, "stream", func() bool { return a.bili.player.pl.vp != nil })
@@ -60,6 +61,7 @@ func TestBiliMiniProgressWhenControlsHide(t *testing.T) {
 // Pointing at the progress bar asks bilibili.com for the part's preview frames,
 // once, and shows the frame there above the time, as bilibili.com does.
 func TestBiliSeekPreviewFrame(t *testing.T) {
+	t.Parallel()
 	var shots atomic.Int32
 	// Encoded once, up front: under -race the encode alone takes 2.6 s of
 	// waitUntil's 5 s.

@@ -12,6 +12,7 @@ import (
 )
 
 func TestExposeLANProxyServesPlaylistsAtLANAddress(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Referer") != "https://cms.example/" {
 			http.Error(w, "missing referer", http.StatusForbidden)

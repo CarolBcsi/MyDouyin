@@ -511,6 +511,7 @@ func TestHGDesktopProgressUploadRetriesAcrossThrottleAndCooldown(t *testing.T) {
 }
 
 func TestHGLocalHistoryManualSyncAndCloseFlush(t *testing.T) {
+	t.Parallel()
 	acct := &fakeHGAccount{loggedIn: true, account: hg.Account{BizUserID: "1", Name: "同步测试号"}}
 	a, tt := newHGAuthTestApp(t, acct)
 	waitUntil(t, a, tt, "cloud lists loaded", func() bool { return a.hg.auth.histLoaded })

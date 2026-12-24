@@ -37,6 +37,7 @@ func TestFeaturedTopBarHasNoHeroLayout1038(t *testing.T) {
 // #1038: 精选首卡布局 is set in 抖音's settings, and each of its three
 // choices lays 精选 out at once and is kept for the next launch.
 func TestPickLayoutSettings1038(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(file)

@@ -87,6 +87,7 @@ func TestAISubsDone(t *testing.T) {
 // With 启用侧栏字幕列表 on, 字幕 lists the video's lines beside it, marks the
 // playing one, seeks to a line clicked, and finds lines by a word.
 func TestSubtitlePanelSeeksAndFinds(t *testing.T) {
+	t.Parallel()
 	a, tt, s := newPlayingShortVideo(t)
 	if a.tabShows(sheetTabSubtitles, s.v) {
 		t.Fatal("字幕 shows with 启用侧栏字幕列表 off")

@@ -16,6 +16,7 @@ import (
 // TikTok signs every call in a page; with no companion and no WebView the
 // For You feed asks for one instead of reaching TikTok unsigned.
 func TestTikTokFeedWithoutSignerAsksForCompanion(t *testing.T) {
+	t.Parallel()
 	c, err := Start(t.TempDir(), t.TempDir(), Config{})
 	if err != nil {
 		t.Fatal(err)
@@ -38,6 +39,7 @@ func TestTikTokFeedWithoutSignerAsksForCompanion(t *testing.T) {
 // A TikTok LIVE room may come with FLV only: the TV plays it, through the
 // proxy that serves FLV as HLS.
 func TestPlayLiveFLVOnlyRoom(t *testing.T) {
+	t.Parallel()
 	flv, err := os.ReadFile(filepath.Join("..", "..", "testdata", "flv", "avc_aac.flv"))
 	if err != nil {
 		t.Fatal(err)

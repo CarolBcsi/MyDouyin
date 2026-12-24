@@ -8,6 +8,7 @@ import (
 )
 
 func TestPipClickBelowDragThreshold(t *testing.T) {
+	t.Parallel()
 	a := &app{pipOn: true}
 	toggles := 0
 	input := func(ev ui.InputEvent) {
@@ -30,6 +31,7 @@ func TestPipClickBelowDragThreshold(t *testing.T) {
 }
 
 func TestPipSystemDrag(t *testing.T) {
+	t.Parallel()
 	a := &app{pipOn: true}
 	toggles, drags := 0, 0
 	var input func(ui.InputEvent) bool
@@ -64,6 +66,7 @@ func TestPipSystemDrag(t *testing.T) {
 }
 
 func TestPipDragFallback(t *testing.T) {
+	t.Parallel()
 	a := &app{pipOn: true}
 	attempts := 0
 	input := func(ev ui.InputEvent) bool {

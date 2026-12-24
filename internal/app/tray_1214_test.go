@@ -9,6 +9,7 @@ import (
 // Settings), makeTray calls SetVisible(true) to bring it back, and hideToTray
 // hides the Dock as normal.
 func TestTrayRecoversStaleHiddenVisibility1214(t *testing.T) {
+	t.Parallel()
 	tr := &fakeTray{hidden: true}
 	dockVisible := true
 	a := withRoots(&app{
@@ -33,6 +34,7 @@ func TestTrayRecoversStaleHiddenVisibility1214(t *testing.T) {
 // so clicking the Dock icon restores the window via OnActivate, and
 // setAlwaysShowTray notifies the user.
 func TestTrayBlockedBySystemKeepsDockVisible1214(t *testing.T) {
+	t.Parallel()
 	tr := &fakeTray{hidden: true, visibleBlocked: true}
 	dockVisible := true
 	a := withRoots(&app{
@@ -65,6 +67,7 @@ func TestTrayBlockedBySystemKeepsDockVisible1214(t *testing.T) {
 // When the system hides the tray via OnVisibleChange(false) while in tray,
 // the Dock icon is restored immediately. 老板键 still hides the Dock.
 func TestTrayOccludedAndVisibleChangeRestoreDock1214(t *testing.T) {
+	t.Parallel()
 	t.Run("occluded before hide", func(t *testing.T) {
 		tr := &fakeTray{occluded: true}
 		dockVisible := true

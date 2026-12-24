@@ -13,6 +13,7 @@ import (
 )
 
 func TestSpaceDouble1179DisabledIsImmediatePlayPause(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	p.list[0].v = dy.Video{ID: "v1179", Author: "作者"}
 	ready(t, p.list[0])
@@ -33,6 +34,7 @@ func TestSpaceDouble1179DisabledIsImmediatePlayPause(t *testing.T) {
 }
 
 func TestGroup10SettingsPersist(t *testing.T) {
+	t.Parallel()
 	a := settingsApp(t, `{}`)
 	if !a.doubleSpaceLike || a.refreshSavesProgress || a.escapeRefresh || a.defaultVideoPanel != "" {
 		t.Fatalf("defaults: double-space=%v progress=%v esc=%v panel=%q", a.doubleSpaceLike, a.refreshSavesProgress, a.escapeRefresh, a.defaultVideoPanel)
@@ -51,6 +53,7 @@ func TestGroup10SettingsPersist(t *testing.T) {
 }
 
 func TestRefreshHistory1181RestoresPositionAndCaps(t *testing.T) {
+	t.Parallel()
 	p := &page{title: "推荐"}
 	a := withRoots(&app{pages: []*page{p}, refreshSavesProgress: true})
 	for i := 0; i < maxRefreshSnapshots+1; i++ {
@@ -76,6 +79,7 @@ func TestRefreshHistory1181RestoresPositionAndCaps(t *testing.T) {
 }
 
 func TestRefreshHistoryOtherRoots1181(t *testing.T) {
+	t.Parallel()
 	a := &app{refreshSavesProgress: true, mode: modeBili}
 	b := newBiliApp(bili.Config{})
 	a.bili = b
@@ -125,6 +129,7 @@ func TestRefreshHistoryOtherRoots1181(t *testing.T) {
 }
 
 func TestEscapeRefresh1182OtherRootModes(t *testing.T) {
+	t.Parallel()
 	setups := []struct {
 		mode  appMode
 		setup func(*app)
@@ -148,6 +153,7 @@ func TestEscapeRefresh1182OtherRootModes(t *testing.T) {
 }
 
 func TestEscapeRefresh1182OnlyAtRoot(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	p := &page{title: "推荐", restart: func() dy.Pager[dy.Video] {
 		calls++
@@ -168,6 +174,7 @@ func TestEscapeRefresh1182OnlyAtRoot(t *testing.T) {
 }
 
 func TestDefaultVideoPanel1185MapsAndSkips(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	p.list[0].v = dy.Video{ID: "v1185", AuthorID: "author"}
 	a := withRoots(&app{pages: []*page{p}, mode: modeDouyin, defaultVideoPanel: "comments"})
@@ -190,6 +197,7 @@ func TestDefaultVideoPanel1185MapsAndSkips(t *testing.T) {
 }
 
 func TestRefreshHistoryAndEscapeGridAndCrossModeGuards(t *testing.T) {
+	t.Parallel()
 	// 1. Esc while playing a Douyin grid video must exit playback without refreshing the grid.
 	refreshes := 0
 	p := stub("推荐", 2)

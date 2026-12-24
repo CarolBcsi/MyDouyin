@@ -11,6 +11,7 @@ import (
 // share their center line. The app brings them down to the strip's 42, as
 // low as on macOS, where the strip keeps its height and its line.
 func TestBrowserTopBarCentersOnWindowButtons(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		bar   ui.TitleBar
@@ -63,6 +64,7 @@ func TestBrowserTopBarCentersOnWindowButtons(t *testing.T) {
 // run along the top, in the window's DIPs at the zoom, and as tall as the
 // top bar again once they do not.
 func TestBrowserTopBarBringsWindowButtonsDown(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	tt := ui.NewTester(func(c *ui.Context) {
 		testViewMu.Lock()

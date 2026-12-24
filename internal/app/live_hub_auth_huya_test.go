@@ -8,6 +8,7 @@ import (
 )
 
 func TestLiveAuthCookiesReadyWaitsForHuyaDeviceCookies(t *testing.T) {
+	t.Parallel()
 	bare := []dy.Cookie{
 		{Name: "yyuid", Value: "123456"},
 		{Name: "udb_biztoken", Value: "biz"},
@@ -42,6 +43,7 @@ func TestLiveAuthCookiesReadyWaitsForHuyaDeviceCookies(t *testing.T) {
 }
 
 func TestAllowedLiveQRURL(t *testing.T) {
+	t.Parallel()
 	for _, okURL := range []string{
 		"https://udblgn.huya.com/qrLgn/getQrImg?k=abc&appId=5002",
 		"https://passport.douyu.com/qr.png",

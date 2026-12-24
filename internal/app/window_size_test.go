@@ -32,6 +32,7 @@ func (w *fakeSizedWindow) SetContentSize(width, height int) { w.SetSize(width, h
 // maximized frame: a normal window that large hangs past the screen, its
 // edges out of reach of a drag until full screen and back healed it.
 func TestWindowSize1007LeavingTheaterRestoresTheNormalWindowsSize(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 3)}})
 	win := &fakeSizedWindow{}
 	a.syncWindowSize(win, 1200, 800, 1) // the user's window
@@ -58,6 +59,7 @@ func TestWindowSize1007LeavingTheaterRestoresTheNormalWindowsSize(t *testing.T) 
 // 网页全屏 is left: sizing it would have left a maximized window of a
 // normal window's size, which no drag on its edges resizes.
 func TestWindowSize1007MaximizedWindowIsNeverSized(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 3)}})
 	win := &fakeSizedWindow{}
 	a.syncWindowSize(win, 1200, 800, 1)
@@ -83,6 +85,7 @@ func TestWindowSize1007MaximizedWindowIsNeverSized(t *testing.T) {
 
 // A full-screen window's frame is not the regular layout's size either.
 func TestWindowSize1007FullScreenFrameIsNotTheRegularSize(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 3)}})
 	win := &fakeSizedWindow{}
 	a.syncWindowSize(win, 1200, 800, 1)
@@ -144,6 +147,7 @@ func (w *winSizedWindow) view(z float32) (float32, float32) {
 // layout needs, and every frame sized the window back. Each step places the
 // window as Windows' sizing loop does, from the rectangle the drag began with.
 func TestWindowSize1417DraggingAnEdgeOutOfTheLeastSize(t *testing.T) {
+	t.Parallel()
 	type edge struct{ dx, dy int }
 	edges := map[string]edge{
 		"left": {-1, 0}, "right": {1, 0}, "top": {0, -1}, "bottom": {0, 1},

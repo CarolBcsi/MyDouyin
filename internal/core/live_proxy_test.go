@@ -118,6 +118,7 @@ func continuousLiveFLVHandler(file []byte, onBytes func(int64), onDone func()) h
 // which must immediately tear down the core PlayScope, cancel the upstream HTTP-FLV
 // connection, and stop all background traffic for both Douyin and Huya/MyLive streams.
 func TestDeletePlaySessionStopsLiveFLVUpstreamTraffic(t *testing.T) {
+	t.Parallel()
 	avcFLV, err := os.ReadFile(filepath.Join("..", "..", "testdata", "flv", "avc_aac.flv"))
 	if err != nil {
 		t.Fatal(err)
@@ -219,6 +220,7 @@ func TestDeletePlaySessionStopsLiveFLVUpstreamTraffic(t *testing.T) {
 // Regression for #468: switching to a second live room releases the previous live
 // session immediately instead of keeping up to keepSessions=3 live FLV pullers alive.
 func TestOpeningNewLiveSessionReleasesPreviousLiveSession(t *testing.T) {
+	t.Parallel()
 	avcFLV, err := os.ReadFile(filepath.Join("..", "..", "testdata", "flv", "avc_aac.flv"))
 	if err != nil {
 		t.Fatal(err)
@@ -281,6 +283,7 @@ func TestOpeningNewLiveSessionReleasesPreviousLiveSession(t *testing.T) {
 // Regression for #468: if the client cancels POST /api/v1/play right as a live
 // stream finishes opening, Core must release the scope instead of leaking it.
 func TestCanceledPlayRequestReleasesLiveSession(t *testing.T) {
+	t.Parallel()
 	avcFLV, err := os.ReadFile(filepath.Join("..", "..", "testdata", "flv", "avc_aac.flv"))
 	if err != nil {
 		t.Fatal(err)
@@ -336,6 +339,7 @@ func TestCanceledPlayRequestReleasesLiveSession(t *testing.T) {
 // an #EXTM3U playlist when vod=false, even when the live room serves HTTP-FLV
 // (including Huya's Annex-B HEVC codec-12 FLV).
 func TestPlayScopeStreamRemuxesLiveFLVToFMP4HLS(t *testing.T) {
+	t.Parallel()
 	avcFLV, err := os.ReadFile(filepath.Join("..", "..", "testdata", "flv", "avc_aac.flv"))
 	if err != nil {
 		t.Fatal(err)

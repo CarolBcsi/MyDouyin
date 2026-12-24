@@ -22,6 +22,7 @@ import (
 )
 
 func TestZhihuReaderPluginMixedContentRouting(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	t.Cleanup(func() { hub.UnregisterSource("zhihu_mix") })
 
@@ -148,6 +149,7 @@ func TestZhihuReaderPluginMixedContentRouting(t *testing.T) {
 }
 
 func TestZhihuFeedLayoutWebUI(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	t.Cleanup(func() { hub.UnregisterSource("zhihu_feed") })
 
@@ -869,6 +871,7 @@ func TestZhihuEgoFeedAlignmentsAndWebQRAuthTabs(t *testing.T) {
 }
 
 func TestZhihuUXPolishWordmarkEmojisReplyCollapseAnd125Scale(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	t.Cleanup(func() { hub.UnregisterSource("zhihu_ux") })
 
@@ -1038,6 +1041,7 @@ func TestZhihuUXPolishWordmarkEmojisReplyCollapseAnd125Scale(t *testing.T) {
 }
 
 func TestZhihuInlineTailAndWebAlignedComments(t *testing.T) {
+	t.Parallel()
 	// 1. Unit check feedTruncateInlinePreview: collapses whitespace, strips trailing
 	// ellipses, and never splits inside bracketed emoji tokens like [飙泪笑].
 	longWithEmoji := strings.Repeat("凡人修仙传灵界篇剧情细节", 4) + "[飙泪笑]" + strings.Repeat("后续文字", 15) + "..."
@@ -1287,6 +1291,7 @@ func dragSelect(t *testing.T, tt *ui.Tester, from, to string) {
 }
 
 func TestZhihuClickToViewImagesAcrossAllCategories(t *testing.T) {
+	t.Parallel()
 	var pngBuf bytes.Buffer
 	im := image.NewNRGBA(image.Rect(0, 0, 24, 18))
 	im.Set(0, 0, color.NRGBA{R: 23, G: 114, B: 246, A: 255})
@@ -1670,6 +1675,7 @@ func TestZhihuClickToViewImagesAcrossAllCategories(t *testing.T) {
 }
 
 func TestZhihuThreeColumnHeaderFooterAlignment(t *testing.T) {
+	t.Parallel()
 	// Serve an 800x600 PNG to verify left-pane thumbnails decode at thumbEdge (320px), not coverEdge (640px).
 	var pngBuf bytes.Buffer
 	im := image.NewNRGBA(image.Rect(0, 0, 800, 600))

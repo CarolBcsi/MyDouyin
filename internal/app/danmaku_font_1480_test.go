@@ -11,6 +11,7 @@ import (
 // #1480: bullet comments are set in the 界面字体 chosen, their counts too, and
 // those shaped and drawn already follow a change of it.
 func TestDanmaku1480FollowsUIFont(t *testing.T) {
+	t.Parallel()
 	const text = "iiii 弹幕 WWWW"
 	width := func(family string) float32 {
 		w, _ := ui.ShapeText(text, ui.Font{Family: family, Size: dmSize, Weight: dmWeightBold}, 0).Size()

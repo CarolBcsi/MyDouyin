@@ -51,6 +51,7 @@ func TestNoticeTabsAndFoldedLikes(t *testing.T) {
 // With 点赞不计入通知红点 the bell leaves out the likes among the newest
 // unread; those past the loaded page still count (#766).
 func TestUnreadBesidesLikes(t *testing.T) {
+	t.Parallel()
 	top := []dy.Notice{{Kind: dy.NoticeLike}, {Kind: dy.NoticeComment}, {Kind: dy.NoticeLike}, {Kind: dy.NoticeFollow}}
 	for _, c := range []struct{ unread, want int }{{0, 0}, {1, 0}, {3, 1}, {4, 2}, {25, 23}} {
 		if got := unreadBesidesLikes(top, c.unread); got != c.want {

@@ -27,6 +27,7 @@ func fqLastGlyph(t *testing.T, a *app, shown string, r ui.Rect) (right, mid, foo
 // line leaves goes under it at its start. None covers the text or runs past
 // the row, and each opens its own paragraph's comments (#1014).
 func TestFQParaBubbleFollowsLastGlyphInScrollAndPaged(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{fqPageModeScroll, fqPageModePaged} {
 		t.Run(mode, func(t *testing.T) {
 			a, tt := newFQTestApp(t, nil)
@@ -149,6 +150,7 @@ func TestFQParaBubbleFollowsLastGlyphInScrollAndPaged(t *testing.T) {
 // A pill fits beside a last line while there is room before the row's edge,
 // and goes under the line at its start once there is not.
 func TestFQParaBubbleSpotWrapsOnlyWhenFull(t *testing.T) {
+	t.Parallel()
 	ll := fqParaLastLine{startX: 0, endX: 300, midY: 50, bottom: 64}
 	if left, top, below := fqParaBubbleSpot(ll, 40, 348); left != 300+fqDualBubbleGapX || top != 50-fqDualBubbleHalfH || below != 0 {
 		t.Fatalf("beside: %v %v %v", left, top, below)

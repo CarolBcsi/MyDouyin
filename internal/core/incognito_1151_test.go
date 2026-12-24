@@ -16,6 +16,7 @@ import (
 // 无痕模式 (#1151): plays leave no record and 继续观看 lists nothing, across a
 // restart too; turned off, what was there before comes back untouched.
 func TestIncognitoStopsAndHidesHistoryUntilTurnedOff(t *testing.T) {
+	t.Parallel()
 	data, cache := t.TempDir(), t.TempDir()
 	start := func() *Core {
 		c, err := Start(data, cache, Config{})

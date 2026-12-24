@@ -11,6 +11,7 @@ import (
 // them their part (AuthorRole), and the first co-creator never takes the
 // author's place.
 func TestVideosCoCreatorsKeepAuthor(t *testing.T) {
+	t.Parallel()
 	const play = `"video":{"duration":15000,"play_addr":{"width":1080,"height":1920,"url_list":["https://www.douyin.com/aweme/v1/play/?video_id=v"]}}`
 	body := `{"status_code":0,"aweme_list":[
 		{"aweme_id":"1","author":{"nickname":"主作者","uid":"10","sec_uid":"sec-main","avatar_thumb":{"url_list":["https://p3.douyinpic.com/main.jpeg"]},"follow_status":2},` + play + `,

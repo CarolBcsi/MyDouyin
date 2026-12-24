@@ -28,6 +28,7 @@ func mutePage(n int) (*page, []*fakeMusic) {
 }
 
 func TestStartupVolumeMemory(t *testing.T) {
+	t.Parallel()
 	a := settingsApp(t, `{}`)
 	a.setVolume(0.23, false)
 	a.ml = a.newLiveGrid()
@@ -61,6 +62,7 @@ func TestStartupVolumeMemory(t *testing.T) {
 }
 
 func TestStartupVolumeFixed(t *testing.T) {
+	t.Parallel()
 	a := settingsApp(t, `{"volume":1.8,"volumeBoost":true,"liveVolumes":{"0":0.8}}`)
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
@@ -109,6 +111,7 @@ func TestStartupVolumeFixed(t *testing.T) {
 }
 
 func TestMuteOnStartup(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)

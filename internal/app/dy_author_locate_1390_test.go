@@ -80,6 +80,7 @@ func workIDs(p *page) (ids []string) {
 // middle, newer works above and older below, on to both ends; back, the video
 // is where it was (#1390).
 func TestAuthorPageStartsAtTheVideo(t *testing.T) {
+	t.Parallel()
 	chrono, h := authorOfSixty()
 	a, tt, p, _ := authorPageFrom(t, h, work("v40", chrono[40].sec))
 
@@ -137,6 +138,7 @@ func TestAuthorPageStartsAtTheVideo(t *testing.T) {
 // 回到最新作品, and 最热, whose order is of the newest works, leave the works
 // around the video for the newest.
 func TestAuthorPageBackToNewest(t *testing.T) {
+	t.Parallel()
 	for _, press := range []string{"↑ 回到最新作品", "最热"} {
 		chrono, h := authorOfSixty()
 		a, tt, p, _ := authorPageFrom(t, h, work("v40", chrono[40].sec))
@@ -158,6 +160,7 @@ func TestAuthorPageBackToNewest(t *testing.T) {
 // page asked for once: a pinned video is marked there, one Douyin no longer
 // lists is not, and a jump that fails leaves the usual list.
 func TestAuthorPageFallsBackToNewest(t *testing.T) {
+	t.Parallel()
 	chrono, h := authorOfSixty()
 	failFirst := func(w http.ResponseWriter, r *http.Request) {
 		if c := r.URL.Query().Get("max_cursor"); strings.Contains(r.URL.Path, "/aweme/post/") && c != "0" && c != fmt.Sprint(chrono[17].sec*1000) {
@@ -194,6 +197,7 @@ func TestAuthorPageFallsBackToNewest(t *testing.T) {
 
 // A card's author, a search's or a list's, opens their page at the newest.
 func TestAuthorPageFromACardStartsNewest(t *testing.T) {
+	t.Parallel()
 	chrono, h := authorOfSixty()
 	c, _ := fakeDouyin(t, h)
 	found := &page{title: "搜索：猫", grid: true, done: true, list: []*slot{{v: work("v40", chrono[40].sec)}}}

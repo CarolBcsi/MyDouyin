@@ -77,6 +77,7 @@ func (hgCommentsService) ListEpisodeReplies(_ context.Context, series, episode, 
 }
 
 func TestHongguoCommentsFollowEpisode(t *testing.T) {
+	t.Parallel()
 	h := hongguoMode{svc: hgCommentsService{}}
 	for id, want := range map[string]string{
 		"series1:ep1":   "series1 本集 ep1 next",
@@ -343,6 +344,7 @@ func TestHongguoDetailRelatedDegradesSafelyOnErrors(t *testing.T) {
 }
 
 func TestHGCoreTitleAndMatching(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]string{
 		"《好一个乖乖女》":       "好一个乖乖女",
 		"好一个乖乖女第2季":      "好一个乖乖女",
@@ -1139,6 +1141,7 @@ func (s hgDiscoverService) Discover(_ context.Context, channel, cursor string) (
 // 刷剧 (#935) is the swipe channel on the ID the phone and iOS have always
 // swiped; 推荐's posters read the same Discover channel under their own ID.
 func TestHongguoChannelsBingeSwipesAndRecommendShowsPosters(t *testing.T) {
+	t.Parallel()
 	var asked []string
 	h := hongguoMode{svc: hgDiscoverService{channels: &asked}}
 	tabs, err := h.Channels(t.Context())

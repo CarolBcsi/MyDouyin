@@ -69,6 +69,7 @@ func mockWebviewSOCKS(t *testing.T, wantHost string) string {
 }
 
 func TestWebviewForwardProxySchemesSplitAndSwitch(t *testing.T) {
+	t.Parallel()
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -189,6 +190,7 @@ func TestWebviewForwardProxySchemesSplitAndSwitch(t *testing.T) {
 }
 
 func TestCoreBridgeSyncsWebviewProxy(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()

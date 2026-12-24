@@ -10,6 +10,7 @@ import (
 // A refresh that saves the list stops the video playing in it, keeping its
 // place for Back; closing the page then leaves nothing playing (#1220).
 func TestRefreshHistoryStopsTheVideoPlaying1220(t *testing.T) {
+	t.Parallel()
 	p := &page{title: "推荐", done: true}
 	p.restart = func() dy.Pager[dy.Video] { return func() ([]dy.Video, error) { return nil, nil } }
 	fp := &fakeHGVideoPlayer{playing: true, pos: 33 * time.Second, dur: time.Minute}

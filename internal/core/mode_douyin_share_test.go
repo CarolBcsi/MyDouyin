@@ -10,6 +10,7 @@ import (
 )
 
 func TestDouyinShareFriendsAndSend(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{
 		shareFriends: []dy.Sharee{
 			{ID: "sec-alice", UID: "1001", Name: "阿明", Nickname: "小明同学", Avatar: "https://p3.douyinpic.com/aweme-avatar/a1.jpg"},

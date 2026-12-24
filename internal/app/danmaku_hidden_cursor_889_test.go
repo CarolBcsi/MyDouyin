@@ -24,6 +24,7 @@ func heldStill(f *dmField) int {
 // hide, so does the cursor: a pointer no one sees holds nothing, and the
 // comment it held flies on rather than standing frozen until the mouse moves.
 func TestDanmakuHiddenCursorHoldsNothing(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	s := p.list[0]
 	ready(t, s)

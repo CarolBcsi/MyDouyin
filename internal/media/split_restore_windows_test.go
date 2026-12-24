@@ -232,6 +232,7 @@ func TestRestoreNativeCloseWhileOpeningInFlight(t *testing.T) {
 // Closing Live after background open finished but before the next Sync swaps
 // in restoredVP must close the staged player without leaking it (#393).
 func TestRestoreNativeCloseBeforeSwapClosesRestoredPlayer(t *testing.T) {
+	t.Parallel()
 	l, _, _, cleanup := openTestMP4Live(t)
 	defer cleanup()
 

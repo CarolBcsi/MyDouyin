@@ -233,6 +233,7 @@ func newHGAuthTestApp(t *testing.T, acct *fakeHGAccount) (*app, *ui.Tester) {
 }
 
 func TestHGDiscoverRefreshesOnAccountChange(t *testing.T) {
+	t.Parallel()
 	acct := &fakeHGAccount{}
 	svc := &stubHGService{discoverFn: func(_ context.Context, channel, cursor string) (hg.Page[hg.Series], error) {
 		name := cmp.Or(acct.CurrentAccount().Name, "游客")
@@ -270,6 +271,7 @@ func TestHGDiscoverRefreshesOnAccountChange(t *testing.T) {
 }
 
 func TestHGDiscoverLogoutDuringFeed(t *testing.T) {
+	t.Parallel()
 	acct := &fakeHGAccount{loggedIn: true, account: hg.Account{BizUserID: "7001"}}
 	svc := &stubHGService{
 		discoverFn: func(context.Context, string, string) (hg.Page[hg.Series], error) {
@@ -523,6 +525,7 @@ func TestHGSettingsShowsHongguoAccount(t *testing.T) {
 }
 
 func TestHGTrackKeepsPhoneShelfOrder(t *testing.T) {
+	t.Parallel()
 	newest := hg.Series{ID: "7300000000000000101", Title: "手机新收藏"}
 	older := hg.Series{ID: "7300000000000000102", Title: "最近重看"}
 	local := hg.Series{ID: "7300000000000000103", Title: "仅在电脑收藏"}

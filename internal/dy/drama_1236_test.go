@@ -30,6 +30,7 @@ func newDramaTestClient(t *testing.T, fn func(*http.Request) string) *Client {
 }
 
 func TestDramaCreatorSeriesPaginationAndEmpty(t *testing.T) {
+	t.Parallel()
 	c := newDramaTestClient(t, func(r *http.Request) string {
 		if r.URL.Path != "/aweme/v1/web/series/list/" {
 			t.Fatalf("unexpected path %s", r.URL.Path)
@@ -61,6 +62,7 @@ func TestDramaCreatorSeriesPaginationAndEmpty(t *testing.T) {
 }
 
 func TestDramaCreatorDramasFallsBackToMixes(t *testing.T) {
+	t.Parallel()
 	c := newDramaTestClient(t, func(r *http.Request) string {
 		switch r.URL.Path {
 		case "/aweme/v1/web/series/list/":
@@ -79,6 +81,7 @@ func TestDramaCreatorDramasFallsBackToMixes(t *testing.T) {
 }
 
 func TestDramaSeriesEpisodesAndSeriesInfoVideoParse(t *testing.T) {
+	t.Parallel()
 	c := newDramaTestClient(t, func(r *http.Request) string {
 		if r.URL.Path != "/aweme/v1/web/series/aweme/" {
 			t.Fatalf("unexpected path %s", r.URL.Path)

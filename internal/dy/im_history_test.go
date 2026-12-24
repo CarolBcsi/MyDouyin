@@ -8,6 +8,7 @@ import (
 )
 
 func TestOlderMessages1396(t *testing.T) {
+	t.Parallel()
 	var request []byte
 	page := pb(nil).bytes(1, pb(nil).uint(4, 99).uint(6, 7).str(8, `{"text":"hello"}`).str(14, "me")).
 		bytes(1, pb(nil).uint(4, 98).uint(6, 8).str(8, `{"itemId":"42","content_title":"sunrise"}`)).uint(2, 98)

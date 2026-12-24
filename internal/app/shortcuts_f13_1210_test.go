@@ -13,6 +13,7 @@ import (
 // with any combination of Ctrl/Alt/Shift/Super), trigger in-app actions, and
 // can be picked directly in 设置 without a physical F13–F24 key.
 func TestShortcutsF13ToF24AndManualPicker1210(t *testing.T) {
+	t.Parallel()
 	for k := ui.KeyF13; k <= ui.KeyF24; k++ {
 		want := fmt.Sprintf("F%d", k-ui.KeyF1+1)
 		got, ok := parseCombos("Ctrl+Shift+Super+" + want)

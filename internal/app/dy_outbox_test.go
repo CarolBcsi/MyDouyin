@@ -14,6 +14,7 @@ import (
 // and the next can be typed and sent while it goes; Douyin gets them one at
 // a time, in the order written.
 func TestDMReplyFreesComposerWhileSending(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
 	d := &dms{open: 0, chats: []dy.Chat{{ID: "single", ShortID: 1, Peer: dy.User{Name: "甲"}}}}
 	a.dms = d
@@ -80,6 +81,7 @@ func TestDMReplyFreesComposerWhileSending(t *testing.T) {
 // #950: shares picked one after another go to Douyin one at a time, in the
 // order picked, each button saying it is on its way meanwhile.
 func TestSharesGoInTurn(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	p.list[0].v = dy.Video{ID: "42", Author: "作者"}
 	ready(t, p.list[0])
@@ -137,6 +139,7 @@ func TestSharesGoInTurn(t *testing.T) {
 // answers. One that may have gone without Douyin's receipt says so and stays
 // pressed, not offered again as a failure to send twice.
 func TestShareUnconfirmedIsNotSentAgain(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	p.list[0].v = dy.Video{ID: "42", Author: "作者"}
 	ready(t, p.list[0])

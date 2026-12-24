@@ -152,6 +152,7 @@ func TestUIFontSettingsPersistence(t *testing.T) {
 }
 
 func TestUIFontSettingsUIAndCustomInput(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	a := withRoots(&app{pages: []*page{p}, settingsOpen: true})
 	tt := newTester(a)

@@ -348,6 +348,7 @@ func TestWorksPlayingPill(t *testing.T) {
 // With 打开「TA的作品」时优先切换作者作品 off, sorting the grid leaves the wheel
 // on 推荐; on, the works take it (TestWorksStep1003*).
 func TestWorksSortKeepsWheelOnRecommendations(t *testing.T) {
+	t.Parallel()
 	rec := stub("推荐", 2)
 	rec.list[0].v = dy.Video{ID: "w1", AuthorID: "au", Author: "作者"}
 	rec.list[1].v = dy.Video{ID: "rec1", AuthorID: "other"}

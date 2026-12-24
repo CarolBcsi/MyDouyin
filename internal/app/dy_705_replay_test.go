@@ -21,6 +21,7 @@ func (emptyReplayTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestDyReplayCreatorTabs(t *testing.T) {
+	t.Parallel()
 	tr := &http.Transport{}
 	tr.RegisterProtocol("https", emptyReplayTransport{})
 	client, err := dy.NewAt(t.TempDir(), tr)

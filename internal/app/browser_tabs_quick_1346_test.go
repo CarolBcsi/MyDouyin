@@ -37,6 +37,7 @@ func quickPanelRows(a *app, tt *ui.Tester) []string {
 // channels most used, and every other one under 更多频道; a click opens one in
 // a new tab. A pinned channel stays in front, through a restart too (#1346).
 func TestBrowserQuickPanel1346(t *testing.T) {
+	t.Parallel()
 	for _, layout := range []browserTabLayout{browserTabsTop, browserTabsSide} {
 		t.Run(string(layout), func(t *testing.T) {
 			a := newQuickPluginApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`","hiddenModes":["renren"],"channelUses":{"zhihu":3}}`)
@@ -132,6 +133,7 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 // The panel keeps inside a small window full of tabs (#1346). Find cuts what
 // it finds at the window's edges, so the panel must stand clear of them.
 func TestBrowserQuickPanelStaysInside1346(t *testing.T) {
+	t.Parallel()
 	for _, layout := range []browserTabLayout{browserTabsTop, browserTabsSide} {
 		a := newQuickPluginApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`"}`)
 		for range 30 {

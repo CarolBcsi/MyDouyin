@@ -11,6 +11,7 @@ import (
 // page must not present WebView2's own user agent, and must keep the
 // proxied session the sign-in cookies are read from.
 func TestYTVerifyPageOptionsAvoidWebView2OnWindows(t *testing.T) {
+	t.Parallel()
 	session := &mygo.Session{}
 	in := mygo.PageOptions{Session: session}
 

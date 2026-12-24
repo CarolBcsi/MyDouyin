@@ -21,6 +21,7 @@ func openBarMore(t *testing.T, tt *ui.Tester) {
 }
 
 func TestBarMoreScaleSelection(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	a := withRoots(&app{pages: []*page{p}, theater: true})
 	tt := newTesterSized(a, 400, 700)
@@ -70,6 +71,7 @@ func TestControlBarWidthTransitions(t *testing.T) {
 }
 
 func TestVideoControlBounds(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		width, height int
 		comments      bool
@@ -163,6 +165,7 @@ func TestVideoControlBounds(t *testing.T) {
 // The bar's time keeps its width as its digits tick, so the controls after
 // it hold still (#782). A drag sets the time shown.
 func TestVideoClockHoldsItsWidth(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		dur      time.Duration
 		at, then time.Duration

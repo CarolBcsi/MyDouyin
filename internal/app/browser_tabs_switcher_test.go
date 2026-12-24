@@ -9,6 +9,7 @@ import (
 )
 
 func TestBrowserTabsPerTabStageKeyIsolation(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
@@ -62,6 +63,7 @@ func TestBrowserTabsPerTabStageKeyIsolation(t *testing.T) {
 }
 
 func TestBrowserTabsMuteButtonDoesNotSwitchActiveTab(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
@@ -168,6 +170,7 @@ func TestBrowserTabsMuteButtonDoesNotSwitchActiveTab(t *testing.T) {
 }
 
 func TestBrowserTabsDragToReorderTopAndSideBar(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
@@ -237,6 +240,7 @@ func TestBrowserTabsDragToReorderTopAndSideBar(t *testing.T) {
 }
 
 func TestBrowserTabsGroupPillCollapseExpandAndContextMenu(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
@@ -347,6 +351,7 @@ func TestBrowserTabsGroupPillCollapseExpandAndContextMenu(t *testing.T) {
 }
 
 func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
@@ -458,6 +463,7 @@ func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
 }
 
 func TestBrowserTabsHoverPreviewDelayAndHide(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.setBrowserMode(true)
 	t2 := a.openModeBrowserTab(modeBili, true)

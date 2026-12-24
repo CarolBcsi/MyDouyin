@@ -20,6 +20,7 @@ import (
 )
 
 func TestBiliAppRecommendDefaultTogglePersistenceAndWebFallback(t *testing.T) {
+	t.Parallel()
 	var (
 		appCalls atomic.Int32
 		webCalls atomic.Int32
@@ -107,6 +108,7 @@ func TestBiliAppRecommendDefaultTogglePersistenceAndWebFallback(t *testing.T) {
 }
 
 func TestBiliCardDislikeMuteTopicBlockUPSyncPersistenceAndManageUI(t *testing.T) {
+	t.Parallel()
 	var (
 		mu         sync.Mutex
 		blockCalls []struct {

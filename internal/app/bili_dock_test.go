@@ -6,6 +6,7 @@ import (
 )
 
 func TestBiliDockSettings(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	file := a.settingsFile
 	a.loadSettings(file)

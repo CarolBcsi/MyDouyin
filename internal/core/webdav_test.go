@@ -20,6 +20,7 @@ import (
 // A phone uploads its logins to the WebDAV folder; another device restores
 // them with one tap (#779). GET never answers the password or passphrase.
 func TestWebDAVLoginsBetweenDevices(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(davtest.New("/dav/"))
 	defer srv.Close()
 	cfg := map[string]string{"url": srv.URL + "/dav/", "dir": "home", "user": davtest.User, "password": davtest.Password, "passphrase": "correct horse"}
@@ -115,6 +116,7 @@ func (v tvSourcesView) activeURL() string {
 // there, keeps its TMDB key, drive cookies and local paths to itself, and a
 // restore takes effect in MyTV at once.
 func TestWebDAVCarriesTVBoxSubscriptions(t *testing.T) {
+	t.Parallel()
 	dav := davtest.New("/dav/")
 	srv := httptest.NewServer(dav)
 	defer srv.Close()
@@ -171,6 +173,7 @@ func TestWebDAVCarriesTVBoxSubscriptions(t *testing.T) {
 // A folder from before #1143 holds logins only: they restore as ever, and
 // MyTV keeps what it has.
 func TestWebDAVRestoreWithoutTVBoxBackup(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(davtest.New("/dav/"))
 	defer srv.Close()
 	cfg := map[string]string{"url": srv.URL + "/dav/", "dir": "home", "user": davtest.User, "password": davtest.Password, "passphrase": "correct horse"}
@@ -240,6 +243,7 @@ func savedAccounts(t *testing.T, c *Core, m Mode) []string {
 // A platform signed in to more than once carries all its accounts, and a
 // device with accounts of its own drops none, here or in the folder (#758).
 func TestWebDAVKeepsEveryAccount(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(davtest.New("/dav/"))
 	defer srv.Close()
 	device := func(files map[string]string) *Core {

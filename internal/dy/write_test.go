@@ -55,7 +55,7 @@ func reply(text string) string {
 // become the client's. Douyin's 用户未登录 is not tried again.
 func TestWriteThroughWeb(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // cookies.json is the user's
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	if err := c.SetLiked("1", true); !errors.Is(err, errNoWeb) {
 		t.Fatalf("without a page: %v", err)
 	}
@@ -79,8 +79,9 @@ func TestWriteThroughWeb(t *testing.T) {
 }
 
 func TestVideoFeedbackWrites(t *testing.T) {
+	t.Parallel()
 	w := &fakeWeb{replies: []string{reply(`{"status_code":0}`)}}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 	for _, tc := range []struct {
 		path, query, body string
@@ -155,7 +156,7 @@ func (w *blockingWeb) Cookies() ([]Cookie, error)               { return nil, ni
 func TestInteractiveWritePreemptsWatched(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	w := &blockingWeb{started: make(chan string, 1), release: make(chan struct{})}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 
 	done := make(chan error, 2)
@@ -189,7 +190,7 @@ func TestInteractiveWritePreemptsWatched(t *testing.T) {
 
 func TestSaveCookiesSkipsUnchangedWrite(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	cs := []Cookie{{Name: "sessionid", Value: "abc"}, {Name: "ttwid", Value: "xyz"}}
 	if err := c.SaveCookies(cs); err != nil {
 		t.Fatal(err)
@@ -215,12 +216,13 @@ func TestSaveCookiesSkipsUnchangedWrite(t *testing.T) {
 }
 
 func TestSocialWritesWaitForPageSigning(t *testing.T) {
+	t.Parallel()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is needed to execute the WebView script")
 	}
 	w := &fakeWeb{replies: []string{reply(`{"status_code":0,"follow_status":1}`)}}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 	if _, err := c.SetFollowed("123", "", true); err != nil {
 		t.Fatal(err)
@@ -287,8 +289,9 @@ func runNode(t *testing.T, node, script string) string {
 }
 
 func TestFollowEmptyForbidden(t *testing.T) {
+	t.Parallel()
 	w := &fakeWeb{replies: []string{`{"http":403,"text":""}`}}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 	_, err := c.SetFollowed("123", "", true)
 	if err == nil || !strings.Contains(err.Error(), "403") || strings.HasSuffix(err.Error(), "：") {
@@ -298,7 +301,7 @@ func TestFollowEmptyForbidden(t *testing.T) {
 
 func TestSetFollowedThroughWeb(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	w := &fakeWeb{
 		replies: []string{
 			`{"http":200,"code":0,"follow":2,"text":"{\"status_code\":0,\"follow_status\":2}"}`,
@@ -357,7 +360,7 @@ func TestWriteHeldForPassportVerification(t *testing.T) {
 	decision := `{"account_flow":"verify","url":"https://lf-douyin-pc-web.douyinstatic.com/obj/passport-fe/verify.js","event_params":{"verify_reason":"gateway_biz_verify","verify_scene":"/aweme/v1/web/commit/item/digg/"},"verify_way_name_list":"mobile_sms_verify,qr_code_verify"}`
 	held, _ := json.Marshal(map[string]any{"http": 200, "code": nil, "text": "", "passport": decision})
 	w := &fakeWeb{replies: []string{string(held)}, cookies: []Cookie{{Name: "sessionid", Value: "s"}}}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 	err := c.SetLiked("7", true)
 	var pe *PassportError
@@ -401,12 +404,13 @@ func TestWriteHeldForPassportVerification(t *testing.T) {
 }
 
 func TestShareGroupLookup(t *testing.T) {
+	t.Parallel()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is needed to execute the WebView script")
 	}
 	w := &fakeWeb{replies: []string{`{"dry":true}`}}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 	to := Sharee{Group: true, ID: "55", Name: "想不出来群名", Avatar: "https://p1/group/abc123~tpl.jpg"}
 	if err := c.ShareTo(Video{ID: "1"}, to, true); err != nil {
@@ -560,7 +564,7 @@ func TestLiveRoomShareThroughWeb(t *testing.T) {
 		},
 		cookies: []Cookie{{Name: "sessionid", Value: "s"}},
 	}
-	c := &Client{}
+	c := &Client{writeRetryDelay: time.Millisecond}
 	c.SetWeb(w)
 
 	if err := c.PrepareShare(missing); err == nil {

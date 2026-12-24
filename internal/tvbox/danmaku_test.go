@@ -12,6 +12,7 @@ import (
 )
 
 func TestDanmakuSearchAndLoad(t *testing.T) {
+	t.Parallel()
 	const title = "冬天 & Summer+"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -61,6 +62,7 @@ func TestDanmakuSearchAndLoad(t *testing.T) {
 }
 
 func TestDanmakuSourceFailures(t *testing.T) {
+	t.Parallel()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v2/search/episodes":

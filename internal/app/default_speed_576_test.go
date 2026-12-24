@@ -16,6 +16,7 @@ import (
 // begins at the global default while temporary per-video speed tweaks stay local
 // to that video, live rooms stay at 1x, and "记住上次" (0) preserves legacy behavior.
 func TestGlobalDefaultSpeedDouyinAndPersistence(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	settingsPath := filepath.Join(dir, "settings.json")
 

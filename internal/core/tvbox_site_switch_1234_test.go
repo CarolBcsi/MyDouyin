@@ -13,6 +13,7 @@ import (
 // 片库 opened again shows the site that worked, rather than the same error
 // until the subscription is switched away and back (#1234).
 func TestTVBoxLibraryFailedSiteNotKept1234(t *testing.T) {
+	t.Parallel()
 	sub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/config.json":

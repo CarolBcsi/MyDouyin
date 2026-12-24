@@ -20,6 +20,7 @@ func TestTapBoostsProgressiveMP4OverFullVolume(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	dir := t.TempDir()
 	makeTone(t, dir, "faint", 0.0001, false)
 	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))

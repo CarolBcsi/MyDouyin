@@ -155,6 +155,7 @@ func ytAudio(id, name string, original, dubbed bool) yt.Format {
 }
 
 func TestYouTubeDefaultQualityPlaysHighestAtOrBelowIt(t *testing.T) {
+	t.Parallel()
 	formats := []yt.Format{ytVideo(2160), ytVideo(1080), ytVideo(720), ytVideo(360), ytAudio("", "", false, false)}
 	for _, tc := range []struct {
 		picked    string
@@ -177,6 +178,7 @@ func TestYouTubeDefaultQualityPlaysHighestAtOrBelowIt(t *testing.T) {
 }
 
 func TestYouTubeAudioTracksPreferOriginalAndSwitch(t *testing.T) {
+	t.Parallel()
 	formats := []yt.Format{
 		ytVideo(1080),
 		ytAudio("en.4", "English (United States)", false, true),

@@ -997,6 +997,7 @@ func TestLocalPathWindowsFileURI(t *testing.T) {
 }
 
 func TestRemoteConfigRejectsLocalAndUNCReads(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	secretCfg := filepath.Join(dir, "secret.json")
 	if err := os.WriteFile(secretCfg, []byte(`{"sites":[{"key":"secret","name":"Secret","type":1,"api":"https://secret.example/api"}]}`), 0o644); err != nil {
@@ -1233,6 +1234,7 @@ func TestLoadConfigLiveMoyuY456Y(t *testing.T) {
 	if testing.Short() {
 		t.Skip("live network probe skipped under -short")
 	}
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	c := New(Config{UserAgent: DefaultUserAgent})

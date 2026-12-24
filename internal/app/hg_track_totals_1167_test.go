@@ -59,6 +59,7 @@ func TestHGTrackDramaTotals1167(t *testing.T) {
 // #1167: with no season list read, the seasons here make the total, and one
 // of unknown count leaves 合计 out rather than undercount.
 func TestHGDramaTotalsFromSeasonsHere1167(t *testing.T) {
+	t.Parallel()
 	entry := func(id, title string, eps int) hgTrackEntry {
 		e := trackEntry(id, title, "")
 		e.EpisodeCount = eps

@@ -82,6 +82,7 @@ func awemeReply(items ...string) string {
 // 推荐 says whose authors are live: the avatar shows it, moves, and opens the
 // room; one off the air by then says so and keeps the video (#1385).
 func TestLiveAuthorsAvatarOpensTheirRoom(t *testing.T) {
+	t.Parallel()
 	var onAir atomic.Bool
 	onAir.Store(true)
 	a, tt, asked := authorLiveApp(t, &onAir, func(c *dy.Client) ([]dy.Video, error) { return c.Feed() },
@@ -134,6 +135,7 @@ func TestLiveAuthorsAvatarOpensTheirRoom(t *testing.T) {
 // Where the list does not say, only the video being watched has its author
 // looked up, seldom, and not at all for a while after a refusal.
 func TestAuthorLiveIsAskedSeldom(t *testing.T) {
+	t.Parallel()
 	var onAir atomic.Bool
 	onAir.Store(true)
 	a, tt, asked := authorLiveApp(t, &onAir, func(c *dy.Client) ([]dy.Video, error) { return c.Related("v0")() },

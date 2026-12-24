@@ -82,6 +82,7 @@ func refuse403(w http.ResponseWriter, _ *http.Request) {
 // #1427: a long video's addresses came to fail, and only opening it again
 // brought new ones. The segment asked for next now comes from new addresses.
 func TestDASHGoesOnWithNewAddressesOnceItsOwnFail(t *testing.T) {
+	t.Parallel()
 	for _, accel := range []bool{false, true} {
 		t.Run(fmt.Sprintf("accel=%v", accel), func(t *testing.T) {
 			c, p := newExpiringPlan(t, accel, refuse403)
@@ -108,6 +109,7 @@ func TestDASHGoesOnWithNewAddressesOnceItsOwnFail(t *testing.T) {
 
 // A service that has nothing better is not asked at each of the player's tries.
 func TestDASHAsksForAddressesNoMoreThanEvery10s(t *testing.T) {
+	t.Parallel()
 	c, p := newExpiringPlan(t, false, refuse403)
 	c.sig.Add(1)
 	c.fail = errors.New("service down")
@@ -131,9 +133,10 @@ func TestDASHAsksForAddressesNoMoreThanEvery10s(t *testing.T) {
 func TestDASHReplacesAddressesSlowerThanTheVideo(t *testing.T) {
 	old := dashPaceMin
 	dashPaceMin = 150 * time.Millisecond
-	defer func() { dashPaceMin = old }()
+	t.Cleanup(func() { dashPaceMin = old })
 	for _, accel := range []bool{false, true} {
 		t.Run(fmt.Sprintf("accel=%v", accel), func(t *testing.T) {
+			t.Parallel()
 			c, p := newExpiringPlan(t, accel, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 			p.video.sidx.Timescale *= 1000 // a subsegment plays 1 ms, so dashPaceMin counts
 			c.sig.Add(1)

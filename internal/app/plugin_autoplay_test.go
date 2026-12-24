@@ -7,6 +7,7 @@ import (
 )
 
 func TestPluginVODCardKeepsEpisodePicker(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	t.Cleanup(env.a.pluginsClose)
 	env.a.switchMode(pluginMode("dongpian"))
@@ -21,6 +22,7 @@ func TestPluginVODCardKeepsEpisodePicker(t *testing.T) {
 }
 
 func TestPluginChannelCardClickStartsPlayback(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ id, kind, title, stream string }{
 		{"cctv", "tv_live", "CCTV-1 综合", "live_hls"},
 		{"radio", "radio", "中国之声", "live_audio"},

@@ -120,6 +120,7 @@ func TestNowPlayingDouyinFeed(t *testing.T) {
 }
 
 func TestNowPlayingHongguoEpisodes(t *testing.T) {
+	t.Parallel()
 	const duration = 2 * time.Minute
 	svc := &playerStubHGService{
 		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
@@ -182,6 +183,7 @@ func TestNowPlayingHongguoEpisodes(t *testing.T) {
 // gives them back once paused, and leaving it gives them to nobody: one
 // command handler throughout, none once nothing shows.
 func TestNowPlayingBiliLiveHandsOffWithXimalaya(t *testing.T) {
+	t.Parallel()
 	a, tt, svc, tracker := newXMTestApp(t, nil)
 	host := newFakeNowPlaying()
 	a.nowPlaying.host = host

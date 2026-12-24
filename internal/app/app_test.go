@@ -58,12 +58,26 @@ func withRoots(a *app) *app {
 	return a
 }
 
-var testViewMu sync.Mutex
+var testViewMu sync.RWMutex
+
+func lockTestView(a *app) func() {
+	want := a.paletteFor(a.effectiveIsDark(), a.mode)
+	testViewMu.RLock()
+	if pal.dark == want.dark && pal.accent == want.accent {
+		return testViewMu.RUnlock
+	}
+	testViewMu.RUnlock()
+	testViewMu.Lock()
+	if pal.dark != want.dark || pal.accent != want.accent {
+		pal = want
+	}
+	return testViewMu.Unlock
+}
 
 func newTesterSized(a *app, width, height int) *ui.Tester {
 	return ui.NewTester(func(c *ui.Context) {
-		testViewMu.Lock()
-		defer testViewMu.Unlock()
+		unlock := lockTestView(a)
+		defer unlock()
 		a.view(c)
 	}, width, height)
 }
@@ -72,6 +86,7 @@ func newTesterSized(a *app, width, height int) *ui.Tester {
 // one for good, and with some 2000 tests' windows the run outgrew CI's 16 GB:
 // what belongs to an app goes in its fields.
 func TestUnusedAppIsFreed(t *testing.T) {
+	t.Parallel()
 	const n = 5
 	var freed atomic.Int32
 	for range n {
@@ -1399,6 +1414,7 @@ func TestDMGroupChat(t *testing.T) {
 }
 
 func TestDMMediaAndEmojiDraft(t *testing.T) {
+	t.Parallel()
 	home := &page{title: "引力场", grid: true}
 	a := &app{home: home, pages: []*page{home}, feed: stub("推荐", 1), picks: stub("精选", 1),
 		orbit: orbitState{hidden: true}, emojiList: []dy.Emoji{{Name: "[捂脸]"}}}
@@ -1453,6 +1469,7 @@ func TestDMMediaAndEmojiDraft(t *testing.T) {
 }
 
 func TestDMChatPicture(t *testing.T) {
+	t.Parallel()
 	file, err := dy.DMFile("", samplePNG(t, 400, 250))
 	if err != nil {
 		t.Fatal(err)
@@ -1545,6 +1562,7 @@ func TestDMAttachmentsConfirmAndRetry(t *testing.T) {
 }
 
 func TestDMReplySingleAndGroup(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
 	d := &dms{open: -1, chats: []dy.Chat{
 		{ID: "group", ShortID: 10, Group: true, Peer: dy.User{Name: "羽毛球群"}, Msgs: []dy.Message{{Text: "几点"}}},
@@ -1649,6 +1667,7 @@ func TestDMReplySingleAndGroup(t *testing.T) {
 }
 
 func TestDMReplyErrorKeepsDraft(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
 	d := &dms{open: 0, chats: []dy.Chat{{ID: "single", ShortID: 1, Peer: dy.User{Name: "甲"}}}}
 	a.dms = d
@@ -1683,6 +1702,7 @@ func TestDMReplyErrorKeepsDraft(t *testing.T) {
 }
 
 func TestDMReplyPassportKeepsDraft(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
 	a.web.a = a
 	d := &dms{open: 0, chats: []dy.Chat{{ID: "single", ShortID: 1, Peer: dy.User{Name: "甲"}}}}
@@ -1708,6 +1728,7 @@ func TestDMReplyPassportKeepsDraft(t *testing.T) {
 }
 
 func TestDMReplyVerifyTriggersPromptAndRetryCallback(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
 	d := &dms{open: 0, chats: []dy.Chat{{ID: "single", ShortID: 1, Peer: dy.User{Name: "甲"}}}}
 	a.dms = d
@@ -3328,6 +3349,7 @@ func TestHistoryLoadsAnew(t *testing.T) {
 }
 
 func TestDouyinHistoryAutoNext(t *testing.T) {
+	t.Parallel()
 	h := stub("观看历史", 4)
 	h.list[0].v.Live = &dy.Live{}
 	h.watchHistory, h.idx = true, 3
@@ -4098,6 +4120,7 @@ func TestSmallWindowFillsWithVideo(t *testing.T) {
 }
 
 func TestAccountCard(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	ready(t, p.list[0])
 	a := withRoots(&app{pages: []*page{p}})
@@ -4188,6 +4211,7 @@ func TestSaveVideoShowsProgress(t *testing.T) {
 }
 
 func TestVolumeWheelDoesNotStepFeed(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 3)}, volume: 0.5})
 	tt := newTester(a)
 	tt.Move(650, 300)

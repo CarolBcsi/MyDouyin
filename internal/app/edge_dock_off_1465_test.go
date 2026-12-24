@@ -71,6 +71,7 @@ func TestEdgeDockTurnedOffInSettings(t *testing.T) {
 }
 
 func TestEdgeDockOffSettingPersists(t *testing.T) {
+	t.Parallel()
 	first := settingsApp(t, `{}`)
 	if first.dockOff {
 		t.Fatal("off on a first launch")

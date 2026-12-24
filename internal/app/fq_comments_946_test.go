@@ -17,6 +17,7 @@ import (
 // A paragraph's 段评 pill sits on its last line, just past its last glyph,
 // in the single-column reader as on the two-page spread (#946, #1014).
 func TestFQParaBubbleSitsOnTheLastLine(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, nil)
 	tt.SetSize(1080, 720)
 	a.switchMode(modeFanqie)
@@ -66,6 +67,7 @@ func TestFQParaBubbleSitsOnTheLastLine(t *testing.T) {
 // comment list's A+ / A− make its text larger or smaller, kept for the next
 // launch (#946).
 func TestFQCommentPicturesAndTextSize(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID = "7143038691944959097"
 		itemID = "7173216089122439097"

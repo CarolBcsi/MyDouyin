@@ -203,6 +203,7 @@ func TestUpdateDownloadsBehindTheVideo(t *testing.T) {
 // Older builds relaunch short feeds without a resume argument. The main
 // window can still come back fullscreen from mygo's saved window state.
 func TestWindowsRelaunchRestoresCaption(t *testing.T) {
+	t.Parallel()
 	for _, goos := range []string{"windows", "darwin", "linux"} {
 		a := withRoots(&app{pages: []*page{stub("推荐", 1)}, winFS: true})
 		a.restoreLaunchWindow(goos)
@@ -373,6 +374,7 @@ func TestUpdateRecheckSupersedesReadyAndDialogRefresh(t *testing.T) {
 }
 
 func TestUpdateDialogSponsorOpensAfdian(t *testing.T) {
+	t.Parallel()
 	var opened string
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, openExternalURL: func(url string) error { opened = url; return nil }})
 	a.upd.found = &release{Version: "9.9.9", Notes: "- 修复"}

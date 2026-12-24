@@ -10,6 +10,7 @@ import (
 )
 
 func TestPluginGalleryNavigation(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	t.Cleanup(func() { hub.UnregisterSource("albums") })
 	_, err := env.a.applyInstalledBundle(plugin.Bundle{

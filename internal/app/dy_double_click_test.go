@@ -6,6 +6,7 @@ import (
 )
 
 func TestDouyinDoubleClickSettings(t *testing.T) {
+	t.Parallel()
 	a := settingsApp(t, `{}`)
 	if a.douyinDoubleClick != doubleLike {
 		t.Fatal("missing preference should keep double-click to like")
@@ -32,6 +33,7 @@ func TestDouyinDoubleClickSettings(t *testing.T) {
 }
 
 func TestDouyinDoubleClickActions(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                               string
 		action                             dyDoubleClick

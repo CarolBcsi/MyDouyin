@@ -11,6 +11,7 @@ import (
 // tell a landscape video from a portrait one and leave a video of no known
 // size alone (#1101).
 func TestDouyinCardCarriesVideoSize(t *testing.T) {
+	t.Parallel()
 	e := &env{}
 	wide := shortCard(e, ModeDouyin, dy.Video{ID: "w", W: 1920, H: 1080})
 	tall := shortCard(e, ModeDouyin, dy.Video{ID: "t", W: 1080, H: 1920})

@@ -6,6 +6,7 @@ import (
 )
 
 func TestXHS1080PStreamExtractionAndQualityOrdering1271(t *testing.T) {
+	t.Parallel()
 	t.Run("avc1 and hev1 1080p streams selected over 720p", func(t *testing.T) {
 		var reqs atomic.Int32
 		s := xhsVideoServer(t, `{"media":{"stream":{

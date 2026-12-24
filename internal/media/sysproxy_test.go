@@ -6,6 +6,7 @@ import "testing"
 // elsewhere, and a bypass list that takes 127.0.0.1 past it from one that
 // does not: <local> is for names without a dot, not 127.0.0.1.
 func TestSystemProxyShapeParts(t *testing.T) {
+	t.Parallel()
 	for server, want := range map[string]string{
 		"127.0.0.1:7890":                         "local",
 		"http=localhost:8080;https=[::1]:8080":   "local",

@@ -271,6 +271,7 @@ func TestBiliSingleWindowModePreservesInWindowNavigation(t *testing.T) {
 }
 
 func TestBiliCollectionWaitsForComments(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		page bili.CommentPage

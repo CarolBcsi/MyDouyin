@@ -9,6 +9,7 @@ import (
 )
 
 func TestDouyinQualitySettingsAndBar(t *testing.T) {
+	t.Parallel()
 	a := settingsApp(t, `{}`)
 	s := a.cur().list[0]
 	s.v.Qualities = []dy.Quality{{Name: "1080P"}, {Name: "720P"}}
@@ -71,6 +72,7 @@ func TestDouyinQualitySettingsAndBar(t *testing.T) {
 }
 
 func TestDouyinQualityPreferences(t *testing.T) {
+	t.Parallel()
 	v := dy.Video{PlayURL: "auto", Qualities: []dy.Quality{{Name: "4K", URL: "high"}, {Name: "720P", URL: "low"}}}
 	for pref, want := range map[string]string{"最高画质": "high", "8K": "high", "1080P": "low", "智能": "auto"} {
 		if got := videoQuality(v, pref).URL; got != want {

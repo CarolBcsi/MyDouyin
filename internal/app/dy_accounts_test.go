@@ -9,6 +9,7 @@ import (
 // A switch leaves nothing of the account before: its profile, its lists,
 // and what its 关注 and 推荐 loaded, which load anew for the next (#167).
 func TestAccountSwitchDropsTheAccountBefore(t *testing.T) {
+	t.Parallel()
 	none := func() ([]dy.Video, error) { return nil, nil }
 	a := withRoots(&app{pages: []*page{stub("推荐", 2)}, launchPage: "feed"})
 	a.feed.next, a.picks.next = none, none
@@ -42,6 +43,7 @@ func TestAccountSwitchDropsTheAccountBefore(t *testing.T) {
 // Whatever root was open, the next account opens on the 默认首页 chosen in
 // the settings, and asks for its first screen, not on 精选 (#836).
 func TestAccountChangeOpensOnTheDefaultHome(t *testing.T) {
+	t.Parallel()
 	none := func() ([]dy.Video, error) { return nil, nil }
 	fresh := func(title string, grid bool) *page {
 		return &page{title: title, grid: grid, next: none, restart: func() dy.Pager[dy.Video] { return none }}
@@ -75,6 +77,7 @@ func TestAccountChangeOpensOnTheDefaultHome(t *testing.T) {
 
 // Back from TikTok with no Douyin state kept, 抖音 opens on its 默认首页 too.
 func TestDouyinBackFromTikTokOpensOnTheDefaultHome(t *testing.T) {
+	t.Parallel()
 	for _, launch := range launchPages {
 		a := &app{launchPage: launch.value, feed: stub("推荐", 1), picks: stub("精选", 1), home: stub("引力场", 0)}
 		a.pages = []*page{stub("TikTok", 1)}

@@ -31,6 +31,7 @@ func fanqieOpusEntryBoxes(t *testing.T) []byte {
 }
 
 func TestMP4OpusOpensFanqieSampleEntry(t *testing.T) {
+	t.Parallel()
 	c, err := newMP4Opus(fanqieOpusEntryBoxes(t))
 	if err != nil {
 		t.Fatalf("newMP4Opus: %v", err)
@@ -49,6 +50,7 @@ func TestMP4OpusOpensFanqieSampleEntry(t *testing.T) {
 }
 
 func TestMP4OpusRejectsWhatItCannotDecode(t *testing.T) {
+	t.Parallel()
 	entry := fanqieOpusEntryBoxes(t)
 	for name, mutate := range map[string]func(b []byte) []byte{
 		"no dOps":           func(b []byte) []byte { return b[19:] },
@@ -96,6 +98,7 @@ func readAllSound(t *testing.T, a *mp4Audio) []float32 {
 // TestMP4AudioPlaysOpusOverHTTP plays a 440 Hz Opus-in-MP4 tone, boxed as
 // Fanqie's chapters are, from a server of byte ranges.
 func TestMP4AudioPlaysOpusOverHTTP(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "opus", "sine.m4a"))
 	if err != nil {
 		t.Fatal(err)
@@ -162,6 +165,7 @@ func TestMP4AudioPlaysOpusOverHTTP(t *testing.T) {
 }
 
 func TestMP4AudioNeedsByteRanges(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("not ranged"))
 	}))

@@ -10,6 +10,7 @@ import (
 )
 
 func TestMyLiveAnonymous1447(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	var cfg livehub.Config

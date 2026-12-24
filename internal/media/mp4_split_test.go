@@ -68,14 +68,20 @@ func TestMP4SplitStartsOnPreflightConnection(t *testing.T) {
 }
 
 func TestSlowMP4PlaysMuxedOverOneContinuousResponse(t *testing.T) {
-	t.Run("cold", func(t *testing.T) { testSlowMP4(t, false) })
-	t.Run("preloaded fallback", func(t *testing.T) { testSlowMP4(t, true) })
-}
-
-func testSlowMP4(t *testing.T, warm bool) {
 	old := splitAudioSupported
 	splitAudioSupported = true
 	t.Cleanup(func() { splitAudioSupported = old })
+	t.Run("cold", func(t *testing.T) {
+		t.Parallel()
+		testSlowMP4(t, false)
+	})
+	t.Run("preloaded fallback", func(t *testing.T) {
+		t.Parallel()
+		testSlowMP4(t, true)
+	})
+}
+
+func testSlowMP4(t *testing.T, warm bool) {
 	data, _ := mp4SplitFixture("mp4a", false, 3<<20)
 	var hits, sent atomic.Int64
 	closed := make(chan struct{})
@@ -830,6 +836,7 @@ func TestMP4ReopenGoesOnPastKeptHead(t *testing.T) {
 
 // The heads kept are the last vodHeadStoreMax closed, in vodHeadStoreBytes.
 func TestVODHeadStoreBounds(t *testing.T) {
+	t.Parallel()
 	var s vodHeadStore
 	for i := range vodHeadStoreMax + 1 {
 		s.put(fmt.Sprint(i), vodHead{data: make([]byte, 10), total: 100})

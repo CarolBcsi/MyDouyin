@@ -66,6 +66,7 @@ func hgShows(t *testing.T, tt *ui.Tester, want, not []string) {
 // #1142: under 最近观看 → 未看完 a drama's card speaks for a season left to
 // watch, not for a finished one it showed under 全部, and 继续观看 plays it.
 func TestHGTrackUnfinishedCardSpeaksForSeasonLeft1142(t *testing.T) {
+	t.Parallel()
 	for _, waterfall := range []bool{false, true} {
 		t.Run(fmt.Sprintf("waterfall=%v", waterfall), func(t *testing.T) {
 			// Season 1 watched last, through; season 5 part way before it.
@@ -90,6 +91,7 @@ func TestHGTrackUnfinishedCardSpeaksForSeasonLeft1142(t *testing.T) {
 // 我的追剧 → 已看完 and 有更新, never 未看完, even with a later season begun
 // but not followed and flagged 有新季; its 继续观看 still plays that season.
 func TestHGTrackFollowedSeasonsDoneStayOutOfUnfinished1146(t *testing.T) {
+	t.Parallel()
 	for _, waterfall := range []bool{false, true} {
 		t.Run(fmt.Sprintf("waterfall=%v", waterfall), func(t *testing.T) {
 			a, tt, seasons := hgFanrenEnv(t, waterfall, [5]int{20, 20, 20, 20, 3}, [5]int{0, 1, 2, 3, 4})
@@ -119,6 +121,7 @@ func TestHGTrackFollowedSeasonsDoneStayOutOfUnfinished1146(t *testing.T) {
 // #1146: a drama with one followed season left to watch lists only that one
 // under 未看完, counted alone.
 func TestHGTrackUnfinishedListsOnlyFollowedSeasonsLeft1146(t *testing.T) {
+	t.Parallel()
 	a, tt, seasons := hgFanrenEnv(t, false, [5]int{20, 20, 5, 0, 0}, [5]int{0, 1, 2, 0, 0})
 	for _, s := range seasons[:4] {
 		a.hgSetFavorite(s, true)

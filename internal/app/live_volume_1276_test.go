@@ -11,6 +11,7 @@ import (
 func almostEq1276(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
 
 func TestLiveVolumeDecoupledFromAppVolume_1276(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -76,6 +77,7 @@ func TestLiveVolumeDecoupledFromAppVolume_1276(t *testing.T) {
 }
 
 func TestLiveVolumeSoloAndDetachedWindow_1276(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -137,6 +139,7 @@ func TestLiveVolumeSoloAndDetachedWindow_1276(t *testing.T) {
 }
 
 func TestLiveVolumeBrowserTabsMixingAndSwitch_1276(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.volume = 0.1
 	a.muted = false

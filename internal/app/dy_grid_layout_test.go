@@ -198,6 +198,7 @@ func TestFeedGridDislike(t *testing.T) {
 
 // #906, #907: both choices are in 抖音's settings and kept for the next launch.
 func TestGridLayoutSettingsPersist(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(file)
@@ -291,6 +292,7 @@ func TestGridPreviewHover(t *testing.T) {
 // #913, #917: 精选视频自动预览 and 右键视频弹出快捷预览 are in 抖音's settings,
 // 开启 and on by default, and kept for the next launch.
 func TestGridPreviewSettingsPersist(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(file)
@@ -383,6 +385,7 @@ func TestFeedGridCardRatio(t *testing.T) {
 // #964: 推荐网格卡片比例 is 竖屏 3:4 at first, set in 抖音's settings, and
 // kept for the next launch.
 func TestFeedGridCardRatioPersists(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(file)

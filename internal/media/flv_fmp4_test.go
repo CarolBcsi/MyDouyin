@@ -507,6 +507,7 @@ func (w *liveWatch) wantSeamless(t *testing.T) {
 }
 
 func TestLiveFLVClockJump(t *testing.T) {
+	t.Parallel()
 	d, err := openFLVReader(bytes.NewReader(readFLVFixture(t, "avc_aac.flv")))
 	if err != nil {
 		t.Fatal(err)
@@ -685,6 +686,7 @@ func TestParseMP3FrameHeader(t *testing.T) {
 // Some Douyin rooms declare HE-AAC up front, 2b118800. Cut to the two bytes an
 // init segment has, that is a type 5 without its rate: Windows played nothing.
 func TestFragInitDeclaresHEAACAsItsBase(t *testing.T) {
+	t.Parallel()
 	video := &InitTrackMeta{Codec: "avc", NALLengthSize: 4,
 		SPS: [][]byte{{0x67, 0x42, 0xc0, 0x1e, 0xda, 0x02, 0x80, 0xb7, 0xfe, 0x05, 0x05, 0x05, 0x02}}, PPS: [][]byte{{0x68, 0xcb, 0x83, 0xcb, 0x20}}}
 	var audio InitTrackMeta

@@ -10,6 +10,7 @@ import (
 )
 
 func TestSplitBlockedReadAfterResume(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		step   time.Duration
@@ -79,6 +80,7 @@ func (p *loadingVideo) Seek(at time.Duration)   { p.seeks = append(p.seeks, at) 
 
 // A native audio-only stream never presents a picture (#437).
 func TestNativeAudioSeekWithDuration(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	vp := &loadingVideo{windowsPlayer: l.vp}
 	l.vp = vp
@@ -89,6 +91,7 @@ func TestNativeAudioSeekWithDuration(t *testing.T) {
 }
 
 func TestSplitResumeWaitsForFirstPicture(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	vp := &loadingVideo{windowsPlayer: l.vp}
 	l.vp = vp

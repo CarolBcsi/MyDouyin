@@ -9,6 +9,7 @@ import (
 // 无痕模式 on the desktop (#1151): saved on, the timeline neither records a
 // play nor lists the old one; switched off in 设置, both come back.
 func TestIncognitoPausesTheDesktopTimeline(t *testing.T) {
+	t.Parallel()
 	a := settingsApp(t, `{"incognito":true}`)
 	a.openHubLog()
 	old := hub.Item{Source: hub.Bili, ID: "BV1old", Title: "旧记录"}

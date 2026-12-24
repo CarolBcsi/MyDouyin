@@ -86,6 +86,7 @@ func danmakuTexts1454(t *testing.T, inst Instance, req DanmakuRequest) string {
 const builtin1454 = "内置弹幕@1000/1/FFFFFF"
 
 func TestDongpianDanmuSourceSetting1454(t *testing.T) {
+	t.Parallel()
 	inst := newTestDongpianInstance(t, "https://www.dongpian.ai", t.TempDir())
 	if !inst.Manifest().HasCapability(CapSettings) {
 		t.Fatal("no settings capability: the apps would not show 插件设置")
@@ -114,6 +115,7 @@ func TestDongpianDanmuSourceSetting1454(t *testing.T) {
 }
 
 func TestDongpianDanmuAPIMatch1454(t *testing.T) {
+	t.Parallel()
 	s := newDanmuSource1454(t)
 	inst := newTestDongpianInstance(t, s.URL, t.TempDir())
 	setDanmuSource1454(t, inst, s.URL+"/TOKEN")
@@ -178,6 +180,7 @@ func TestDongpianDanmuAPIMatch1454(t *testing.T) {
 }
 
 func TestDongpianDanmuFile1454(t *testing.T) {
+	t.Parallel()
 	s := newDanmuSource1454(t)
 	inst := newTestDongpianInstance(t, s.URL, t.TempDir())
 	s.comments = map[string]string{
@@ -207,6 +210,7 @@ func TestDongpianDanmuFile1454(t *testing.T) {
 // danmu_api sends an episode's danmaku without limit. More than a plugin's
 // memory holds at once broke off the hook, the site's danmaku with it.
 func TestDongpianDanmuManyComments1454(t *testing.T) {
+	t.Parallel()
 	const n = 60000
 	s := newDanmuSource1454(t)
 	inst := newTestDongpianInstance(t, s.URL, t.TempDir())
@@ -246,6 +250,7 @@ func TestDongpianDanmuSourceHangs1454(t *testing.T) {
 }
 
 func TestPluginFetchBlocksMetadataAddress1454(t *testing.T) {
+	t.Parallel()
 	h, err := newPluginNetHost(Manifest{ID: "x", Network: NetworkPolicy{AllowedHosts: []string{"*"}}}, RuntimeConfig{Direct: true}, nil)
 	if err != nil {
 		t.Fatal(err)

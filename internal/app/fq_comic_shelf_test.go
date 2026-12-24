@@ -20,6 +20,7 @@ import (
 )
 
 func TestFQComicShelfSubTabSyncHydrateAndOpen(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("x-tt-agw-login", "1")
@@ -206,6 +207,7 @@ func TestFQComicShelfSubTabSyncHydrateAndOpen(t *testing.T) {
 }
 
 func TestFQComicHGTrackMergeBadgesFilterAddAndRefresh(t *testing.T) {
+	t.Parallel()
 	var syncCount atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -398,6 +400,7 @@ func TestFQComicHGTrackMergeBadgesFilterAddAndRefresh(t *testing.T) {
 }
 
 func TestFQComicHGTrackWaterfallAndMultiSeasonRender(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("x-tt-agw-login", "1")
@@ -493,6 +496,7 @@ func TestFQComicHGTrackWaterfallAndMultiSeasonRender(t *testing.T) {
 }
 
 func TestFQComicHGTrackLazyDiscoverySkipsMissingFanqieDir(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	a := withRoots(&app{
 		settingsFile: filepath.Join(dir, "settings.json"),

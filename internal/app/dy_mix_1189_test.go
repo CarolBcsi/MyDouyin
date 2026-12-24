@@ -293,6 +293,7 @@ func TestDyMix1189BrightnessContrastInMixSheetAndCollectedGrid(t *testing.T) {
 // #1189: Switching to 合集收藏 inside Douyin's 我的收藏 works alongside 全部
 // and custom folders, even when the account has zero custom folders.
 func TestDyMix1189SavesTabSwitchToCollectedMixes(t *testing.T) {
+	t.Parallel()
 	client := newDyDramaAppClient(t, func(r *http.Request) string {
 		switch r.URL.Path {
 		case "/aweme/v1/web/collects/list/":

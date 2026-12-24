@@ -1338,6 +1338,7 @@ func BenchmarkCENCDecryptRange(b *testing.B) {
 }
 
 func TestCENCSeekScanWindowReducesRequests(t *testing.T) {
+	t.Parallel()
 	key := []byte("fedcba9876543210")
 	enc, plain := buildSyntheticFragmentedMP4(t, key, false, false)
 	boxes, err := parseBoxes(enc, 0)

@@ -215,6 +215,7 @@ func TestAISubLocalRuntimeAndDirectory(t *testing.T) {
 }
 
 func TestAISubLegacyModelDirectoryMigration(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, folderFields, want string
 	}{
@@ -260,6 +261,7 @@ func TestAISubGPUFallbackNote(t *testing.T) {
 }
 
 func TestAISubModelAction(t *testing.T) {
+	t.Parallel()
 	for st, want := range map[aisub.ModelStatus]string{
 		{}:                                     "下载模型",
 		{RuntimeReady: true}:                   "下载模型",
@@ -273,6 +275,7 @@ func TestAISubModelAction(t *testing.T) {
 }
 
 func TestAISubInstallSwitchDiscardsLateResult(t *testing.T) {
+	t.Parallel()
 	for _, change := range []string{"model", "gpu", "downloadDir"} {
 		t.Run(change, func(t *testing.T) {
 			a := &app{posted: make(chan func(), 2)}

@@ -154,6 +154,7 @@ func registerFakeCookieWebTwitter(t *testing.T, a *app, fake *fakeCookieWebPlugi
 }
 
 func TestPluginCookieFromInputAllFiveFormats(t *testing.T) {
+	t.Parallel()
 	futureExp := time.Now().Add(24 * time.Hour).Unix()
 	pastExp := time.Now().Add(-24 * time.Hour).Unix()
 
@@ -238,6 +239,7 @@ func TestPluginCookieFromInputAllFiveFormats(t *testing.T) {
 }
 
 func TestPluginCookieFromInputWindowsDevTools1243(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		raw  string
@@ -326,6 +328,7 @@ func TestPluginCookieFromInputWindowsDevTools1243(t *testing.T) {
 }
 
 func TestPluginSupportsCookieWebLogin(t *testing.T) {
+	t.Parallel()
 	twitter := newTwitterCookieWebManifest()
 	if !pluginSupportsCookieWebLogin(twitter) {
 		t.Fatal("expected twitter manifest with https loginUrl to support cookie web login")
@@ -357,6 +360,7 @@ func TestPluginSupportsCookieWebLogin(t *testing.T) {
 }
 
 func TestPluginCookieWebPageOptions(t *testing.T) {
+	t.Parallel()
 	sess := &mygo.Session{}
 	dirty := mygo.PageOptions{
 		Session:          sess,
@@ -392,6 +396,7 @@ func TestPluginCookieWebPageOptions(t *testing.T) {
 }
 
 func TestPluginRewriteBlockedLoginRedirectAndPopupAllowlist(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		raw     string
 		wantURL string
@@ -473,6 +478,7 @@ func TestPluginRewriteBlockedLoginRedirectAndPopupAllowlist(t *testing.T) {
 }
 
 func TestPluginDetectClipboardCookie(t *testing.T) {
+	t.Parallel()
 	tw := newTwitterCookieWebManifest()
 	dp := plugin.Manifest{ID: "dongpian", Capabilities: []string{plugin.CapCookieAuth}}
 
@@ -500,6 +506,7 @@ func TestPluginDetectClipboardCookie(t *testing.T) {
 }
 
 func TestPluginCookieWebPollStatePreLoadSnapshotAndTransientAuthRetries(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	fake := &fakeCookieWebPlugin{requireTwitterK: true}
 	fake.M = newTwitterCookieWebManifest()
@@ -744,6 +751,7 @@ func TestPluginClipboardAutoSenseAndWaterfallReloadOnSignInAndSignOut(t *testing
 // A check of the sign-in still on its way as 退出登录 is pressed found the
 // account signed in: its answer, come late, does not sign it in again.
 func TestPluginSignOutOutlastsAnEarlierCheck(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	fake := &fakeCookieWebPlugin{signedIn: true, nickname: "@elonmusk"}
 	registerFakeCookieWebTwitter(t, env.a, fake)

@@ -1107,6 +1107,7 @@ func TestRRQualityGatingVIPPreRollAndWebRestriction(t *testing.T) {
 }
 
 func TestRRSkipIntroOutro(t *testing.T) {
+	t.Parallel()
 	play := func(id, sid string) rr.Playback {
 		return rr.Playback{DramaID: id, EpisodeSID: sid, URL: "https://cdn.example/" + sid + ".mp4", OpeningLength: 82 * time.Second}
 	}

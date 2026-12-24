@@ -91,6 +91,7 @@ func runSplitSim(t *testing.T, targetSpeed float64, startV time.Duration, videoP
 // 21.13s across 2s intervals), split audio must never seek backward over
 // already-played dialogue; instead it adapts smoothly to the video's pace.
 func TestSplitSync2xSlowVideoNeverRewindsAudio(t *testing.T) {
+	t.Parallel()
 	startV := 17*time.Second + 700*time.Millisecond
 	const frameDur = time.Second / 30
 
@@ -128,6 +129,7 @@ func TestSplitSync2xSlowVideoNeverRewindsAudio(t *testing.T) {
 // 2x target), audio slows to the minimum WSOLA speed and pauses cleanly to
 // wait for video rather than rewinding over already-spoken dialogue (#507).
 func TestSplitSyncVerySlowVideoHoldsWithoutRewind(t *testing.T) {
+	t.Parallel()
 	startV := 10 * time.Second
 	const frameDur = time.Second / 30
 	videoAt := func(elapsed time.Duration) time.Duration {
@@ -151,6 +153,7 @@ func TestSplitSyncVerySlowVideoHoldsWithoutRewind(t *testing.T) {
 // seek audio to the new video position, both during normal playback and while
 // audio is holding for a slow video.
 func TestSplitSyncBackwardSeekAndLoopImmediatelyResync(t *testing.T) {
+	t.Parallel()
 	base := time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
 
 	t.Run("untracked backward jump from 20s to 5s", func(t *testing.T) {
@@ -211,6 +214,7 @@ func TestSplitSyncBackwardSeekAndLoopImmediatelyResync(t *testing.T) {
 // Normal 1x and 2x playback where video keeps up with targetSpeed stays
 // tightly lip-synced via ±8% nudge with zero seeks and zero pauses.
 func TestSplitSyncNormal1xAnd2xTightLipSync(t *testing.T) {
+	t.Parallel()
 	for _, speed := range []float64{1.0, 2.0} {
 		t.Run("speed", func(t *testing.T) {
 			const frameDur = time.Second / 30
@@ -262,6 +266,7 @@ func TestSplitSyncNormal1xAnd2xTightLipSync(t *testing.T) {
 // When a slow video recovers back to full 2x speed, audio climbs back up to
 // 2x smoothly with zero backward seeks and re-locks lip-sync.
 func TestSplitSyncRecoversWhenSlowVideoSpeedsBackUp(t *testing.T) {
+	t.Parallel()
 	startV := 10 * time.Second
 	const frameDur = time.Second / 30
 	videoAt := func(elapsed time.Duration) time.Duration {
@@ -288,6 +293,7 @@ func TestSplitSyncRecoversWhenSlowVideoSpeedsBackUp(t *testing.T) {
 }
 
 func TestSplitSyncResumeAfterSlowVideo(t *testing.T) {
+	t.Parallel()
 	var s splitSync
 	now := time.Now()
 	s.observe(0, 1, now)
@@ -306,6 +312,7 @@ func TestSplitSyncResumeAfterSlowVideo(t *testing.T) {
 // Forward catch-up when audio falls behind video (> splitResync) still seeks
 // forward cleanly, and nearVideoEnd never pauses or rewinds ahead audio (#398).
 func TestSplitSyncForwardCatchupAndNearEnd(t *testing.T) {
+	t.Parallel()
 	base := time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
 	var s splitSync
 	s.observe(10*time.Second, 2.0, base)
@@ -338,6 +345,7 @@ func (m *splitClockSim) syncPlaying(t *testing.T, at, v time.Duration) float64 {
 // #1085: at 1x the sound goes back to exactly 1x, where it plays untouched,
 // and on the way there its pitch never moves by more than splitMaxResample.
 func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		frame   time.Duration
@@ -390,6 +398,7 @@ func TestSplitSyncSteady1xStaysPinnedAtTargetSpeed(t *testing.T) {
 // #507: the sound follows a picture that stays slow, at its own pitch all
 // along, and goes back to 1x with it.
 func TestSplitSyncSlowVideoTracksUntilRecovery(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		pace, fps float64
@@ -433,6 +442,7 @@ func TestSplitSyncSlowVideoTracksUntilRecovery(t *testing.T) {
 }
 
 func TestSplitPreservesPitchOnlyWhenNeeded(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		target, actual float64
 		want           bool

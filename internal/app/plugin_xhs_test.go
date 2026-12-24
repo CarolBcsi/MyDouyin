@@ -19,6 +19,7 @@ import (
 )
 
 func TestPluginXHSPlaybackMirrorsAndNoteSteps(t *testing.T) {
+	t.Parallel()
 	// Note IDs as the site writes them; the server answers with the short name.
 	ids := map[string]string{"a": "6b240001000000000000000a", "b": "6b240001000000000000000b", "c": "6b240001000000000000000c"}
 	names := map[string]string{}

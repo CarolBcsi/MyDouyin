@@ -27,6 +27,7 @@ const formulaSVG = `<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="3.934
 </svg>`
 
 func TestFormulaPictureShows(t *testing.T) {
+	t.Parallel()
 	bmp, encoded, err := decodePictureBytes([]byte(formulaSVG), 960, false)
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +56,7 @@ func TestFormulaPictureShows(t *testing.T) {
 }
 
 func TestPictureRetries(t *testing.T) {
+	t.Parallel()
 	raw := testPNGBytes(t, 16, 16)
 	for _, tc := range []struct {
 		name  string

@@ -26,6 +26,7 @@ import (
 
 // A failed page keeps its cursor: the retry gets the page, not 列表已过期 (#267).
 func TestCursorPageRetriesAfterAFailedFetch(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	start := func() dy.Pager[int] {
 		return func() ([]int, error) {
@@ -52,6 +53,7 @@ func TestCursorPageRetriesAfterAFailedFetch(t *testing.T) {
 }
 
 func TestVodQualityPicksTheNamedElseTheFinestBelowElseSmart(t *testing.T) {
+	t.Parallel()
 	v := dy.Video{PlayURL: "smart", Qualities: []dy.Quality{{Name: "2K", URL: "2k"}, {Name: "720P", URL: "720"}, {Name: "540P", URL: "540"}}}
 	for _, tc := range []struct{ want, got string }{
 		{"720P", "720"},
@@ -72,6 +74,7 @@ func TestVodQualityPicksTheNamedElseTheFinestBelowElseSmart(t *testing.T) {
 }
 
 func TestDouyinPlayAfterTrimAndDetailRefusal(t *testing.T) {
+	t.Parallel()
 	cdn := fakeCDN(t)
 	dir := t.TempDir()
 	var details atomic.Int32
@@ -133,6 +136,7 @@ func TestDouyinPlayAfterTrimAndDetailRefusal(t *testing.T) {
 }
 
 func TestDouyinVODGainEvenWhenNormalizationDisabled(t *testing.T) {
+	t.Parallel()
 	cdn := fakeCDN(t)
 	dir := t.TempDir()
 	settings := openSettings(filepath.Join(dir, "settings.json"))
@@ -163,6 +167,7 @@ func TestDouyinVODGainEvenWhenNormalizationDisabled(t *testing.T) {
 // Settings.PreferredQuality picks a Douyin video's definition unless the
 // player names one (#267); a live room keeps its own.
 func TestPreferredQualityPlaysDouyinVideosOnly(t *testing.T) {
+	t.Parallel()
 	cdn := fakeCDN(t)
 	path := filepath.Join(t.TempDir(), "settings.json")
 	if _, _, err := openSettings(path).Patch([]byte(`{"preferredQuality":"1080P"}`)); err != nil {
@@ -222,6 +227,7 @@ func TestPreferredQualityPlaysDouyinVideosOnly(t *testing.T) {
 // Settings.DouyinLiveQuality picks a room's stream unless the player names
 // one, the finest at or below it where the room lacks it (#835).
 func TestDouyinBestQualityAndLiveQualityPreference(t *testing.T) {
+	t.Parallel()
 	v := dy.Video{PlayURL: "smart", Qualities: []dy.Quality{{Name: "8K", URL: "8k"}, {Name: "2K", URL: "2k"}, {Name: "720P", URL: "720"}}}
 	if q, ok := vodQuality(v, bestQuality); !ok || q.URL != "8k" {
 		t.Fatalf("最高画质 = %+v, %v", q, ok)
@@ -282,6 +288,7 @@ func TestDouyinBestQualityAndLiveQualityPreference(t *testing.T) {
 }
 
 func TestShortCommentImages(t *testing.T) {
+	t.Parallel()
 	e := &env{apiBase: "http://127.0.0.1:43210"}
 	pics := []dy.CommentPic{
 		{Thumb: "https://cdn/thumb", Origin: "https://cdn/full"}, {}, {Thumb: "https://cdn/sticker", Sticker: true},
@@ -578,6 +585,7 @@ func makeDYVideos(prefix string, start, count int) []dy.Video {
 }
 
 func TestDouyinSearchMultiSurfacesUsersLiveAndPaginatesVideos(t *testing.T) {
+	t.Parallel()
 	page1 := append(makeDYVideos("v", 1, 8), dy.Video{ID: "album1", Album: &dy.PhotoAlbum{Photos: []dy.Photo{{URL: "https://example.com/p.jpg"}}}})
 	page2 := makeDYVideos("v", 9, 8)
 	page3 := makeDYVideos("v", 17, 5)
@@ -638,6 +646,7 @@ func TestDouyinSearchMultiSurfacesUsersLiveAndPaginatesVideos(t *testing.T) {
 }
 
 func TestDouyinSearchMultiKeepsVideosWhenAuxSearchesFail(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{
 		videoPages: [][]dy.Video{makeDYVideos("v", 1, 12)},
 		liveErr:    errors.New("live blocked"),
@@ -664,6 +673,7 @@ func TestDouyinSearchMultiKeepsVideosWhenAuxSearchesFail(t *testing.T) {
 }
 
 func TestDouyinAuthorFeedAndFollowInteract(t *testing.T) {
+	t.Parallel()
 	liveRoom := dy.Video{
 		ID: "live:room9", Desc: "开播中", Author: "姜姜是也", AuthorID: "sec-u1",
 		Live: &dy.Live{RoomID: "room9", WebRID: "web9", Viewers: "888", HLS: "https://example.com/live.m3u8"},
@@ -737,6 +747,7 @@ func TestDouyinAuthorFeedAndFollowInteract(t *testing.T) {
 }
 
 func TestDouyinDislikeHTTP(t *testing.T) {
+	t.Parallel()
 	for _, signedIn := range []bool{false, true} {
 		t.Run(fmt.Sprintf("signedIn=%t", signedIn), func(t *testing.T) {
 			c := startCore(t, Config{})
@@ -793,6 +804,7 @@ func TestDouyinDislikeHTTP(t *testing.T) {
 }
 
 func TestDouyinDislikesKeepLatest500DistinctVideos(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	path := filepath.Join(c.env.dataDir, "douyin-disliked.json")
 	ids := make([]string, 500)
@@ -820,6 +832,7 @@ func TestDouyinDislikesKeepLatest500DistinctVideos(t *testing.T) {
 }
 
 func TestDouyinSearchAndAuthorFeedHTTP(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{
 		videoPages: [][]dy.Video{makeDYVideos("v", 1, 8), makeDYVideos("v", 9, 6), makeDYVideos("v", 15, 3)},
 		livePages: [][]dy.Video{{
@@ -979,6 +992,7 @@ func (f *tracingDYAPI) SendDirectMessage(dy.Chat, string) (dy.Message, error) {
 // ErrVerify fires, skips live in the same search after a users verify block,
 // and still surfaces videos + user-embedded live rooms on consecutive searches.
 func TestDouyinSearchMultiSerializesAndCoolsDownAuxVerify(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	usersErr := error(nil)
 	liveErr := error(nil)
@@ -1075,6 +1089,7 @@ func TestDouyinSearchMultiSerializesAndCoolsDownAuxVerify(t *testing.T) {
 // when primary video search itself fails with ErrVerify, and preserves the
 // pagination cursor when a top-up fetch hits a transient error.
 func TestDouyinSearchMultiPrimaryVerifyAndCursorPreservation(t *testing.T) {
+	t.Parallel()
 	t.Run("primary ErrVerify short-circuits aux calls", func(t *testing.T) {
 		api := &tracingDYAPI{
 			videoPages: func(string) dy.Pager[dy.Video] { return slicePager(nil, dy.ErrVerify) },
@@ -1191,6 +1206,7 @@ func TestDouyinSearchMultiPrimaryVerifyAndCursorPreservation(t *testing.T) {
 // following creators (with followed=true ready for CreatorScreen), likes,
 // favorites, watch later, and own posts.
 func TestDouyinMinePersonalCenterTabsAndPagination(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{
 		selfUser: dy.User{ID: "sec-self", UID: "9001", Name: "测试号"},
 		followingPages: map[string][][]dy.User{
@@ -1361,6 +1377,7 @@ func TestDouyinQRFallbackToSSOAndConfirm(t *testing.T) {
 }
 
 func TestDouyinQRFallsBackToWebAndBoundsTimeout(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
 	var stages []string
@@ -1416,6 +1433,7 @@ func TestDouyinQRFallsBackToWebAndBoundsTimeout(t *testing.T) {
 // fallback stages (sso.douyin.com / www.douyin.com) must still receive a fresh
 // non-expired stage context instead of failing immediately with DeadlineExceeded.
 func TestDouyinQRStageTimeoutStillRunsFallbackStages(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
 	var ssoCtxErr error
@@ -1460,6 +1478,7 @@ func TestDouyinQRStageTimeoutStillRunsFallbackStages(t *testing.T) {
 // errors), 关注直播 channel lists live followed creators, Play refreshes preview live
 // rooms and records them to hub history, and 历史 merges watched live rooms with badge.
 func TestDouyinFollowLivePlayAndHistoryMerge(t *testing.T) {
+	t.Parallel()
 	hls := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nseg.ts\n")
 	}))
@@ -1542,9 +1561,14 @@ func TestPlayLiveGameRoomDefaultsToOriginOnHEVCAndNearestQualityFallback(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	var hitPaths []string
+	var (
+		hitMu    sync.Mutex
+		hitPaths []string
+	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hitMu.Lock()
 		hitPaths = append(hitPaths, r.URL.Path)
+		hitMu.Unlock()
 		switch {
 		case strings.HasSuffix(r.URL.Path, ".flv"):
 			w.Header().Set("Content-Type", "video/x-flv")
@@ -1595,12 +1619,21 @@ func TestPlayLiveGameRoomDefaultsToOriginOnHEVCAndNearestQualityFallback(t *test
 	if active := activeOf(s1.Qualities); active != "原画" {
 		t.Fatalf("default HEVC live active = %q, want 原画 (qualities=%+v)", active, s1.Qualities)
 	}
-	if len(hitPaths) == 0 || hitPaths[0] != "/origin.flv" {
-		t.Fatalf("first live hit = %v, want /origin.flv", hitPaths)
+	hitMu.Lock()
+	firstHit := ""
+	if len(hitPaths) > 0 {
+		firstHit = hitPaths[0]
+	}
+	hitCopy := append([]string(nil), hitPaths...)
+	hitMu.Unlock()
+	if firstHit != "/origin.flv" {
+		t.Fatalf("first live hit = %v, want /origin.flv", hitCopy)
 	}
 
 	// 2. Requesting remembered "蓝光" (missing in room) falls back to nearest tier at or below ("超清").
+	hitMu.Lock()
 	hitPaths = nil
+	hitMu.Unlock()
 	scope2 := newScope(m.e)
 	t.Cleanup(scope2.release)
 	s2, err := m.Play(t.Context(), scope2, PlayRequest{Source: ModeDouyin, ID: "live:game1", Quality: "蓝光"})
@@ -1712,6 +1745,7 @@ func TestDouyinLiveRefreshesStaleAndExpiredCachedRooms(t *testing.T) {
 }
 
 func TestPlayVODFallsBackToBackupCDNURLs(t *testing.T) {
+	t.Parallel()
 	cdn := fakeCDN(t)
 	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "edge error", http.StatusBadGateway)
@@ -1747,6 +1781,7 @@ func TestPlayVODFallsBackToBackupCDNURLs(t *testing.T) {
 // of them; 隐藏抖音热搜 empties 热搜 (#753). A file from before keeps 精选
 // hidden through hideDouyinPicks.
 func TestDouyinHiddenChannelsAndHotSearch(t *testing.T) {
+	t.Parallel()
 	m := newTestDYMode(t, &fakeDYAPI{}, false)
 	ids := func() []string {
 		t.Helper()
@@ -1801,6 +1836,7 @@ func TestDouyinHiddenChannelsAndHotSearch(t *testing.T) {
 }
 
 func TestDouyinPickTabSettings(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{})
 	const path = "/api/v1/settings"
 	var saved struct {
@@ -1846,6 +1882,7 @@ func TestDouyinPickTabSettings(t *testing.T) {
 }
 
 func TestDouyinPicksHiddenCategoryFallback(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{picksPages: map[int][][]dy.Video{
 		0:      {{{ID: "all"}}},
 		100000: {{{ID: "course"}}},
@@ -1882,6 +1919,7 @@ func TestDouyinPicksHiddenCategoryFallback(t *testing.T) {
 }
 
 func TestDouyinPicksFeedCategoriesPaginationAndLandscapeCards(t *testing.T) {
+	t.Parallel()
 	allPage1 := []dy.Video{
 		{
 			ID: "jx-1", Desc: "三十分钟讲透计算机网络", Author: "硬核科普", AuthorID: "sec-1",
@@ -1988,6 +2026,7 @@ func TestDouyinPicksFeedCategoriesPaginationAndLandscapeCards(t *testing.T) {
 }
 
 func TestDouyinShortMetadataFields(t *testing.T) {
+	t.Parallel()
 	e := &env{}
 	created := time.Date(2026, 12, 13, 10, 52, 0, 0, time.UTC)
 	v := dy.Video{
@@ -2039,6 +2078,7 @@ func TestDouyinShortMetadataFields(t *testing.T) {
 // through, and the last page, still loading in the WebView, must get the next
 // poll instead of failing the login with "context deadline exceeded".
 func TestDouyinQRSlowLastPageKeepsWaiting(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
 	webCalls := 0

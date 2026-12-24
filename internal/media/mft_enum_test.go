@@ -9,6 +9,7 @@ import (
 )
 
 func TestCallMFTEnumExARM64ABI(t *testing.T) {
+	t.Parallel()
 	const (
 		sOK       uintptr = 0
 		ePointer  uintptr = 0x80004003
@@ -74,6 +75,7 @@ func TestCallMFTEnumExARM64ABI(t *testing.T) {
 }
 
 func TestCallMFTEnumExAMD64ABI(t *testing.T) {
+	t.Parallel()
 	const (
 		sOK       uintptr = 0
 		wantFlags uintptr = 0x47
@@ -127,6 +129,7 @@ func TestCallMFTEnumExAMD64ABI(t *testing.T) {
 }
 
 func TestCallMFTEnumExUnsupportedArch(t *testing.T) {
+	t.Parallel()
 	called := false
 	var activates uintptr
 	var count uint32

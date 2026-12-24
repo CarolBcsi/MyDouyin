@@ -30,6 +30,7 @@ func (s hgRankService) GetSeriesBatch(context.Context, []string) ([]hg.Series, e
 }
 
 func TestHongguoRankKeepsHeatAndAddsOnlyRealRatings(t *testing.T) {
+	t.Parallel()
 	for _, fail := range []bool{false, true} {
 		h := hongguoMode{e: &env{}, svc: hgRankService{fail: fail}, series: newAdaptCache[hg.Series](64)}
 		page, err := h.Feed(context.Background(), FeedQuery{Channel: "rank"})

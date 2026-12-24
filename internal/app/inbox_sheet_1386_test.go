@@ -46,6 +46,7 @@ func commentsUnderInbox(t *testing.T) (a *app, tt *ui.Tester, asked *int) {
 // Closing the inbox or the notifications, however they are closed, goes back
 // to the comments they were opened over, as those were left (#1386).
 func TestInboxGivesCommentsBack(t *testing.T) {
+	t.Parallel()
 	esc := func(t *testing.T, tt *ui.Tester) { tt.Key(0, ui.KeyEscape) }
 	press := func(label string) func(*testing.T, *ui.Tester) {
 		return func(t *testing.T, tt *ui.Tester) { click(t, tt, label) }
@@ -83,6 +84,7 @@ func TestInboxGivesCommentsBack(t *testing.T) {
 // The tab beside the comments comes back too, and none does once another
 // video plays, or where none was open.
 func TestInboxGivesBackOnlyItsVideosPanel(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := commentsUnderInbox(t)
 	a.sheet.author = &sheetFeed{of: a.sheet.v, done: true, items: []dy.Video{{ID: "w", Desc: "作品"}}}
 	a.sheet.tab = sheetTabAuthor
@@ -119,6 +121,7 @@ func TestInboxGivesBackOnlyItsVideosPanel(t *testing.T) {
 // Another tab closes the inbox, and the tab it was open in has its comments
 // again; the tab gone to gets none of them.
 func TestInboxGivesCommentsBackToItsTab(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	s := stub("", 1).list[0]
 	s.v.ID, s.comments = "v", &sheet{done: true}

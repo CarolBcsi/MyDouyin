@@ -25,6 +25,7 @@ func decodeFieldsMap(t *testing.T, raw []byte) map[int]field {
 }
 
 func TestChatDecodesReadIndexAndMessageIndices(t *testing.T) {
+	t.Parallel()
 	person := func(uid uint64, sec string) []byte { return pb(nil).uint(1, uid).str(5, sec) }
 	setting := pb(nil).uint(4, 100).uint(5, 250).uint(8, 2)
 	info := pb(nil).str(1, "0:1:1:2").uint(2, 42).
@@ -54,6 +55,7 @@ func TestChatDecodesReadIndexAndMessageIndices(t *testing.T) {
 }
 
 func TestChatsMergesReadAndLastIndicesAcrossPages(t *testing.T) {
+	t.Parallel()
 	page1 := pb(nil).bytes(1, pb(nil).
 		bytes(1, pb(nil).str(1, "c1").uint(2, 11).bytes(51, pb(nil).uint(4, 10).uint(5, 100))).
 		bytes(2, pb(nil).uint(4, 200).uint(6, 7).uint(7, 2).str(8, `{"text":"first"}`).uint(10, 1000))).
@@ -87,6 +89,7 @@ func TestChatsMergesReadAndLastIndicesAcrossPages(t *testing.T) {
 }
 
 func TestMarkChatReadProtocolAndValidation(t *testing.T) {
+	t.Parallel()
 	var gotPath, gotCookie string
 	var gotRaw []byte
 	var calls int

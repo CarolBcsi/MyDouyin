@@ -11,6 +11,7 @@ import (
 // Typing in the search bar leaves the drama playing; submitting the search
 // opens the results with nothing playing behind them (#899).
 func TestHGSearchSubmitStopsPlaybackTypingDoesNot(t *testing.T) {
+	t.Parallel()
 	const duration = 2 * time.Minute
 	eps := []hg.Episode{{ID: "s899-1", Index: 1, Duration: duration}, {ID: "s899-2", Index: 2, Duration: duration}}
 	series := hg.Series{ID: "s899", Title: "搜索暂停短剧", EpisodeCount: 2}

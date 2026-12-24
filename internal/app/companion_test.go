@@ -109,6 +109,7 @@ func (p *companionYTPage) EvalContext(_ context.Context, js string) (any, error)
 }
 
 func TestCompanionYTPageSigning(t *testing.T) {
+	t.Parallel()
 	watch := companion.YTPrepareRequest{VideoID: "v", ServerABRURL: "https://example.org/play",
 		BgChallenge: &companion.YTBgChallenge{Program: "watch", GlobalName: "vm", InterpreterJS: "script"},
 		YTCfgRaw:    `{"page":"watch"}`}

@@ -367,6 +367,7 @@ func TestEnglishModes(t *testing.T) {
 }
 
 func TestMergeEnTextPanicsOnDuplicate(t *testing.T) {
+	t.Parallel()
 	got := mergeEnText(map[string]string{"甲": "A"}, map[string]string{"乙": "B"})
 	if got["甲"] != "A" || got["乙"] != "B" || len(got) != 2 {
 		t.Fatalf("mergeEnText = %v, want {甲:A, 乙:B}", got)

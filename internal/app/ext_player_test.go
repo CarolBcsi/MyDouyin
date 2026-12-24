@@ -125,6 +125,7 @@ func TestHGHandoffOpensTheEpisodeInMpv(t *testing.T) {
 }
 
 func TestHGHandoffSeries(t *testing.T) {
+	t.Parallel()
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, r.URL.Path)
 	}))
@@ -223,6 +224,7 @@ func TestHGHandoffSeries(t *testing.T) {
 }
 
 func TestSplitArgsKeepsQuotes(t *testing.T) {
+	t.Parallel()
 	got := splitArgs(`--glsl-shaders-append="~~/shaders/a b.glsl"  --fs`)
 	if want := []string{"--glsl-shaders-append=~~/shaders/a b.glsl", "--fs"}; !slices.Equal(got, want) {
 		t.Fatalf("%q, want %q", got, want)

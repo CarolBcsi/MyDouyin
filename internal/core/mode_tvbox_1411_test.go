@@ -19,6 +19,7 @@ import (
 // msearch:###title###cover, which name a search rather than a film; 抠搜 and
 // 盘她 answer a detail under an id of their own that they do not accept back.
 func TestTVBoxSearchPlaceholderAndUnstableIDs1411(t *testing.T) {
+	t.Parallel()
 	const placeholder = "msearch:###三体###https://img.example/p.jpg"
 	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -146,6 +147,7 @@ func tvbox1411(t *testing.T, sites string, engine http.HandlerFunc) (*Core, func
 // is gone. That is no netdisk to scan for: the next line plays, and with none
 // the error names the host (#1411).
 func TestTVBoxDeadLineGivesWayOrNamesItsHost1411(t *testing.T) {
+	t.Parallel()
 	const filter = "/engine/_loopback/9978/proxy"
 	_, do := tvbox1411(t, `{"key":"hot","name":"热播","type":3,"api":"csp_Hot"}`, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == filter {
@@ -305,6 +307,7 @@ func TestTVBoxMissedCodeComesUpAgain1411(t *testing.T) {
 // 易搜 and 聚剧 answer a search with folders, which only a client that can open
 // them gets, and which the folder: channel lists (#1411).
 func TestTVBoxSearchFolders1411(t *testing.T) {
+	t.Parallel()
 	_, do := tvbox1411(t, `{"key":"pan","name":"易搜","type":3,"api":"csp_S","searchable":1}`, func(w http.ResponseWriter, r *http.Request) {
 		var req map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&req)

@@ -15,6 +15,7 @@ import (
 // wrap pages in <svg><image xlink:href="..."/></svg>. None of these may be
 // misclassified as inline:true glyphs and dropped on mobile.
 func TestWereadTutorialMixedBlockLazyAndSVGImages1104(t *testing.T) {
+	t.Parallel()
 	inst := openWeRead(t)
 	html := `<html><body>` +
 		// Step-by-step <p> with text before & after a 580px screenshot
@@ -77,6 +78,7 @@ func TestWereadTutorialMixedBlockLazyAndSVGImages1104(t *testing.T) {
 // <div><img></div> and whose later tutorial figures sit inside <p> and <span>
 // blocks must keep every figure as a non-inline block ChapterImage.
 func TestWereadReadChapterKeepsLaterTutorialFigures1104(t *testing.T) {
+	t.Parallel()
 	inst := weReadChapterServer(t, `<html><body>`+
 		`<div class="bodyPic"><img src="https://res.weread.qq.com/wrepub/early.jpg" data-w="800px" data-ratio="0.6"/></div>`+
 		`<p>开头文字。</p>`+

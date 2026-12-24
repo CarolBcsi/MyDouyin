@@ -40,6 +40,7 @@ func TestAppFeedFollowsRecommendRules(t *testing.T) {
 
 // 切换账号 and 退出登录 empty App 推荐 as they do 推荐.
 func TestAccountChangeEmptiesAppFeed(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, launchPage: "feed"})
 	a.appFeed = stub("App 推荐", 3)
 	a.appFeed.restart = func() dy.Pager[dy.Video] { return func() ([]dy.Video, error) { return nil, nil } }
@@ -51,6 +52,7 @@ func TestAccountChangeEmptiesAppFeed(t *testing.T) {
 
 // Each Douyin tab has its own App 推荐, kept as the tabs switch.
 func TestBrowserTabsKeepTheirOwnAppFeed(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.appFeed = stub("App 推荐", 3)
 	a.setBrowserMode(true)

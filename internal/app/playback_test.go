@@ -407,6 +407,7 @@ func TestReverseAutoNextInAuthorWorks(t *testing.T) {
 }
 
 func TestBlurKeepLive(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
@@ -443,6 +444,7 @@ func TestBlurKeepLive(t *testing.T) {
 }
 
 func TestBlurKeepLivePlayers(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []appMode{modeLive, modeBili, modeYouTube, modeTVBox, modePlugin} {
 		a := &app{mode: mode, blurAction: blurPause, blurKeepLive: true}
 		vp := &fakeLiveVideoPlayer{playing: true, muted: true}
@@ -475,6 +477,7 @@ func TestBlurKeepLivePlayers(t *testing.T) {
 }
 
 func TestBlurKeepLiveOpening(t *testing.T) {
+	t.Parallel()
 	a := &app{mode: modeLive, blurAction: blurPause, blurKeepLive: true}
 	pause := a.pauseOnStreamOpen()
 	a.leftApp()

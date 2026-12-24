@@ -9,6 +9,7 @@ import (
 )
 
 func TestDMShareStream(t *testing.T) {
+	t.Parallel()
 	var details atomic.Int32
 	c, _ := albumServer(t, func(id string) string {
 		details.Add(1)
@@ -47,6 +48,7 @@ func TestDMShareStream(t *testing.T) {
 }
 
 func TestDMShareReturn(t *testing.T) {
+	t.Parallel()
 	for _, action := range []string{"back", "escape"} {
 		t.Run(action, func(t *testing.T) {
 			a, _, _ := newAlbumApp(t, albumVideo("A", 2, ""))

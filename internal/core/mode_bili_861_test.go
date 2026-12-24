@@ -62,6 +62,7 @@ func TestBiliSeekPreview861(t *testing.T) {
 }
 
 func TestSeekPreviewOfInterval861(t *testing.T) {
+	t.Parallel()
 	f := &media.Frames{URLs: []string{"a"}, N: 4, Cols: 2, Rows: 2, W: 10, H: 20, Interval: 2500 * time.Millisecond}
 	p := seekPreviewOf(f, func(u string) string { return "p:" + u })
 	if p.IntervalMs != 2500 || p.TimesMs != nil || p.Sheets[0] != "p:a" || p.Count != 4 {

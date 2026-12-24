@@ -10,6 +10,7 @@ import (
 // A figure sharing its block with its caption is a picture of its own, as the
 // web reader shows it; a picture inside a sentence stays inline (#1218).
 func TestWeReadFigureBesideCaption1218(t *testing.T) {
+	t.Parallel()
 	inst := openWeRead(t)
 	const pic = `https://res.weread.qq.com/wrepub/epub_26542703_`
 	html := `<html><body>` +

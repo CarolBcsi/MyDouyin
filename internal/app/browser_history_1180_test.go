@@ -7,6 +7,7 @@ import (
 )
 
 func TestBrowserHistory1180ClassicBackForwardAndNewNavigation(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.browser.on = false
 	search := &page{title: "搜索：猫", grid: true, query: "猫"}
@@ -29,6 +30,7 @@ func TestBrowserHistory1180ClassicBackForwardAndNewNavigation(t *testing.T) {
 }
 
 func TestBrowserHistory1180GridVideoRestoresOnForward(t *testing.T) {
+	t.Parallel()
 	for _, browserMode := range []bool{false, true} {
 		t.Run(onOff(browserMode, "browser", "classic"), func(t *testing.T) {
 			a, _, _ := newTestBrowserApp()
@@ -62,6 +64,7 @@ func TestBrowserHistory1180GridVideoRestoresOnForward(t *testing.T) {
 }
 
 func TestMouseSideNavigationSettings1180(t *testing.T) {
+	t.Parallel()
 	a := &app{mouseSideNavigation: true}
 	stored := a.current().MouseSideNavigation
 	if stored != nil {
@@ -79,6 +82,7 @@ func TestMouseSideNavigationSettings1180(t *testing.T) {
 }
 
 func TestMouseSideNavigationKeyNamesRemainAvailable(t *testing.T) {
+	t.Parallel()
 	back, backOK := lookupKey(ui.KeyBack)
 	forward, forwardOK := lookupKey(ui.KeyForward)
 	if !backOK || !forwardOK || back.label != "鼠标侧键（后退）" || forward.label != "鼠标侧键（前进）" {

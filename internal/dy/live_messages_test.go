@@ -10,6 +10,7 @@ import (
 )
 
 func TestLiveMessagesDecodeChatAndGift(t *testing.T) {
+	t.Parallel()
 	// The envelope's ID differs from the message's own, in its Common, which
 	// is what the send receipt gives back (#17).
 	msg := func(kind string, id uint64, payload pb) pb {
@@ -36,6 +37,7 @@ func TestLiveMessagesDecodeChatAndGift(t *testing.T) {
 }
 
 func TestLiveMessagesDecodeLottery(t *testing.T) {
+	t.Parallel()
 	const draw = 1796314320
 	const lottery = 7002348001234439123
 	msg := func(kind string, payload pb) pb { return pb(nil).str(1, kind).bytes(2, payload) }
@@ -53,6 +55,7 @@ func TestLiveMessagesDecodeLottery(t *testing.T) {
 }
 
 func TestLiveUserUsesPublicBadgeOrder(t *testing.T) {
+	t.Parallel()
 	honor := pb(nil).uint(6, 1).bytes(8, pb(nil).uint(3, 18))
 	fan := pb(nil).uint(6, 51).bytes(8, pb(nil).str(1, "小星星").uint(3, 5))
 	admin := pb(nil).uint(6, 27).bytes(8, pb(nil).str(4, "房管"))

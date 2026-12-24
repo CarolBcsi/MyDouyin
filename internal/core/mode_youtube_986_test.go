@@ -49,6 +49,7 @@ func TestYTSignerSolvesNSeededOnTheLineAbove(t *testing.T) {
 // YT_PLAYER_JS lists base.js files (comma-separated) to solve n with, as
 // downloaded from https://www.youtube.com/s/player/<id>/<variant>/base.js.
 func TestYTSignerSolvesNOnRealPlayers(t *testing.T) {
+	t.Parallel()
 	paths := os.Getenv("YT_PLAYER_JS")
 	if paths == "" {
 		t.Skip("set YT_PLAYER_JS to real base.js paths")

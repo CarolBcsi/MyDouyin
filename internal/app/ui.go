@@ -404,7 +404,9 @@ var (
 func (a *app) view(c *ui.Context) {
 	defer a.holdSettings()()
 	a.beginMenus(&a.menus)
-	pal = a.paletteFor(a.effectiveIsDark(), a.mode)
+	if want := a.paletteFor(a.effectiveIsDark(), a.mode); pal.dark != want.dark || pal.accent != want.accent {
+		pal = want
+	}
 	a.syncThemeSource()
 	t := onOff(pal.dark, baseDark, baseLight)
 	t.Background, t.Text, t.TextMuted = ui.Color{}, pal.text, pal.muted

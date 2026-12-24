@@ -102,6 +102,7 @@ func onsetMS(t *testing.T, meta *InitTrackMeta, frames []flvFrame) (at, rms, pea
 // of the sound it holds, so the tone starts when it did, and passes the
 // sound untouched until a boost over 1 is asked for.
 func TestLiveBoostRaisesAACInStep(t *testing.T) {
+	t.Parallel()
 	meta, frames := boostFixture(t, "0.1")
 	inAt, inRMS, _ := onsetMS(t, meta, frames)
 	tracks := audioTracks{meta}
@@ -161,6 +162,7 @@ func TestLiveBoostRaisesAACInStep(t *testing.T) {
 // #778: a loud stream at 300% is held under full scale, re-encoded and all,
 // so turning it up never clips.
 func TestLiveBoostLimitsLoudAAC(t *testing.T) {
+	t.Parallel()
 	meta, frames := boostFixture(t, "0.8")
 	p := &flvPlan{live: true}
 	p.setBoost(3)
@@ -186,6 +188,7 @@ func TestLiveRoomPlaysPastFullVolume(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
@@ -296,6 +299,7 @@ func playerVolume(l *Live) float64 {
 // #778: a room that reconnects while boosted starts its new connection's
 // sound afresh, boosted as before.
 func TestLiveBoostAcrossReconnect(t *testing.T) {
+	t.Parallel()
 	meta, frames := boostFixture(t, "0.1")
 	_, inRMS, _ := onsetMS(t, meta, frames)
 	p := &flvPlan{live: true}

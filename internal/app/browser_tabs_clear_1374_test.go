@@ -10,6 +10,7 @@ import (
 // on every page from launch on, back only while the pointer was at the top.
 // It is the video's captions and bullet comments that it takes away.
 func TestClearScreenKeepsBrowserTabs1374(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, layout, shown string }{
 		{"top", "", "全部标签页"},
 		{"side", "side", "收起侧边标签栏"},

@@ -14,6 +14,7 @@ import (
 const loginSite = "https://example.org"
 
 func TestLoginOrigin(t *testing.T) {
+	t.Parallel()
 	m := Manifest{Network: NetworkPolicy{BaseURL: loginSite, LoginURL: loginSite + "/login"}}
 	if LoginOrigin(m) != "" {
 		t.Fatal("login requires a declared capability")
@@ -69,6 +70,7 @@ func webScript(t *testing.T, send webTransport) *scriptInstance {
 }
 
 func TestWebSessionIsolatesScriptAndRedirects(t *testing.T) {
+	t.Parallel()
 	send := func(r *http.Request) (*http.Response, error) {
 		resp := &http.Response{Request: r, Header: make(http.Header), StatusCode: 200, Body: http.NoBody}
 		resp.Header.Set("Set-Cookie", "rotated=private")
@@ -149,6 +151,7 @@ func TestWebSessionIsolatesScriptAndRedirects(t *testing.T) {
 }
 
 func TestWebSessionLogoutDuringFetch(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{})
 	s := webScript(t, func(r *http.Request) (*http.Response, error) {
 		close(started)

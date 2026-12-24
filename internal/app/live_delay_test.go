@@ -15,6 +15,7 @@ import (
 )
 
 func TestMyLiveDelaySettingsPersistence(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
 
@@ -53,6 +54,7 @@ func TestMyLiveDelaySettingsPersistence(t *testing.T) {
 }
 
 func TestMyLiveDelayDanmakuQueueTimingPauseOverloadAndRebase(t *testing.T) {
+	t.Parallel()
 	t.Run("brief pause rebases and long pause stale-drops normal while preserving SC", func(t *testing.T) {
 		var q liveDanmakuDelayQueue
 		t0 := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
@@ -137,6 +139,7 @@ func (e *fakeDelayWatchdogEngine) Buffering() bool      { return e.buffering }
 func (e *fakeDelayWatchdogEngine) Muted() bool          { return e.muted }
 
 func TestMyLiveDelayWatchdogSuppressesStallWhileBuffering(t *testing.T) {
+	t.Parallel()
 	eng := &fakeDelayWatchdogEngine{ready: true, pictures: 1}
 	delayBuffering := true
 	p := &streamPlayer{
@@ -164,6 +167,7 @@ func TestMyLiveDelayWatchdogSuppressesStallWhileBuffering(t *testing.T) {
 }
 
 func TestMyLiveDelaySetReloadRestoreAndDanmakuSync(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	var mu sync.Mutex
 	var seenDelays []time.Duration
@@ -280,6 +284,7 @@ func TestMyLiveDelaySetReloadRestoreAndDanmakuSync(t *testing.T) {
 }
 
 func TestMyLiveDelaySuperChatFollowsDelayedPicture(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.tt.Key(ui.Cmd, ui.Key5)
 	env.settle()

@@ -72,6 +72,7 @@ func newPipApp() (*app, *pipOpener) {
 }
 
 func TestPipToggleLeavesOneWindow977(t *testing.T) {
+	t.Parallel()
 	a, o := newPipApp()
 	for range 5 {
 		a.setPip(true)
@@ -91,6 +92,7 @@ func TestPipToggleLeavesOneWindow977(t *testing.T) {
 }
 
 func TestPipReopenBeforeClosedReport977(t *testing.T) {
+	t.Parallel()
 	a, o := newPipApp()
 	o.held = true
 	a.setPip(true)
@@ -121,6 +123,7 @@ func TestPipReopenBeforeClosedReport977(t *testing.T) {
 }
 
 func TestPipClosedWhileOpening977(t *testing.T) {
+	t.Parallel()
 	a, o := newPipApp()
 	o.during = func() { a.setPip(false) } // the main window took the keyboard back meanwhile
 	a.setPip(true)

@@ -46,6 +46,7 @@ func answeredBy(t *testing.T, c *http.Client, rawURL string) string {
 // settings name, as TikTok's and YouTube's do, and follow a change of it;
 // the domestic platforms keep connecting directly.
 func TestMyLiveTwitchUsesOverseasProxyDomesticStaysDirect(t *testing.T) {
+	t.Parallel()
 	origin := newNamedServer(t, "origin")
 	proxy1 := newNamedServer(t, "proxy-1")
 	proxy2 := newNamedServer(t, "proxy-2")

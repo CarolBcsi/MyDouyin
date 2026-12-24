@@ -41,6 +41,7 @@ func pollTestDMs(t *testing.T, a *app, chats ...dy.Chat) {
 }
 
 func TestDMOpenShowsPolledInboxDuringRefresh(t *testing.T) {
+	t.Parallel()
 	a, _ := dmTestApp(t)
 	pollTestDMs(t, a, dy.Chat{ID: "c", Peer: dy.User{Name: "同学群"}})
 	gate := make(chan struct{})
@@ -67,6 +68,7 @@ func TestDMOpenShowsPolledInboxDuringRefresh(t *testing.T) {
 }
 
 func TestDMColdOpenUsesInboxOwner(t *testing.T) {
+	t.Parallel()
 	a, _ := dmTestApp(t)
 	a.me.ID = ""
 	var calls atomic.Int32
@@ -94,6 +96,7 @@ func TestDMColdOpenUsesInboxOwner(t *testing.T) {
 }
 
 func TestDMNotificationBatch(t *testing.T) {
+	t.Parallel()
 	a, notices := dmTestApp(t)
 	now := a.clockNow()
 	chat := dy.Chat{ID: "0:1:2", Peer: dy.User{Name: "Li"}, Msgs: []dy.Message{{Text: "history", Time: now.Add(-time.Hour)}}}
@@ -136,6 +139,7 @@ func TestDMNotificationBatch(t *testing.T) {
 }
 
 func TestDMNotificationForegroundAndJump(t *testing.T) {
+	t.Parallel()
 	a, notices := dmTestApp(t)
 	chat := dy.Chat{ID: "chat:42", Peer: dy.User{Name: "Li"}}
 	other := dy.Chat{ID: "other", Peer: dy.User{Name: "Chen"}}
@@ -188,6 +192,7 @@ func TestDMNotificationForegroundAndJump(t *testing.T) {
 }
 
 func TestDMNotificationSessionAndBackoff(t *testing.T) {
+	t.Parallel()
 	a, notices := dmTestApp(t)
 	var calls atomic.Int32
 	gate := make(chan struct{})
@@ -242,6 +247,7 @@ func TestDMNotificationSessionAndBackoff(t *testing.T) {
 }
 
 func TestDMNotificationTimerAndLaunch(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		a, notices := dmTestApp(t)
 		a.me.ID = ""
@@ -279,6 +285,7 @@ func TestDMNotificationTimerAndLaunch(t *testing.T) {
 }
 
 func TestDMNotificationTray(t *testing.T) {
+	t.Parallel()
 	for _, linux := range []bool{false, true} {
 		t.Run(onOff(linux, "indicator", "native"), func(t *testing.T) {
 			a, notices := dmTestApp(t)
@@ -340,6 +347,7 @@ func TestDMNotificationTray(t *testing.T) {
 }
 
 func TestDMNotificationSettings(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
@@ -402,6 +410,7 @@ func TestDMNotificationSettings(t *testing.T) {
 // desktop notification and no tray mark, which that setting promises, and
 // only opening the conversation clears the count (#958).
 func TestDMUnreadBadgeWithoutDesktopNotifications(t *testing.T) {
+	t.Parallel()
 	a, notices := dmTestApp(t)
 	a.dmPrefs.Enabled = false
 	tr := &fakeTray{}
@@ -486,6 +495,7 @@ func TestDMUnreadRows(t *testing.T) {
 }
 
 func TestDMUnreadRestartAndAccountSwitch(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	start := func() (*app, *[]mygo.NotificationOptions) {
 		a, notices := dmTestApp(t)
@@ -530,6 +540,7 @@ func TestDMUnreadRestartAndAccountSwitch(t *testing.T) {
 }
 
 func TestDMUnreadReplyFromPhone(t *testing.T) {
+	t.Parallel()
 	a, notices := dmTestApp(t)
 	now := a.clockNow()
 	pollTestDMs(t, a)
@@ -549,6 +560,7 @@ func TestDMUnreadReplyFromPhone(t *testing.T) {
 }
 
 func TestDMQuietPollRedraw(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		a, _ := dmTestApp(t)
 		redraws := 0

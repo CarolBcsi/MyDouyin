@@ -10,6 +10,7 @@ import (
 // refuses the one cookies.json holds. The next run reads through the page,
 // keeps the renewed login, and the run after needs no page (#1455).
 func TestRenewedLoginIsKeptAcrossRestarts(t *testing.T) {
+	t.Parallel()
 	const history = "/aweme/v1/web/history/read/"
 	const watched = `{"status_code":0,"aweme_list":[{"aweme_id":"v","video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?1"]}}}]}`
 	valid := "first"

@@ -27,6 +27,7 @@ func newQR970Mode(t *testing.T, now *time.Time, eval func(context.Context, strin
 // #970: sso.douyin.com now redirects to www.douyin.com, so its QR call reads HTML and answers ok:false.
 // That stage has failed: the web login page is asked in the same poll, not after more empty polls.
 func TestDouyinQRDeadSSOHandsOverToTheWebPageAtOnce(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	var pages []string
 	m := newQR970Mode(t, &now, func(_ context.Context, pageURL, _ string) (WebResult, error) {
@@ -59,6 +60,7 @@ func TestDouyinQRDeadSSOHandsOverToTheWebPageAtOnce(t *testing.T) {
 
 // #970: the final failure speaks to a phone as well as a TV and names the page that gave no code.
 func TestDouyinQRFailureSaysWhichPageGaveNoCode(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	m := newQR970Mode(t, &now, func(_ context.Context, pageURL, _ string) (WebResult, error) {
 		if strings.HasPrefix(pageURL, "https://sso.douyin.com/") {
@@ -92,6 +94,7 @@ func TestDouyinQRFailureSaysWhichPageGaveNoCode(t *testing.T) {
 
 // #970: a page that keeps timing out is named as such once the code never comes.
 func TestDouyinQRFailureNamesATimedOutPage(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	m := newQR970Mode(t, &now, func(_ context.Context, pageURL, _ string) (WebResult, error) {
 		now = now.Add(dyQRStageEvalTimeout)

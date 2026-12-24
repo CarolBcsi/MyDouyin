@@ -23,6 +23,7 @@ import (
 )
 
 func TestBrowserTabsSimultaneousPlaybackAndVisualDetach(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	baseNow := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return baseNow }
@@ -82,6 +83,7 @@ func TestBrowserTabsSimultaneousPlaybackAndVisualDetach(t *testing.T) {
 }
 
 func TestBrowserTabsAutoPipHandoff(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	a.browser.autoPip = true
@@ -121,6 +123,7 @@ func TestBrowserTabsAutoPipHandoff(t *testing.T) {
 }
 
 func TestBrowserTabsIndependentVolumeAndMuteAllModes(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.volume = 1.5
 	a.volumeBoost = true
@@ -179,6 +182,7 @@ func TestBrowserTabsIndependentVolumeAndMuteAllModes(t *testing.T) {
 }
 
 func TestBrowserTabsBackgroundTickAndIdleAutoSleep(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	now := time.Date(2026, 6, 1, 10, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }
@@ -264,6 +268,7 @@ func TestBrowserTabsBackgroundTickAndIdleAutoSleep(t *testing.T) {
 }
 
 func TestBrowserTabsPreviewSnapshotAcrossModes(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 
@@ -351,6 +356,7 @@ func TestBrowserTabsPreviewSnapshotAcrossModes(t *testing.T) {
 }
 
 func TestBrowserTabsGroupsCRUD(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.volume = 0.8
 	a.setBrowserMode(true)
@@ -428,6 +434,7 @@ func TestBrowserTabsGroupsCRUD(t *testing.T) {
 }
 
 func TestBrowserTabsBackForwardReloadAndCloseShortcut(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	dyTab := a.browser.tabs[0]
@@ -482,6 +489,7 @@ func TestBrowserTabsBackForwardReloadAndCloseShortcut(t *testing.T) {
 }
 
 func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a, _, _ := newTestBrowserApp()
 	a.loadSettings(file)
@@ -626,6 +634,7 @@ func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) 
 }
 
 func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	now := time.Date(2026, 6, 1, 14, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }
@@ -803,6 +812,7 @@ func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
 }
 
 func TestBrowserTabsPerTabVolumeScaleMixing(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.volume = 0.8
 	a.muted = false

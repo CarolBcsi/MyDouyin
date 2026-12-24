@@ -44,6 +44,7 @@ func makeTestHalfColorPNG(t *testing.T, w, h int, top, bottom color.RGBA) []byte
 }
 
 func TestIsRadioPluginExcludesComic(t *testing.T) {
+	t.Parallel()
 	comicPlugin := &pluginApp{
 		id: "comic",
 		manifest: plugin.Manifest{
@@ -77,6 +78,7 @@ func TestIsRadioPluginExcludesComic(t *testing.T) {
 }
 
 func TestComicDualSpreadIndices(t *testing.T) {
+	t.Parallel()
 	// LTR: left = page i, right = page i+1.
 	l, r := comicDualSpreadIndices(0, 3, comicDirLTR)
 	if l != 0 || r != 1 {
@@ -99,6 +101,7 @@ func TestComicDualSpreadIndices(t *testing.T) {
 }
 
 func TestPluginComicEndToEndFlow(t *testing.T) {
+	t.Parallel()
 	red := color.RGBA{R: 220, G: 40, B: 40, A: 255}
 	blue := color.RGBA{R: 40, G: 80, B: 220, A: 255}
 	green := color.RGBA{R: 40, G: 180, B: 90, A: 255}
@@ -502,6 +505,7 @@ func installTestComicPlugin(t *testing.T) (*pluginTestEnv, *pluginApp, *comic.Ma
 }
 
 func TestComicSourceNetworkRoutingUIAndState(t *testing.T) {
+	t.Parallel()
 	env, p, mgr := installTestComicPlugin(t)
 
 	// Install a source with NO SettingsSchema to verify the settings panel
@@ -635,9 +639,9 @@ func TestComicWebLoginHelpersAndCurlImport(t *testing.T) {
 	// End-to-end: source WITHOUT account block receives Cookie + User-Agent from Copy as cURL,
 	// and WebView button renders when WebViewAvailable is true.
 	var (
-		mu       sync.Mutex
-		gotCK    string
-		gotUA    string
+		mu    sync.Mutex
+		gotCK string
+		gotUA string
 	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -728,6 +732,7 @@ class CfSource extends ComicSource {
 }
 
 func TestComicInteractivePromptAndNoticesBridge(t *testing.T) {
+	t.Parallel()
 	// 1. Verify data URL base64 image decoding (PNG, JPEG with whitespace, invalid rejection).
 	pngBytes := makeTestHalfColorPNG(t, 48, 24, color.RGBA{R: 255, G: 0, B: 0, A: 255}, color.RGBA{R: 0, G: 0, B: 255, A: 255})
 	pngDataURL := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes)
@@ -898,6 +903,7 @@ class CaptchaSource extends ComicSource {
 }
 
 func TestComicExploreMultiTabAndDynamicCategoryFilters(t *testing.T) {
+	t.Parallel()
 	// 1. Pure unit tests for ShowWhen / NotShowWhen filter resolution.
 	filters := []comic.CategoryFilter{
 		{
@@ -1159,6 +1165,7 @@ class BetaManga extends ComicSource {
 }
 
 func TestPluginComicDetailRecommendCoverCards(t *testing.T) {
+	t.Parallel()
 	coverPNG := makeTestHalfColorPNG(t, 48, 68, color.RGBA{R: 40, G: 140, B: 220, A: 255}, color.RGBA{R: 220, G: 120, B: 40, A: 255})
 	var recCoverHits int
 	var mu sync.Mutex

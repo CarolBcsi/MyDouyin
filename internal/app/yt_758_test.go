@@ -161,6 +161,7 @@ func TestYTSubsHideShortsAndPickAChannel(t *testing.T) {
 }
 
 func TestYTHideShortsLastsAcrossRuns(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	y := newYTApp(yt.Config{ProfileDir: dir})
 	a := &app{yt: y}
@@ -181,6 +182,7 @@ func (s *stubYTSponsor) SkipSegments(context.Context, string) ([]yt.Segment, err
 }
 
 func TestYTSponsorSkipsUndoesAndOffers(t *testing.T) {
+	t.Parallel()
 	svc := &stubYTSponsor{stubYTService: &stubYTService{}, segs: []yt.Segment{
 		{UUID: "intro", Category: "intro", Action: "skip", Start: 0, End: 5 * time.Second},
 		{UUID: "ad", Category: "sponsor", Action: "skip", Start: 30 * time.Second, End: 61 * time.Second},

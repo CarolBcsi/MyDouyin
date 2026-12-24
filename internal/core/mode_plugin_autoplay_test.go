@@ -7,6 +7,7 @@ import (
 )
 
 func TestPluginLiveCardRouting(t *testing.T) {
+	t.Parallel()
 	p := &pluginMode{e: &env{}, inst: &plugin.BaseInstance{}}
 	for _, tc := range []struct {
 		kind string

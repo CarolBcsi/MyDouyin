@@ -14,6 +14,7 @@ import (
 // is, the way OpenAudio does (#984): Media Foundation where Windows has an
 // Opus decoder, Go where it fails with MF_E_TOPO_CODEC_NOT_FOUND.
 func TestOpenSoundDecoderPlaysOpusMP4(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "opus", "sine.m4a"))
 	if err != nil {
 		t.Fatal(err)

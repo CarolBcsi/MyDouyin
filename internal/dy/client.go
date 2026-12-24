@@ -60,6 +60,7 @@ type Client struct {
 	// instead of repeatedly poking the more strictly rate-limited general endpoint.
 	generalVerifyUntil atomic.Int64
 	replyCooldown      time.Duration
+	writeRetryDelay    time.Duration
 	nowFunc            func() time.Time
 
 	liveTTWIDMu  sync.Mutex

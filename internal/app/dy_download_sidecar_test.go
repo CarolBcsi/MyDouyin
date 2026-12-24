@@ -15,6 +15,7 @@ import (
 )
 
 func TestFormatDanmakuASSTimestampsColorsEscapingAndOrientation(t *testing.T) {
+	t.Parallel()
 	// Timestamp formatting including centisecond rounding and >= 1 hour.
 	tsCases := []struct {
 		in   time.Duration
@@ -96,6 +97,7 @@ func TestFormatDanmakuASSTimestampsColorsEscapingAndOrientation(t *testing.T) {
 }
 
 func TestFormatDanmakuASSCollisionFreeLanes(t *testing.T) {
+	t.Parallel()
 	moveRE := regexp.MustCompile(`\\move\((\d+),(\d+),(-?\d+),(\d+)\)`)
 	posRE := regexp.MustCompile(`\\an([28])\\pos\((\d+),(\d+)\)`)
 

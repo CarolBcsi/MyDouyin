@@ -158,6 +158,7 @@ func installZhihuFooterTestPlugin(t *testing.T, id string) *pluginTestEnv {
 }
 
 func TestZhihuReplyToggleScaledAndLeftAligned(t *testing.T) {
+	t.Parallel()
 	env := installZhihuFooterTestPlugin(t, "zhihu_reply_scale")
 	env.tt.SetSize(1440, 960)
 	env.a.switchMode(pluginMode("zhihu_reply_scale"))
@@ -245,6 +246,7 @@ func TestZhihuReplyToggleScaledAndLeftAligned(t *testing.T) {
 }
 
 func TestZhihuChapterImageFitsInsideDockedSheetAt120Scale(t *testing.T) {
+	t.Parallel()
 	env := installZhihuFooterTestPlugin(t, "zhihu_img_fit")
 	env.tt.SetSize(1360, 860)
 	env.a.switchMode(pluginMode("zhihu_img_fit"))
@@ -328,6 +330,7 @@ func TestZhihuChapterImageFitsInsideDockedSheetAt120Scale(t *testing.T) {
 }
 
 func TestZhihuAnswerCardLoadsQuestionAnswerCountAndVisibleDescription(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	t.Cleanup(func() { hub.UnregisterSource(hub.Source("zhihu_qmeta")) })
 
@@ -436,5 +439,3 @@ func TestZhihuAnswerCardLoadsQuestionAnswerCountAndVisibleDescription(t *testing
 		t.Fatalf("expected 284 个回答 (%+v) aligned on same row as 全部回答 › (%+v)", countRect, drillRect)
 	}
 }
-
-

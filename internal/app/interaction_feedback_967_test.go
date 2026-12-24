@@ -12,6 +12,7 @@ import (
 // a save or a follow by key says what it did, its undoing too, and a double
 // click on a video already liked still bursts its heart.
 func TestInteractionsSayWhatTheyDidInClearAndFullScreen(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		enter func(a *app)
@@ -68,6 +69,7 @@ func TestInteractionsSayWhatTheyDidInClearAndFullScreen(t *testing.T) {
 
 // #967: a comment's like and its undoing say so as the heart beside it turns.
 func TestCommentLikeSaysWhatItDid(t *testing.T) {
+	t.Parallel()
 	feed := stub("推荐", 1)
 	ready(t, feed.list[0])
 	a := withRoots(&app{pages: []*page{feed}, posted: make(chan func(), 8)})

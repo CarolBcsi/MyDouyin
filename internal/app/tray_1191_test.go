@@ -39,6 +39,7 @@ func livePlaying(players []*fakeHGVideoPlayer) []bool {
 // every room of the grid, not one; it stays paused as the window comes back
 // (#785). With the option on the rooms play on.
 func TestCloseToTrayPausesMyLive1191(t *testing.T) {
+	t.Parallel()
 	for _, keep := range []bool{false, true} {
 		a, players, _ := liveTrayFixture(t)
 		a.closeToTray, a.trayKeepsPlaying = true, keep
@@ -63,6 +64,7 @@ func TestCloseToTrayPausesMyLive1191(t *testing.T) {
 // #1191: 最小化窗口时缩到托盘 with 自动暂停 pauses every MyLive room and plays
 // on only those it paused as the window comes back.
 func TestMinimizeToTrayResumesMyLive1191(t *testing.T) {
+	t.Parallel()
 	a, players, _ := liveTrayFixture(t)
 	a.minimizeToTray, a.blurAction = true, blurPause
 	a.minimizedToTray()
@@ -82,6 +84,7 @@ func TestMinimizeToTrayResumesMyLive1191(t *testing.T) {
 // #1191: MyLive in a background tab falls silent while the window is in the
 // tray, and sounds again as it comes back; 缩到托盘时继续播放 keeps it.
 func TestTrayHushesBackgroundLiveTab1191(t *testing.T) {
+	t.Parallel()
 	for _, keep := range []bool{false, true} {
 		a, _, _ := newTestBrowserApp()
 		factory, _ := fakeTrayFactory()
@@ -115,6 +118,7 @@ func TestTrayHushesBackgroundLiveTab1191(t *testing.T) {
 // #1191: macOS reopening the app (Dock, Launchpad) brings back the window the
 // tray or 老板键 hid, which AppKit leaves hidden.
 func TestReopenRestoresTrayWindow1191(t *testing.T) {
+	t.Parallel()
 	a, players, _ := liveTrayFixture(t)
 	a.posted = make(chan func(), 1)
 	a.closeToTray = true

@@ -14,6 +14,7 @@ func TestWatchMainThreadWritesStacksOnlyWhileItStalls(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow playback/wall-clock test in short mode")
 	}
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	file := filepath.Join(t.TempDir(), "main-thread-stall.txt")
 	var stuck atomic.Bool

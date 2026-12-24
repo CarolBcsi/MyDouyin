@@ -6,6 +6,7 @@ import "testing"
 
 // #940: a Music that never opened closes as a no-op instead of panicking.
 func TestNilMusicCloseIsNoop(t *testing.T) {
+	t.Parallel()
 	var m *Music
 	m.Close()
 }

@@ -67,6 +67,7 @@ func TestCopyPreviousExit(t *testing.T) {
 }
 
 func TestExitLogAtRotation(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	l := &logFile{path: filepath.Join(dir, "app.log")}
 	if err := l.open(); err != nil {
@@ -147,6 +148,7 @@ func TestCrashReachesDiagnostics(t *testing.T) {
 // A log line keeps no URL query (signatures, tokens) and no user name in
 // a path; app.log becomes app.1.log once it is full.
 func TestLogRedactsAndRotates(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	l := &logFile{path: filepath.Join(dir, "app.log")}
 	if err := l.open(); err != nil {
@@ -288,6 +290,7 @@ func TestSoftwareRenderSettingAndEnv(t *testing.T) {
 }
 
 func TestFeedbackIssueURLMatchesBugTemplateAndBoundsLength(t *testing.T) {
+	t.Parallel()
 	bugTplRaw, err := os.ReadFile(filepath.Join("..", "..", ".github", "ISSUE_TEMPLATE", "bug.yml"))
 	if err != nil {
 		t.Fatalf("read bug.yml: %v", err)

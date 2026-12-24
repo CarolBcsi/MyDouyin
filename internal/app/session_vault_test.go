@@ -25,6 +25,7 @@ func writeVaultKV(t *testing.T, dir string, kv ...string) {
 }
 
 func TestSessionVaultRoundTripAndSelectiveImport(t *testing.T) {
+	t.Parallel()
 	srcDir := filepath.Join(t.TempDir(), "Douyin")
 	src := settingsApp(t, `{"autoNext":true}`)
 	src.settingsFile = filepath.Join(srcDir, "settings.json")
@@ -111,6 +112,7 @@ func TestSessionVaultRoundTripAndSelectiveImport(t *testing.T) {
 }
 
 func TestSessionVaultRejectsNonSessionPathsAndPlainBackupStaysClean(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"Douyin/settings.json", "Douyin/webdav.json", "../secret.json", "/etc/passwd", "Douyin/-session.json"} {
 		if isSessionVaultAllowedPath(bad) {
 			t.Errorf("isSessionVaultAllowedPath(%q) = true, want false", bad)

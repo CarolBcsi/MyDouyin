@@ -265,6 +265,7 @@ func TestPlaybackSpeedSettings(t *testing.T) {
 }
 
 func TestVolumeStepSetting(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
@@ -303,6 +304,7 @@ func TestVolumeStepSetting(t *testing.T) {
 }
 
 func TestVolumeStepBounds(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ raw, want int }{{-1, 1}, {0, 10}, {26, 25}} {
 		file := filepath.Join(t.TempDir(), "settings.json")
 		if err := os.WriteFile(file, []byte(fmt.Sprintf(`{"volumeStepPercent":%d}`, tc.raw)), 0o600); err != nil {
@@ -778,6 +780,7 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 }
 
 func TestSettingsHGWheelAction(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(file, []byte(`{"volume":0.5}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -1035,6 +1038,7 @@ func TestSettingsKeysScopeFilterPills(t *testing.T) {
 }
 
 func TestSettingsPreserveUnknownFieldsOnSave(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	initial := `{
   "autoNext": true,
@@ -1097,6 +1101,7 @@ func TestSettingsPreserveUnknownFieldsOnSave(t *testing.T) {
 }
 
 func TestAlwaysShowTraySettingToggleAndPersistence(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	factory, created := fakeTrayFactory()
 	a := withRoots(&app{

@@ -9,6 +9,7 @@ import (
 )
 
 func TestPipBoost(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"小窗", "主窗口"} {
 		t.Run(source, func(t *testing.T) {
 			p := stub("推荐", 1)
@@ -52,6 +53,7 @@ func TestPipBoost(t *testing.T) {
 }
 
 func TestSearchClear(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []appMode{modeDouyin, modeTikTok} {
 		t.Run(mode.String(), func(t *testing.T) {
 			a := withRoots(&app{mode: mode, pages: []*page{stub("推荐", 1)}})

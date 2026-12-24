@@ -233,6 +233,7 @@ func TestBiliPlayerLocalBookmark1367(t *testing.T) {
 
 // 抖音's 收藏 popover leads to the local folders, signed in or not.
 func TestDouyinCollectPopoverLocalFolder1367(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 1)
 	p.list[0].v.ID = "dy-42"
 	a := withRoots(&app{pages: []*page{p}, c: &dy.Client{}, paused: true})

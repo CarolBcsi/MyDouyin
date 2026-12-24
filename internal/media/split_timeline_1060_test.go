@@ -359,6 +359,7 @@ func (m *splitClockSim) step() {
 // last minute no wider than the second, and continuous playback never
 // seeks the sound.
 func TestSplitSyncLongPlaybackDoesNotAccumulateDrift1060(t *testing.T) {
+	t.Parallel()
 	m := &splitClockSim{now: time.Date(2026, 12, 18, 20, 0, 0, 0, time.UTC), speed: 1, aSpeed: 1, v: 12.3, a: 12.3}
 	m.s.onSeek() // the stream opened at its resume position
 	events := []struct {
@@ -413,6 +414,7 @@ func TestSplitSyncLongPlaybackDoesNotAccumulateDrift1060(t *testing.T) {
 // 300%, through blocks of the size mygo/audio reads and a boost turned
 // off mid-stream, so it cannot move the sound against the picture.
 func TestSoftBoostKeepsSamplesInPlace1060(t *testing.T) {
+	t.Parallel()
 	const frames, block = 48000, 1024
 	pcm := make([]float32, 2*frames)
 	var clicks []int

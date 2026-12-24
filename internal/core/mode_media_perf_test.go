@@ -35,6 +35,7 @@ func newDanmakuPerfMode(t testing.TB, server *httptest.Server) *biliMode {
 }
 
 func TestTVDanmakuSegmentCachesByIndex(t *testing.T) {
+	t.Parallel()
 	var first, second atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/x/frontend/finger/spi" {
@@ -76,6 +77,7 @@ func TestTVDanmakuSegmentCachesByIndex(t *testing.T) {
 }
 
 func TestTVDouyinLoginReflectsCookieReplacement(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cookies.json")
 	m := &dyMode{e: &env{profileDir: dir}}

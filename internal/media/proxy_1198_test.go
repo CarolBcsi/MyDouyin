@@ -117,6 +117,7 @@ func TestCoreProxyResumesUpstreamBodyThatBreaksOff(t *testing.T) {
 // Resuming must not hold bytes back: what a slow upstream sent reaches the
 // player while the upstream still holds the rest.
 func TestCoreProxyRelaysSlowUpstreamBytesAtOnce(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "1000000")

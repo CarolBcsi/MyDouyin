@@ -64,6 +64,7 @@ func TestBriefCaptionNoScrim(t *testing.T) {
 }
 
 func TestDouyinCaptionClearance(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name           string
 		width, height  int
@@ -169,6 +170,7 @@ func TestDouyinCaptionClearance(t *testing.T) {
 }
 
 func TestNarrowControlsMoreMenu(t *testing.T) {
+	t.Parallel()
 	for _, width := range []int{400, 640, 960} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			p := stub("推荐", 1)

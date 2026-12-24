@@ -14,6 +14,7 @@ import (
 var errSimulatedMissingWebView2 = errors.New("mygo: cannot create a web view: mygo: the Microsoft Edge WebView2 Runtime is not installed; get it from " + webview2DownloadURL)
 
 func TestIsMissingWebView2Error(t *testing.T) {
+	t.Parallel()
 	for _, err := range []error{
 		errSimulatedMissingWebView2,
 		errors.New("mygo: the WebView2 Runtime registered at C:\\Program Files (x86)\\Microsoft\\EdgeWebView is missing or incomplete; reinstall it from " + webview2DownloadURL),

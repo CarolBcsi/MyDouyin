@@ -23,6 +23,7 @@ func (s subtitleTestPlayback) subtitleSource() subtitleLocation {
 }
 
 func TestSubtitleAudioReadsHLSAndFLVThroughPlaybackProxy(t *testing.T) {
+	t.Parallel()
 	requireSubtitleDecoder(t)
 	ts := readSubtitleFixture(t, "../../testdata/ts/avc_aac.ts")
 	flv := readSubtitleFixture(t, "../../testdata/flv/avc_aac.flv")
@@ -72,6 +73,7 @@ func TestSubtitleAudioReadsHLSAndFLVThroughPlaybackProxy(t *testing.T) {
 }
 
 func TestSubtitleAudioReadsLiveFLVAndTS(t *testing.T) {
+	t.Parallel()
 	requireSubtitleDecoder(t)
 	for _, ext := range []string{"flv", "ts"} {
 		t.Run(ext, func(t *testing.T) {
@@ -96,6 +98,7 @@ func TestSubtitleAudioReadsLiveFLVAndTS(t *testing.T) {
 }
 
 func TestSubtitleAudioDecodesADTSAndRangedFMP4(t *testing.T) {
+	t.Parallel()
 	requireSubtitleDecoder(t)
 	ts := readSubtitleFixture(t, "../../testdata/ts/avc_aac.ts")
 	track, err := demuxTSMode(ts, false, true)
@@ -149,6 +152,7 @@ func TestSubtitleAudioDecodesADTSAndRangedFMP4(t *testing.T) {
 }
 
 func TestSubtitleAudioReadsIndependentDASHAndSABRTracks(t *testing.T) {
+	t.Parallel()
 	requireSubtitleDecoder(t)
 	ts := readSubtitleFixture(t, "../../testdata/ts/avc_aac.ts")
 	mp4, _, err := subtitleTSAudio(ts)
@@ -241,6 +245,7 @@ func TestSubtitleAudioReadsIndependentDASHAndSABRTracks(t *testing.T) {
 }
 
 func TestSubtitleAudioProgressiveSeek(t *testing.T) {
+	t.Parallel()
 	requireSubtitleDecoder(t)
 	ts := readSubtitleFixture(t, "../../testdata/ts/avc_aac.ts")
 	mp4, _, err := subtitleTSAudio(ts)
@@ -264,6 +269,7 @@ func TestSubtitleAudioProgressiveSeek(t *testing.T) {
 }
 
 func TestSubtitleAudioReportsMissingTrack(t *testing.T) {
+	t.Parallel()
 	requireSubtitleDecoder(t)
 	reader, err := OpenSubtitleAudio(t.Context(), nil, "../../testdata/silent.mp4", StreamOptions{}, false)
 	if err != nil {

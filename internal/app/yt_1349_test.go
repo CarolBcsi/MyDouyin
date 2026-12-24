@@ -10,6 +10,7 @@ import (
 // 播放时携带 YouTube 登录态 is on until switched off, reaches the client at
 // once, and is kept for the next launch (#1349).
 func TestYTSignedPlaySwitch(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16), settingsFile: file, volume: 1,
 		newYTService: func(yt.Config) yt.Service { return &stubYTService{} }})

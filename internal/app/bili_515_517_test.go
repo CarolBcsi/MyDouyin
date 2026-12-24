@@ -82,6 +82,7 @@ func TestBiliDockWatchLaterEntry(t *testing.T) {
 // background, without floating a gradient overlay across the video stage or
 // crowding narrow-window controls.
 func TestBiliImmersiveTopBarAlignsWithClassic(t *testing.T) {
+	t.Parallel()
 	a, tt := newBiliPlayingApp(t, &stubBiliService{})
 	a.orbit.theme = "light"
 	bp := a.bili.player

@@ -11,6 +11,7 @@ import (
 )
 
 func TestWindowKeysDefaultsAndSettingsGroup1254(t *testing.T) {
+	t.Parallel()
 	want := map[keyActionID][]keyCombo{
 		actModeGroup1:     {{ui.Cmd, ui.Key1}},
 		actModeGroup2:     {{ui.Cmd, ui.Key2}},
@@ -62,6 +63,7 @@ func TestWindowKeysDefaultsAndSettingsGroup1254(t *testing.T) {
 }
 
 func TestWindowKeysClearRebindAndFreeForBrowserActions1254(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.settingsFile = filepath.Join(t.TempDir(), "settings.json")
 	tt := newTester(a)

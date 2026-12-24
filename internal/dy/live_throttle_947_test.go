@@ -17,6 +17,7 @@ import (
 // once. Rooms on air must keep reading as on air, and the checks that ran
 // into the throttle together must not each mint a ttwid of their own.
 func TestLiveRoomReplacesThrottledTTWID(t *testing.T) {
+	t.Parallel()
 	const enter = `{"status_code":0,"data":{"room_status":0,"data":[{"id_str":"7399001122","status":2,
 		"owner":{"web_rid":"909090"},
 		"stream_url":{"hls_pull_url_map":{"FULL_HD1":"http://cdn.test/a.m3u8"}}}]}}`

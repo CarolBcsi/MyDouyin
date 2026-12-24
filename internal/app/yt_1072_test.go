@@ -62,6 +62,7 @@ func ytAV1App(t *testing.T, allowAV1 bool, open func(*fakeHGVideoPlayer) (player
 // a 4K upload at 1080p H.264, and its quality menu says that is the system,
 // not the video, and what it would take.
 func TestYT4KWithoutAV1SaysWhy(t *testing.T) {
+	t.Parallel()
 	a, opened := ytAV1App(t, false, func(fp *fakeHGVideoPlayer) (players, error) { return players{vp: fp}, nil })
 	tt := newTester(a)
 	a.ytOpenVideo(yt.Video{ID: "dQw4w9WgXcQ", Title: "4K"})
@@ -87,6 +88,7 @@ func TestYT4KWithoutAV1SaysWhy(t *testing.T) {
 // then failed the stream before its first picture plays H.264 instead of a
 // black screen, and stays off AV1.
 func TestYTAV1FailureFallsBackToH264(t *testing.T) {
+	t.Parallel()
 	codecErr := errors.New("video: Media Foundation could not play the video (error 4, 0xc00d5212)")
 	for _, tc := range []struct {
 		name   string
@@ -124,6 +126,7 @@ func TestYTAV1FailureFallsBackToH264(t *testing.T) {
 // TestYTAV1FailureAfterPictureIsAnError: once AV1 has shown pictures it
 // decodes, so a later failure is not the codec's and shows as an error.
 func TestYTAV1FailureAfterPictureIsAnError(t *testing.T) {
+	t.Parallel()
 	a, opened := ytAV1App(t, true, func(fp *fakeHGVideoPlayer) (players, error) { return players{vp: fp}, nil })
 	tt := newTester(a)
 	a.ytOpenVideo(yt.Video{ID: "dQw4w9WgXcQ", Title: "4K"})

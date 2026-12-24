@@ -47,6 +47,7 @@ const oneVideo = `{"status_code":0,"aweme_list":[{"aweme_id":"7","video":{"play_
 // #1462: Douyin's risk control answers 200 with the word blocked. 推荐, 精选
 // and 喜欢 then ask the app's page, and say why where that is refused too.
 func TestBlockedListsAskThePage(t *testing.T) {
+	t.Parallel()
 	c := answerDouyin(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "blocked") })
 	for path, next := range blockedLists(c) {
 		if _, err := next(); err == nil || !strings.Contains(err.Error(), "抖音拦下了这次请求") {

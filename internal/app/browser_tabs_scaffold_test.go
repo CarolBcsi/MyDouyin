@@ -3,6 +3,7 @@ package app
 import "testing"
 
 func TestBrowserTabsScaffold(t *testing.T) {
+	t.Parallel()
 	a := &app{mode: modeDouyin}
 	if a.browser.on {
 		t.Fatal("browser mode should default to off in classic mode")

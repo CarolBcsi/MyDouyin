@@ -9,6 +9,7 @@ import (
 )
 
 func TestNoteSegsCache(t *testing.T) {
+	t.Parallel()
 	p := &pluginApp{id: "zhihu"}
 	text := "你好 [微笑] 世界"
 

@@ -20,6 +20,7 @@ func checkModeView(t *testing.T, a *app, mode appMode, full, theater bool) {
 }
 
 func TestModeMemoryDouyinHongguo(t *testing.T) {
+	t.Parallel()
 	a, tt := edgeHGPlaying(t)
 	hp := a.hg.player
 	hp.pl.vp.(*fakeHGVideoPlayer).setPos(37 * time.Second)
@@ -65,6 +66,7 @@ func TestModeMemoryDouyinHongguo(t *testing.T) {
 }
 
 func TestModeMemoryEdgeAndShortcut(t *testing.T) {
+	t.Parallel()
 	a, tt := edgeHGPlaying(t)
 	a.setFullScreen(true)
 	settleEdge(tt)
@@ -85,6 +87,7 @@ func TestModeMemoryEdgeAndShortcut(t *testing.T) {
 }
 
 func TestModeMemoryTheaterAndFullscreen(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
 	yp := ytOpenAndWait(t, a, tt, "first")
 	yp.pl.vp.(*fakeHGVideoPlayer).setPos(12 * time.Second)
@@ -144,6 +147,7 @@ func TestModeMemoryShortFeeds(t *testing.T) {
 }
 
 func TestModeMemoryPluginIDs(t *testing.T) {
+	t.Parallel()
 	a := newPluginTestEnv(t).a
 	one, two := pluginMode("memory-one"), pluginMode("memory-two")
 	a.plugins = map[string]*pluginApp{}
@@ -165,6 +169,7 @@ func TestModeMemoryPluginIDs(t *testing.T) {
 }
 
 func TestModeMemoryBrowseAndSplit(t *testing.T) {
+	t.Parallel()
 	a, _ := edgeHGPlaying(t)
 	a.setFullScreen(true)
 	a.switchMode(modeDouyin)
@@ -185,6 +190,7 @@ func TestModeMemoryBrowseAndSplit(t *testing.T) {
 }
 
 func TestModeMemoryRenrenTVAndNonVideoModes(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{
 		pages: []*page{stub("推荐", 1)},
 		rr:    &rrApp{stack: []*rrPage{{kind: rrPagePlayer}}, player: &rrPlayer{}},
@@ -212,6 +218,7 @@ func TestModeMemoryRenrenTVAndNonVideoModes(t *testing.T) {
 }
 
 func TestModeMemoryLiveGrid(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -232,6 +239,7 @@ func TestModeMemoryLiveGrid(t *testing.T) {
 }
 
 func TestModeMemoryBiliLiveAndLocal(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	a.switchMode(modeBili)
 	a.biliOpenLive(bili.LiveRoom{RoomID: 123})

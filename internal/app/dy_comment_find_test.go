@@ -20,6 +20,7 @@ func findTestApp(t *testing.T, sh *sheet) (*app, *ui.Tester) {
 }
 
 func TestCommentFindNavigation(t *testing.T) {
+	t.Parallel()
 	sh := &sheet{done: true, items: []dy.Comment{{ID: "root", Author: "MiXeD", Replies: 1}}, threads: map[string]*thread{"root": {open: true, done: true, items: []dy.Comment{{ID: "reply", Text: "a mixed reply"}}}}}
 	for i := range 40 {
 		sh.items = append(sh.items, dy.Comment{ID: fmt.Sprint(i), Text: "other"})
@@ -107,6 +108,7 @@ func TestCommentFindNavigation(t *testing.T) {
 }
 
 func TestCommentFindPagination(t *testing.T) {
+	t.Parallel()
 	pages := [][]dy.Comment{{{ID: "1", Text: "first"}}, {{ID: "2", Text: "second"}}, {{ID: "3", Text: "SECOND again"}}}
 	sh := &sheet{next: func() ([]dy.Comment, error) {
 		if len(pages) == 0 {
@@ -144,6 +146,7 @@ func TestCommentFindPagination(t *testing.T) {
 }
 
 func TestCommentFindShortcutSettings(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a, _ := findTestApp(t, &sheet{done: true})
 	a.loadSettings(file)

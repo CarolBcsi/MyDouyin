@@ -12,6 +12,7 @@ import (
 // 1, followed, shows that season's 已追剧 lit; its button toggles season 1
 // alone (#1078), and back on season 3 the button is season 3's again.
 func TestHGDrawerFollowIsThePreviewedSeason1113(t *testing.T) {
+	t.Parallel()
 	svc := &playerStubHGService{resolveFn: func(_ context.Context, id string) (hg.Playback, error) {
 		return hg.Playback{EpisodeID: id, Duration: time.Minute, Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + id + ".mp4"}}}, nil
 	}}

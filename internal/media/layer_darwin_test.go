@@ -19,6 +19,7 @@ func TestLayerReleasesPixelsAndNativeObjects(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	path, err := filepath.Abs("../../testdata/silent.mp4")
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +147,7 @@ func TestLayerMasksOnlyWhenCropped(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	path, err := filepath.Abs("../../testdata/silent.mp4")
 	if err != nil {
 		t.Fatal(err)
@@ -351,6 +353,7 @@ func TestNeedsOrderAbovePagesMultiLayerZeroChurn(t *testing.T) {
 // while hidden. Hidden must stay true until PlaceIn mounts/unhides atomically
 // with updated geometry, and Close must tear down cleanly without leaking.
 func TestLayerVisibilityLifecycleAcrossMountHideUnhideAndClose(t *testing.T) {
+	t.Parallel()
 	path, err := filepath.Abs("../../testdata/silent.mp4")
 	if err != nil {
 		t.Fatal(err)

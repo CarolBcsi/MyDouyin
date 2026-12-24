@@ -8,6 +8,7 @@ import (
 )
 
 func TestCommentLinksUseUTF16AndPreservePlainText(t *testing.T) {
+	t.Parallel()
 	var raw comment
 	if err := json.Unmarshal([]byte(`{
 		"text":"👋@阿🧈 看这里， https://example.org/a。 [群聊] 车友群",
@@ -40,6 +41,7 @@ func TestCommentLinksUseUTF16AndPreservePlainText(t *testing.T) {
 }
 
 func TestVideosKeepPinOrder(t *testing.T) {
+	t.Parallel()
 	var list awemeList
 	if err := json.Unmarshal([]byte(`{"aweme_list":[
 		{"aweme_id":"pinned","create_time":10,"is_top":1,"video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}}},
@@ -54,6 +56,7 @@ func TestVideosKeepPinOrder(t *testing.T) {
 }
 
 func TestCommentSearchLinks(t *testing.T) {
+	t.Parallel()
 	var raw comment
 	if err := json.Unmarshal([]byte(`{
 		"text":"🧈哈哈突然看到麟西老师 和 荒野求生 还有@某人",

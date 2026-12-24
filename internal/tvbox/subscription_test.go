@@ -16,6 +16,7 @@ import (
 )
 
 func TestSubscriptionUsesOuterHostAndRejectsMismatchedCertificate(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "example.com" || r.TLS.ServerName != r.Host || r.URL.Path != "/https://gist.githubusercontent.com/a/b/raw/list.json" {
 			t.Error("unexpected subscription host, SNI or path")
@@ -40,6 +41,7 @@ func TestSubscriptionUsesOuterHostAndRejectsMismatchedCertificate(t *testing.T) 
 }
 
 func TestSubscriptionErrorMessage(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		err  error
 		want string
@@ -60,6 +62,7 @@ func TestSubscriptionErrorMessage(t *testing.T) {
 }
 
 func TestSubscriptionNeverDowngradesHTTPS(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"certificate", "cached", "redirect"} {
 		t.Run(scenario, func(t *testing.T) {
 			c := newTestClient()

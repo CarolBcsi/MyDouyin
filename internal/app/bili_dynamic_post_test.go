@@ -75,6 +75,7 @@ func (s *articlePostService) PostBody(ctx context.Context, ref bili.PostRef) (bi
 }
 
 func TestBiliDynamicArticleView(t *testing.T) {
+	t.Parallel()
 	img, err := solidPNG(color.RGBA{R: 37, G: 159, B: 173, A: 255})
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +113,7 @@ func TestBiliDynamicArticleView(t *testing.T) {
 }
 
 func TestBiliDynamicLargePicture(t *testing.T) {
+	t.Parallel()
 	const original = "https://i0.hdslb.com/bfs/new_dyn/post.jpg"
 	large := pngBytes(3508, 5796)
 	fit, err := solidPNG(color.RGBA{R: 37, G: 159, B: 173, A: 255})
@@ -147,6 +149,7 @@ func TestBiliDynamicLargePicture(t *testing.T) {
 }
 
 func TestBiliDynamicPostView(t *testing.T) {
+	t.Parallel()
 	const body = "第一行完整正文\n第二行保留换行"
 	pics := []string{"https://i0.hdslb.com/a.jpg", "https://i0.hdslb.com/b.jpg"}
 	up := bili.Author{MID: 23, Name: "镜头日记"}

@@ -13,6 +13,7 @@ import (
 // #1434: a CDN stopped each time at the same place of a segment. The same
 // bytes over again passed for a slow download, which is waited for longer.
 func TestSegmentReceivedAgainIsNoProgress(t *testing.T) {
+	t.Parallel()
 	const size, stops = 200 << 10, 80 << 10
 	broken := true
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

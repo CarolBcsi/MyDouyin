@@ -1362,6 +1362,7 @@ func TestPluginInsWebAlignedPagesAndHashtagMentionNavigation(t *testing.T) {
 }
 
 func TestInsCoverCacheKeyNormalizesRotatingSignatures(t *testing.T) {
+	t.Parallel()
 	u1 := "https://scontent-lax3-1.cdninstagram.com/v/t51.2885-15/456789012_n.jpg?stp=dst-jpg_e35_p480x480_tt6&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_cat=101&ccb=7-5&oh=00_AY_aaa111&oe=69000001"
 	u2 := "https://scontent-sjc3-1.cdninstagram.com/v/t51.2885-15/456789012_n.jpg?stp=dst-jpg_e35_p480x480_tt6&_nc_ht=scontent-sjc3-1.cdninstagram.com&_nc_cat=108&ccb=7-6&oh=00_AY_bbb222&oe=69009999"
 	uFB := "https://instagram.fsjc1-3.fna.fbcdn.net/v/t51.2885-15/456789012_n.jpg?stp=dst-jpg_e35_p480x480_tt6&_nc_ht=instagram.fsjc1-3.fna.fbcdn.net&_nc_cat=104&ccb=7-5&oh=00_AY_ccc333&oe=6900AAAA"
@@ -1705,6 +1706,7 @@ func TestPluginInsWaterfallMasonryRefreshAndPostComment(t *testing.T) {
 }
 
 func TestPluginInsWaterfallEarlySeamlessPrefetch(t *testing.T) {
+	t.Parallel()
 	m := plugin.Manifest{
 		ID:     "ins",
 		Name:   "MyIns",
@@ -1795,6 +1797,7 @@ func TestPluginInsWaterfallEarlySeamlessPrefetch(t *testing.T) {
 // the top nothing past page 3 is asked for, and a page scrolled asks one
 // more.
 func TestPluginWaterfallKeepsTwoPagesAhead(t *testing.T) {
+	t.Parallel()
 	m := plugin.Manifest{
 		ID: "ins", Name: "MyIns", Label: "Instagram", Layout: plugin.LayoutWaterfall,
 		Capabilities: []string{plugin.CapHome, plugin.CapCatalog, plugin.CapDetail, plugin.CapCookieAuth},
@@ -1870,6 +1873,7 @@ func (f *fakeInsPrefetchPlugin) BrowseCatalog(_ context.Context, q plugin.Browse
 }
 
 func TestPluginInsStageReusesCachedWaterfallCoverAndKeepsOpaqueUntilReady(t *testing.T) {
+	t.Parallel()
 	const coverURL = "https://scontent.cdninstagram.com/v/t51.2885-15/reel-cover.jpg?stp=dst-jpg_e35_p480x480"
 	const detailURL = "https://scontent.cdninstagram.com/v/t51.2885-15/reel-cover.jpg?stp=dst-jpg_e35_p1080x1080"
 

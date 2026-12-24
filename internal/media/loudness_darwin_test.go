@@ -114,6 +114,7 @@ func TestLoudnessTapLevelsMP4(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	dir := t.TempDir()
 	makeTone(t, dir, "loud", 0.5, false)
 	makeTone(t, dir, "quiet", 0.0631, false)
@@ -175,6 +176,7 @@ func TestLoudnessTapCyclesLeakNothing(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	dir := t.TempDir()
 	makeTone(t, dir, "tone", 0.25, false)
 	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))
@@ -215,6 +217,7 @@ func TestLoudnessHLSProbeLevelsVolume(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	dir := t.TempDir()
 	makeTone(t, dir, "loud", 0.5, true)
 	makeTone(t, dir, "quiet", 0.0631, true)
@@ -344,6 +347,7 @@ func TestLoudnessSkipsTapOnDolbyAndSurround(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}

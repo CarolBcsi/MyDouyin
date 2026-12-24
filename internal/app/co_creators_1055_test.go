@@ -50,6 +50,7 @@ func settleSheet(tt *ui.Tester) {
 // names 发布者乙 keeps TA的作品 on 作者甲's works, its head and the steps
 // after it too, rather than jumping to the other maker's.
 func TestCoCreatorStepKeepsWorksOwner(t *testing.T) {
+	t.Parallel()
 	a, tt := coCreatorWorksEnv(t)
 	wheelDown(a, tt)
 	if nowPlaying(a) != "cw" {
@@ -70,6 +71,7 @@ func TestCoCreatorStepKeepsWorksOwner(t *testing.T) {
 // #1055: on that 共创, F and the avatar open its own author's works: they
 // ask for 发布者乙's posts, never another maker's.
 func TestCoCreatorFOpensMainAuthor(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"F", "头像"} {
 		t.Run(how, func(t *testing.T) {
 			a, tt := coCreatorWorksEnv(t)

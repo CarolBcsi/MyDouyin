@@ -83,6 +83,7 @@ func waitFQ(t *testing.T, a *app, tt *ui.Tester, cond func() bool, desc string) 
 }
 
 func TestFanqieModeRegistrationAndShortcut(t *testing.T) {
+	t.Parallel()
 	origLight := lightPal.accent
 	origDark := darkPal.accent
 
@@ -274,6 +275,7 @@ func TestFanqieSettingsRoundTripAndZeroCache(t *testing.T) {
 }
 
 func TestFanqieSettingsDialogOpensChannelsTab(t *testing.T) {
+	t.Parallel()
 	a, tt := newFQTestApp(t, nil)
 	a.switchMode(modeFanqie)
 	tt.Frame()
@@ -639,6 +641,7 @@ func (s fqTestOHGTransport) Do(_ context.Context, req *sdk.Request) (*sdk.Respon
 }
 
 func TestFanqieMallCategoryLoadsDefaultAndPreservesTabs(t *testing.T) {
+	t.Parallel()
 	webSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/author/book/category_list/v0/" {
@@ -816,6 +819,7 @@ func TestFQDesktopBookScoresRenderedAcrossViews(t *testing.T) {
 }
 
 func TestFQTOCVirtualListCollapseClicks(t *testing.T) {
+	t.Parallel()
 	makeVols := func(names ...string) []fq.Volume {
 		vols := make([]fq.Volume, len(names))
 		order := 1

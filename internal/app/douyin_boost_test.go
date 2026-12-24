@@ -8,6 +8,7 @@ import (
 )
 
 func TestDouyinBoostReleaseAfterPaintGap(t *testing.T) {
+	t.Parallel()
 	a := &app{mode: modeDouyin}
 	a.setBoostRate(3)
 	a.fwd.boosted = true
@@ -32,6 +33,7 @@ func TestDouyinBoostReleaseAfterPaintGap(t *testing.T) {
 }
 
 func TestDouyinBoostReleaseKeepsScrubFloor(t *testing.T) {
+	t.Parallel()
 	a := &app{mode: modeDouyin}
 	a.setBoostRate(3)
 	a.fwd.boosted = true
@@ -58,6 +60,7 @@ func TestDouyinBoostReleaseKeepsScrubFloor(t *testing.T) {
 }
 
 func TestDouyinBoostReleaseBeforePaint(t *testing.T) {
+	t.Parallel()
 	for _, rate := range []float64{2, 3} {
 		a := &app{mode: modeDouyin}
 		a.setBoostRate(rate)

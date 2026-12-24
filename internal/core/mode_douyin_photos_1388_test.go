@@ -18,6 +18,7 @@ import (
 // music or silence for its sound; to any other it is not there, and it stays
 // out of the history they share (#1388).
 func TestDouyinPhotoPosts(t *testing.T) {
+	t.Parallel()
 	music := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mpeg")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("ID3music")))
@@ -47,6 +48,7 @@ func TestDouyinPhotoPosts(t *testing.T) {
 		t.Helper()
 		body, _ := json.Marshal(in)
 		req, _ := http.NewRequest(method, c.Info().APIBaseURL+path, bytes.NewReader(body))
+		req.Close = true
 		req.Header.Set("Authorization", "Bearer "+c.Info().Token)
 		if photos {
 			req.Header.Set(photosHeader, "1")
@@ -55,7 +57,10 @@ func TestDouyinPhotoPosts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer resp.Body.Close()
+		defer func() {
+			_, _ = io.Copy(io.Discard, resp.Body)
+			resp.Body.Close()
+		}()
 		if out != nil && resp.StatusCode == http.StatusOK {
 			if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 				t.Fatal(err)
@@ -127,6 +132,7 @@ func TestDouyinPhotoPosts(t *testing.T) {
 // Everyone in 关注 is followed (#267), on a page read on to as well: a TV's
 // first page of nothing but 图文 posts leaves the next one's videos so.
 func TestDouyinFollowFeedPastAnEmptyPageIsFollowed(t *testing.T) {
+	t.Parallel()
 	clips := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "video/mp4")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("....ftypisom")))

@@ -64,6 +64,7 @@ func warm(t *testing.T, rt *moejs.Runtime) int {
 // A document that saw no move of the pointer gets one, once, which lets
 // Douyin's SDK send its requests (#363, #421).
 func TestPointerWarmGivesOneMovePerDocument(t *testing.T) {
+	t.Parallel()
 	rt := pointerDocument(t)
 	if n := warm(t, rt); n != 1 {
 		t.Fatalf("%d moves given to a document that saw none, want 1", n)
@@ -83,6 +84,7 @@ func TestPointerWarmGivesOneMovePerDocument(t *testing.T) {
 // A document the real pointer moved over gets no move of ours: a captcha
 // there sees the user's alone.
 func TestPointerWarmLeavesRealMovesAlone(t *testing.T) {
+	t.Parallel()
 	rt := pointerDocument(t)
 	runPointerScript(t, rt, "real_move.js", "realMove()")
 	if n := warm(t, rt); n != 0 {

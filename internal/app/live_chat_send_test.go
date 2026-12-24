@@ -11,6 +11,7 @@ import (
 // alone shows the sent message (their receipts carry no push ID); without
 // it the receipt shows. The platform's refusals read as what happened.
 func TestMyLiveHuyaDouyuChatSendShowsOnceAndWordsFailures(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.a.liveOpenRoomInSlot(0, livepkg.PlatformHuya, "102", "", "", "", "")
@@ -79,6 +80,7 @@ func TestMyLiveHuyaDouyuChatSendShowsOnceAndWordsFailures(t *testing.T) {
 // #750: signed in to Douyu's site but without its chat ticket, the drawer
 // asks to sign in again rather than calling the room read-only.
 func TestMyLiveChatHintSignedInWithoutChatTicket(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	l := env.a.ml
@@ -96,6 +98,7 @@ func TestMyLiveChatHintSignedInWithoutChatTicket(t *testing.T) {
 
 // An error no platform words keeps its own text.
 func TestLiveChatSendErrorKeepsUnknownText(t *testing.T) {
+	t.Parallel()
 	if liveChatSendError(livepkg.PlatformBili, errors.New("boom")) != "发送弹幕失败：boom" {
 		t.Fatal("an unknown error keeps its text")
 	}

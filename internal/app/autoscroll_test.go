@@ -12,6 +12,7 @@ import (
 )
 
 func TestAutoScrollSpeed(t *testing.T) {
+	t.Parallel()
 	for _, d := range []float32{0, 5, -5, autoScrollDead, -autoScrollDead} {
 		if v := autoScrollSpeed(d); v != 0 {
 			t.Errorf("speed %v DIPs from the anchor = %v, want 0 in the dead zone", d, v)
@@ -34,6 +35,7 @@ func TestAutoScrollSpeed(t *testing.T) {
 }
 
 func TestAutoScrollClickToggles(t *testing.T) {
+	t.Parallel()
 	var grid ui.ScrollState
 	var s autoScroll
 	at := ui.Point{X: 300, Y: 300}
@@ -78,6 +80,7 @@ func TestAutoScrollClickToggles(t *testing.T) {
 }
 
 func TestAutoScrollHoldDragReleaseEnds(t *testing.T) {
+	t.Parallel()
 	var grid ui.ScrollState
 	at := ui.Point{X: 300, Y: 300}
 	t0 := time.Unix(100, 0)

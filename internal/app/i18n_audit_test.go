@@ -253,6 +253,7 @@ func TestEnglishHasEveryString(t *testing.T) {
 // tooltips, menu items, dialogs and notifications, and selects through
 // trSelect.
 func TestShownTextGoesThroughTl(t *testing.T) {
+	t.Parallel()
 	fset, files := appSources(t)
 	plain := func(e ast.Expr) bool {
 		if s, ok := hanLit(e); ok {

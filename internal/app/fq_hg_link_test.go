@@ -20,6 +20,7 @@ import (
 )
 
 func TestFQHubEncodeDecodeID(t *testing.T) {
+	t.Parallel()
 	if got := fqHubEncodeID("", "7143038691944959011"); got != "7143038691944959011" {
 		t.Fatalf("builtin empty source = %q", got)
 	}
@@ -170,6 +171,7 @@ func TestFQHubOpenResumesChapterOrDetail(t *testing.T) {
 }
 
 func TestMergeHGSeriesPreservesRelatedNovel(t *testing.T) {
+	t.Parallel()
 	tags := []string{"悬疑", "脑洞"}
 	detail := hg.Series{
 		ID:    "s1",
@@ -202,6 +204,7 @@ func TestMergeHGSeriesPreservesRelatedNovel(t *testing.T) {
 }
 
 func TestHGSearchFilteredDispatchesSingleRequest(t *testing.T) {
+	t.Parallel()
 	type call struct {
 		query  string
 		cursor string
@@ -308,6 +311,7 @@ func TestHGDetailReadOriginalNovelClick(t *testing.T) {
 }
 
 func TestFQDetailAdaptationActionClicks(t *testing.T) {
+	t.Parallel()
 	type call struct {
 		query  string
 		filter hg.SearchFilter

@@ -8,6 +8,7 @@ import (
 )
 
 func TestCommentStickerPickerAndSend(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 3)}, posted: make(chan func(), 16), signedIn: true, emoji: map[string]string{"[赞]": "zan"}})
 	sh := &sheet{v: dy.Video{ID: "1"}, done: true}
 	a.sheet = sh

@@ -31,6 +31,7 @@ func (a *walledAPI) Posts(string) dy.Pager[dy.Video] {
 
 // The list goes on from where Douyin asked for a login once there is one (#1459).
 func TestDouyinAuthorFeedAsksForALoginAndGoesOn(t *testing.T) {
+	t.Parallel()
 	api := &walledAPI{}
 	m := newTestDYMode(t, api, false)
 	first, err := m.Feed(t.Context(), FeedQuery{Channel: "author:sec"})
@@ -51,6 +52,7 @@ func TestDouyinAuthorFeedAsksForALoginAndGoesOn(t *testing.T) {
 
 // An author whose works did not come is not one without any.
 func TestDouyinAuthorFeedTellsWhyWorksDidNotCome(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{}
 	m := newTestDYMode(t, &failingPostsAPI{fakeDYAPI: api, err: errors.New("抖音网页还没准备好，请稍后重试")}, false)
 	p, err := m.Feed(t.Context(), FeedQuery{Channel: "author:sec"})

@@ -205,6 +205,7 @@ func TestDesktopLiveCompanionImportPreservesHiddenFollows(t *testing.T) {
 }
 
 func TestTwitchInputsRemainAvailableOnTV(t *testing.T) {
+	t.Parallel()
 	if !isTVLivePlatform(live.PlatformTwitch) || isTVLivePlatform(live.PlatformYouTube) {
 		t.Fatal("desktop platform filtering changed upstream Twitch support")
 	}

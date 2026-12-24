@@ -46,6 +46,7 @@ func (*liveSigningPage) EvalContext(ctx context.Context, _ string) (any, error) 
 }
 
 func TestMyLiveConcurrentSABRSigning(t *testing.T) {
+	t.Parallel()
 	a := newYTReadyTestApp(t)
 	page := &liveSigningPage{}
 	const js = "https://www.youtube.com/s/player/test/base.js"
@@ -74,6 +75,7 @@ func TestMyLiveConcurrentSABRSigning(t *testing.T) {
 }
 
 func TestMyLiveYouTubeSABROptionsAndReload(t *testing.T) {
+	t.Parallel()
 	for _, tv := range []bool{false, true} {
 		ws := liveSABRTestSession(tv)
 		svc := &liveSABRTestService{stubYTService: &stubYTService{watchFn: func(context.Context, string) (*yt.WatchSession, error) {
@@ -139,6 +141,7 @@ func TestMyLiveYouTubeSABROptionsAndReload(t *testing.T) {
 }
 
 func TestMyLiveYouTubeSABRCandidates(t *testing.T) {
+	t.Parallel()
 	p := livepkg.StreamPlan{Platform: livepkg.PlatformYouTube, HlsURL: "https://example.test/live.m3u8", DesktopSource: liveSABRTestSession(true)}
 	c := buildLiveStreamCandidates(p, 0, false)
 	if len(c) != 2 || c[0].proto != "HLS" || c[1].proto != "SABR" || c[1].stage != 3 {
@@ -157,6 +160,7 @@ func TestMyLiveYouTubeSABRCandidates(t *testing.T) {
 }
 
 func TestMyLiveYouTubeManualQualitySelectsExactVideo(t *testing.T) {
+	t.Parallel()
 	ws := liveSABRTestSession(true)
 	svc := &liveSABRTestService{stubYTService: &stubYTService{}, ws: ws}
 	a := &app{prepareYTSABR: func(_ context.Context, _ yt.Service, ws *yt.WatchSession) (string, []byte, error) {
@@ -180,6 +184,7 @@ func TestMyLiveYouTubeManualQualitySelectsExactVideo(t *testing.T) {
 }
 
 func TestMyLiveYouTubeQualityChangeReopensAndClosesPreviousStream(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -219,6 +224,7 @@ func TestMyLiveYouTubeQualityChangeReopensAndClosesPreviousStream(t *testing.T) 
 }
 
 func TestMyLiveYouTubeSABRFallback(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)

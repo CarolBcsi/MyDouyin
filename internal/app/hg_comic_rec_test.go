@@ -11,6 +11,7 @@ import (
 )
 
 func TestHGComicDetailSwitchSeasonKeepsComicRecommendsAndExcludesSeasons(t *testing.T) {
+	t.Parallel()
 	comicCatalog := []hg.Series{
 		{ID: "c1", Title: "鬼域新序", EpisodeCount: 80},
 		{ID: "c2", Title: "鬼域新序第二季", EpisodeCount: 60},
@@ -171,6 +172,7 @@ func TestHGComicDetailFallsBackToMoreDramasTitleAndEnglish(t *testing.T) {
 }
 
 func TestHGComicDetailUpgradesRecommendsWhenGetSeriesRevealsMotionComic(t *testing.T) {
+	t.Parallel()
 	svc := &stubHGService{
 		discoverFn: func(_ context.Context, channel, _ string) (hg.Page[hg.Series], error) {
 			if channel == "漫剧" {
@@ -221,6 +223,7 @@ func TestHGComicDetailUpgradesRecommendsWhenGetSeriesRevealsMotionComic(t *testi
 }
 
 func TestHGLiveActionDetailRecommendsUnchanged(t *testing.T) {
+	t.Parallel()
 	var comicDiscoverHits atomic.Int32
 	svc := &stubHGService{
 		discoverFn: func(_ context.Context, channel, _ string) (hg.Page[hg.Series], error) {

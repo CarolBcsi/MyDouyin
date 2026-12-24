@@ -16,6 +16,7 @@ var (
 )
 
 func TestOversizedWindowTellsCapturedFramesFromSnappedWindows(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		b    mygo.Rectangle
@@ -40,6 +41,7 @@ func TestOversizedWindowTellsCapturedFramesFromSnappedWindows(t *testing.T) {
 }
 
 func TestHealedWindowBoundsFitTheirDisplay(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		work mygo.Rectangle
@@ -65,6 +67,7 @@ func TestHealedWindowBoundsFitTheirDisplay(t *testing.T) {
 }
 
 func TestFitWindowBoundsHealsOnlyWindowsOversizedWindows(t *testing.T) {
+	t.Parallel()
 	corrupt := mygo.Rectangle{X: -116, Y: 59, Width: 1721, Height: 1081}
 	if r, ok := fitWindowBounds("windows", corrupt, issue925Work); !ok || r != healedWindowBounds(issue925Work) {
 		t.Fatalf("Windows kept #925's oversized bounds: %+v, %v", r, ok)
@@ -84,6 +87,7 @@ func TestFitWindowBoundsHealsOnlyWindowsOversizedWindows(t *testing.T) {
 // main window's normal bounds (#925's file, maximized or not), and the next
 // launch must open a real maximized window over sane normal bounds.
 func TestHealWindowStateFileReopensAMaximizedFrameMaximized(t *testing.T) {
+	t.Parallel()
 	const pip = `"pip": {"x": 1300, "y": 700, "width": 360, "height": 203, "pixelX": 1950, "pixelY": 1050, "pixelWidth": 540, "pixelHeight": 305}`
 	for _, tc := range []struct {
 		name, main string
@@ -112,6 +116,7 @@ func TestHealWindowStateFileReopensAMaximizedFrameMaximized(t *testing.T) {
 }
 
 func TestHealWindowStateFileLeavesSaneStatesAlone(t *testing.T) {
+	t.Parallel()
 	work := func(mygo.Rectangle) mygo.Rectangle { return issue925Work }
 	for _, tc := range []struct{ name, goos, file string }{
 		{"maximized over the launch size", "windows", `{"main": {"x": 213, "y": 99, "width": 1280, "height": 820, "maximized": true, "pixelX": 320, "pixelY": 149, "pixelWidth": 1920, "pixelHeight": 1230}}`},
@@ -140,6 +145,7 @@ func TestHealWindowStateFileLeavesSaneStatesAlone(t *testing.T) {
 }
 
 func TestRestoreSavedWindowBoundsClampsAndRecoversDisplays(t *testing.T) {
+	t.Parallel()
 	displays := []mygo.Display{
 		{Primary: true, WorkArea: mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1040}},
 		{WorkArea: mygo.Rectangle{X: 1920, Y: -200, Width: 1280, Height: 900}},

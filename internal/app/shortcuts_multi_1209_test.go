@@ -13,6 +13,7 @@ import (
 // The browser's tab keys bind in 快捷键 as the others do, their defaults
 // the fixed keys of before; ⌘1–9 and ⌘[ ⌘] stay fixed (#1209).
 func TestBrowserTabKeysDefaultsAndRebind1209(t *testing.T) {
+	t.Parallel()
 	want := map[keyActionID][]keyCombo{
 		actBrowserMode:      {{ui.Cmd | ui.Shift, ui.KeyB}},
 		actBrowserNewTab:    {{ui.Cmd, ui.KeyT}},
@@ -61,6 +62,7 @@ func TestBrowserTabKeysDefaultsAndRebind1209(t *testing.T) {
 // Ctrl and Win (⌘) by hand holds them with the key pressed, all four
 // modifiers at once included (#1210).
 func TestShortcutBackupKeysUI1209(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	a.settingsFile = filepath.Join(t.TempDir(), "settings.json")
 	t.Cleanup(func() { stopSettingsSave(a) })
@@ -152,6 +154,7 @@ func TestShortcutBackupKeysUI1209(t *testing.T) {
 // refused, except the action's own default (#1209). Every key of a global
 // action is taken system wide, not its first alone.
 func TestShortcutSlotsReservedAndGlobal1209(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
 	a.keyRec = &keyRecording{id: actSeekBack, slot: 1, other: actNone}

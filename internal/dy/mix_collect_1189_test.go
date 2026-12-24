@@ -46,6 +46,7 @@ func TestCollectMixAPI(t *testing.T) {
 }
 
 func TestCollectedMixesParsesStatisProgressAndUpdates(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(r *http.Request) string {
 		if r.URL.Path != "/aweme/v1/web/mix/listcollection/" {
 			t.Fatalf("unexpected path: %s", r.URL.Path)

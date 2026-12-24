@@ -11,6 +11,7 @@ import (
 // Declared as a grid it was routed to browseCatalog with an empty query and
 // TV showed an empty page both when opening the mode and on the 书架 tab.
 func TestWeReadShelfChannelServesHomeFeed(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	m, ok := c.Plugins().Manifest("weread")
 	if !ok {

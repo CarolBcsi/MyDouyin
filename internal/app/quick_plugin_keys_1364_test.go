@@ -44,6 +44,7 @@ func installQuickPlugin(t *testing.T, a *app, id string) {
 // it is hidden or uninstalled, and work again once it is back; the bindings
 // of an older settings.json stay as they are (#1364).
 func TestQuickOpenPluginKeys1364(t *testing.T) {
+	t.Parallel()
 	a := newQuickPluginApp(t, `{"keyBindings":{"quickBili":"Ctrl+Alt+B,F13","quickPlugin:comic":"Ctrl+Alt+C,Ctrl+Shift+F14"}}`)
 	comic := pluginMode("comic")
 	tt := newTester(a)

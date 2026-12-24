@@ -7,6 +7,7 @@ import (
 )
 
 func TestBuildExternalPlayerArgsRejectsUnsafeURLsAndHeaders(t *testing.T) {
+	t.Parallel()
 	players := []ExternalPlayer{
 		{ID: "mpv", Path: "/usr/bin/mpv"},
 		{ID: "vlc", Path: "/usr/bin/vlc"},
@@ -83,6 +84,7 @@ func TestBuildExternalPlayerArgsRejectsUnsafeURLsAndHeaders(t *testing.T) {
 // #185: a player's own options (超分, 插帧) go ahead of the address, which
 // stays last and behind --; PotPlayer takes the address first.
 func TestBuildExternalPlayerArgsPutsTheOptions(t *testing.T) {
+	t.Parallel()
 	const u = "http://127.0.0.1:5000/s/x/stream.mp4"
 	vsr := []string{"--hwdec=d3d11va", "--vf=d3d11vpp=scale=2:scaling-mode=nvidia", "--"}
 	_, args, err := BuildExternalPlayerArgs(ExternalPlayer{ID: "svp-mpv", Path: `C:\SVP 4\mpv64\mpv.exe`, Args: vsr}, u, "短剧", nil)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestHostConfigAdvertisesCCTVH5EOnlyWithDecryptor(t *testing.T) {
+	t.Parallel()
 	pdir := t.TempDir()
 	manifest := `{"id": "h5eflag", "name": "H5EFlag", "label": "H5E", "entry": "plugin.ts",
 		"network": {"baseUrl": "https://example.invalid", "proxyPolicy": "direct", "allowedHosts": ["example.invalid"]}}`

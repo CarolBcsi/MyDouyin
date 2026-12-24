@@ -29,6 +29,7 @@ func (s ytMixService) WatchDetailInPlaylist(_ context.Context, id, channel, list
 }
 
 func TestYTMixPlayback(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a, tt, _ := ytPlayerHarness(t, file, nil, nil)
 	svc := a.yt.svc.(*stubYTService)
@@ -104,6 +105,7 @@ func TestYTMixPlayback(t *testing.T) {
 }
 
 func TestYTPlaylistArrivesAfterEOF(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
 	a.autoNext = true
 	// The original Service can still supply a queue through WatchDetail.
@@ -129,6 +131,7 @@ func TestYTPlaylistArrivesAfterEOF(t *testing.T) {
 }
 
 func TestYTRelatedAutoAdvance(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
 	svc := a.yt.svc.(*stubYTService)
 	watch := svc.watchFn

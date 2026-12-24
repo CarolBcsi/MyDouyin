@@ -7,6 +7,7 @@ import (
 )
 
 func TestModeShortcutInSearch(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	tt.Frame()
 	for _, step := range []struct {

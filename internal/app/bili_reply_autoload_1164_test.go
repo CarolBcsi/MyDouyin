@@ -61,6 +61,7 @@ func TestBiliReplyThreadAutoLoadSwitch1164(t *testing.T) {
 }
 
 func TestBiliReplyAutoLoadSettingPersists1164(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	a.loadSettings(a.settingsFile)
 	if a.settingsSave.biliReplyAutoLoad {

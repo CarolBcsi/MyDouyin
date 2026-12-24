@@ -43,6 +43,7 @@ func openXHSAt(t *testing.T, h http.Handler) *scriptInstance {
 // page's cursor_score instead of refreshing the recommend feed. Feed cards
 // carry display_title, not title.
 func TestXHSExploreChannelFollowsCategoryAndCursor(t *testing.T) {
+	t.Parallel()
 	type req struct{ Category, Cursor string }
 	var (
 		mu   sync.Mutex
@@ -87,6 +88,7 @@ func TestXHSExploreChannelFollowsCategoryAndCursor(t *testing.T) {
 // qrPoll can land on a different pool worker than qrStart (any concurrent
 // hook call takes the idle one); the session must still be found.
 func TestXHSQRPollOnAnotherWorker(t *testing.T) {
+	t.Parallel()
 	inst := openXHSAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -121,6 +123,7 @@ func TestXHSQRPollOnAnotherWorker(t *testing.T) {
 // then 我 once signed in, whose 笔记/收藏/点赞 page through the profile
 // APIs by cursor. Cards keep their cover's shape and the author's avatar.
 func TestXHSChannelsAndMyNotes(t *testing.T) {
+	t.Parallel()
 	var (
 		mu   sync.Mutex
 		gets []string
@@ -198,6 +201,7 @@ func TestXHSChannelsAndMyNotes(t *testing.T) {
 // 视频 reads the web's video channel; when that comes back empty, as it has
 // for a guest, it takes the video notes of 推荐 and pages on through 推荐.
 func TestXHSVideoChannelFallsBackToRecommendVideos(t *testing.T) {
+	t.Parallel()
 	var (
 		mu   sync.Mutex
 		seen []string
@@ -242,6 +246,7 @@ func TestXHSVideoChannelFallsBackToRecommendVideos(t *testing.T) {
 // and follow. Signed in, interact likes, collects and follows through the
 // web's endpoints, and undoes each.
 func TestXHSNoteSocialAndInteract(t *testing.T) {
+	t.Parallel()
 	var (
 		mu         sync.Mutex
 		posts      []string
@@ -350,6 +355,7 @@ func TestXHSNoteSocialAndInteract(t *testing.T) {
 // is user/otherinfo, its notes user_posted with that token, paged by cursor;
 // 关注 there follows that user.
 func TestXHSPeoplePages(t *testing.T) {
+	t.Parallel()
 	var (
 		mu    sync.Mutex
 		calls []string
@@ -433,6 +439,7 @@ func TestXHSPeoplePages(t *testing.T) {
 // in search, non-note entries with UUID or numeric IDs. Lists leave them out,
 // and opening one does not reach the server.
 func TestXHSListsLeaveOutEntriesThatNeverOpen(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	opened := 0
 	item := func(id string) string {
@@ -478,6 +485,7 @@ func TestXHSListsLeaveOutEntriesThatNeverOpen(t *testing.T) {
 // Search asks for the site's page of 20 whatever the host's limit: with 24
 // the server answers no notes and has_more=false.
 func TestXHSSearchUsesTheSitesPageSize(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var sizes []float64
 	s := openXHSAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -31,6 +31,7 @@ func sessions(s Accounts) []string {
 }
 
 func TestAccountsKeepTheLoginFromBefore(t *testing.T) {
+	t.Parallel()
 	c, _ := accountsClient(t)
 	s := c.Accounts() // no accounts.json: a single login's install
 	if s.Current != "" || len(s.List) != 0 {
@@ -47,6 +48,7 @@ func TestAccountsKeepTheLoginFromBefore(t *testing.T) {
 }
 
 func TestAccountsAddWithoutOverwriting(t *testing.T) {
+	t.Parallel()
 	s := Accounts{}
 	s.Remember(User{ID: "secA", Name: "大号"})
 	s.Current = s.NewSession()
@@ -67,6 +69,7 @@ func TestAccountsAddWithoutOverwriting(t *testing.T) {
 }
 
 func TestAccountsRemove(t *testing.T) {
+	t.Parallel()
 	s := Accounts{Current: "b", List: []Account{{Session: "a", SecUID: "A"}, {Session: "b", SecUID: "B"}, {Session: "c", SecUID: "C"}}}
 	if next, ok := s.Remove("c"); ok || next != "" {
 		t.Fatalf("removing another account moved to %q", next)
@@ -81,6 +84,7 @@ func TestAccountsRemove(t *testing.T) {
 }
 
 func TestAccountsDamagedFile(t *testing.T) {
+	t.Parallel()
 	c, dir := accountsClient(t)
 	file := filepath.Join(dir, "accounts.json")
 	for _, tc := range []struct {
@@ -106,6 +110,7 @@ func TestAccountsDamagedFile(t *testing.T) {
 }
 
 func TestUseLoginSwitchesTheClient(t *testing.T) {
+	t.Parallel()
 	c, dir := accountsClient(t)
 	a := []Cookie{{Name: "sessionid", Value: "A"}, {Name: "msToken", Value: "tokA"}}
 	if err := c.SaveCookies(a); err != nil {
@@ -147,6 +152,7 @@ func TestUseLoginSwitchesTheClient(t *testing.T) {
 // "accounts.json.tmp" they renamed one another's file away or, on Windows,
 // were denied it.
 func TestSaveAccountsConcurrently(t *testing.T) {
+	t.Parallel()
 	c, _ := accountsClient(t)
 	const n = 16
 	errs := make(chan error, n)

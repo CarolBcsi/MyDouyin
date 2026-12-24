@@ -20,6 +20,7 @@ import (
 // passed, the retry gets them from the page. Before, the app only said to
 // go to a paired computer, so a phone on its own could never pass it (#761).
 func TestDouyinRepliesHeldBackOfferLocalVerification(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{ConfigDir: t.TempDir()})
 	conn := dialWS(t, c, "/api/v1/native/bridge")
 	var passed, probes atomic.Bool

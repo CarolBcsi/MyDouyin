@@ -14,6 +14,7 @@ import (
 // screen again. A refresh now shows the cards fetched ahead the moment it is
 // pressed, none of them shown before, and asks the network for nothing.
 func TestHGDiscoverRefreshShowsCardsFetchedAhead(t *testing.T) {
+	t.Parallel()
 	const winH = 760
 	var (
 		mu      sync.Mutex

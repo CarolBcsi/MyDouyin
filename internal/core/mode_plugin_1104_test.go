@@ -57,6 +57,7 @@ func (f *tocReader) SaveChapterProgress(_ context.Context, p plugin.ChapterProgr
 }
 
 func TestReaderPluginTocJumpAndChapterPictures(t *testing.T) {
+	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &tocReader{}
 	m := plugin.Manifest{ID: "reader_test", Label: "测试读书", Group: plugin.GroupReadListen, Capabilities: []string{"detail", "reader"}}

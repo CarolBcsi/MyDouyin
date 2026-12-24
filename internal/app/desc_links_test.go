@@ -13,6 +13,7 @@ import (
 // A caption's #话题 is Douyin's yellow and a shade lighter under the pointer;
 // an @某人 keeps the caption's own white.
 func TestCaptionLinkInk(t *testing.T) {
+	t.Parallel()
 	caption := ui.RGBA(255, 255, 255, 0.88)
 	tag := descLinkInk('#', caption, false)
 	if tag.R != 0xf1 || tag.G != 0xc9 || tag.B != 0x41 || tag.A != 0xff {
@@ -33,6 +34,7 @@ func TestCaptionLinkInk(t *testing.T) {
 // A caption's #话题 and @某人 are found whole, with the Chinese punctuation
 // after them left out of the name.
 func TestSplitDescLinks(t *testing.T) {
+	t.Parallel()
 	text := "看 #风景#旅行@某人，还有 @甲　@乙#末。邮件 x@example.com 网站 https://example.com/#锚点"
 	got := splitDescLinks(text)
 	want := []string{"#风景", "#旅行", "@某人", "@甲", "@乙", "#末", "https://example.com/#"}
@@ -54,6 +56,7 @@ func TestSplitDescLinks(t *testing.T) {
 // An @某人 in a caption is a press that opens that author: the video's own
 // author needs no lookup.
 func TestCaptionMentionOpensAuthor(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	p := a.cur()
 	p.list[0].v = dy.Video{ID: "v", Author: "甲", AuthorID: "u1", Desc: "看 @甲 与 #风景"}
@@ -104,6 +107,7 @@ func TestCaptionMentionOpensNamedUser(t *testing.T) {
 }
 
 func TestSignatureMentionDropsLookupAfterBack(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("首页", 1), stub("作者", 1)}, posted: make(chan func(), 1)})
 	p := a.cur()
 	lookup := make(chan struct{})
@@ -130,6 +134,7 @@ func TestSignatureMentionDropsLookupAfterBack(t *testing.T) {
 // skipping to the next video, keep #话题/@某人 on later lines clickable, stay
 // pinned over idle playback, and fold back on 收起 or video step.
 func TestDouyinLongCaptionExpandScrollAndCollapse(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 2)}})
 	p := a.cur()
 	p.playing = true

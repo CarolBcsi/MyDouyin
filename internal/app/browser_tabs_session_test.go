@@ -57,6 +57,7 @@ func newTestBrowserApp() (*app, *stubBiliService, *stubYTService) {
 }
 
 func TestBrowserTabsMultiInstanceBiliAndDouyinIsolation(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	if !a.browser.on || len(a.browser.tabs) != 1 {
@@ -137,6 +138,7 @@ func TestBrowserTabsMultiInstanceBiliAndDouyinIsolation(t *testing.T) {
 }
 
 func TestBrowserTabsInstantSuspendAndResume(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 
@@ -248,6 +250,7 @@ func TestBrowserTabsInstantSuspendAndResume(t *testing.T) {
 }
 
 func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	fg := a.browser.tabs[0]
@@ -335,6 +338,7 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 }
 
 func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
@@ -449,6 +453,7 @@ func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing
 }
 
 func TestBrowserTabsTitlesAcrossModes(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 

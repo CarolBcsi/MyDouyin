@@ -14,6 +14,7 @@ import (
 
 // Supply a public creator with at least two available replays.
 func TestDyReplayPlayback(t *testing.T) {
+	t.Parallel()
 	uid := os.Getenv("DY_REPLAY_UID")
 	if testing.Short() || uid == "" {
 		t.Skip("set DY_REPLAY_UID to exercise the public replay service")

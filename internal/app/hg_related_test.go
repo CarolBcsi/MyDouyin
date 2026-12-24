@@ -9,6 +9,7 @@ import (
 )
 
 func TestHGDetailRelatedNovelAdaptationsComicRecsAndNavigation(t *testing.T) {
+	t.Parallel()
 	svc := &stubHGService{
 		getSeriesFn: func(_ context.Context, id string) (hg.Series, error) {
 			switch id {
@@ -194,6 +195,7 @@ func TestHGDetailRelatedNovelAdaptationsComicRecsAndNavigation(t *testing.T) {
 }
 
 func TestHGDetailRelatedDegradesGracefullyWhenUpstreamFails(t *testing.T) {
+	t.Parallel()
 	svc := &stubHGService{
 		getSeriesFn: func(_ context.Context, id string) (hg.Series, error) {
 			return hg.Series{ID: id, Title: "独立短剧", Category: "悬疑", EpisodeCount: 50}, nil
@@ -242,6 +244,7 @@ func TestHGDetailRelatedDegradesGracefullyWhenUpstreamFails(t *testing.T) {
 }
 
 func TestHGPlayerDrawerInfoInlinesAdaptationsAndSwitchesDirectly(t *testing.T) {
+	t.Parallel()
 	svc := &stubHGService{
 		getSeriesFn: func(_ context.Context, id string) (hg.Series, error) {
 			switch id {

@@ -102,6 +102,7 @@ func TestYTProgressSurvivesRestart(t *testing.T) {
 }
 
 func TestYTCardProgressBoundaries(t *testing.T) {
+	t.Parallel()
 	m := &ytMode{}
 	for _, v := range []yt.Video{
 		{WatchedPercent: 40}, {DurationSec: 90, WatchedPercent: -1}, {DurationSec: 90, WatchedPercent: 101},

@@ -11,6 +11,7 @@ import (
 // TestWeReadBuiltinBundle verifies the embedded weread plugin exports as an
 // installable market bundle with all files intact.
 func TestWeReadBuiltinBundle(t *testing.T) {
+	t.Parallel()
 	b, ok := BuiltinBundle("weread")
 	if !ok {
 		t.Fatal("weread builtin bundle missing")

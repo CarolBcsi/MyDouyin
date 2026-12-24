@@ -10,6 +10,7 @@ import (
 )
 
 func TestDMFind1396(t *testing.T) {
+	t.Parallel()
 	a, _ := dmTestApp(t)
 	ch := dy.Chat{ID: "group", ShortID: 2, Group: true, Peer: dy.User{Name: "旅行群"}}
 	for i := range 32 {
@@ -71,6 +72,7 @@ func TestDMFind1396(t *testing.T) {
 }
 
 func TestPrivateDMFind1396(t *testing.T) {
+	t.Parallel()
 	ch := dy.Chat{Peer: dy.User{Name: "好友", Nickname: "Alice"}, Msgs: []dy.Message{{Text: "电影"}, {Text: "电影", Mine: true}}}
 	f := dmFind{query: "Alice 电影"}
 	f.update(&ch, nil, "我")

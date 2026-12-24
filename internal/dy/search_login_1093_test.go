@@ -11,6 +11,7 @@ import (
 // client told so has the page search, with the login it holds, before the app
 // says it (#1093).
 func TestSearchNeedLoginAsksThePage(t *testing.T) {
+	t.Parallel()
 	const found = `{"status_code":0,"has_more":0,"data":[{"aweme_info":{"aweme_id":"v","video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?1"]}}}}],
 		"user_list":[{"user_info":{"sec_uid":"u","nickname":"足球"}}]}`
 	const held = `{"http":200,"text":"","verify":true}`

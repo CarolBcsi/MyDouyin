@@ -22,6 +22,7 @@ import (
 // audio of them (measured 2026-12-05), so H.264 and AAC go muxed; a track
 // the muxer cannot carry falls back to split, which plays from the start.
 func TestExposeProxyDASHPlaysWithBothTracksInFFmpeg(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg not found in PATH")

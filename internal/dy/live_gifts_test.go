@@ -9,6 +9,7 @@ import (
 )
 
 func TestSendLiveGiftChecksReceiptWithoutRetry(t *testing.T) {
+	t.Parallel()
 	room := Live{WebRID: "123", RoomID: "7700000000000000001", OwnerID: "7700000000000000002"}
 	gift := LiveGift{ID: 463, Name: "小心心", Price: 1}
 	for _, tc := range []struct {

@@ -41,6 +41,7 @@ func TestPipTooltip(t *testing.T) {
 }
 
 func TestPipLoadingVideo(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []appMode{modeDouyin, modeTikTok} {
 		t.Run(mode.String(), func(t *testing.T) {
 			p := stub("推荐", 3)
@@ -69,6 +70,7 @@ func TestPipLoadingVideo(t *testing.T) {
 }
 
 func TestPipSpeedHover(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 2)
 	ready(t, p.list[0])
 	a := withRoots(&app{pages: []*page{p}})
@@ -117,6 +119,7 @@ func TestPipSpeedHover(t *testing.T) {
 }
 
 func TestPipSpeed(t *testing.T) {
+	t.Parallel()
 	for _, size := range [][2]int{{360, 200}, {270, 480}, {240, 135}, {135, 240}} {
 		w, h := size[0], size[1]
 		t.Run(fmt.Sprintf("%dx%d", w, h), func(t *testing.T) {
@@ -170,6 +173,7 @@ func TestPipSpeed(t *testing.T) {
 }
 
 func TestPipSpeedPlayers(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []appMode{modeTikTok, modeHongguo, modeBili} {
 		t.Run(mode.String(), func(t *testing.T) {
 			a := withRoots(&app{mode: mode, pages: []*page{stub("推荐", 1)}})
@@ -219,6 +223,7 @@ func TestPipSpeedPlayers(t *testing.T) {
 }
 
 func TestMyLivePipVolume(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -249,6 +254,7 @@ func TestMyLivePipVolume(t *testing.T) {
 }
 
 func TestPipPictureDoubleClick(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 2)
 	ready(t, p.list[0])
 	a := withRoots(&app{pages: []*page{p}})

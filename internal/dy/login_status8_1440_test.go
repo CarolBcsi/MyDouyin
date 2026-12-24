@@ -12,6 +12,7 @@ const profileSelf = "/aweme/v1/web/user/profile/self/"
 // Douyin's status 8 is 用户未登录, whichever read gets it: the app offers a
 // login for it instead of showing "status 8" (#1440).
 func TestStatus8NeedsLogin(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string { return `{"status_code":8}` })
 	if _, err := c.Self(); !errors.Is(err, ErrNeedLogin) {
 		t.Errorf("Self: %v", err)
@@ -24,6 +25,7 @@ func TestStatus8NeedsLogin(t *testing.T) {
 // The direct request can be told 8 while the page is still signed in, with
 // cookies it renewed: the page's answer counts, and its cookies are kept.
 func TestStatus8AsksThePage(t *testing.T) {
+	t.Parallel()
 	c, reqs := fakeDouyin(func(*http.Request) string { return `{"status_code":8}` })
 	c.configDir = t.TempDir()
 	if err := c.SaveCookies([]Cookie{{Name: "sessionid", Value: "s"}, {Name: "sid_guard", Value: "old"}}); err != nil {
@@ -77,6 +79,7 @@ func (w *changingWeb) Cookies() ([]Cookie, error) {
 // A read of the page's cookies begun under one login must not undo a new
 // login, or a logout, that finished meanwhile (#1440).
 func TestSyncCookiesKeepsANewerLogin(t *testing.T) {
+	t.Parallel()
 	c := &Client{configDir: t.TempDir()}
 	old := []Cookie{{Name: "sessionid", Value: "old"}}
 	w := &changingWeb{fakeWeb: fakeWeb{cookies: old}}

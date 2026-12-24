@@ -15,6 +15,7 @@ import (
 )
 
 func TestComicWheelSettings(t *testing.T) {
+	t.Parallel()
 	a := newBrowserChromeTestApp()
 	if a.current().ComicWheelZoom {
 		t.Fatal("comic zoom should be opt-in")

@@ -12,6 +12,7 @@ import (
 // login/activate check on 2026-12-17, after PROGRESS's byte comparison with
 // upstream sign.js on this same fixed input.
 func TestXHSCmpUpstream(t *testing.T) {
+	t.Parallel()
 	inst := openXHSInstance(t)
 	raw, err := callXHSHook(t, inst, "cmpUpstream")
 	if err != nil {

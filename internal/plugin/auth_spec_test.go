@@ -195,6 +195,7 @@ func TestAuthSpecPreferWebQRWarmupAndClearCookies(t *testing.T) {
 }
 
 func TestAuthSpecLegacyNilFallbacks(t *testing.T) {
+	t.Parallel()
 	ins := Manifest{ID: "ins"}
 	if !ins.WebSignEnabled() {
 		t.Fatal("nil Auth fallback for ins must enable WebSign")

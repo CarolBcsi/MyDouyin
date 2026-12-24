@@ -71,6 +71,7 @@ func TestCommentStickerPublishAndCollect(t *testing.T) {
 }
 
 func TestCommentStickerErrors(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string { return `{"status_code":8}` })
 	if _, _, err := c.DMStickers(Favorites, 0); !errors.Is(err, ErrNeedLogin) {
 		t.Fatal(err)

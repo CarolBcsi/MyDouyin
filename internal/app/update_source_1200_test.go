@@ -60,6 +60,7 @@ func TestFailedUpdateOffersTheDownloadPageAndAMirror(t *testing.T) {
 }
 
 func TestInstallerNamesAreThoseOfARelease(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ goos, arch, want string }{
 		{"windows", "amd64", "mydouyin-setup-0.3.32-amd64.exe"},
 		{"darwin", "arm64", "mydouyin-0.3.32-arm64.dmg"},

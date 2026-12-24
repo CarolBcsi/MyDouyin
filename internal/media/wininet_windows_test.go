@@ -12,6 +12,7 @@ import (
 )
 
 func TestWinINetProxyOptions(t *testing.T) {
+	t.Parallel()
 	var opt internetOption
 	var list internetOptionList
 	ptr := unsafe.Sizeof(uintptr(0))
@@ -47,6 +48,7 @@ func TestWinINetProxyOptions(t *testing.T) {
 // Query a separate PRECONFIG session, like one opened by MF. No network
 // requests are made and the test never passes NULL to InternetSetOption.
 func TestWinINetIndependentSession(t *testing.T) {
+	t.Parallel()
 	// Isolate the temporary proxy from any players in other tests.
 	if os.Getenv("MYDOUYIN_TEST_WININET_CHILD") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestWinINetIndependentSession$")

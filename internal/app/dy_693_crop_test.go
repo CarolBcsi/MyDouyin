@@ -28,6 +28,7 @@ func pkPicture(box image.Rectangle, gray uint8) *image.RGBA {
 }
 
 func TestDyScaleContentBounds(t *testing.T) {
+	t.Parallel()
 	full := image.Rect(0, 0, 120, 200)
 	for _, tc := range []struct {
 		name string
@@ -112,6 +113,7 @@ func TestDyScaleSmartCropStability(t *testing.T) {
 }
 
 func TestDyZoomLiveControlsAndDrag(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 2)
 	p.list[0].v.Live = &dy.Live{RoomID: "693"}
 	img := pkPicture(image.Rect(0, 60, 120, 140), 45)

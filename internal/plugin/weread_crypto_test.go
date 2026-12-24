@@ -54,6 +54,7 @@ func openWeRead(t *testing.T) *scriptInstance {
 // TestWeReadCryptoGoldens checks the reader's decryption chain against live
 // captures from weread.qq.com: if any step drifts, chapters stop decrypting.
 func TestWeReadCryptoGoldens(t *testing.T) {
+	t.Parallel()
 	inst := openWeRead(t)
 
 	// e(bookId) and e(chapterUid) as the live reader sent them.

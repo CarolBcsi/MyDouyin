@@ -13,6 +13,7 @@ import (
 )
 
 func TestMyLiveYouTubePlatformFilterVisibleAndSelectable(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.settle()
@@ -35,6 +36,7 @@ func (s liveHubVideoService) ResolveInput(context.Context, string, livepkg.Platf
 }
 
 func TestMyLiveHubVideoHistoryAndSnapshot(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -70,6 +72,7 @@ func TestMyLiveHubVideoHistoryAndSnapshot(t *testing.T) {
 }
 
 func TestMyLiveYouTubePinnedBroadcastAndNetwork(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -117,6 +120,7 @@ func TestMyLiveYouTubePinnedBroadcastAndNetwork(t *testing.T) {
 }
 
 func TestMyLiveYouTubeSignedURLNotDisplayed(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -147,6 +151,7 @@ func (r restrictedYouTubeResolver) ResolveInput(_ context.Context, raw string, f
 }
 
 func TestMyLiveRestrictedYouTubeInputHasBrowserFallback(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -171,6 +176,7 @@ func TestMyLiveRestrictedYouTubeInputHasBrowserFallback(t *testing.T) {
 }
 
 func TestMyLiveYouTubeInputUsesSharedAccountForPlaybackGuidance(t *testing.T) {
+	t.Parallel()
 	svc := &stubYTService{watchFn: func(_ context.Context, id string) (*yt.WatchSession, error) {
 		return &yt.WatchSession{VideoID: id, NeedSignIn: true}, nil
 	}}
@@ -202,6 +208,7 @@ func TestMyLiveYouTubeInputUsesSharedAccountForPlaybackGuidance(t *testing.T) {
 }
 
 func TestLiveOverseasCoverDomains(t *testing.T) {
+	t.Parallel()
 	for _, host := range []string{"i.ytimg.com", "ytimg.com", "yt3.ggpht.com", "YouTube.com"} {
 		if !liveOverseasImage(host) {
 			t.Errorf("overseas image routed domestically: %s", host)
@@ -215,6 +222,7 @@ func TestLiveOverseasCoverDomains(t *testing.T) {
 }
 
 func TestMyLiveYouTubeDelayKeysPreserveChannelCase(t *testing.T) {
+	t.Parallel()
 	const upperID = "UCAbcdefghijklmnopqrstuv"
 	const lowerID = "UCabcdefghijklmnopqrstuv"
 	upperKey := liveRoomDelayKey(livepkg.PlatformYouTube, upperID)
@@ -232,6 +240,7 @@ func TestMyLiveYouTubeDelayKeysPreserveChannelCase(t *testing.T) {
 }
 
 func TestMyLiveYouTubeIndependentBroadcastsShareChannelIdentity(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)

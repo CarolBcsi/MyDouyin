@@ -7,6 +7,7 @@ import (
 )
 
 func TestH5EUnmaskSliceRestoresMiddleBlock(t *testing.T) {
+	t.Parallel()
 	// The middle block of a CCTV-1 P slice as the official module returned it,
 	// and the same bytes in the source RBSP (live capture, 2026-12-16).
 	masked, _ := hex.DecodeString("bbd5abea053709ca891e840e7f79be01")
@@ -20,6 +21,7 @@ func TestH5EUnmaskSliceRestoresMiddleBlock(t *testing.T) {
 }
 
 func TestH5EUnmaskSliceEscapesOnlyStartCodes(t *testing.T) {
+	t.Parallel()
 	// The module output keeps its own 00 00 03; a start code inside the NAL
 	// must still be escaped for the TS.
 	dec := append([]byte{0x41, 0x00, 0x00, 0x03, 0x05, 0x00, 0x00, 0x01}, bytes.Repeat([]byte{0x11}, 40)...)
@@ -31,6 +33,7 @@ func TestH5EUnmaskSliceEscapesOnlyStartCodes(t *testing.T) {
 }
 
 func TestH5ENormalizeSPSReservedBits(t *testing.T) {
+	t.Parallel()
 	in := []byte{0x67, 0x64, 0x02, 0x28, 0xac}
 	got := h5eNormalizeSPS(in)
 	want := []byte{0x67, 0x64, 0x00, 0x28, 0xac}

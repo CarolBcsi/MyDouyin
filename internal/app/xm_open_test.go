@@ -14,6 +14,7 @@ import (
 // in the interface passed xmOpenTrackStream's nil checks, and closing it
 // after a track switch panicked.
 func TestOpenXMAudioStreamFailureHasNoPlayer(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

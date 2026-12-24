@@ -7,6 +7,7 @@ import (
 )
 
 func TestIsTikTokMediaHost(t *testing.T) {
+	t.Parallel()
 	for host, want := range map[string]bool{
 		"tiktok.com":                          true,
 		"www.tiktok.com":                      true,
@@ -41,6 +42,7 @@ func TestIsTikTokMediaHost(t *testing.T) {
 // where its play address redirects; it goes nowhere else, and other routes
 // keep their credentials to their own host.
 func TestApplyHeadersCarriesTikTokCookieToItsHosts(t *testing.T) {
+	t.Parallel()
 	route := func(source string) *proxyRoute {
 		u, _ := url.Parse(source)
 		return &proxyRoute{sourceHost: u.Hostname(), headers: map[string]string{

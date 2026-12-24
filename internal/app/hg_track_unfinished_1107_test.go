@@ -12,6 +12,7 @@ import (
 // and its expanded seasons are only those left to watch: a season watched to
 // its last episode stays out, and 全部 still lists every season.
 func TestHGTrackUnfinishedListsSeasonsLeft1107(t *testing.T) {
+	t.Parallel()
 	for _, waterfall := range []bool{false, true} {
 		t.Run(fmt.Sprintf("waterfall=%v", waterfall), func(t *testing.T) {
 			a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)

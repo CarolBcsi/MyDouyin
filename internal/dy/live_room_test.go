@@ -14,6 +14,7 @@ import (
 )
 
 func TestParseLiveStreamsAndRoom(t *testing.T) {
+	t.Parallel()
 	raw := []byte(`{
 		"id_str": "999",
 		"status": 2,
@@ -76,6 +77,7 @@ func TestParseLiveStreamsAndRoom(t *testing.T) {
 }
 
 func TestParseLiveStreamsFallbacks(t *testing.T) {
+	t.Parallel()
 	// Synthesize from hls_pull_url_map with resolution_name when SDK options/data are absent.
 	var s rawStreamURL
 	s.HLSMap = map[string]string{
@@ -102,6 +104,7 @@ func TestParseLiveStreamsFallbacks(t *testing.T) {
 // Each variant carries its FLV as stream_data gives it, else as
 // flv_pull_url lists the same stream; its codec stays as sdk_params say.
 func TestParseLiveStreamsFLV(t *testing.T) {
+	t.Parallel()
 	raw := []byte(`{"id_str": "1", "status": 2, "stream_url": {
 		"flv_pull_url": {"FULL_HD1": "http://pull-flv.test/stage/stream-1.flv?sign=a", "HD1": "http://pull-flv.test/stage/stream-1_hd5.flv?sign=b"},
 		"live_core_sdk_data": {"pull_data": {
@@ -137,6 +140,7 @@ func TestParseLiveStreamsFLV(t *testing.T) {
 }
 
 func TestLiveH264PrefersFinestOverMD(t *testing.T) {
+	t.Parallel()
 	data := `{"data":{
 		"md":{"main":{"hls":"http://cdn.test/md.m3u8","sdk_params":"{\"VCodec\":\"h264\"}"}},
 		"uhd":{"main":{"hls":"http://cdn.test/uhd.m3u8","sdk_params":"{\"VCodec\":\"h264\"}"}},
@@ -148,6 +152,7 @@ func TestLiveH264PrefersFinestOverMD(t *testing.T) {
 }
 
 func TestLiveRoomSignedRequestAndEndedDetection(t *testing.T) {
+	t.Parallel()
 	var body string
 	var gotReq *http.Request
 	c := &Client{
@@ -224,6 +229,7 @@ func TestLiveRoomSignedRequestAndEndedDetection(t *testing.T) {
 // #800: a room only the app plays (viewers on mic) is on air on the web but
 // has no stream_url there; its streams come from the app's reflow API.
 func TestLiveRoomFallsBackToAppStreamWhenWebHasNone(t *testing.T) {
+	t.Parallel()
 	const enter = `{"status_code":0,"data":{"room_status":0,
 		"user":{"sec_uid":"sec-user"},
 		"data":[{"id_str":"7719","status":2,"title":"连麦中","owner":{"id_str":"88","nickname":"笑笑","sec_uid":"sec-owner"}}]}}`

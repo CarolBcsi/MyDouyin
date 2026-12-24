@@ -10,6 +10,7 @@ import (
 // A playhead that stands still for vodStuckKick is due a kick, once per
 // vodStuckKick; one that moves, or was not asked to move, is not (#856).
 func TestStuckClock(t *testing.T) {
+	t.Parallel()
 	t0 := time.Unix(100, 0)
 	at := func(d time.Duration) time.Time { return t0.Add(d) }
 	var s stuckClock

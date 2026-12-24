@@ -31,6 +31,7 @@ func albumImage(n string, w, h int, extra string) string {
 const silentPlaceholder = "https://lf3-static.bytednsdoc.com/obj/eden-cn/images_no_sound_volume_audio_file.mp3"
 
 func TestVideosAlbum(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, item string
 		photos     int
@@ -87,6 +88,7 @@ func TestVideosAlbum(t *testing.T) {
 // A 实况 picture keeps its clip; one without stays a still. When Douyin
 // gives watermark_free_download_url_list, DownloadURL prefers it over url_list.
 func TestVideosAlbumLivePhoto(t *testing.T) {
+	t.Parallel()
 	var list []aweme
 	item := `{"aweme_id":"5","aweme_type":68,"images":[` +
 		albumImage("f", 1080, 1920, `"watermark_free_download_url_list":["https://p3-pc-sign.douyinpic.com/f-clean.jpeg"],"video":{"duration":2500,"play_addr":{"url_list":["https://v26.douyinvod.com/live.mp4"]}}`) + `,` +
@@ -105,6 +107,7 @@ func TestVideosAlbumLivePhoto(t *testing.T) {
 
 // A video stays a video, its page /video/.
 func TestVideosVideoNotAlbum(t *testing.T) {
+	t.Parallel()
 	var list []aweme
 	if err := json.Unmarshal([]byte(`[{"aweme_id":"6","aweme_type":0,"video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?6"]}}}]`), &list); err != nil {
 		t.Fatal(err)
@@ -118,6 +121,7 @@ func TestVideosVideoNotAlbum(t *testing.T) {
 // 推荐 carries Douyin's ads as playable videos marked is_ads (2 of 134 items
 // on 2026-12-05: a 千川 带货 promotion and a game's ad); they come out Ad.
 func TestVideosMarkAds(t *testing.T) {
+	t.Parallel()
 	var list []aweme
 	if err := json.Unmarshal([]byte(`[{"aweme_id":"1","is_ads":true,"video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?1"]}}},
 		{"aweme_id":"2","is_ads":false,"video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?2"]}}}]`), &list); err != nil {
@@ -131,6 +135,7 @@ func TestVideosMarkAds(t *testing.T) {
 
 // Video reads a 图文 post as it reads a video, rather than finding nothing to play.
 func TestVideoDetailAlbum(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(r *http.Request) string {
 		return `{"status_code":0,"aweme_detail":{"aweme_id":"7","aweme_type":68,"images":[` + albumImage("h", 1080, 1440, "") + `],
 			"music":{"title":"m","play_url":{"url_list":["https://x/m.mp3"]}}}}`
@@ -198,6 +203,7 @@ func scriptQuery(js string) (url.Values, error) {
 // post, 7491016645326949683, has clip_type 3 and no live_photo_type). The
 // shapes are aweme/detail's of 2026-12-03.
 func TestVideosLivePhotoClips(t *testing.T) {
+	t.Parallel()
 	clip := func(gears string) string {
 		return `"video":{"duration":1434,"ratio":"720p","is_h265":0,"play_addr":{"uri":"v0d00fg1","url_list":["https://v11-weba.douyinvod.com/top.mp4"]},"bit_rate":[` + gears + `]}`
 	}
@@ -244,6 +250,7 @@ func TestVideosLivePhotoClips(t *testing.T) {
 // image_album_music_info.volume turns the music down where it is under 100;
 // a video's -1, or none, leaves it whole.
 func TestVideosAlbumMusicVolume(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		info   string
 		volume int

@@ -6,6 +6,7 @@ import (
 )
 
 func TestNoticeCommentIDs(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string {
 		return `{"status_code":0,"notice_list_v2":[
  {"type":31,"comment":{"comment":{"cid":"10","aweme_id":"v","reply_id":"0"}}},
@@ -32,6 +33,7 @@ func TestNoticeCommentIDs(t *testing.T) {
 // comment.parent_id: the reply has no reply_id, level1_comment and
 // reply_comment no cid. A top-level comment's parent_id is its video (#867).
 func TestNoticeCommentParentID(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string {
 		return `{"status_code":0,"notice_list_v2":[
  {"type":31,"aweme_id":"7400000000000000088","comment":{"comment_type":11,"comment":{"cid":"7400000000000000002","aweme_id":"7400000000000000088","reply_comment":null,"reply_to_userid":"0"},"reply_comment":{"text":"被回复的评论","status":1},"level1_comment":{"status":1},"parent_id":"7400000000000000001"}},
@@ -57,6 +59,7 @@ func TestNoticeCommentParentID(t *testing.T) {
 // level1_comment or parent_id, never in reply_to_reply_id, the reply a
 // third-level reply answers (#1031).
 func TestNoticeLikedReplyThread(t *testing.T) {
+	t.Parallel()
 	c, _ := fakeDouyin(func(*http.Request) string {
 		return `{"status_code":0,"notice_list_v2":[
  {"type":41,"aweme_id":"v","digg":{"digg_type":3,"comment":{"cid":"100","aweme_id":"v","reply_id":"0","reply_to_reply_id":"0"}}},
@@ -84,6 +87,7 @@ func TestNoticeLikedReplyThread(t *testing.T) {
 }
 
 func TestCommentsAtFirstPageOnly(t *testing.T) {
+	t.Parallel()
 	c, reqs := fakeDouyin(func(*http.Request) string {
 		return `{"status_code":0,"comments":[{"cid":7200000000000000001}],"cursor":20,"has_more":1}`
 	})

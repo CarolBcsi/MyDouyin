@@ -9,6 +9,7 @@ import (
 )
 
 func TestHGFollowSeasonResume(t *testing.T) {
+	t.Parallel()
 	first := hg.Series{ID: "s1", Title: "长夜", AlbumID: "album", EpisodeCount: 30}
 	second := hg.Series{ID: "s2", Title: "黎明", AlbumID: "album", EpisodeCount: 8}
 	eps := []hg.Episode{{Index: 1, ID: "start"}, {Index: 5, ID: "five", Duration: time.Minute}}
@@ -48,6 +49,7 @@ func TestHGFollowSeasonResume(t *testing.T) {
 }
 
 func TestHGFollowUsesWatchOrderWithinGroup(t *testing.T) {
+	t.Parallel()
 	h := &hgApp{}
 	h.auth.signedIn = true
 	first := hg.Series{ID: "one", Title: "长夜第1季", AlbumID: "a"}
@@ -66,6 +68,7 @@ func TestHGFollowUsesWatchOrderWithinGroup(t *testing.T) {
 }
 
 func TestHGFollowCloudSeason(t *testing.T) {
+	t.Parallel()
 	h := &hgApp{}
 	h.auth.signedIn = true
 	h.auth.favs = []hg.CloudFavorite{{Series: hg.Series{ID: "one", Title: "长夜第一季"}, CollectedAt: time.Now()}}

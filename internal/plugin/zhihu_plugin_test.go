@@ -50,6 +50,7 @@ func compileZhihu(t *testing.T, handler http.Handler) (*scriptInstance, string) 
 }
 
 func TestZhihuGuestHotListAndFallbackReader(t *testing.T) {
+	t.Parallel()
 	const bigQID = "2118024555562399668"
 	var mu sync.Mutex
 	udidCalls := 0
@@ -172,6 +173,7 @@ func TestZhihuGuestHotListAndFallbackReader(t *testing.T) {
 }
 
 func TestZhihuSignedInEndToEndAndCrypto(t *testing.T) {
+	t.Parallel()
 	const (
 		bigQID   = "2118024555562399668"
 		bigAID1  = "2117923350311855754"
@@ -454,6 +456,7 @@ func TestZhihuSignedInEndToEndAndCrypto(t *testing.T) {
 }
 
 func TestZhihuQRLoginFlowAndWAFFallback(t *testing.T) {
+	t.Parallel()
 	pollStep := 0
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -519,6 +522,7 @@ func TestZhihuQRLoginFlowAndWAFFallback(t *testing.T) {
 }
 
 func TestZhihuMatchOpenAndURLResolution(t *testing.T) {
+	t.Parallel()
 	const (
 		qID   = "2118024555562399668"
 		aID   = "3456789012345678901"
@@ -639,6 +643,7 @@ func TestZhihuMatchOpenAndURLResolution(t *testing.T) {
 }
 
 func TestZhihuBundleInstallAndVerify(t *testing.T) {
+	t.Parallel()
 	b, ok := BuiltinBundle("zhihu")
 	if !ok {
 		t.Fatal("BuiltinBundle(zhihu) missing")
@@ -733,6 +738,7 @@ func TestZhihuBundleInstallAndVerify(t *testing.T) {
 }
 
 func TestZhihuFeedLayoutHotSearchGuestRecommendAndNoAvatarFallback(t *testing.T) {
+	t.Parallel()
 	const (
 		bigQID   = "2118024555562399668"
 		bigAID   = "2117923350311855754"
@@ -878,6 +884,7 @@ func TestZhihuFeedLayoutHotSearchGuestRecommendAndNoAvatarFallback(t *testing.T)
 }
 
 func TestZhihuEgoAlignmentsColumnFollowQuestionTopicsAndBody(t *testing.T) {
+	t.Parallel()
 	const (
 		qID    = "2118024555562399668"
 		aID    = "2117923350311855754"
@@ -996,6 +1003,7 @@ func (f zhihuRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestZhihuLiveGuestNeverHitsAnticrawlEndpoints(t *testing.T) {
+	t.Parallel()
 	const bigQID = "2118024555562399668"
 
 	sub, err := fs.Sub(builtinFS, "builtin/zhihu")
@@ -1153,6 +1161,7 @@ func TestZhihuLiveGuestNeverHitsAnticrawlEndpoints(t *testing.T) {
 }
 
 func TestZhihuEmojisAndCommentImages(t *testing.T) {
+	t.Parallel()
 	const bigAID = "2117923350311855754"
 
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1220,6 +1229,7 @@ func TestZhihuEmojisAndCommentImages(t *testing.T) {
 }
 
 func TestZhihuCommentSortLatestAndCommentLike(t *testing.T) {
+	t.Parallel()
 	const (
 		bigAID = "2117923350311855754"
 		bigCID = "1164006629912345678"
@@ -1306,6 +1316,7 @@ func TestZhihuCommentSortLatestAndCommentLike(t *testing.T) {
 }
 
 func TestZhihuRecommendPrecachesFullContent(t *testing.T) {
+	t.Parallel()
 	const (
 		bigQID = "1987654321098765432"
 		bigAID = "1987654321098765499"
@@ -1347,6 +1358,7 @@ func TestZhihuRecommendPrecachesFullContent(t *testing.T) {
 }
 
 func TestZhihuImageExtractionAcrossAllCategories(t *testing.T) {
+	t.Parallel()
 	const (
 		qWithImg = "2118024555562390001"
 		qImgOnly = "2118024555562390002"
@@ -1501,6 +1513,7 @@ func TestZhihuImageExtractionAcrossAllCategories(t *testing.T) {
 }
 
 func TestZhihuAnswerDetailEnrichesParentQuestionMetadataAndFallback(t *testing.T) {
+	t.Parallel()
 	const (
 		qInline   = "81000001"
 		aInline   = "91000001"

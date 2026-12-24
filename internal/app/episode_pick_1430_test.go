@@ -20,6 +20,7 @@ import (
 )
 
 func TestParseEpisodeRanges(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string][][2]int{
 		"1-10":                 {{1, 10}},
 		"第3集":                  {{3, 3}},

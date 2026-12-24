@@ -17,6 +17,7 @@ import (
 )
 
 func TestVODProxyCacheRewindHitsMemoryAndReleasesOnClose(t *testing.T) {
+	t.Parallel()
 	// Deterministic 1.2 MiB payload so every byte offset is unique.
 	payload := make([]byte, 1200<<10)
 	for i := range payload {
@@ -94,6 +95,7 @@ func TestVODProxyCacheRewindHitsMemoryAndReleasesOnClose(t *testing.T) {
 // AVPlayer took the short body for a lost connection on every load of a
 // 29-minute 4K Douyin video (#522).
 func TestVODProxyCacheFillsHoleUpToCachedIsland(t *testing.T) {
+	t.Parallel()
 	payload := make([]byte, 1200<<10)
 	for i := range payload {
 		payload[i] = byte((i*31 + i/257) & 0xff)
@@ -125,6 +127,7 @@ func TestVODProxyCacheFillsHoleUpToCachedIsland(t *testing.T) {
 }
 
 func TestVODProxyCacheCENCDecryptRewindHitsMemory(t *testing.T) {
+	t.Parallel()
 	// Build a progressive CENC MP4 larger than cencProbeSize (64 KiB) so mdat
 	// playback fetches from upstream and rewinds verify raw-ciphertext caching
 	// followed by offset-exact AES-128-CTR decryption.

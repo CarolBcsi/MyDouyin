@@ -37,6 +37,7 @@ func (noticeReplyWeb) Eval(_ context.Context, js string) ([]byte, error) {
 }
 
 func TestNoticeCommentJump(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, notice, id, root, label, ask string }{
 		{"comment", `"type":31,"comment":{"comment":{"cid":99,"reply_id":"0"}}`, "99", "99", "目标楼主", ""},
 		{"reply", `"type":31,"comment":{"comment_type":2,"comment":{"cid":7200000000000000001,"reply_id":"99"},"level1_comment":{"cid":99}}`, "7200000000000000001", "99", "目标回复", ""},

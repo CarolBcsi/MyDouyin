@@ -9,6 +9,7 @@ import (
 // 跳过广告带货's 增强过滤 (#909) tells 挂车带货 and 商单 apart from is_ads
 // ads, and leaves a place, a 剪映 template, music or a mini game alone.
 func TestVideosMarkCommerce(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name         string
 		fields       string

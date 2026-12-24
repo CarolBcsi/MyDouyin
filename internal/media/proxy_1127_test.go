@@ -15,6 +15,7 @@ import (
 // loopback proxy must turn that into a diagnostic 502 instead of forwarding an
 // empty media response to ExoPlayer (#1127).
 func TestStreamProxyRejectsEmptyRangedUpstreamResponse1127(t *testing.T) {
+	t.Parallel()
 	payload := bytes.Repeat([]byte("0123456789abcdef"), (vodHeadCacheSize+4096)/16+1)
 	payload = payload[:vodHeadCacheSize+4096]
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

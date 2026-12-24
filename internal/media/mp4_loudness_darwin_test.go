@@ -17,6 +17,7 @@ import (
 // A split MP4 the service gave no loudness for measures as BS.1770 measures
 // its tone, from its first seconds, read with the headers its player sends.
 func TestMeasureMP4Loudness(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	makeTone(t, dir, "loud", 0.5, false)
 	makeTone(t, dir, "quiet", 0.0631, false)
@@ -52,6 +53,7 @@ func TestLoudnessSplitMP4LevelsWithoutTap(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	dir := t.TempDir()
 	makeTone(t, dir, "loud", 0.5, false)
 	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))
@@ -98,6 +100,7 @@ func TestLiveSplitMP4LevelledRateChangesKeepPictures(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping slow integration test in short mode")
 	}
+	t.Parallel()
 	if raceEnabled() {
 		t.Skip("the race detector slows the picture loop")
 	}

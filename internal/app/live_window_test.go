@@ -238,6 +238,7 @@ func TestLiveWindowIndependentPlaybackAndChat(t *testing.T) {
 }
 
 func TestLiveWindowFullGridAndDuplicateRoom(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	a.switchMode(modeLive)
@@ -313,6 +314,7 @@ func TestLiveWindowRoomMenusAndMinimumSize(t *testing.T) {
 }
 
 func TestLiveWindowSizeAndCascade(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	a := env.a
 	work := mygo.Rectangle{X: -1600, Y: 80, Width: 1600, Height: 900}

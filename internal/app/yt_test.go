@@ -1570,6 +1570,7 @@ func TestYTDownloadOptionsAndResumeFromList(t *testing.T) {
 // 下载列表 deletes one finished record or clears them all, keeping the
 // running download and every file on disk, and the list saved says so (#887).
 func TestYTDownloadListForgetsRecordsKeepsFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	a, tt, _ := ytPlayerHarness(t, filepath.Join(dir, "settings.json"), nil, nil)
 	y := a.yt

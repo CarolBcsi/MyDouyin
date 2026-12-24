@@ -20,11 +20,12 @@ import (
 )
 
 func TestLiveRoomStripsLoggedInCookiesAndRetriesEmptyBody(t *testing.T) {
+	t.Parallel()
 	var (
-		mu          sync.Mutex
-		enterReqs   []*http.Request
-		ttwidMints  atomic.Int32
-		enterCalls  atomic.Int32
+		mu         sync.Mutex
+		enterReqs  []*http.Request
+		ttwidMints atomic.Int32
+		enterCalls atomic.Int32
 	)
 
 	roomPayload := `{
@@ -148,6 +149,7 @@ func TestLiveRoomStripsLoggedInCookiesAndRetriesEmptyBody(t *testing.T) {
 }
 
 func TestResolveLiveShareOfflineReflowRedirectChain(t *testing.T) {
+	t.Parallel()
 	var reflowQueriedRoomID string
 	c := &Client{
 		http: &http.Client{Transport: livePollTransport(func(req *http.Request) (*http.Response, error) {
@@ -223,6 +225,7 @@ func buildTestChatPushFrame(t *testing.T, logID uint64, internalExt string, need
 }
 
 func TestLiveWSStubAndPushFrameGunzipAckAndReconnect(t *testing.T) {
+	t.Parallel()
 	// 1. Verify X-MS-STUB MD5 helper matches upstream format.
 	wantRaw := "live_id=1,aid=6383,version_code=180800,webcast_sdk_version=1.0.14-beta.0,room_id=73001,sub_room_id=,sub_channel_id=,did_rule=3,user_unique_id=7319000000000000123,device_platform=web,device_type=,ac=,identity=audience"
 	sum := md5.Sum([]byte(wantRaw))

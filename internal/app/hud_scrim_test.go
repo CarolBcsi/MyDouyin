@@ -10,6 +10,7 @@ import (
 )
 
 func TestAlbumCaptionProgressSeam(t *testing.T) {
+	t.Parallel()
 	v := albumVideo("album", 2, "")
 	v.Desc = "标题"
 	a, tt, _ := newAlbumApp(t, v)

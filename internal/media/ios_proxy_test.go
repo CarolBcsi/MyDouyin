@@ -115,6 +115,7 @@ func TestStreamProxyEnsureLoopbackAliveRebindsAfterClose(t *testing.T) {
 }
 
 func TestStreamProxyHeadRestZeroByteErrorFallsBackToRange(t *testing.T) {
+	t.Parallel()
 	total := vodHeadCacheSize + 16*1024
 	file := make([]byte, total)
 	for i := range file {

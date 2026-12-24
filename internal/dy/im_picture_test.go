@@ -11,6 +11,7 @@ import (
 )
 
 func TestChatPicture(t *testing.T) {
+	t.Parallel()
 	key := bytes.Repeat([]byte{42}, 32)
 	block, err := aes.NewCipher(key)
 	if err != nil {

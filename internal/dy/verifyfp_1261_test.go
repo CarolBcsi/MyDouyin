@@ -26,6 +26,7 @@ func writeTestCookiesJSON(t *testing.T, dir string, cs []Cookie) {
 }
 
 func TestSearchLiveRefreshesStaleVerifyFpOnVerifyCheck(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	future := time.Now().Add(24 * time.Hour).Unix()
 	writeTestCookiesJSON(t, dir, []Cookie{
@@ -77,6 +78,7 @@ func TestSearchLiveRefreshesStaleVerifyFpOnVerifyCheck(t *testing.T) {
 }
 
 func TestSearchLivePreFlightReloadsMissingVerifyFp(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	future := time.Now().Add(24 * time.Hour).Unix()
 	writeTestCookiesJSON(t, dir, []Cookie{
@@ -106,6 +108,7 @@ func TestSearchLivePreFlightReloadsMissingVerifyFp(t *testing.T) {
 }
 
 func TestSearchLiveVerifyCheckDoesNotRetryWhenCookiesUnchanged(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	future := time.Now().Add(24 * time.Hour).Unix()
 	writeTestCookiesJSON(t, dir, []Cookie{
@@ -137,6 +140,7 @@ func TestSearchLiveVerifyCheckDoesNotRetryWhenCookiesUnchanged(t *testing.T) {
 }
 
 func TestCheckLoginAndLogoutNotPollutedByDiskVerifyFp(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	future := time.Now().Add(24 * time.Hour).Unix()
 	writeTestCookiesJSON(t, dir, []Cookie{
@@ -201,6 +205,7 @@ func TestCheckLoginAndLogoutNotPollutedByDiskVerifyFp(t *testing.T) {
 }
 
 func TestSearchLiveIgnoresExpiredVerifyFpInCookiesJSON(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	future := time.Now().Add(24 * time.Hour).Unix()
 	expired := time.Now().Add(-1 * time.Hour).Unix()
@@ -245,6 +250,7 @@ func TestSearchLiveIgnoresExpiredVerifyFpInCookiesJSON(t *testing.T) {
 }
 
 func TestLoginFromCookiesKeepsNonEmptyVerifyFpOverTrailingEmpty(t *testing.T) {
+	t.Parallel()
 	l := loginFromCookies([]Cookie{
 		{Name: "sessionid", Value: "s1"},
 		{Name: "s_v_web_id", Value: "verify_valid_fp"},
@@ -256,6 +262,7 @@ func TestLoginFromCookiesKeepsNonEmptyVerifyFpOverTrailingEmpty(t *testing.T) {
 }
 
 func TestSearchLiveHandlesMissingAndMalformedCookiesJSON(t *testing.T) {
+	t.Parallel()
 	okBody := liveSearchReply(`{"id_str":"11","status":2,"title":"正常直播","owner":{"nickname":"主播丙","sec_uid":"s11","web_rid":"99999"},"stream_url":{"hls_pull_url":"http://pull-hls.test/11.m3u8"}}`)
 
 	for _, tc := range []struct {

@@ -18,6 +18,7 @@ import (
 )
 
 func TestDouyinRefreshesExpiredFeedURLOnce(t *testing.T) {
+	t.Parallel()
 	var stale, fresh atomic.Int32
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/expired" {
@@ -42,6 +43,7 @@ func TestDouyinRefreshesExpiredFeedURLOnce(t *testing.T) {
 }
 
 func TestStallRecheckKeepsRecoveredStream(t *testing.T) {
+	t.Parallel()
 	var received int64
 	now := time.Now()
 	sp := &streamPlayer{waitFrom: now.Add(-vodStallReload), lastUpdate: now,
@@ -59,6 +61,7 @@ func TestStallRecheckKeepsRecoveredStream(t *testing.T) {
 }
 
 func TestDouyinBackSwipeCancelsAdoptedPreload(t *testing.T) {
+	t.Parallel()
 	started, stopped := make(chan struct{}), make(chan struct{})
 	var hits atomic.Int32
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,6 +106,7 @@ func TestDouyinBackSwipeCancelsAdoptedPreload(t *testing.T) {
 }
 
 func TestDouyinPreloadYieldsToStalledPicture(t *testing.T) {
+	t.Parallel()
 	started, stopped := make(chan struct{}), make(chan struct{})
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(started)

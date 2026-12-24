@@ -19,6 +19,7 @@ import (
 // URL the engine hands out (#298): the request goes through the desktop's
 // relay, which serves it only once the engine has handed that port out.
 func TestLoopbackMediaGoesThroughTheDesktopRelay(t *testing.T) {
+	t.Parallel()
 	movie := bytes.Repeat([]byte("0123456789"), 100)
 	media := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/chunk" || r.URL.Query().Get("id") != "fd37" || r.Header.Get("Referer") != "https://site.example/" {
@@ -121,6 +122,7 @@ func pairedTV(t *testing.T, engineURL string) (*Client, string) {
 // A paired TV plays it through the relay, the path reaching the spider's
 // proxy as the spider wrote it.
 func TestPairedTVPlaysASpiderProxyPathThroughTheRelay(t *testing.T) {
+	t.Parallel()
 	const file = "/proxy/play/夸父原/巴拿马文件/Papeles.2025.1080p.中字.mp4"
 	movie := bytes.Repeat([]byte("panama"), 200)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

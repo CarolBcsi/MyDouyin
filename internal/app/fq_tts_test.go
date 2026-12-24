@@ -333,6 +333,7 @@ func TestFQTTSReaderPlaybackControlsHighlightAndAutoAdvance(t *testing.T) {
 }
 
 func TestFQTTSStopsOnLeaveReaderAndModeSwitch(t *testing.T) {
+	t.Parallel()
 	const bookID = "7300000000000000002"
 	const ch1ID = "7300000000000000201"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -551,6 +552,7 @@ func (p *stubChapterPlayer) setEnded() {
 }
 
 func TestFQTTSFanqieOfficialReadingEndToEnd(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID       = "7143038691944959011"
 		ch1ID        = "7173216089122439711"
@@ -936,6 +938,7 @@ func TestFQTTSFanqieSettingsRoundTripUIAndCompanionSync(t *testing.T) {
 }
 
 func TestFQTTSFanqieStreamTTSPlaybackControlsHighlightAndAutoAdvance(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID       = "7143038691944959021"
 		ch1ID        = "7173216089122439811"
@@ -1269,6 +1272,7 @@ func TestFQTTSFanqieStreamTTSPlaybackControlsHighlightAndAutoAdvance(t *testing.
 }
 
 func TestFQTTSFanqieStreamTTSFallbackOnSignedOutAndAccountGate(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID = "7143038691944959031"
 		ch1ID  = "7173216089122439911"
@@ -1382,6 +1386,7 @@ func TestFQTTSFanqieStreamTTSFallbackOnSignedOutAndAccountGate(t *testing.T) {
 // first chapters (code 101019); its app streams those, and so must we, with
 // 逐句流式合成 off and signed out.
 func TestFQTTSFanqieStreamsChaptersWithoutPrebuiltAudio(t *testing.T) {
+	t.Parallel()
 	const (
 		bookID = "7143038691944959041"
 		ch1ID  = "7173216089122440011"

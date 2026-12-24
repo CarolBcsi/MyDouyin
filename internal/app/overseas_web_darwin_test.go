@@ -19,6 +19,7 @@ func TestOverseasWebKit(t *testing.T) {
 	if testing.Short() {
 		t.Skip("launches a native WKWebView")
 	}
+	t.Parallel()
 	if os.Getenv("MYDOUYIN_WEBKIT_TEST_DIR") == "" {
 		// App.Run needs the main thread. Give WebKit and TikTok a fresh home.
 		dir := t.TempDir()

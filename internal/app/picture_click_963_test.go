@@ -147,6 +147,7 @@ func TestPictureMiddleClickWithBiliRightAction(t *testing.T) {
 // #963: on 聚合直播 the right button's 网页全屏 fills the window with the
 // room and back.
 func TestPictureRightTheaterLiveCell(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.a.liveSetLayout(liveLayout1x1)

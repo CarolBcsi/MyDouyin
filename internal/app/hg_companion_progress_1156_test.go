@@ -17,6 +17,7 @@ import (
 // synced. The 历史 card says where the phone got to, and opening it plays
 // from there, not from this desktop's episode 20 or season 2's first.
 func TestHGCompanionSyncedProgressPlaysFromThere1156(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		series string

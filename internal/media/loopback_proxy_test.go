@@ -7,6 +7,7 @@ import (
 )
 
 func TestManualLoopbackProxy(t *testing.T) {
+	t.Parallel()
 	const server = "http=127.0.0.1:7890;https=[::1]:8080"
 	for _, tc := range []struct{ bypass, want string }{
 		{"", "localhost;127.*;[::1];<local>"},
@@ -24,6 +25,7 @@ func TestManualLoopbackProxy(t *testing.T) {
 }
 
 func TestLoopbackProxyChanges(t *testing.T) {
+	t.Parallel()
 	var state loopbackProxyState
 	var calls []loopbackProxyConfig
 	apply := func(c loopbackProxyConfig) error {
@@ -49,6 +51,7 @@ func TestLoopbackProxyChanges(t *testing.T) {
 }
 
 func TestLoopbackProxyRecovery(t *testing.T) {
+	t.Parallel()
 	var state loopbackProxyState
 	manual := manualLoopbackProxy("127.0.0.1:7890", "", "", false)
 	var active, off loopbackProxyConfig

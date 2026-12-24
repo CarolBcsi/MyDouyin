@@ -97,6 +97,7 @@ func TestHGFeedSeasonLayout(t *testing.T) {
 }
 
 func TestHGFeedSeasonChanges(t *testing.T) {
+	t.Parallel()
 	a, tt := newHGTestApp(t, &stubHGService{
 		seasonsFn: func(_ context.Context, id string) ([]hg.Season, error) {
 			if id == "solo" {

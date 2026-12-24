@@ -10,6 +10,7 @@ import (
 )
 
 func TestVideoRotationControls(t *testing.T) {
+	t.Parallel()
 	p := stub("推荐", 3)
 	for i, s := range p.list {
 		s.v.ID = string(rune('1' + i))
@@ -149,6 +150,7 @@ func TestVideoRotationEnglishTooltips(t *testing.T) {
 }
 
 func TestRotationKeepsCustomShortcuts(t *testing.T) {
+	t.Parallel()
 	bindings := resolveKeys(map[string]string{"notInterested": "R", "fullscreen": "Shift+R"})
 	if bindings[actNotInterested].name != "R" || bindings[actFullscreen].name != "Shift + R" ||
 		len(bindings[actRotateVideo].combos) != 0 || len(bindings[actResetRotation].combos) != 0 {

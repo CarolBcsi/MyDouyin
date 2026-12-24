@@ -21,6 +21,7 @@ func fakeGstRegistry(features ...string) []byte {
 }
 
 func TestGstRegistryFindsHardwareDecoders(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		registry []byte
@@ -41,6 +42,7 @@ func TestGstRegistryFindsHardwareDecoders(t *testing.T) {
 }
 
 func TestGstInspectListingFindsHardwareDecoders(t *testing.T) {
+	t.Parallel()
 	va := "Plugin Details:\n  Name                     va\n\n  vah264dec: VA-API H.264 Decoder\n  vah265dec: VA-API H.265 Decoder\n  vaav1dec: VA-API AV1 Decoder\n\n  3 features:\n"
 	if got := hwDecodersFrom(gstInspectHas(va)); got != (hwDecoders{hevc: true, av1: true}) {
 		t.Fatalf("va listing: %+v", got)
@@ -51,6 +53,7 @@ func TestGstInspectListingFindsHardwareDecoders(t *testing.T) {
 }
 
 func TestGstRegistryPathFollowsGStreamer(t *testing.T) {
+	t.Parallel()
 	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
 	for _, tc := range []struct {
 		env    map[string]string

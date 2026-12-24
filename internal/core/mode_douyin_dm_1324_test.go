@@ -23,6 +23,7 @@ import (
 )
 
 func TestDouyinDMSharedAwemeAndDirectVideoPlayback1324(t *testing.T) {
+	t.Parallel()
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Referer") != "https://www.douyin.com/" {
 			http.Error(w, "missing referer", http.StatusForbidden)

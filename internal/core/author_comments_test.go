@@ -77,6 +77,7 @@ func TestPostCommentRoute(t *testing.T) {
 }
 
 func TestDouyinPostComment(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{}
 	m := newTestDYMode(t, api, true)
 	got, err := m.PostComment(t.Context(), CommentPostRequest{ID: "v1", Text: "好看", ReplyID: "c1", ReplyToReplyID: "r2"})
@@ -257,6 +258,7 @@ func TestTikTokAuthorFeedFollowAndPost(t *testing.T) {
 // Douyin's creator hero carries the stat names the iOS app reads beside
 // the ones Android reads.
 func TestDouyinAuthorHeroStats(t *testing.T) {
+	t.Parallel()
 	api := &fakeDYAPI{
 		profiles:  map[string]dy.User{"sec-u1": {ID: "sec-u1", UID: "2001", Name: "猫奴", Followers: 5000, Liked: 800, Works: 12}},
 		postPages: map[string][][]dy.Video{"sec-u1": {makeDYVideos("u", 1, 2)}},

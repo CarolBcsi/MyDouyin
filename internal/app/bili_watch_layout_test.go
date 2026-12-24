@@ -459,6 +459,7 @@ func TestBiliPipLeavesWithThePlayer(t *testing.T) {
 }
 
 func TestBiliLiveTriesNextURLAfterAsyncFailure(t *testing.T) {
+	t.Parallel()
 	svc := &stubBiliService{livePlayURLFn: func(context.Context, int64, int) (bili.LivePlayback, error) {
 		return bili.LivePlayback{RoomID: 7, LiveStatus: 1, URLs: []string{"https://a/live.m3u8", "https://b/live.flv"}}, nil
 	}}
@@ -579,6 +580,7 @@ func TestBiliWindowsImmersiveDrawerClearsCaptionButtons(t *testing.T) {
 	for _, b := range bars {
 		for _, sz := range sizes {
 			t.Run(fmt.Sprintf("%s_%dx%d", b.name, int(sz.w), int(sz.h)), func(t *testing.T) {
+				t.Parallel()
 				a, tt := newSeasonPlayingApp(t)
 				bp := a.bili.player
 				tt.SetSize(int(sz.w), int(sz.h))

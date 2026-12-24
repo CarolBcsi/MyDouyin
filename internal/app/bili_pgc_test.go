@@ -79,6 +79,7 @@ func newPGCResumeApp(t *testing.T, svc *stubBiliService) (*app, *ui.Tester, *bil
 }
 
 func TestBiliPGCDrawer(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		page bili.CommentPage
@@ -175,6 +176,7 @@ func TestBiliPGCOpensWhereLeft(t *testing.T) {
 }
 
 func TestBiliDynamicOpensUpdatedEpisode(t *testing.T) {
+	t.Parallel()
 	svc := &stubBiliService{loggedIn: true, dynamicFn: func(context.Context, bili.DynamicQuery) (bili.DynamicPage, error) {
 		ep := bili.Video{EPID: 1002, Title: "测试番剧 第2话", TName: "番剧"}
 		return bili.DynamicPage{Items: []bili.Video{ep, ep}}, nil

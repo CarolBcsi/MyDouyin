@@ -90,6 +90,7 @@ func TestPublishCommentErrorsDoNotRetry(t *testing.T) {
 }
 
 func TestUploadToImageXEndToEnd(t *testing.T) {
+	t.Parallel()
 	payload := []byte("123456789")
 	var steps []string
 	var srv *httptest.Server

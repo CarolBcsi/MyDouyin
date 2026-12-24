@@ -12,6 +12,7 @@ import (
 // pitch and its length. Source Reader stops converting to the player's format
 // there, and what it gave next was played as if it still did.
 func TestWindowsAudioDecoderFollowsFormatChange(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg required to generate AAC")
@@ -73,6 +74,7 @@ func TestWindowsAudioDecoderFollowsFormatChange(t *testing.T) {
 // The sample a change comes with is left out where it is not float32: 16-bit
 // PCM read as such is a loud burst.
 func TestWindowsAudioSamplesLeavesOutOtherFormats(t *testing.T) {
+	t.Parallel()
 	if got := audioSamples(nil, []byte{0xff, 0x7f, 0xff, 0x7f, 0xff, 0x7f, 0xff, 0x7f}, 0, 48000); len(got) != 0 {
 		t.Fatalf("got %v, want nothing", got)
 	}

@@ -9,6 +9,7 @@ import (
 )
 
 func TestHGInfoDrawerAuthorLazyLoadAndSwitch1268(t *testing.T) {
+	t.Parallel()
 	cur := hg.Series{
 		ID:       "cur-1",
 		Title:    "当前热剧",
@@ -94,6 +95,7 @@ func TestHGInfoDrawerAuthorLazyLoadAndSwitch1268(t *testing.T) {
 }
 
 func TestHGDetailAuthorLazyLoadAndOpen1268(t *testing.T) {
+	t.Parallel()
 	cur := hg.Series{ID: "d-1", Title: "详情主剧", Author: "青衫", EpisodeCount: 40}
 	other := hg.Series{ID: "d-2", Title: "青衫新作", Author: "青衫", EpisodeCount: 50}
 

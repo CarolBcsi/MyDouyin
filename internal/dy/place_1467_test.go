@@ -8,6 +8,7 @@ import (
 // #1467: a video carries the region Douyin names in ip_attribution, which is
 // null in what a guest reads.
 func TestVideosPlace(t *testing.T) {
+	t.Parallel()
 	const play = `"video":{"play_addr":{"url_list":["https://www.douyin.com/aweme/v1/play/?video_id=v"]}}`
 	var r awemeList
 	if err := json.Unmarshal([]byte(`{"status_code":0,"aweme_list":[

@@ -9,6 +9,7 @@ import (
 )
 
 func TestLiveDeleteDefaultAndImportedGroupsPersistAcrossReloadAndReimport(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "live-follows.json")
 	st, err := livepkg.NewFollowStore(path)
 	if err != nil {
@@ -126,6 +127,7 @@ func TestLiveDeleteDefaultAndImportedGroupsPersistAcrossReloadAndReimport(t *tes
 }
 
 func TestLiveRenameDefaultGroupHidesOldNameAcrossReload(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "live-follows.json")
 	st, err := livepkg.NewFollowStore(path)
 	if err != nil {
@@ -150,6 +152,7 @@ func TestLiveRenameDefaultGroupHidesOldNameAcrossReload(t *testing.T) {
 }
 
 func TestLiveHubUIDeleteDefaultGroupAndRestore(t *testing.T) {
+	t.Parallel()
 	env := newMyLiveTestEnv(t)
 	env.a.switchMode(modeLive)
 	env.settle()

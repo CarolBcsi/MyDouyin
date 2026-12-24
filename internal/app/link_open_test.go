@@ -40,6 +40,7 @@ func ytPlaying(a *app) string {
 }
 
 func TestLinkToAnotherChannelOpensThere(t *testing.T) {
+	t.Parallel()
 	t.Run("classic", func(t *testing.T) {
 		a, tt, opened := linkTestApp(t, linkTestYT)
 		if err := tt.Click(linkTestYT); err != nil {
@@ -72,6 +73,7 @@ func TestLinkToAnotherChannelOpensThere(t *testing.T) {
 }
 
 func TestLinkLeavesForTheBrowser(t *testing.T) {
+	t.Parallel()
 	check := func(t *testing.T, a *app, opened []string) {
 		t.Helper()
 		if !slices.Equal(opened, []string{linkTestYT}) || a.mode != modeBili {
@@ -112,6 +114,7 @@ func TestLinkLeavesForTheBrowser(t *testing.T) {
 }
 
 func TestBareBVIDLeavesAsAnAddress(t *testing.T) {
+	t.Parallel()
 	a, tt, opened := linkTestApp(t, "BV1Lk0000009")
 	r, ok := tt.Find("BV1Lk0000009")
 	if !ok {
@@ -130,6 +133,7 @@ func TestBareBVIDLeavesAsAnAddress(t *testing.T) {
 }
 
 func TestLinkCmdClickOpensBackgroundTab(t *testing.T) {
+	t.Parallel()
 	a, tt, opened := linkTestApp(t, linkTestYT)
 	a.setBrowserMode(true)
 	tt.Frame()
@@ -146,6 +150,7 @@ func TestLinkCmdClickOpensBackgroundTab(t *testing.T) {
 // A short link clicked in another channel is read first: one that leads to a
 // page no channel shows goes to the browser with no channel opened for it.
 func TestShortLinkIsReadBeforeItOpens(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, to, browser string }{
 		{"video", "https://www.bilibili.com/video/BV1Lk0000009?share_source=copy", ""},
 		{"help page", "https://www.bilibili.com/blackboard/help.html", "https://www.bilibili.com/blackboard/help.html"},
@@ -171,6 +176,7 @@ func TestShortLinkIsReadBeforeItOpens(t *testing.T) {
 }
 
 func TestLinkNamesContent(t *testing.T) {
+	t.Parallel()
 	reg, err := plugin.NewRegistry(plugin.RegistryOptions{ProfileDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -248,6 +254,7 @@ func TestLinksIntoAndOutOfAPlugin(t *testing.T) {
 }
 
 func TestCaptionWebLink(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	stubOfflineServices(a)
 	var opened []string
@@ -271,6 +278,7 @@ func TestCaptionWebLink(t *testing.T) {
 }
 
 func TestTimelineTextWebLink(t *testing.T) {
+	t.Parallel()
 	segs := timelineSegs("read https://example.com/a#b, thanks @bob #go", nil)
 	var got []string
 	for _, s := range segs {
@@ -291,6 +299,7 @@ func TestTimelineTextWebLink(t *testing.T) {
 }
 
 func TestLinksInBrowserPersists(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := &app{}
 	a.loadSettings(file)

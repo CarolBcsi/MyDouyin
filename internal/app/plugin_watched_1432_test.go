@@ -15,6 +15,7 @@ import (
 // not, the one playing keeps its own look, and the marks are there after a
 // restart.
 func TestPluginDrawerMarksWatchedEpisodes(t *testing.T) {
+	t.Parallel()
 	env := newPluginTestEnv(t)
 	a, tt := env.a, env.tt
 	p := a.ensurePlugin("dongpian")

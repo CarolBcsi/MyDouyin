@@ -216,6 +216,7 @@ func TestYouTubePlayWithoutSignerAsksForCompanion(t *testing.T) {
 }
 
 func TestYTSolveNWithoutWebView(t *testing.T) {
+	t.Parallel()
 	e := &env{}
 	sign := newYTSigner(e, &fakeYT{})
 	jsURL := fakeWatch().PlayerJSURL

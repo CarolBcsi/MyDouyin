@@ -857,6 +857,7 @@ func TestMediaClientDirectFirstAndProxyFallback(t *testing.T) {
 }
 
 func TestLiveMediaClientUsesSystemProxyBeforeDirect(t *testing.T) {
+	t.Parallel()
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.String() != "http://live.example/stream.ts" || r.Header.Get("User-Agent") != "test-player" {
 			t.Errorf("proxy request: %s, UA %q", r.URL, r.Header.Get("User-Agent"))

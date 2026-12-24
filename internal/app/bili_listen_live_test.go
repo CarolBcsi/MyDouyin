@@ -11,6 +11,7 @@ import (
 )
 
 func TestBiliListenRealMedia(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("BILI_LIVE_TEST") != "1" {
 		t.Skip("set BILI_LIVE_TEST=1 to play muted audio from Bilibili")
 	}

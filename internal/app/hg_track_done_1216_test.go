@@ -14,6 +14,7 @@ import (
 // the 已看完 tag (#1216, #1237). With a new season reserved, the drama is
 // 已追剧.
 func TestHGTrackLastEpisodePartWayIsDone1216(t *testing.T) {
+	t.Parallel()
 	last := hg.Episode{ID: "e2", Index: 2, Duration: time.Minute}
 	for _, tc := range []struct {
 		name    string

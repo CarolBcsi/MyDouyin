@@ -250,6 +250,7 @@ func TestMKVPGSUnwatchedCostsNothing(t *testing.T) {
 
 // Crops, windows and objects in fragments come out as a disc player's.
 func TestPGSCropWindowAndFragments(t *testing.T) {
+	t.Parallel()
 	box := testPGSBox(7, 200, 60)[3:]
 	first, rest := bytes.Clone(box[:50]), box[50:]
 	first[3] = 0x80
@@ -273,6 +274,7 @@ func TestPGSCropWindowAndFragments(t *testing.T) {
 
 // Damaged data neither panics nor draws more than a frame, whatever it says.
 func TestPGSDamagedData(t *testing.T) {
+	t.Parallel()
 	huge := testPGSSegment(0x15, be16(7), []byte{0, 0xC0, 0, 0, 0}, be16(65535, 65535), []byte{1, 1, 1})
 	shows := bytes.Repeat(testPGSShow(7, 0, 0), 255)
 	frame := testPGSSegment(0x16, be16(65535, 65535), []byte{0x10}, be16(1), []byte{0x80, 0, 0, 255}, shows)

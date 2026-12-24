@@ -10,6 +10,7 @@ import (
 )
 
 func TestSearchRetentionSettingsPersistenceAndPruneUI1252(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)

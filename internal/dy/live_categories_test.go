@@ -11,6 +11,7 @@ import (
 )
 
 func TestLiveCategoriesSSR(t *testing.T) {
+	t.Parallel()
 	const data = `"categoryData": [{"partition":{"id_str":"103","type":4,"title":"游戏"},"sub_partition":[{"partition":{"id_str":"1234","type":1,"title":"新游戏"}}]}]`
 	for _, payload := range []string{data, strings.ReplaceAll(data, `"`, `\"`)} {
 		tree := parseLiveCategories([]byte(`<script>push({` + payload + `,"more":[]})</script>`))
@@ -27,6 +28,7 @@ func TestLiveCategoriesSSR(t *testing.T) {
 }
 
 func TestLivePartitionRooms(t *testing.T) {
+	t.Parallel()
 	const card = `{"web_rid":"789","room":{"id_str":"%s","status":2,"title":"对局","owner":{"nickname":"主播"},"stream_url":{"hls_pull_url":"https://live.test/room.m3u8"}}}`
 	var offsets []string
 	c := &Client{signer: sign.New(ua), http: &http.Client{Transport: livePollTransport(func(req *http.Request) (*http.Response, error) {

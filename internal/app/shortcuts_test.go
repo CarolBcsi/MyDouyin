@@ -250,6 +250,7 @@ func TestSpeedKeys(t *testing.T) {
 }
 
 func TestSpeedToggleRemembersLatestChoicePerModeAndWindow(t *testing.T) {
+	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	tt := newTesterSized(a, 400, 300)
 	tt.Frame()

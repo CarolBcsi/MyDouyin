@@ -15,6 +15,7 @@ import (
 // emoji before them shifts nothing, an offset inside its surrogate pair names
 // no one, and a #话题 carries no sec_uid.
 func TestVideoMentions(t *testing.T) {
+	t.Parallel()
 	var a aweme
 	if err := json.Unmarshal([]byte(`{
 		"desc":"👋 @甲 和 @乙，去 #风景",
@@ -37,6 +38,7 @@ func TestVideoMentions(t *testing.T) {
 }
 
 func TestSearchMention(t *testing.T) {
+	t.Parallel()
 	const user = `{"user_info":{"nickname":"甲","sec_uid":"s1"}}`
 	const sameName = `{"user_info":{"nickname":"甲","sec_uid":"s2"}}`
 	offline := errors.New("offline")

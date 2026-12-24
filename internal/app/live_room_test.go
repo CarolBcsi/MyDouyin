@@ -18,6 +18,7 @@ import (
 )
 
 func TestLiveChatPreferenceAcrossRoomsAndSettings(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	if err := writeSettings(file, &settings{CommentsBelow: true, KeepOverlays: true}); err != nil {
 		t.Fatal(err)

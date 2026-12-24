@@ -24,6 +24,7 @@ func hoverBiliCover(t *testing.T, tt *ui.Tester, title string, d time.Duration) 
 }
 
 func TestBiliPreviewDynamic(t *testing.T) {
+	t.Parallel()
 	videos := makeBiliTestVideos("dy", 2)
 	videos[0].CID = 0
 	var details atomic.Int32
@@ -99,6 +100,7 @@ func TestBiliPreviewDynamic(t *testing.T) {
 }
 
 func TestBiliPreviewWatchLater(t *testing.T) {
+	t.Parallel()
 	videos := makeBiliTestVideos("wl", 2)
 	svc := newBiliPlaylistTestService(videos, nil, nil)
 	started := make(chan context.Context, 1)
@@ -131,6 +133,7 @@ func TestBiliPreviewWatchLater(t *testing.T) {
 }
 
 func TestBiliPreviewOff(t *testing.T) {
+	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	a.loadSettings(a.settingsFile)
 	a.openModeSettings(modeBili)
@@ -156,6 +159,7 @@ func TestBiliPreviewOff(t *testing.T) {
 }
 
 func TestBiliPreviewOnlyVideos(t *testing.T) {
+	t.Parallel()
 	svc := newBiliPlaylistTestService(nil, nil, nil)
 	svc.dynamicFn = func(context.Context, bili.DynamicQuery) (bili.DynamicPage, error) {
 		return bili.DynamicPage{Items: []bili.Video{{Title: "文字消息", Dynamic: &bili.DynamicPost{ID: "123", Kind: "word", Text: "新动态"}}}}, nil
@@ -192,6 +196,7 @@ func TestBiliPreviewOnlyVideos(t *testing.T) {
 }
 
 func TestBiliPreviewCleanup(t *testing.T) {
+	t.Parallel()
 	for _, action := range []string{"scroll", "page", "mode", "close"} {
 		t.Run(action, func(t *testing.T) {
 			svc := &stubBiliService{recommendFn: func(context.Context, int) ([]bili.Video, error) {

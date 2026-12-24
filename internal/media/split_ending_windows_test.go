@@ -41,6 +41,7 @@ func (d *finiteVideoDecoder) Duration() time.Duration                     { retu
 // splitStall (200ms), Live.Ended/Frame/UntilEnd must wait for s.p to finish,
 // and once s.p triggers OnEnd the stream reports ended without restarting s.p.
 func TestSplitAudioDrainsTailAfterVideoLastFrame(t *testing.T) {
+	t.Parallel()
 	vdec := &finiteVideoDecoder{left: 2, dur: 1 * time.Second, frameDt: 500 * time.Millisecond}
 	vp, err := ui.NewVideoPlayer(vdec)
 	if err != nil {
@@ -128,6 +129,7 @@ func TestSplitAudioDrainsTailAfterVideoLastFrame(t *testing.T) {
 // playing; mid-stream stalls still pause audio, and drainingTailLocked caps
 // runaway waits at splitTailMax.
 func TestSplitAudioNearEndStallAndSafetyCap(t *testing.T) {
+	t.Parallel()
 	l, _ := reenteringLive(t)
 	l.paused = false
 	l.loop = false
@@ -180,6 +182,7 @@ func TestSplitAudioNearEndStallAndSafetyCap(t *testing.T) {
 }
 
 func TestSplitShortEOFTolerance(t *testing.T) {
+	t.Parallel()
 	total := int64(77 * sampleRate) // 77s short drama
 	if splitShortEOF(total-int64(sampleRate/2), total) {
 		t.Fatal("500ms shorter audio track falsely classified as truncated stream")

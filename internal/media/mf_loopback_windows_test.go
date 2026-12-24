@@ -16,6 +16,7 @@ import (
 // so a proxy or network failure read as "无法解码此音轨" (#314): one it
 // never reached says so.
 func TestWindowsSubtitleSourceNotReachedIsNotACodec(t *testing.T) {
+	t.Parallel()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +32,7 @@ func TestWindowsSubtitleSourceNotReachedIsNotACodec(t *testing.T) {
 // Opening a loopback HTTP stream through Source Reader passes direct proxy
 // settings and invokes createLoopbackProxyLocator (#258).
 func TestLoopbackSourceReaderInvokesDirectProxyLocator(t *testing.T) {
+	t.Parallel()
 	path, err := filepath.Abs("../../testdata/silent.mp4")
 	if err != nil {
 		t.Fatal(err)

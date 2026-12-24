@@ -105,6 +105,7 @@ func TestPostsNoneIsTheEnd(t *testing.T) {
 // The apps run a script as soon as a document loads, before the page can sign
 // a read: the read waits for bdms.
 func TestPageReadWaitsForThePage(t *testing.T) {
+	t.Parallel()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is needed to execute the page script")

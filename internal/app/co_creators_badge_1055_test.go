@@ -13,6 +13,7 @@ import (
 // opens the author's TA的作品, the author's name their page, and a
 // co-creator pressed in the list theirs.
 func TestCoCreatorBadgeChoosesWhose(t *testing.T) {
+	t.Parallel()
 	rec := stub("推荐", 1)
 	rec.list[0].v = dy.Video{ID: "x", AuthorID: "sec-main", Author: "主作者名", AuthorRole: "策划",
 		CoCreators: []dy.CoCreator{
