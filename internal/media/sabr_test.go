@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -1234,5 +1235,82 @@ func TestSABRReloadChangesTheClient(t *testing.T) {
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestSABRAdWaits plays a video YouTube opens with an ad (#1169). An answer
+// that announces the ad asks for a wait too, which declining the ad at once
+// makes pointless, also when the init segments come with it. What the server
+// still holds back after that is waited out, once.
+func TestSABRAdWaits(t *testing.T) {
+	t.Parallel()
+	vInit, aInit, vSegs, aSegs := makeSynthSABRMedia()
+	policy := func(ms uint64) umpPart {
+		var nrp pbWriter
+		nrp.varint(4, ms)
+		return umpPart{typ: umpPartNextRequestPolicy, data: nrp.buf}
+	}
+	var cue pbWriter
+	cue.msg(1, func(info *pbWriter) {
+		info.msg(1, func(c *pbWriter) {
+			c.varint(1, 1)
+			c.varint(2, 1)
+			c.str(6, "preroll")
+		})
+	})
+	announce := umpPart{typ: umpPartCuepointList, data: cue.buf}
+	inits := append(buildSABRMediaParts(1, "vid", 136, true, 0, 0, 0, vInit), buildSABRMediaParts(2, "vid", 140, true, 0, 0, 0, aInit)...)
+	media := append(buildSABRMediaParts(3, "vid", 136, false, 1, 0, 1000, vSegs[0]), buildSABRMediaParts(4, "vid", 140, false, 1, 0, 1000, aSegs[0])...)
+	all := append(append([]umpPart{}, inits...), media...)
+
+	const held = 400 * time.Millisecond
+	for _, tc := range []struct {
+		name    string
+		answers [][]umpPart
+		gaps    []time.Duration // the least time before each request after the first
+	}{
+		{"announced alone", [][]umpPart{{announce, policy(4000)}, all}, []time.Duration{0}},
+		{"announced with the init segments", [][]umpPart{append([]umpPart{announce, policy(4000)}, inits...), media}, []time.Duration{0}},
+		{"still held once declined", [][]umpPart{{announce, policy(4000)}, {announce, policy(uint64(held.Milliseconds()))}, all}, []time.Duration{0, held}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			var at []time.Time
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				mu.Lock()
+				n := len(at)
+				at = append(at, time.Now())
+				mu.Unlock()
+				if n > 0 && !bytes.Contains(body, []byte("preroll")) {
+					t.Errorf("request %d does not decline the ad", n+1)
+				}
+				w.Header().Set("Content-Type", "application/vnd.yt-ump")
+				_, _ = w.Write(writeUMPParts(tc.answers[min(n, len(tc.answers)-1)]))
+			}))
+			defer srv.Close()
+			p, err := newSABRPlan(t.Context(), t.Context(), srv.Client(), &SABRSource{
+				VideoID: "vid", StreamingURL: srv.URL + "/videoplayback", UstreamerConfig: []byte("cfg"),
+				Video: SABRTrack{Itag: 136, Width: 1280, Height: 720, Codecs: "avc1.4D401F"},
+				Audio: &SABRTrack{Itag: 140, AudioChannels: 2, Codecs: "mp4a.40.2"},
+			}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := p.getSegment(t.Context(), p.video, 1); err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(at) != len(tc.answers) {
+				t.Fatalf("%d requests, want %d", len(at), len(tc.answers))
+			}
+			for i, least := range tc.gaps {
+				if gap := at[i+1].Sub(at[i]); gap < least || gap > least+2*time.Second {
+					t.Errorf("request %d came %v after the one before, want about %v", i+2, gap, least)
+				}
+			}
+		})
 	}
 }

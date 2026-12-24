@@ -1075,7 +1075,11 @@ func (p *sabrPlan) executeSABRRequestLocked(ctx context.Context, playerTimeMs in
 			if parsed.redirectURL != "" {
 				p.applyRedirectLocked(ctx, parsed.redirectURL)
 			}
-			if parsed.backoffMs > 0 {
+			// An ad announced with the init segments alone is what holds the video
+			// back: the next request declines it, at once as below (#1169). With
+			// media the backoff only paces the requests.
+			heldForAd := newAd && !slices.ContainsFunc(parsed.segments, func(s sabrSegment) bool { return !s.header.isInit })
+			if parsed.backoffMs > 0 && !heldForAd {
 				p.nextBackoffUntil = time.Now().Add(min(time.Duration(parsed.backoffMs)*time.Millisecond, 5*time.Second))
 			}
 			return parsed, nil

@@ -900,6 +900,11 @@
 ## YouTube 固定画质、默认剧场、前贴片倒计时与后台更新的已知局限（2026-12-04，#128 #129 #130 #131）
 
 - **前贴片没法真跳过（#129）**：广告本来就没播，SABR 每次请求都把广告槽报成「拒绝」（`internal/media/sabr.go` 的 `adSkips`）。剩下的等待是 YouTube 服务器给的 backoff，时长约为广告长度的 0.8 倍（[yt-dlp #14646](https://github.com/yt-dlp/yt-dlp/issues/14646)、[iter.ca](https://iter.ca/post/yt-adblock/)），等待期间服务器不给任何正片分段，所以也没法在等的时候预取正片。网上流传的 `contentPlaybackContext.isInlinePlaybackNoAd: true` 已经失效：2026-12-04 用 WEB 客户端对 dQw4w9WgXcQ 请求 `/youtubei/v1/player`，带不带这个参数都返回 `SLOT_TRIGGER_EVENT_BEFORE_CONTENT` 的前贴片槽；另外 4 条视频直接要求人机验证，没测到。这次只做了倒计时和进度条，没在 App 里用真带广告的视频看过倒计时。
+- **前贴片等待哪些能省、哪些不能（#1169 #1349，2026-12-24）**：
+  - 能省：播放器响应的 `adSlots`（`SLOT_TRIGGER_EVENT_BEFORE_CONTENT`）或 `adPlacements`（`AD_PLACEMENT_KIND_START`）会提前说明有前贴片。这时改问已登录的 TV 账号，它没有前贴片才换过去，所以 Premium 不用等，其他账号仍走匿名。有网页登录时直接先带登录态取流。
+  - 能省：广告槽和 init 段在同一个回包里到时，原来会按 backoff 多等一轮（最多 5 秒）才去拒绝广告，现在立刻拒绝。本地假服务器复现为 4 秒，真实 YouTube 上多久出现一次没量过。
+  - 省不掉：拒绝广告之后服务器仍给的 backoff，匿名和非 Premium 账号只能等完，等一次。yt-dlp 的 `adPlaybackContext.pyv` 按它的文档只对 `mweb`、`web_music` 客户端有效，这里的 WEB 客户端用不上，没有加。
+  - 没实测：以上都用本地假服务器验证，没有用真 Premium 账号播过；TV 客户端点播在真实账号上给不给流也没测，不给时回到匿名。没有网页登录的 Premium 账号只在遇到前贴片时才换成账号的流，平时的画质仍是匿名的。增强画质只有编码是本机能硬解的 H.264 / AV1 时才会出现。
 - **重启后只回到长视频（#131）**：B 站、YouTube、红果、人人、影视的播放页会按 hub 时间线记的位置重新打开；抖音、TikTok 的推荐流和各家直播间只回到原来的模式。参数往返（`--resume=<源>:<ID>`）用假播放器测过，没用正式签名的更新包走过一次真重启。
 - **装好后不马上重启时**：mygo 的 `Install` 不影响正在运行的 App。macOS 是退出后由辅助进程换包；Windows 是运行中就把文件换掉，旧进程继续跑。Windows 上换完文件后长时间继续播放有没有问题，没实测。
 - **双击切剧场会先闪一下暂停（#130）**：第一下单击照常暂停，第二下恢复播放再切剧场，和 YouTube 网页一样。测试里的 Tester 只发单击，双击没在真窗口里点过。
