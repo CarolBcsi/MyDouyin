@@ -335,7 +335,10 @@ final class ShortFeedViewController: UIViewController {
         case .dramaRecommend: added = fresh.map { .dramaRecommend($0) }
         case .dramaBinge, .mix: return
         }
-        guard !added.isEmpty else { return }
+        guard !added.isEmpty else {
+            requestedMoreAtCount = -1 // nothing new came: the next swipe asks again
+            return
+        }
         let start = pages.count
         pages.append(contentsOf: added)
         poolEntries.append(contentsOf: added.map(makePoolEntry))
@@ -614,7 +617,10 @@ final class ShortFeedViewController: UIViewController {
             episodeId = ""
         }
         let resume = page.initialElapsedSec > 0 ? page.initialElapsedSec : nil
-        let isVertical = card.isVertical || card.source == .hongguo || card.aspect == .vertical
+        // The core marks every card of a swipe tab vertical; a tweet's poster has the video's own shape.
+        let isVertical = card.source.isTimelineLayout
+            ? card.coverRatio <= 1
+            : card.isVertical || card.source == .hongguo || card.aspect == .vertical
         return FeedPoolEntry(
             key: FeedPageKey(source: card.source, id: card.id, episodeId: episodeId),
             request: playbackRequest(for: page),
@@ -1713,7 +1719,7 @@ final class ShortFeedViewController: UIViewController {
     private var currentCreatorCard: MediaCard? {
         guard pages.indices.contains(currentIndex),
               case .shortVideo(let card) = pages[currentIndex],
-              (card.source == .douyin || card.source == .tiktok),
+              card.source == .douyin || card.source == .tiktok || card.source.isTimelineLayout,
               !card.authorId.isEmpty else {
             return nil
         }
@@ -2164,20 +2170,22 @@ final class ShortFeedViewController: UIViewController {
 
     private func sharePage(_ page: PageItem, from sourceView: UIView) {
         let card = page.card
-        let text: String
+        let items: [Any]
         switch page {
         case .shortVideo:
             if card.source == .douyin {
-                text = DouyinShareSheetController.systemShareText(for: card)
+                items = [DouyinShareSheetController.systemShareText(for: card)]
+            } else if card.source.isTimelineLayout {
+                items = XTimelinePostModel(card: card).shareItems(id: card.id)
             } else {
-                text = "\(card.title) — @\(card.author) (\(card.source.label))"
+                items = ["\(card.title) — @\(card.author) (\(card.source.label))"]
             }
         case .dramaRecommend:
-            text = "《\(card.title)》全 \(max(card.totalEpisodes, 1)) 集 · \(card.source.label)"
+            items = ["《\(card.title)》全 \(max(card.totalEpisodes, 1)) 集 · \(card.source.label)"]
         case .dramaBingeEpisode(_, _, let episode, let totalEpisodes, _):
-            text = "《\(card.title)》\(episode.title) / 全 \(totalEpisodes) 集 · \(card.source.label)"
+            items = ["《\(card.title)》\(episode.title) / 全 \(totalEpisodes) 集 · \(card.source.label)"]
         }
-        let activity = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        let activity = UIActivityViewController(activityItems: items, applicationActivities: nil)
         activity.popoverPresentationController?.sourceView = sourceView
         activity.popoverPresentationController?.sourceRect = sourceView.bounds
         present(activity, animated: true)
@@ -2237,17 +2245,19 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         let actions = actionsById[card.id]
         switch page {
         case .shortVideo:
-            let liked = actions?.liked ?? likedStateById[card.id] ?? false
+            let liked = actions?.liked ?? likedStateById[card.id] ?? (card.extra["liked"]?.boolValue == true)
             let likeDelta = actions == nil ? likeDeltaById[card.id] ?? 0 : 0
             let likeText = actions.map { MediaFormat.compactCount($0.likeCount) } ?? card.likeCountText
             let commentText = actions.map(ShortFeedCell.commentText) ?? card.commentCountText
             let collectText = actions.flatMap { $0.favoriteCount > 0 ? MediaFormat.compactCount($0.favoriteCount) : nil }
-                ?? card.extra["collects"]?.intValue.map(MediaFormat.compactCount) ?? ""
+                ?? (card.extra["collects"] ?? card.extra["collectCount"])?.intValue.map(MediaFormat.compactCount) ?? ""
             let shareText = actions.flatMap { $0.shareCount > 0 ? MediaFormat.compactCount($0.shareCount) : nil }
-                ?? card.extra["shares"]?.intValue.map(MediaFormat.compactCount) ?? ""
+                ?? (card.extra["shares"] ?? card.extra["repostCount"])?.intValue.map(MediaFormat.compactCount) ?? ""
             let listenTitle = Self.listenTitle(for: card)
-            let collected = actions?.canCollect == true ? actions!.collected : store.isCollected(card)
-            let followed = actions?.canFollow == true ? actions!.followed : followedAuthors.contains(card.authorId)
+            let collected = actions?.canCollect == true ? actions!.collected
+                : store.isCollected(card) || actions == nil && card.extra["collected"]?.boolValue == true
+            let followed = actions?.canFollow == true ? actions!.followed
+                : followedAuthors.contains(card.authorId) || actions == nil && card.extra["following"]?.boolValue == true
             let showBilingual = card.source == .tiktok && store.settings.subtitlesEnabled
 
             if card.isLive && (card.source == .douyin || card.source == .tiktok) {
@@ -4129,7 +4139,12 @@ private final class ShortFeedCell: UICollectionViewCell {
         }
         authorButton.setAttributedTitle(authorAttr, for: .normal)
 
-        let fullCaption = card.subtitle.isEmpty ? card.title : "\(card.title)  \(card.subtitle)"
+        let fullCaption: String
+        if card.source.isTimelineLayout {
+            fullCaption = XTimelinePostModel(card: card).bodyText // its title is cut, its subtitle the video's length
+        } else {
+            fullCaption = card.subtitle.isEmpty ? card.title : "\(card.title)  \(card.subtitle)"
+        }
         let para = NSMutableParagraphStyle()
         para.lineSpacing = 2.5
         captionLabel.attributedText = NSAttributedString(

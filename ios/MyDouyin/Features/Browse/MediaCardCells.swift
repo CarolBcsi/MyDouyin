@@ -2871,6 +2871,13 @@ struct XTimelinePostModel: Equatable, Sendable {
     let collected: Bool
     let following: Bool
 
+    /// The post's text and its x.com link, for the system share sheet.
+    func shareItems(id: String) -> [Any] {
+        let handle = authorHandle.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+        let link = id.isEmpty ? nil : URL(string: "https://x.com/\(handle.isEmpty ? "i" : handle)/status/\(id)")
+        return [bodyText] + (link.map { [$0] } ?? [])
+    }
+
     init(card: MediaCard) {
         let extra = card.extra
         let rawName = card.author.trimmingCharacters(in: .whitespacesAndNewlines)

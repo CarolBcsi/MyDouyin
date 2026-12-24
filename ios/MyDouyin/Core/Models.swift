@@ -173,6 +173,9 @@ struct MediaCard: Hashable, Sendable {
     /// A plugin's photo note (contentKind "gallery"), read through the detail's post body.
     var isGalleryNote: Bool { extra["contentKind"]?.stringValue == "gallery" }
 
+    /// A timeline post (推特) with a video, which its 刷视频 tab can play.
+    var isTweetVideo: Bool { source.isTimelineLayout && extra["playable"]?.boolValue == true }
+
     /// The plugin's token for this card's author, which its author page needs.
     var authorToken: String { extra["authorToken"]?.stringValue ?? "" }
 

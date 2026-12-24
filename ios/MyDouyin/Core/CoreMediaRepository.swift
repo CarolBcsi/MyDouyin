@@ -571,7 +571,9 @@ final class CoreMediaRepository: AsyncMediaRepository {
         // Hongguo's "recommend" (刷剧) swipes drama after drama, as Douyin's 推荐 does. The core lists it
         // as short_feed now and 推荐's posters as "discover" (#935); older cores listed it as a grid.
         let kind = mode == .hongguo && wire.id == "recommend" ? .dramaFeed : channelKind(wire.kind, mode: mode)
-        return ChannelTab(id: wire.id, title: wire.title, kind: kind)
+        // 推特's swipe tab, among tabs that are lists, says what it does (#1452).
+        let title = mode.isTimelineLayout && kind == .shortFeed && wire.title == "视频" ? "刷视频" : wire.title
+        return ChannelTab(id: wire.id, title: title, kind: kind)
     }
 
     static func channelKind(_ kind: String, mode: ModeID) -> ChannelKind {

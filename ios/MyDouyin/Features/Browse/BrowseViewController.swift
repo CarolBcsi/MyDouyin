@@ -1633,14 +1633,27 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         state.error = nil
         feedStates[key] = state
         let cursor = reset ? "" : state.nextCursor
+        let tweetVideosOnly = isTweetVideoFeed(key)
         feedTasks[key] = Task { [weak self] in
             guard let self else { return }
             var appendedItems: [MediaCard] = []
             var loadError: (any Error)?
             do {
-                let page = try await self.store.media().feed(
+                var page = try await self.store.media().feed(
                     mode: key.mode, channelId: key.channelId, cursor: cursor, filter: key.filter
                 )
+                if tweetVideosOnly {
+                    // A page of text and photos gives the swipe nothing: go on to one with a new video (#1452).
+                    let watched = Set(reset ? [] : (self.feedStates[key]?.items ?? []).map(\.id))
+                    var skipped = 0
+                    while skipped < Self.maxVideolessPages, page.hasMore, !page.nextCursor.isEmpty,
+                          !page.snapshot.gridItems.contains(where: { $0.isTweetVideo && !watched.contains($0.id) }) {
+                        skipped += 1
+                        page = try await self.store.media().feed(
+                            mode: key.mode, channelId: key.channelId, cursor: page.nextCursor, filter: key.filter
+                        )
+                    }
+                }
                 guard !Task.isCancelled else { return }
                 var next = reset ? FeedState() : (self.feedStates[key] ?? FeedState())
                 if reset {
@@ -1685,7 +1698,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                     swipeVC.endPullToRefresh()
                     ToastPresenter.show("刷新失败：\(PlaybackEngine.message(for: loadError))", in: self)
                 } else if !reset, self.isShowingImmersiveSwipe, let swipeVC = self.embeddedSwipeVC {
-                    swipeVC.appendItems(appendedItems.filter { !self.adRules.leavesOut($0, of: key.channelId) })
+                    swipeVC.appendItems(self.shownItems(appendedItems, of: key))
                 } else {
                     self.reloadFeedContent(scrollToTop: false, forceEmbeddedReload: reset && wasExplicitReset)
                 }
@@ -1706,6 +1719,9 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         }
         if state.isLoading || channels.isEmpty {
             return .loading
+        }
+        if let key = currentFeedKey, isTweetVideoFeed(key) {
+            return .empty("暂时没有刷到视频推文\n点「刷新」再试，登录后能刷到更多")
         }
         return .empty("这里还没有内容")
     }
@@ -2744,10 +2760,23 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         stepChannel(by: gesture.direction == .left ? 1 : -1)
     }
 
-    /// What a feed shows of the cards it loaded: 推荐, App 推荐 and 精选 without the ads 跳过广告带货 leaves out.
+    /// How many pages without a new video 刷视频 goes through before it waits for the next swipe.
+    private static let maxVideolessPages = 5
+
+    /// 推特's 刷视频: the swipe tab of a timeline, which plays videos only (#1452).
+    private func isTweetVideoFeed(_ key: FeedKey) -> Bool {
+        key.mode.isTimelineLayout && channels.first { $0.id == key.channelId }?.kind.isImmersiveSwipe == true
+    }
+
     private func shownItems(_ key: FeedKey) -> [MediaCard] {
-        let items = feedStates[key]?.items ?? []
-        return key.mode == .douyin ? items.filter { !adRules.leavesOut($0, of: key.channelId) } : items
+        shownItems(feedStates[key]?.items ?? [], of: key)
+    }
+
+    /// What a feed shows of the cards it loaded: 推荐, App 推荐 and 精选 without the ads 跳过广告带货 leaves out,
+    /// 推特's 刷视频 without the posts that have no video.
+    private func shownItems(_ items: [MediaCard], of key: FeedKey) -> [MediaCard] {
+        if key.mode == .douyin { return items.filter { !adRules.leavesOut($0, of: key.channelId) } }
+        return isTweetVideoFeed(key) ? items.filter(\.isTweetVideo) : items
     }
 
     /// Applies 跳过广告带货 as just changed to what is loaded, and to the first pages kept for a cold start. The
@@ -2995,14 +3024,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     }
 
     private func shareTimelineCard(_ card: MediaCard, from sourceView: UIView) {
-        let model = XTimelinePostModel(card: card)
-        var items: [Any] = [model.bodyText.isEmpty ? card.title : model.bodyText]
-        let handle = model.authorHandle.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
-        if !card.id.isEmpty {
-            let path = handle.isEmpty ? "i/status/\(card.id)" : "\(handle)/status/\(card.id)"
-            if let url = URL(string: "https://x.com/\(path)") { items.append(url) }
-        }
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: XTimelinePostModel(card: card).shareItems(id: card.id), applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = sourceView
         present(sheet, animated: true)
     }
