@@ -225,7 +225,7 @@ func (w *ytWeb) open() error {
 	if w.a == nil {
 		return errors.New("窗口还没打开")
 	}
-	pageOpts, err := w.a.overseas.pageOptions()
+	pageOpts, err := w.a.hostApp().overseas.pageOptions()
 	if err != nil {
 		log.Printf("youtube: signing with default session: %v", err)
 	}

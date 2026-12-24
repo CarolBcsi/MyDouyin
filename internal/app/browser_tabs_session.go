@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,6 +39,10 @@ func (a *app) browserTabByID(id uint64) *browserTab {
 // setBrowserMode toggles desktop Browser Tab Mode on or off without losing the
 // active session.
 func (a *app) setBrowserMode(on bool) {
+	if a.host != nil {
+		a.host.setBrowserMode(on)
+		return
+	}
 	if a.browser.on == on {
 		if on && len(a.browser.tabs) == 0 {
 			a.browserBootstrapInitialTab()
@@ -53,6 +58,9 @@ func (a *app) setBrowserMode(on bool) {
 			a.browserBootstrapInitialTab()
 		}
 	} else {
+		for _, w := range slices.Clone(a.windows) { // classic mode has the one
+			w.closeWindow()
+		}
 		a.browserTeardownToClassic()
 		a.browser.on = false
 	}
@@ -348,6 +356,9 @@ func (a *app) browserSyncYTAuthIn(y *ytApp) {
 // --- Shared canonical instance accessors (preserve active foreground pointers) ---
 
 func (a *app) browserEnsureSharedBili() *biliApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedBili()
+	}
 	if a.browser.sharedBili != nil {
 		return a.browser.sharedBili
 	}
@@ -364,6 +375,9 @@ func (a *app) browserEnsureSharedBili() *biliApp {
 }
 
 func (a *app) browserEnsureSharedYT() *ytApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedYT()
+	}
 	if a.browser.sharedYT != nil {
 		return a.browser.sharedYT
 	}
@@ -380,6 +394,9 @@ func (a *app) browserEnsureSharedYT() *ytApp {
 }
 
 func (a *app) browserEnsureSharedHG() *hgApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedHG()
+	}
 	if a.browser.sharedHG != nil {
 		return a.browser.sharedHG
 	}
@@ -396,6 +413,9 @@ func (a *app) browserEnsureSharedHG() *hgApp {
 }
 
 func (a *app) browserEnsureSharedFQ() *fqApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedFQ()
+	}
 	if a.browser.sharedFQ != nil {
 		return a.browser.sharedFQ
 	}
@@ -412,6 +432,9 @@ func (a *app) browserEnsureSharedFQ() *fqApp {
 }
 
 func (a *app) browserEnsureSharedRR() *rrApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedRR()
+	}
 	if a.browser.sharedRR != nil {
 		return a.browser.sharedRR
 	}
@@ -428,6 +451,9 @@ func (a *app) browserEnsureSharedRR() *rrApp {
 }
 
 func (a *app) browserEnsureSharedTV() *tvApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedTV()
+	}
 	if a.browser.sharedTV != nil {
 		return a.browser.sharedTV
 	}
@@ -444,6 +470,9 @@ func (a *app) browserEnsureSharedTV() *tvApp {
 }
 
 func (a *app) browserEnsureSharedML() *liveApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedML()
+	}
 	if a.browser.sharedML != nil {
 		return a.browser.sharedML
 	}
@@ -473,6 +502,9 @@ func (a *app) browserEnsureSharedML() *liveApp {
 }
 
 func (a *app) browserEnsureSharedXM() *xmApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedXM()
+	}
 	if a.browser.sharedXM != nil {
 		return a.browser.sharedXM
 	}
@@ -489,6 +521,9 @@ func (a *app) browserEnsureSharedXM() *xmApp {
 }
 
 func (a *app) browserEnsureSharedPlugin(id string) *pluginApp {
+	if a.host != nil {
+		return a.host.browserEnsureSharedPlugin(id)
+	}
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil
@@ -815,11 +850,16 @@ func (a *app) browserOtherTabSharesImg(excludeID uint64, im *images) bool {
 	if im == nil {
 		return false
 	}
-	if a.splitUsesImg(im) {
-		return true
+	var tabs []*browserTab
+	for _, w := range a.allWindows() { // which share the caches
+		if w.splitUsesImg(im) {
+			return true
+		}
+		tabs = append(tabs, w.browser.tabs...)
 	}
-	for _, t := range a.browser.tabs {
-		if t == nil || t.id == excludeID {
+	own := a.browserTabByID(excludeID)
+	for _, t := range tabs {
+		if t == nil || t == own {
 			continue
 		}
 		if (t.bili != nil && t.bili.img == im) ||
@@ -841,9 +881,12 @@ func (a *app) browserHasOtherShortTab(excludeID uint64) bool {
 	if a.split.on && (a.split.side == modeDouyin || a.split.side == modeTikTok) {
 		return true
 	}
-	for _, t := range a.browser.tabs {
-		if t != nil && t.id != excludeID && t.kind == browserTabMode && (t.mode == modeDouyin || t.mode == modeTikTok) {
-			return true
+	own := a.browserTabByID(excludeID)
+	for _, w := range a.allWindows() {
+		for _, t := range w.browser.tabs {
+			if t != nil && t != own && t.kind == browserTabMode && (t.mode == modeDouyin || t.mode == modeTikTok) {
+				return true
+			}
 		}
 	}
 	return false
@@ -1782,6 +1825,14 @@ func (a *app) closeBrowserTab(id uint64) {
 		a.browserPruneEmptyGroup(closingGroupID)
 	}
 	if len(a.browser.tabs) == 0 {
+		if a.host != nil {
+			a.closeWindow()
+			return
+		}
+		if w := a.frontWindow(); w != nil {
+			a.closeFirstWindow(w)
+			return
+		}
 		nt := &browserTab{
 			id:           a.nextBrowserTabID(),
 			kind:         browserTabNew,
@@ -1815,6 +1866,17 @@ func (a *app) closeBrowserTab(id uint64) {
 
 func (a *app) reopenClosedBrowserTab() *browserTab {
 	n := len(a.browser.closed)
+	if n == 0 && a.host != nil { // closed with a window
+		if n = len(a.host.browser.closed); n > 0 {
+			tab := a.host.browser.closed[n-1]
+			a.host.browser.closed = a.host.browser.closed[:n-1]
+			query, target, _ := browserTakeRestoredContext(tab)
+			tab.id = a.nextBrowserTabID()
+			browserSetRestoredContext(a, tab, query, target)
+			a.browser.closed = append(a.browser.closed, tab)
+			n = 1
+		}
+	}
 	if n == 0 {
 		return nil
 	}

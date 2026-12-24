@@ -164,7 +164,8 @@ func (f localFilter) keeps(st localStat) bool {
 type localVideos struct {
 	file    string // local-videos.json; "" keeps nothing
 	store   localStore
-	page    *page // 本地 in the dock
+	saved   func(localStore) // has the other windows take the store
+	page    *page            // 本地 in the dock
 	filter  localFilter
 	counted *slot // whose play was counted last: another plays before it counts again
 	picking bool  // the folder dialog is open
@@ -200,6 +201,11 @@ func (a *app) loadLocalVideos() {
 			}
 		}
 	}
+	l.saved = func(s localStore) {
+		for _, w := range a.allWindows() {
+			w.lv.store = s
+		}
+	}
 	l.covers = newImages(l.cover, a.post)
 	l.covers.slots = make(chan struct{}, 2) // the rest wait for a later frame, where they still show
 	l.covers.releasePixels = true
@@ -214,6 +220,9 @@ func (a *app) loadLocalVideos() {
 }
 
 func (l *localVideos) save() {
+	if l.saved != nil {
+		l.saved(l.store)
+	}
 	if l.file == "" {
 		return
 	}

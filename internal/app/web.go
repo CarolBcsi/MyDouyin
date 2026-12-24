@@ -691,6 +691,11 @@ func (w *web) checkSignedIn(ctx context.Context) loginCheck {
 // under the app, to scan with the Douyin app. The login is in once Douyin,
 // asked from the page, says so; a cookie alone is not enough.
 func (a *app) openLogin() {
+	if a.host != nil {
+		a.host.showMain()
+		a.host.openLogin()
+		return
+	}
 	if !a.signedIn && !a.isTikTok() {
 		dmLoginChanged(a) // an expired login also ends its notification session
 	}

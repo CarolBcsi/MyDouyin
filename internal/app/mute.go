@@ -18,10 +18,13 @@ const appMuteKeyNote = "静音全部模式、小窗和独立播放窗口，切�
 // and the detached windows' gains read globalMute, so each player's own
 // volume and mute stay as they were, and what opens meanwhile opens silent.
 func (a *app) setGlobalMute(on bool) {
-	a.globalMute = on
-	a.setVolume(a.volume, a.muted) // the main window's players, 分屏's and B 站's windows
-	for _, lw := range a.liveWindows() {
-		lw.cell.applyVolume(lw.cell.volume, lw.cell.muted)
+	for _, w := range a.allWindows() {
+		w.globalMute = on
+		w.setVolume(w.volume, w.muted) // the window's players, 分屏's and B 站's windows
+		for _, lw := range w.liveWindows() {
+			lw.cell.applyVolume(lw.cell.volume, lw.cell.muted)
+		}
+		w.invalidateWindow()
 	}
 	a.toast = onOff(on, "已全局静音", "已取消全局静音")
 	a.redraw()

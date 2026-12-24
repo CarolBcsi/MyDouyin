@@ -386,8 +386,8 @@ func (a *app) pluginClearCookieWebSessions(p *pluginApp) {
 		return
 	}
 	sessions := []*mygo.Session{mygo.NewSession("plugin-cookie-login-" + p.id)}
-	if a.overseas.session != nil {
-		sessions = append(sessions, a.overseas.session)
+	if a.hostApp().overseas.session != nil {
+		sessions = append(sessions, a.hostApp().overseas.session)
 	}
 	for _, s := range sessions {
 		for _, dom := range domains {
@@ -580,8 +580,8 @@ func (a *app) pluginCreateCookieWebLogin(p *pluginApp, gen int) {
 
 	var pageOpts mygo.PageOptions
 	var webSess *mygo.Session
-	if a.overseas.upstream != nil && !p.manifest.DefaultDirect(a.proxyURL) {
-		if opts, oerr := a.overseas.pageOptions(); oerr == nil && opts.Session != nil {
+	if a.hostApp().overseas.upstream != nil && !p.manifest.DefaultDirect(a.proxyURL) {
+		if opts, oerr := a.hostApp().overseas.pageOptions(); oerr == nil && opts.Session != nil {
 			pageOpts = opts
 			webSess = opts.Session
 		}

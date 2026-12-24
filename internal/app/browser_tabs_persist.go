@@ -201,7 +201,7 @@ func (a *app) browserClearRestoredContexts() {
 
 func (a *app) browserPruneRestoredContexts() {
 	live := make(map[*browserTab]bool, len(a.browser.tabs))
-	for _, t := range a.browser.tabs {
+	for _, t := range slices.Concat(a.browser.tabs, a.browser.closed) {
 		if t != nil {
 			live[t] = true
 		}
@@ -219,6 +219,7 @@ func (a *app) browserClearPendingRestore() {
 	a.browser.pendingRestoreTabs = nil
 	a.browser.pendingRestoreGroups = nil
 	a.browser.pendingRestoreActive = 0
+	a.browser.pendingRestoreWindows = nil
 	a.browser.pendingRestoreReady = false
 }
 
@@ -683,8 +684,10 @@ func (a *app) browserMaybeRestoreOnReady() {
 	tabs := slices.Clone(a.browser.pendingRestoreTabs)
 	groups := slices.Clone(a.browser.pendingRestoreGroups)
 	activeIdx := a.browser.pendingRestoreActive
+	windows := a.browser.pendingRestoreWindows
 	a.browserClearPendingRestore()
 	a.browserRestoreSavedSession(tabs, groups, activeIdx)
+	a.restoreWindows(windows)
 }
 
 // browserApplyPendingActiveContext restores any stashed query/target context

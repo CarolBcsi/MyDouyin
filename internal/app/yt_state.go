@@ -987,7 +987,7 @@ func (a *app) ytLogout() {
 	}
 	y.logoutBusy = true
 	a.ytCloseVerify()
-	session := a.overseas.session
+	session := a.hostApp().overseas.session
 	svc := y.svc
 	go func() {
 		err := svc.Logout()

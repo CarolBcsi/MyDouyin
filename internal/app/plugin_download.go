@@ -52,7 +52,7 @@ func (a *app) freeDownloadDst(dst string) string {
 	ext := filepath.Ext(dst)
 	base := strings.TrimSuffix(dst, ext)
 	taken := func(p string) bool {
-		return rrSavedFile(p) != "" || slices.ContainsFunc(a.dl.jobs, func(j *dyDownloadJob) bool { return j.Dst == p && (j.cancel != nil || j.queued) })
+		return rrSavedFile(p) != "" || slices.ContainsFunc(a.dls().jobs, func(j *dyDownloadJob) bool { return j.Dst == p && (j.cancel != nil || j.queued) })
 	}
 	for n := 2; taken(dst); n++ {
 		dst = fmt.Sprintf("%s (%d)%s", base, n, ext)
@@ -61,7 +61,7 @@ func (a *app) freeDownloadDst(dst string) string {
 }
 
 func (a *app) pluginDownloadJob(p *pluginApp, tok string) (*dyDownloadJob, bool) {
-	j := a.dl.find(platformPlugin, p.id+"/"+tok)
+	j := a.dls().find(platformPlugin, p.id+"/"+tok)
 	return j, j != nil && (j.cancel != nil || j.queued)
 }
 
@@ -109,7 +109,7 @@ func (a *app) addPluginDownload(p *pluginApp, pl *pluginPlayer, tok string, num 
 		dst = a.freeDownloadDst(dst)
 	}
 	id := p.id + "/" + tok
-	a.dl.jobs = slices.DeleteFunc(a.dl.jobs, func(j *dyDownloadJob) bool { return j.Platform == platformPlugin && j.ID == id })
+	a.dls().jobs = slices.DeleteFunc(a.dls().jobs, func(j *dyDownloadJob) bool { return j.Platform == platformPlugin && j.ID == id })
 	j = &dyDownloadJob{
 		Platform: platformPlugin,
 		ID:       id,
@@ -122,7 +122,7 @@ func (a *app) addPluginDownload(p *pluginApp, pl *pluginPlayer, tok string, num 
 		batch:    group != "",
 		queued:   group != "",
 	}
-	a.dl.jobs = append(a.dl.jobs, j)
+	a.dls().jobs = append(a.dls().jobs, j)
 	return j, nil
 }
 
@@ -133,7 +133,7 @@ func pluginDownloadGroup(p *pluginApp, pl *pluginPlayer) string {
 
 func (a *app) pluginDownloadAllPill(c *ui.Context, p *pluginApp, pl *pluginPlayer, indices []int) {
 	group := pluginDownloadGroup(p, pl)
-	done, n, running := a.dl.groupBatch(platformPlugin, group)
+	done, n, running := a.dls().groupBatch(platformPlugin, group)
 	if !downloadAllPill(c, "下载全集", done, n, running) {
 		return
 	}
@@ -153,8 +153,8 @@ func (a *app) pluginDownloadAllPill(c *ui.Context, p *pluginApp, pl *pluginPlaye
 // pluginQueueEpisodes queues eps, numbered, of pl's work, but those saved or
 // on their way already. They join group's batch while it runs.
 func (a *app) pluginQueueEpisodes(p *pluginApp, pl *pluginPlayer, eps []plugin.EpisodeItem, group string) {
-	if _, _, running := a.dl.groupBatch(platformPlugin, group); !running {
-		for _, j := range a.dl.jobs {
+	if _, _, running := a.dls().groupBatch(platformPlugin, group); !running {
+		for _, j := range a.dls().jobs {
 			if j.Platform == platformPlugin && j.Group == group {
 				j.batch = false
 			}

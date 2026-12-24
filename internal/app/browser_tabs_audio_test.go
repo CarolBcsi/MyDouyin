@@ -427,7 +427,7 @@ func TestBrowserTabsGroupsCRUD(t *testing.T) {
 	}
 }
 
-func TestBrowserTabsBackForwardReloadDetachAndCloseShortcut(t *testing.T) {
+func TestBrowserTabsBackForwardReloadAndCloseShortcut(t *testing.T) {
 	a, _, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	dyTab := a.browser.tabs[0]
@@ -462,63 +462,8 @@ func TestBrowserTabsBackForwardReloadDetachAndCloseShortcut(t *testing.T) {
 		t.Fatal("expected browserReloadActiveTab to succeed on active Bili tab")
 	}
 
-	// Detach Bili tab with active video to standalone biliWindow.
-	b1.bili.player = &biliPlayer{
-		video: bili.Video{BVID: "BV1DETACH", Title: "独立窗口视频"},
-		pl:    players{vp: &fakeHGVideoPlayer{playing: true, pos: 25 * time.Second}},
-	}
-	if !a.detachBrowserTabToWindow(b1.id) {
-		t.Fatal("expected Bili tab with video to detach into standalone biliWindow")
-	}
-	if !a.biliHasWindows() {
-		t.Fatal("expected standalone biliWindow created on detach")
-	}
-	if a.browserTabByID(b1.id) != nil {
-		t.Fatal("expected unpinned detached Bili tab to close from tab strip")
-	}
-
-	// Detach YouTube (sideable) tab to detached split window without suspending its player.
-	y1 := a.openModeBrowserTab(modeYouTube, false)
-	ytFP := &fakeHGVideoPlayer{playing: true, pos: 15 * time.Second}
-	y1.yt.player = &ytPlayer{video: yt.Video{ID: "YT_DETACH", Title: "Split YT"}, pl: players{vp: ytFP}}
-	if !a.detachBrowserTabToWindow(y1.id) {
-		t.Fatal("expected YouTube tab to detach to split window")
-	}
-	if !a.split.on || !a.split.detached || a.split.side != modeYouTube {
-		t.Fatalf("expected detached split window on YouTube: on=%v detached=%v side=%v", a.split.on, a.split.detached, a.split.side)
-	}
-	if ytFP.closed {
-		t.Fatal("detaching tab to split window must not suspend its live player")
-	}
-
-	// Detach Live tab with an active room into a standalone liveWindow.
-	lTab := a.openModeBrowserTab(modeLive, false)
-	liveFP := &fakeHGVideoPlayer{playing: true}
-	cell := newLiveCell(0)
-	cell.platform = livepkg.PlatformBili
-	cell.roomID = "99999"
-	cell.title = "弹出直播间"
-	cell.pl.vp = liveFP
-	lTab.ml.cells[0] = cell
-	lTab.ml.focusedSlot = 0
-	if !a.detachBrowserTabToWindow(lTab.id) {
-		t.Fatal("expected Live tab with active room to detach into standalone liveWindow")
-	}
-	if len(lTab.ml.windows) != 1 || liveFP.closed {
-		t.Fatalf("expected liveWindow created with live player intact: wins=%d closed=%v", len(lTab.ml.windows), liveFP.closed)
-	}
-	if a.browserTabByID(lTab.id) != nil {
-		t.Fatal("expected emptied unpinned Live tab to close after pop-out")
-	}
-
-	// Non-detachable tabs (Douyin, New Tab) return false.
-	if a.detachBrowserTabToWindow(dyTab.id) {
-		t.Fatal("Douyin tab is not sideable/detachable and must return false")
-	}
-	nt := a.openNewBrowserTab()
-	if a.detachBrowserTabToWindow(nt.id) {
-		t.Fatal("New Tab must not detach")
-	}
+	a.closeBrowserTab(b1.id)
+	a.openNewBrowserTab()
 
 	// Cmd+W shortcut closes active tab until only a single New Tab remains, then returns false.
 	if !a.browserHandleCloseShortcut(nil) {

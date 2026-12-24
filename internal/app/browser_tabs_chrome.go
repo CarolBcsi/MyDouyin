@@ -365,6 +365,7 @@ func (a *app) browserWrapContent(c *ui.Context, inner func()) {
 			})
 		}
 
+		a.browserDropMark(c)
 		a.browserTabHoverPreviewOverlay(c)
 		a.browserTabSwitcherOverlay(c)
 		a.browserQuickPanelOverlay(c)
@@ -699,9 +700,10 @@ func (a *app) browserTabContextMenu(m *ui.Menu, t *browserTab) {
 		t.noAutoSleep = !t.noAutoSleep
 		a.saveSettings()
 	}
-	if m.Item(tl("移到独立窗口")).Disabled(t.kind == browserTabNew).Chosen() {
+	if m.Item(tl("移到独立窗口")).Disabled(len(a.browser.tabs) < 2).Chosen() {
 		a.detachBrowserTabToWindow(t.id)
 	}
+	a.mergeWindowMenu(m, t)
 	m.Separator()
 	if t.groupID == 0 {
 		if m.Item(tl("新建标签分组")).Chosen() {
@@ -888,7 +890,7 @@ func (a *app) browserTabDragHandler(tabID uint64, vertical bool, elBounds ui.Rec
 				a.browser.hoverPreviewSince = time.Time{}
 				a.redraw()
 			}
-			if a.browser.dragActive {
+			if a.browser.dragActive && !a.dragTabOver(a.dragPoint(wx, wy)) {
 				cur := wx
 				if vertical {
 					cur = wy
@@ -906,6 +908,7 @@ func (a *app) browserTabDragHandler(tabID uint64, vertical bool, elBounds ui.Rec
 			a.browser.dragTabID = 0
 			a.browser.dragActive = false
 			if ev.Canceled {
+				a.markDrop(nil, 0)
 				a.redraw()
 				return true
 			}
@@ -913,10 +916,8 @@ func (a *app) browserTabDragHandler(tabID uint64, vertical bool, elBounds ui.Rec
 				a.activateBrowserTab(tabID)
 				return true
 			}
-			if t := a.browserTabByID(tabID); t != nil && !t.pinned && t.kind == browserTabMode {
-				if (!vertical && dy > 72) || (vertical && wx > browserSideBarWidth+60) {
-					a.detachBrowserTabToWindow(t.id)
-				}
+			if t := a.browserTabByID(tabID); t != nil && !t.pinned {
+				a.dropTab(tabID, a.dragPoint(wx, wy), (!vertical && dy > 72) || (vertical && wx > browserSideBarWidth+60))
 			}
 			a.redraw()
 			return true

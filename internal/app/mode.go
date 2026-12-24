@@ -272,6 +272,10 @@ func (a *app) ensureHG() *hgApp {
 	if a.hg != nil {
 		return a.hg
 	}
+	if a.host != nil {
+		a.hg = a.browserNewHGInstance()
+		return a.hg
+	}
 	cfg := a.hgConfig()
 	h := newHGApp(cfg)
 	newSvc := a.newHGService
@@ -451,6 +455,10 @@ func (a *app) ensureBili() *biliApp {
 	if a.bili != nil {
 		return a.bili
 	}
+	if a.host != nil {
+		a.bili = a.browserNewBiliInstance()
+		return a.bili
+	}
 	cfg := a.biliConfig()
 	b := newBiliApp(cfg)
 	if a.biliSidebar.hidden["home"] {
@@ -526,6 +534,11 @@ func (a *app) ytConfig() yt.Config {
 // first entry into MyYouTube mode.
 func (a *app) ensureYT() *ytApp {
 	if a.yt != nil {
+		return a.yt
+	}
+	if a.host != nil {
+		a.yt = a.browserNewYTInstance()
+		a.ytWeb.seedSigning(a.yt.svc)
 		return a.yt
 	}
 	cfg := a.ytConfig()
@@ -612,6 +625,10 @@ func (a *app) ensureRR() *rrApp {
 	if a.rr != nil {
 		return a.rr
 	}
+	if a.host != nil {
+		a.rr = a.browserNewRRInstance()
+		return a.rr
+	}
 	cfg := a.rrConfig()
 	r := newRRApp(cfg)
 	newSvc := a.newRRService
@@ -670,6 +687,10 @@ func (a *app) tvConfig() tvbox.Config {
 // subscription/history store on first entry into MyTV mode.
 func (a *app) ensureTV() *tvApp {
 	if a.tv != nil {
+		return a.tv
+	}
+	if a.host != nil {
+		a.tv = a.browserNewTVInstance()
 		return a.tv
 	}
 	cfg := a.tvConfig()
@@ -746,6 +767,10 @@ func (a *app) ensureFQ() *fqApp {
 	if a.fq != nil {
 		return a.fq
 	}
+	if a.host != nil {
+		a.fq = a.browserNewFQInstance()
+		return a.fq
+	}
 	cfg := a.fqConfig()
 	f := newFQApp(cfg)
 	// Publish a.fq before newSvc(cfg) because reading OS secrets via
@@ -816,6 +841,10 @@ func (a *app) xmConfig() xm.Config {
 
 func (a *app) ensureXM() *xmApp {
 	if a.xm != nil {
+		return a.xm
+	}
+	if a.host != nil {
+		a.xm = a.browserNewXMInstance()
 		return a.xm
 	}
 	cfg := a.xmConfig()

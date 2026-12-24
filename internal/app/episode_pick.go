@@ -125,7 +125,7 @@ func (a *app) hgPickEpisodes(series hg.Series, eps []hg.Episode, quality string)
 	items := make([]episodePickItem, len(eps))
 	for i, ep := range eps {
 		items[i].num = hgEpisodeNumber(eps, i)
-		if j := a.dl.find(platformHongguo, ep.ID); j != nil && (j.cancel != nil || j.queued) {
+		if j := a.dls().find(platformHongguo, ep.ID); j != nil && (j.cancel != nil || j.queued) {
 			items[i].state = "下载中"
 		} else if dst, err := hgEpisodeDst(series.Title, items[i].num, len(eps)); err == nil && onDiskFile(dst) {
 			items[i].state = "已下载"

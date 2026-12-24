@@ -73,7 +73,7 @@ func rrSavedFile(dst string) string {
 
 // rrDownloadJob is the job of episode epSID, and whether it waits or saves.
 func (a *app) rrDownloadJob(epSID string) (*dyDownloadJob, bool) {
-	j := a.dl.find(platformRenren, epSID)
+	j := a.dls().find(platformRenren, epSID)
 	return j, j != nil && (j.cancel != nil || j.queued)
 }
 
@@ -106,7 +106,7 @@ func (a *app) rrDownload(rp *rrPlayer) {
 		a.toast = "已下载过：" + hgShownPath(saved)
 		return
 	}
-	a.dl.jobs = slices.DeleteFunc(a.dl.jobs, func(j *dyDownloadJob) bool { return j.Platform == platformRenren && j.ID == epSID })
+	a.dls().jobs = slices.DeleteFunc(a.dls().jobs, func(j *dyDownloadJob) bool { return j.Platform == platformRenren && j.ID == epSID })
 	j := &dyDownloadJob{
 		Platform: platformRenren,
 		ID:       epSID,
@@ -119,7 +119,7 @@ func (a *app) rrDownload(rp *rrPlayer) {
 		quality:  rrFirstNonEmpty(rp.wantQuality, rp.pb.Quality),
 		toasts:   true,
 	}
-	a.dl.jobs = append(a.dl.jobs, j)
+	a.dls().jobs = append(a.dls().jobs, j)
 	a.runDownload(j)
 }
 

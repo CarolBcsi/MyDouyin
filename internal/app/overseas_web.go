@@ -26,7 +26,7 @@ type overseasWeb struct {
 }
 
 func (a *app) changeWebProxy(u *url.URL) {
-	o := &a.overseas
+	o := &a.hostApp().overseas
 	a.ttWeb.layout, a.ttWeb.login, a.ttWeb.importOpen = false, false, false
 	a.ttWeb.title = ""
 	a.ttWeb.destroy()
@@ -107,7 +107,7 @@ func (o *overseasWeb) fallback(err error) {
 func (a *app) overseasCookieSession() (*mygo.Session, error) {
 	var opts mygo.PageOptions
 	var err error
-	selectSession := func() { opts, err = a.overseas.pageOptions() }
+	selectSession := func() { opts, err = a.hostApp().overseas.pageOptions() }
 	if a.win != nil {
 		a.call(selectSession)
 	} else {

@@ -292,6 +292,9 @@ func (a *app) ensurePluginRegistry() *plugin.Registry {
 	if a == nil {
 		return defaultPluginReg
 	}
+	if a.pluginReg == nil && a.host != nil {
+		a.pluginReg = a.host.ensurePluginRegistry()
+	}
 	if a.pluginReg == nil {
 		reg, err := plugin.NewRegistry(plugin.RegistryOptions{
 			PluginsDir: a.pluginsDir(),
@@ -1110,6 +1113,13 @@ func (a *app) ensurePlugin(id string) *pluginApp {
 		return nil
 	}
 	internPluginManifest(m)
+	if a.host != nil && a.plugins[id] == nil {
+		if a.plugins == nil {
+			a.plugins = map[string]*pluginApp{}
+		}
+		a.plugins[id] = a.browserNewPluginInstance(id)
+		return a.plugins[id]
+	}
 	inst, err := reg.Open(id)
 	if err != nil {
 		inst = nil
@@ -2508,7 +2518,7 @@ func (a *app) pluginLogoutFor(p *pluginApp) {
 	if pluginWebSignCapable(p) {
 		_, webDomain, _ = pluginWebSignSpec(p.manifest)
 	}
-	proxySess := a.overseas.session
+	proxySess := a.hostApp().overseas.session
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err := inst.Logout(ctx)

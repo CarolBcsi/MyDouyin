@@ -470,6 +470,11 @@ func (a *app) pauseOnStreamOpen() func(live bool) bool {
 func (a *app) bossKey() {
 	if a.bossHidden {
 		resume := a.bossResume
+		for _, w := range a.windows {
+			if w.bossResume != nil {
+				defer w.bossResume()
+			}
+		}
 		a.showFromTray() // which focuses the app, in the background as the key came
 		if resume != nil {
 			resume()
@@ -480,6 +485,14 @@ func (a *app) bossKey() {
 	a.bossHidden, a.bossResume = true, a.pausePlayback()
 	if !a.hideToTray() {
 		a.bossHidden, a.bossResume = false, nil
+		return
+	}
+	for _, w := range a.windows {
+		w.bossHidden, w.bossResume = true, w.pausePlayback()
+		w.setPip(false)
+		if w.win != nil {
+			w.win.Hide()
+		}
 	}
 }
 
@@ -592,6 +605,10 @@ func (a *app) mainPlayControl() (toggle func(), playing bool) {
 // 小窗, and split playback without hiding or focusing any window (#531).
 func (a *app) globalPlayPause() {
 	if a.bossHidden {
+		return
+	}
+	if w := a.mediaWindow(); w != a {
+		w.globalPlayPause()
 		return
 	}
 	a.blurResume = nil
@@ -731,6 +748,9 @@ func defaultNewTray() (trayHandle, error) {
 // Unread DMs keep the tray visible until read, even when the user hasn't
 // enabled a permanent tray icon or hidden the main window (#503, #691).
 func (a *app) syncTray() {
+	if a.host != nil {
+		return
+	}
 	switch {
 	case a.quitting:
 		a.destroyTray()
@@ -1178,6 +1198,14 @@ func (a *app) restoreExternalTray() {
 func (a *app) showFromTray() {
 	a.cancelTrayVisCheck()
 	a.bossHidden, a.bossResume, a.inTray = false, nil, false
+	for _, w := range a.windows {
+		if w.bossHidden {
+			w.bossHidden, w.bossResume = false, nil
+			if w.win != nil {
+				w.win.Show()
+			}
+		}
+	}
 	a.setDockVisible(true)
 	if a.win != nil {
 		a.win.Show()

@@ -232,8 +232,8 @@ func (a *app) pluginCreateWebSign(p *pluginApp, loginURL, domain string, gen int
 		pageOpts mygo.PageOptions
 	)
 	if a.win != nil {
-		if !strings.EqualFold(strings.TrimSpace(p.manifest.Network.ProxyPolicy), "direct") && a.overseas.upstream != nil {
-			pageOpts, _ = a.overseas.pageOptions()
+		if !strings.EqualFold(strings.TrimSpace(p.manifest.Network.ProxyPolicy), "direct") && a.hostApp().overseas.upstream != nil {
+			pageOpts, _ = a.hostApp().overseas.pageOptions()
 		}
 		if pageOpts.Session == nil {
 			webSess = mygo.NewEphemeralSession()

@@ -570,6 +570,10 @@ func (a *app) ensureLive() *liveApp {
 	if a.ml != nil {
 		return a.ml
 	}
+	if a.host != nil {
+		a.ml = a.browserNewLiveInstance()
+		return a.ml
+	}
 	l := a.newLiveGrid()
 
 	tr := mygonetproxy.Transport().Clone()

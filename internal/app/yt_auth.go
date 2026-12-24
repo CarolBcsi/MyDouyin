@@ -452,7 +452,7 @@ func (a *app) ytOpenVerify(yp *ytPlayer) {
 		return
 	}
 	watch := "https://www.youtube.com/watch?v=" + yp.video.ID
-	pageOpts, err := a.overseas.pageOptions()
+	pageOpts, err := a.hostApp().overseas.pageOptions()
 	if err != nil {
 		a.toast = "验证页打不开：" + err.Error()
 		return

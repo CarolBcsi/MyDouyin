@@ -1482,7 +1482,7 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 						epSaving, epSaved := false, false
 						if epDownloadMode {
 							btnLabel = fmt.Sprintf("下载第%d集", num)
-							if j := a.dl.find(platformHongguo, ep.ID); j != nil && (j.cancel != nil || j.queued) {
+							if j := a.dls().find(platformHongguo, ep.ID); j != nil && (j.cancel != nil || j.queued) {
 								epSaving = true
 							} else if dst, derr := hgEpisodeDst(p.series.Title, num, len(p.episodes)); derr == nil && onDiskFile(dst) {
 								epSaved = true

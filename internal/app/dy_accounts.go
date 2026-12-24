@@ -140,6 +140,9 @@ func (a *app) resetAccount() {
 // rememberAccount keeps me as the account of the session in use, the
 // login from before accounts the first time it loads.
 func (a *app) rememberAccount(me dy.User) {
+	if a.host != nil {
+		return // the first window did
+	}
 	for _, s := range a.accounts.Remember(me) {
 		go clearDouyinSession(s) // the same account, logged in again elsewhere
 	}

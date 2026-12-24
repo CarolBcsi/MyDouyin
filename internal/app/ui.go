@@ -389,6 +389,7 @@ var (
 )
 
 func (a *app) view(c *ui.Context) {
+	defer a.holdSettings()()
 	a.beginMenus(&a.menus)
 	pal = a.paletteFor(a.effectiveIsDark(), a.mode)
 	a.syncThemeSource()
@@ -925,7 +926,7 @@ func (a *app) view(c *ui.Context) {
 	if a.dragTrack.settle() {
 		c.Invalidate()
 	}
-	a.settingsDialog(c)
+	a.settingsOver(c)
 	a.sessionVaultDialog(c)
 	a.webview2RuntimeDialog(c)
 	a.updateDialog(c)
@@ -1559,7 +1560,7 @@ func (a *app) mineHeader(c *ui.Context) {
 		}
 		if p := a.mine[a.mineTab]; (a.mineTab == "喜欢" || a.mineTab == "收藏") && p != nil && len(p.list) > 0 && p.find.hits == nil {
 			ui.Box(c).Grow(1)
-			if ui.Button(c.Key("mine-download-all"), tl(onOff(a.dl.batch != nil, "批量下载中…", "下载全部"))).Clicked() {
+			if ui.Button(c.Key("mine-download-all"), tl(onOff(a.dls().batch != nil, "批量下载中…", "下载全部"))).Clicked() {
 				a.downloadAll(a.mineTab)
 			}
 		}
@@ -4278,7 +4279,7 @@ func (a *app) onMacCloseMenu(w *mygo.Window) bool {
 }
 
 func (a *app) onMacCloseMenuWith(w *mygo.Window, closeWin func(*mygo.Window)) bool {
-	if a.browserHandleCloseShortcut(w) {
+	if a.windowOf(w).browserHandleCloseShortcut(w) {
 		return true
 	}
 	if closeWin != nil {

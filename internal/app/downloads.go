@@ -40,10 +40,10 @@ var downloadsDir = func() (string, error) {
 // pickDownloadDir is 更改目录: the system's folder picker, off the UI
 // thread, its pick the new 下载位置.
 func (a *app) pickDownloadDir() {
-	if a.dl.pickingDir {
+	if a.dls().pickingDir {
 		return
 	}
-	a.dl.pickingDir = true
+	a.dls().pickingDir = true
 	start := customDownloadDir()
 	if start == "" {
 		start, _ = systemDownloadsDir()
@@ -52,7 +52,7 @@ func (a *app) pickDownloadDir() {
 	go func() {
 		paths, err := mygo.Dialog.Open(opts)
 		a.post(func() {
-			a.dl.pickingDir = false
+			a.dls().pickingDir = false
 			if err != nil || len(paths) == 0 {
 				return
 			}
@@ -77,7 +77,7 @@ func shownDownloadDir() string {
 func (a *app) downloadDirRow(c *ui.Context, row func(string, string, func())) {
 	row("下载位置", shownDownloadDir(), func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c.Key("dl-dir-pick"), tl("更改目录")).Disabled(a.dl.pickingDir).Clicked() {
+			if ui.Button(c.Key("dl-dir-pick"), tl("更改目录")).Disabled(a.dls().pickingDir).Clicked() {
 				a.pickDownloadDir()
 			}
 			if customDownloadDir() != "" && ui.Button(c.Key("dl-dir-reset"), tl("恢复默认")).Clicked() {

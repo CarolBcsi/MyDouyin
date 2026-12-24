@@ -427,7 +427,7 @@ func (d *dyDownloads) biliBatch(series string) (done, n int, running bool) {
 }
 
 func (a *app) biliCancelBatch(series string) {
-	for _, j := range a.dl.jobs {
+	for _, j := range a.dls().jobs {
 		if j.Platform != platformBili || j.Series != series || !j.batch {
 			continue
 		}
@@ -469,7 +469,7 @@ func (a *app) biliDownloadCurrentPart(bp *biliPlayer) {
 		a.indicate("视频还没加载好", "")
 		return
 	}
-	if j := a.dl.find(platformBili, it.jobID); j != nil && (j.cancel != nil || j.queued) {
+	if j := a.dls().find(platformBili, it.jobID); j != nil && (j.cancel != nil || j.queued) {
 		a.toast = "已在下载列表中"
 		return
 	}
@@ -483,7 +483,7 @@ func (a *app) biliDownloadCurrentPart(bp *biliPlayer) {
 		a.toast = fmt.Sprintf("已下载过：%s", "下载/"+biliShownRelPath(dir, dst))
 		return
 	}
-	j := a.dl.addBili(it, dir, dst, biliDownloadWantQN(b, bp))
+	j := a.dls().addBili(it, dir, dst, biliDownloadWantQN(b, bp))
 	j.toasts = true
 	a.runDownload(j)
 }
@@ -502,11 +502,11 @@ func (a *app) biliQueueDownloadItems(bp *biliPlayer, displayTitle string, items 
 	added, skipped := 0, 0
 	for _, it := range items {
 		dst := it.dstPath(dir)
-		if j := a.dl.find(platformBili, it.jobID); (j != nil && (j.cancel != nil || j.queued)) || onDiskFile(dst) {
+		if j := a.dls().find(platformBili, it.jobID); (j != nil && (j.cancel != nil || j.queued)) || onDiskFile(dst) {
 			skipped++
 			continue
 		}
-		j := a.dl.addBili(it, dir, dst, quality)
+		j := a.dls().addBili(it, dir, dst, quality)
 		j.batch, j.queued = true, true
 		added++
 	}
@@ -571,13 +571,13 @@ func (a *app) biliOpenDownloadPicker(bp *biliPlayer, src biliDownloadSourceKind)
 func (a *app) biliControlDownloadButton(c *ui.Context, bp *biliPlayer) {
 	saving := false
 	if it, ok := biliSingleDownloadItem(bp); ok {
-		if j := a.dl.find(platformBili, it.jobID); j != nil && (j.cancel != nil || j.queued) {
+		if j := a.dls().find(platformBili, it.jobID); j != nil && (j.cancel != nil || j.queued) {
 			saving = true
 		}
 	}
 	if !saving && bp != nil && bp.hasCollection() {
 		series, _, _ := biliCollectionDownloadItems(bp, biliDefaultDownloadSource(bp))
-		_, _, saving = a.dl.biliBatch(series)
+		_, _, saving = a.dls().biliBatch(series)
 	}
 	label := "下载"
 	if bp != nil && bp.hasCollection() {
@@ -629,7 +629,7 @@ func (a *app) biliWatchDownloadButton(c *ui.Context, bp *biliPlayer, compact boo
 	if btn.Clicked() {
 		a.biliOpenDownloadPicker(bp, biliDefaultDownloadSource(bp))
 	}
-	if len(a.dl.jobs) > 0 {
+	if len(a.dls().jobs) > 0 {
 		listBtn := watchQuiet(c, "bili-act-download-list", iconDownload, "下载列表").Tooltip(tl("打开下载列表"))
 		if listBtn.Clicked() {
 			a.dl.open = true
@@ -655,7 +655,7 @@ func (a *app) biliDrawerDownloadPills(c *ui.Context, bp *biliPlayer, src biliDow
 		a.biliOpenDownloadPicker(bp, src)
 	}
 
-	done, total, running := a.dl.biliBatch(series)
+	done, total, running := a.dls().biliBatch(series)
 	allLabel := "下载全部"
 	if running {
 		allLabel = fmt.Sprintf("下载中 %d/%d · 取消", done, total)
@@ -785,11 +785,11 @@ func (a *app) biliDownloadPickerDialogFor(c *ui.Context, b *biliApp, bp *biliPla
 				}
 			}
 			ui.Spacer(c)
-			if a.biliPill(c, "bili-dl-opt-cover", "保存封面", a.dl.saveCover) {
-				a.dl.saveCover = !a.dl.saveCover
+			if a.biliPill(c, "bili-dl-opt-cover", "保存封面", a.dls().saveCover) {
+				a.dls().saveCover = !a.dls().saveCover
 			}
-			if a.biliPill(c, "bili-dl-opt-dmsub", "字幕与弹幕", a.dl.saveDanmakuSub) {
-				a.dl.saveDanmakuSub = !a.dl.saveDanmakuSub
+			if a.biliPill(c, "bili-dl-opt-dmsub", "字幕与弹幕", a.dls().saveDanmakuSub) {
+				a.dls().saveDanmakuSub = !a.dls().saveDanmakuSub
 			}
 			if !isSingle {
 				if ui.Button(c.Key("bili-dl-sel-all"), tl("全选")).Clicked() {
@@ -816,7 +816,7 @@ func (a *app) biliDownloadPickerDialogFor(c *ui.Context, b *biliApp, bp *biliPla
 					dst = item.dstPath(baseDir)
 				}
 				stateTag := ""
-				if j := a.dl.find(platformBili, item.jobID); j != nil && (j.cancel != nil || j.queued) {
+				if j := a.dls().find(platformBili, item.jobID); j != nil && (j.cancel != nil || j.queued) {
 					stateTag = j.state()
 				} else if dst != "" && onDiskFile(dst) {
 					stateTag = "已下载"
@@ -962,9 +962,9 @@ func (a *app) biliRunDownload(j *dyDownloadJob) {
 				a.saveToasts = append(a.saveToasts, ui.Toast{ID: toastID, Title: tl(said)})
 			}
 			if j.batch && !cancelled {
-				if _, _, running := a.dl.biliBatch(seriesKey); !running {
+				if _, _, running := a.dls().biliBatch(seriesKey); !running {
 					saved, failed := 0, 0
-					for _, o := range a.dl.jobs {
+					for _, o := range a.dls().jobs {
 						if o.Platform == platformBili && o.Series == seriesKey && o.batch {
 							saved += onOff(o.Completed, 1, 0)
 							failed += onOff(o.Error != "", 1, 0)

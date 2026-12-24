@@ -255,6 +255,7 @@ type browserWorkspace struct {
 	dragActive   bool
 	dragVertical bool
 	dragBounds   map[uint64]ui.Rect
+	dropMark     int // 1 + where in this strip a tab dragged from another window goes, 0 for none
 
 	// Hover preview card transient state.
 	hoverPreviewID    uint64
@@ -274,10 +275,11 @@ type browserWorkspace struct {
 	channelUses map[string]int
 
 	// Pending restored session applied once window/services are ready.
-	pendingRestoreTabs   []browserSavedTab
-	pendingRestoreGroups []browserSavedGroup
-	pendingRestoreActive int
-	pendingRestoreReady  bool
+	pendingRestoreTabs    []browserSavedTab
+	pendingRestoreGroups  []browserSavedGroup
+	pendingRestoreActive  int
+	pendingRestoreWindows []browserSavedWindow
+	pendingRestoreReady   bool
 
 	// Auto-PiP origin tab tracking.
 	autoPipTabID uint64

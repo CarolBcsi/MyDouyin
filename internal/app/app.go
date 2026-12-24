@@ -392,7 +392,18 @@ func (a *app) syncWindowButtons() {
 
 // app is read and changed on the main thread: by the view, and by goroutines through post.
 type app struct {
-	win                       *mygo.Window
+	win *mygo.Window
+	// In browser tab mode each full window is an app of its own (#1347,
+	// browser_multiwindow.go): host is the first window's app, nil for it, which holds
+	// the others in windows and keeps what they share.
+	host                      *app
+	windows                   []*app
+	focusSeq                  int          // counts up as windows get the keyboard: the latest is in front
+	settingsRev               int          // the host's, counting its saved settings
+	hostRev                   int          // the settingsRev this window has taken
+	hostSaved                 settings     // the host's settings then
+	hostAccount               [2]string    // the accounts it has taken (adoptAccounts)
+	settingsWin               *app         // the host's, the window showing its 设置, nil for itself
 	splitWin                  *mygo.Window // 分屏 popped out into an independent secondary window (#431)
 	mainVideo, pipVideo       nativeSurface
 	splitVideo                nativeSurface // 分屏's side pane, in the main window or splitWin (split.go)
@@ -1332,7 +1343,7 @@ func (a *app) dmSendFailed(d *dms, ch dy.Chat, err error) {
 		if errors.As(err, &challenge) {
 			failed := func() { showErr("私信验证未完成，请在抖音 App 查看提示后再试") }
 			if a.loginOpen || !a.verifyPanel(d, passed, failed, func(ctx context.Context, _ int) bool {
-				result, err := a.web.Eval(ctx, challenge.Script())
+				result, err := a.hostApp().web.Eval(ctx, challenge.Script())
 				return err == nil && string(result) == "true"
 			}) {
 				failed()
@@ -2439,7 +2450,9 @@ func (a *app) setVolume(v float64, muted bool) {
 	}
 	a.pluginsApplyVolume()
 	if a.browser.on {
-		a.browserApplyAllBackgroundVolumes()
+		for _, w := range a.allWindows() { // a tab moved to another window has its own mute there
+			w.browserApplyAllBackgroundVolumes()
+		}
 	}
 }
 
@@ -4474,6 +4487,11 @@ func (a *app) post(fn func()) {
 		}
 		a.biliInvalidateWindows()
 		a.liveInvalidateWindows()
+		for _, w := range a.allWindows() { // which may show what fn changed, as a cover or a download
+			if w != a {
+				w.invalidateWindow()
+			}
+		}
 	})
 }
 
@@ -6891,6 +6909,14 @@ func (a *app) startDouyinServices() {
 		return
 	}
 	a.douyinStarted = true
+	if a.host != nil { // the first window checked the login
+		a.fill()
+		if a.signedIn {
+			a.loadAccount()
+		}
+		a.loadDouyinHot()
+		return
+	}
 	switch {
 	case len(a.pages) == 0:
 	case a.isHome(a.cur()):
@@ -6940,6 +6966,11 @@ func (a *app) onMainClose(e *mygo.CloseEvent) {
 		e.PreventDefault()
 		return
 	}
+	if w := a.frontWindow(); w != nil {
+		e.PreventDefault()
+		a.closeFirstWindow(w)
+		return
+	}
 	if a.keepInTray() {
 		e.PreventDefault()
 		a.hideToTray()
@@ -6981,6 +7012,9 @@ func (a *app) shutdown(source string) {
 		log.Printf("settings: flush on close: %v", err)
 	}
 	a.flushDiskWriters()
+	for _, w := range a.windows {
+		w.closeWindow()
+	}
 	a.unregisterGlobalKeys()
 	a.destroyTray()
 	a.syncNowPlaying() // quitting: the media keys go back to other apps
@@ -7036,8 +7070,8 @@ func (a *app) shutdown(source string) {
 	a.destroyGuestLiveSigner()
 	cctvH5E.close()
 	log.Print("douyin: exit webviews-destroyed")
-	if a.overseas.bridge != nil {
-		a.overseas.bridge.close()
+	if a.hostApp().overseas.bridge != nil {
+		a.hostApp().overseas.bridge.close()
 	}
 	if a.hub != nil {
 		_ = a.hub.Flush()
@@ -7055,6 +7089,77 @@ func (a *app) restoreLaunchWindow(goos string) {
 	if goos == "windows" && a.fullScreen() {
 		a.setFullScreen(false)
 	}
+}
+
+// bindDouyin has a window's app read from and write to Douyin through c,
+// which every window shares.
+func (a *app) bindDouyin(c *dy.Client) {
+	a.openMusic = openMusic
+	a.openLivePhoto = a.openLiveClip
+	a.setLiked, a.setSaved, a.likeComment = c.SetLiked, douyinSave(c), c.SetCommentLiked
+	a.setFollowed = c.SetFollowed
+	a.publishComment, a.uploadCommentImage = c.PublishComment, c.UploadCommentImage
+	a.replies = c.Replies
+	a.friendsToShare = c.ShareFriends
+	a.prepareShare = c.PrepareShare
+	a.sendShare = func(v dy.Video, u dy.Sharee) error { return c.ShareTo(v, u, false) }
+	a.markNotInterested, a.setRecommended = c.MarkNotInterested, c.SetRecommended
+	a.setLater = c.SetWatchLater
+	a.sendWatched = c.Watched
+	a.sendDM = c.SendDirectMessage
+	a.sendAttachment = c.SendAttachment
+	a.sendDanmaku = func(id string, at time.Duration, text string) error {
+		if a.me.UID == "" {
+			return errors.New("账号还没载入")
+		}
+		return c.SendDanmaku(id, a.me.UID, at, text)
+	}
+}
+
+// windowOptions are a full window's: the first one's, and those tabs are
+// dragged out to (#1347).
+func (a *app) windowOptions() mygo.WindowOptions {
+	return mygo.WindowOptions{
+		Title:     tl(a.windowTitle()),
+		Width:     launchWinW,
+		Height:    launchWinH,
+		MinWidth:  minWinW,
+		MinHeight: minWinH,
+		// As MySpotify's: no title bar, the window buttons inset at the top left.
+		TitleBarStyle:        mygo.TitleBarHidden,
+		TitleBarHeight:       topBarHeight,
+		TrafficLightPosition: &mygo.Point{X: 18, Y: 18},
+		BackgroundColor:      onOff(a.effectiveThemeFor(a.mode) == "dark" || a.effectiveThemeFor(a.mode) == "" && mygo.Theme.IsDark(), darkPal.bgHex, lightPal.bgHex),
+		Content: ui.View(func(c *ui.Context) {
+			if !a.quitting {
+				a.windowView(c)
+			}
+		}),
+	}
+}
+
+// watchWindow follows a full window as it moves, resizes and has the
+// keyboard or not.
+func (a *app) watchWindow() {
+	windowChanged := func() {
+		a.captureMainWindowBounds()
+		a.saveSettings()
+	}
+	a.win.OnResize(windowChanged)
+	a.win.OnMove(windowChanged)
+	// mygo clears native key state on blur, so clear app-owned held player
+	// shortcuts at the same boundary instead of waiting for a missing KeyUp.
+	a.win.OnBlur(a.clearHeldPlayerKey)
+	// Leaving the window, the user may look for what was watched on the phone.
+	a.win.OnBlur(a.sendWatchedNow)
+	a.win.OnBlur(a.windowsBlurred)
+	a.win.OnFocus(a.windowFocused)
+	a.followWhileMinimized(a.win)
+	a.win.OnLeaveFullScreen(func() {
+		a.syncAlwaysOnTop()
+		a.healWindowBoundsLater()
+	})
+	a.win.OnUnmaximize(a.healWindowBoundsLater)
 }
 
 // Run opens the window and blocks until it closes.
@@ -7108,26 +7213,7 @@ func Run() error {
 	a.initFeedImages()
 	a.photos = newImages(a.fetchImage, a.post)
 	a.photos.keep, a.photos.budget, a.photos.releasePixels = photoKeep, photoBudget, true
-	a.openMusic = openMusic
-	a.openLivePhoto = a.openLiveClip
-	a.setLiked, a.setSaved, a.likeComment = c.SetLiked, douyinSave(c), c.SetCommentLiked
-	a.setFollowed = c.SetFollowed
-	a.publishComment, a.uploadCommentImage = c.PublishComment, c.UploadCommentImage
-	a.replies = c.Replies
-	a.friendsToShare = c.ShareFriends
-	a.prepareShare = c.PrepareShare
-	a.sendShare = func(v dy.Video, u dy.Sharee) error { return c.ShareTo(v, u, false) }
-	a.markNotInterested, a.setRecommended = c.MarkNotInterested, c.SetRecommended
-	a.setLater = c.SetWatchLater
-	a.sendWatched = c.Watched
-	a.sendDM = c.SendDirectMessage
-	a.sendAttachment = c.SendAttachment
-	a.sendDanmaku = func(id string, at time.Duration, text string) error {
-		if a.me.UID == "" {
-			return errors.New("账号还没载入")
-		}
-		return c.SendDanmaku(id, a.me.UID, at, text)
-	}
+	a.bindDouyin(c)
 	a.web.a = a
 	a.accounts = c.Accounts()
 	a.web.session.Store(douyinSession(a.accounts.Current))
@@ -7176,25 +7262,9 @@ func Run() error {
 			go watchMainThread(context.Background(), func(fn func()) { go mygo.RunOnMain(fn) }, f, mainStallAfter)
 		}
 		healLaunchWindowState(runtime.GOOS)
-		windowOptions := mygo.WindowOptions{
-			Title:     tl(a.windowTitle()),
-			Hidden:    os.Getenv("DY_LIVE_WRITE") != "",
-			Width:     launchWinW,
-			Height:    launchWinH,
-			MinWidth:  minWinW,
-			MinHeight: minWinH,
-			StateKey:  mainStateKey,
-			// As MySpotify's: no title bar, the window buttons inset at the top left.
-			TitleBarStyle:        mygo.TitleBarHidden,
-			TitleBarHeight:       topBarHeight,
-			TrafficLightPosition: &mygo.Point{X: 18, Y: 18},
-			BackgroundColor:      onOff(a.effectiveThemeFor(a.mode) == "dark" || a.effectiveThemeFor(a.mode) == "" && mygo.Theme.IsDark(), darkPal.bgHex, lightPal.bgHex),
-			Content: ui.View(func(c *ui.Context) {
-				if !a.quitting {
-					a.view(c)
-				}
-			}),
-		}
+		windowOptions := a.windowOptions()
+		windowOptions.Hidden = os.Getenv("DY_LIVE_WRITE") != ""
+		windowOptions.StateKey = mainStateKey
 		if r, ok := restoreSavedWindowBounds(a.windowBounds, mygo.Screen.Displays()); ok {
 			windowOptions.X, windowOptions.Y = r.X, r.Y
 			windowOptions.Position = &mygo.Point{X: r.X, Y: r.Y}
@@ -7223,8 +7293,16 @@ func Run() error {
 		a.applyStealthKey()
 		a.syncTray()
 		if runtime.GOOS == "windows" {
-			offLock := mygo.Power.OnLockScreen(a.pauseOnScreenLock)
-			offUnlock := mygo.Power.OnUnlockScreen(func() { a.screenLocked = false })
+			offLock := mygo.Power.OnLockScreen(func() {
+				for _, w := range a.allWindows() {
+					w.pauseOnScreenLock()
+				}
+			})
+			offUnlock := mygo.Power.OnUnlockScreen(func() {
+				for _, w := range a.allWindows() {
+					w.screenLocked = false
+				}
+			})
 			a.win.OnClosed(func() {
 				offLock()
 				offUnlock()
@@ -7232,20 +7310,7 @@ func Run() error {
 		}
 		a.win.OnClose(a.onMainClose)
 		mygo.App.OnActivate(a.reopened)
-		windowChanged := func() {
-			a.captureMainWindowBounds()
-			a.saveSettings()
-		}
-		a.win.OnResize(windowChanged)
-		a.win.OnMove(windowChanged)
-		// mygo clears native key state on blur, so clear app-owned held player
-		// shortcuts at the same boundary instead of waiting for a missing KeyUp.
-		a.win.OnBlur(a.clearHeldPlayerKey)
-		// Leaving the window, the user may look for what was watched on the phone.
-		a.win.OnBlur(a.sendWatchedNow)
-		a.win.OnBlur(a.windowBlurred)
-		a.win.OnFocus(a.cameBack)
-		a.followWhileMinimized(a.win)
+		a.watchWindow()
 		a.win.OnMinimize(func() {
 			a.post(func() {
 				if a.awayMainMin { // a Dock may already have restored the window
@@ -7254,11 +7319,6 @@ func Run() error {
 			})
 		})
 		a.win.OnClosed(a.shutdownBeforeDestroy)
-		a.win.OnLeaveFullScreen(func() {
-			a.syncAlwaysOnTop()
-			a.healWindowBoundsLater()
-		})
-		a.win.OnUnmaximize(a.healWindowBoundsLater)
 		switch a.mode {
 		case modeHongguo:
 			a.ensureHG()

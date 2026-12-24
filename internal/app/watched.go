@@ -113,7 +113,7 @@ func (a *app) resumeWatched(account string) {
 }
 
 func (a *app) flushWatchedIfWarm() {
-	if a.telling != nil || len(a.watched) == 0 || !a.signedIn || !a.web.warmIdle() {
+	if a.telling != nil || len(a.watched) == 0 || !a.signedIn || !a.hostApp().web.warmIdle() {
 		return
 	}
 	a.sendWatchedNow()
