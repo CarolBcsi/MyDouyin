@@ -850,8 +850,20 @@ const (
 // message, as the web page's share panel does. With dry it goes as far as
 // the message leaving and stops it there, which tests the way without
 // sending anything. A 图文 post shares from /note/, a live room from
-// live.douyin.com/{webRID}.
+// live.douyin.com/{webRID}. A verification Douyin asks for comes back as
+// sendIM's does, *IMVerifyError or ErrVerifyPassport.
 func (c *Client) ShareTo(v Video, to Sharee, dry bool) error {
+	err := c.shareTo(v, to, dry)
+	var challenge *IMVerifyError
+	if errors.As(err, &challenge) {
+		if me, serr := c.Self(); serr == nil { // takes the page, so after the share let it go
+			challenge.uid = me.UID
+		}
+	}
+	return err
+}
+
+func (c *Client) shareTo(v Video, to Sharee, dry bool) error {
 	writeGate.lock(true)
 	defer writeGate.unlock()
 	if c.web == nil {
@@ -860,6 +872,10 @@ func (c *Client) ShareTo(v Video, to Sharee, dry bool) error {
 	pageURL := v.PageURL()
 	if pageURL == "" {
 		return errors.New("直播间信息还没准备好")
+	}
+	// Signed out, the page still opens the panel, from the friends it keeps.
+	if cs, err := c.web.Cookies(); err == nil && len(cs) > 0 && !LoggedIn(cs) {
+		return ErrNeedLogin
 	}
 	loadCtx, cancelLoad := context.WithTimeout(context.Background(), shareLoadTimeout)
 	err := c.web.Load(loadCtx, pageURL, true)
@@ -929,10 +945,31 @@ func (c *Client) ShareTo(v Video, to Sharee, dry bool) error {
 // name was there without a 分享 button.
 const shareJS = `
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const receipt = (http, buffer) => {
+const receipt = (http, buffer, header) => {
   let binary = "";
   for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
-  return {receipt: {http, body: btoa(binary)}};
+  return {receipt: {http, body: btoa(binary), passport: header("x-tt-verify-passport-decision") || "", captcha: header("x-vc-bdturing-parameters") || ""}};
+};
+// field3 is the status_code of a send's answer, a protobuf Response.
+const field3 = (s) => {
+  let i = 0;
+  const varint = () => { let v = 0, m = 1, b; do { b = s.charCodeAt(i++); v += (b & 127) * m; m *= 128; } while (b & 128 && i < s.length); return v; };
+  while (i < s.length) {
+    const tag = varint(), wire = tag % 8;
+    if (wire === 0) { const v = varint(); if (tag === 24) return v; }
+    else if (wire === 2) { const n = varint(); i += n; }
+    else return 0;
+  }
+  return 0;
+};
+// Douyin's page sends a turned down message once more by itself: with a new
+// device identity after 7914, with a new ticket after an old one (its IM
+// chunks, 2026-12-24). The first answer is not the last then, and reporting it
+// called a share that went a failure (#1493).
+const sentAgain = (r) => {
+  if (!r || !r.receipt || r.receipt.http !== 200) return false;
+  const s = atob(r.receipt.body), status = field3(s);
+  return status !== 0 && status !== 8 && status !== 8610 || /"status_code":\s*7914\b/.test(s) && /identity_token_check_status[\\"]*:\s*[\\"]*fail/.test(s);
 };
 const norm = (s) => String(s).normalize("NFKC").replace(/[\s\u200b-\u200d\u2060\ufe0e\ufe0f]+/g, "");
 const bare = (s) => s.replace(/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/gu, "");
@@ -1143,6 +1180,7 @@ const scrollOn = () => {
 // scripts wrapped as it loaded: these wrap theirs, to see it, or stop it.
 const isSend = (u) => /imapi\.douyin\.com\/v1\/message\/send/.test(String(u));
 window.__mdShare = undefined;
+window.__mdSending = window.__mdSending || 0;
 window.__mdDry = dry;
 if (!window.__mdHooked) {
   window.__mdHooked = true;
@@ -1150,16 +1188,21 @@ if (!window.__mdHooked) {
   window.fetch = function (input, init) {
     if (!isSend(typeof input === "string" ? input : input && input.url)) return of.apply(this, arguments);
     if (window.__mdDry) { window.__mdShare = { ok: true, dry: true, reply: "演练：发送已拦下" }; return Promise.reject(new TypeError("blocked")); }
-    return of.apply(this, arguments).then(r => { r.clone().arrayBuffer().then(b => { window.__mdShare = receipt(r.status, b); }); return r; });
+    window.__mdSending++;
+    const sent = of.apply(this, arguments);
+    sent.then(r => r.clone().arrayBuffer().then(b => { window.__mdShare = receipt(r.status, b, h => r.headers.get(h)); })).catch(() => {}).then(() => { window.__mdSending--; });
+    return sent;
   };
   const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (m, u) { this.__mdSend = isSend(u); return open.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function () {
     if (!this.__mdSend) return send.apply(this, arguments);
     if (window.__mdDry) { window.__mdShare = { ok: true, dry: true, reply: "演练：发送已拦下" }; return; }
+    window.__mdSending++;
     this.addEventListener("loadend", () => {
       const r = this.response;
-      window.__mdShare = receipt(this.status, r instanceof ArrayBuffer ? r : new TextEncoder().encode(typeof r === "string" ? r : ""));
+      window.__mdSending--;
+      window.__mdShare = receipt(this.status, r instanceof ArrayBuffer ? r : new TextEncoder().encode(typeof r === "string" ? r : ""), h => this.getResponseHeader(h));
     });
     return send.apply(this, arguments);
   };
@@ -1264,9 +1307,16 @@ if (!(btn instanceof Element)) {
   return {reply: "抖音网页分享面板未找到可分享的" + (groupID ? "群聊" : "好友") + "「" + name + "」（" + how.join("，") + "）"};
 }
 btn.click();
-for (let i = 0; i < 200 && window.__mdShare === undefined && Date.now() < deadline; i++) await sleep(100);
+const resendWait = 6000; // for the page to begin sending again
+let last, lastAt = 0;
+while (Date.now() < deadline) {
+  if (window.__mdShare !== last) { last = window.__mdShare; lastAt = Date.now(); }
+  if (last && (!sentAgain(last) || !window.__mdSending && Date.now() - lastAt >= resendWait)) break;
+  await sleep(100);
+}
 if (filtering) filterPanel('');
-return window.__mdShare || { clicked: true, reply: "点了分享，没等到发送的回执" };
+if (last && sentAgain(last) && window.__mdSending) last = undefined;
+return last || { clicked: true, reply: "点了分享，没等到发送的回执" };
 `
 
 // DeleteDanmaku takes back a bullet comment of the user's own, by its ID,

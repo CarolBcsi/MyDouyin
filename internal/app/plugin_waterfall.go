@@ -696,7 +696,7 @@ func (a *app) pluginNoteCard(c *ui.Context, p *pluginApp, key string, card plugi
 	card = p.bindPoster(card)
 	title := pluginFirstNonEmpty(card.Title, card.ID)
 	btn := ui.ButtonBase(c.Key(key)).Column().Width(w).Gap(8).AlignItems(ui.Stretch).FocusRing(false).Label(rawStr(title))
-	a.coverMenu(btn, p.img, card.PosterURL, p.id, title, card.ID)
+	a.noteCardMenu(btn, p, card, title)
 	hovered := btn.Hovered()
 	btn.Children(func() {
 		pageAspect := ""

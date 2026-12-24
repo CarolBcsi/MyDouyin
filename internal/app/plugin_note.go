@@ -579,7 +579,11 @@ func (a *app) pluginNotePanel(c *ui.Context, p *pluginApp, key string, card plug
 			}
 		})
 
-		a.pluginNoteFooter(c, p, key+"-foot", card.ID, cm, st)
+		title := card.Title
+		if detail != nil {
+			title = pluginFirstNonEmpty(detail.Card.Title, title)
+		}
+		a.pluginNoteFooter(c, p, key+"-foot", card.ID, title, cm, st)
 	})
 }
 
@@ -804,7 +808,7 @@ func (a *app) pluginNoteReplies(c *ui.Context, p *pluginApp, cm *pluginComments,
 
 // pluginNoteFooter is the bar at the panel's foot: 说点什么 opening the
 // comment box, and ♡, ☆ and 💬 with their counts.
-func (a *app) pluginNoteFooter(c *ui.Context, p *pluginApp, key, workID string, cm *pluginComments, st *pluginNoteState) {
+func (a *app) pluginNoteFooter(c *ui.Context, p *pluginApp, key, workID, title string, cm *pluginComments, st *pluginNoteState) {
 	_, canPost := p.commentsPoster()
 	if cm != nil && (cm.wantFocus || cm.replyTo != "") {
 		cm.composing = true
@@ -930,6 +934,15 @@ func (a *app) pluginNoteFooter(c *ui.Context, p *pluginApp, key, workID string, 
 					cm.wantFocus = true
 				}
 			}, nil)
+			if link := xhsNoteURL(workID); link != "" {
+				// The icon alone, as on the site: a word beside it leaves 说点什么 no room.
+				b := ui.ButtonBase(c.Key(key + "-share")).FocusRing(false).Label(tl("分享")).Tooltip(tl("分享：复制笔记链接")).
+					ContextMenu(func(m *ui.Menu) { a.noteShareMenu(m, link, title) })
+				b.Children(func() { ui.Icon(c, iconShare).Size(22, 22).TextColor(onOff(b.Hovered(), pal.accent, pal.text)) })
+				if b.Clicked() {
+					a.copyNoteLink(link, "")
+				}
+			}
 		})
 	})
 }

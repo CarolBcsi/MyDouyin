@@ -5379,6 +5379,26 @@ func (a *app) sharePanel(c *ui.Context, anchor ui.Element, s *slot) {
 							a.shareTo(s.v, u)
 						}
 					})
+					if fail := a.shareFail[shareKey(s.v, u)]; fail != "" {
+						ui.Column(c.Key("fail:"+u.ID)).Margin(0, 16, 8, 68).Gap(6).Children(func() {
+							ui.Text(c, tl(fail)).FontSize(12).LineHeight(1.4).TextColor(ui.Hex("#ff9f43")).MaxLines(4)
+							ui.Row(c).Gap(8).Children(func() {
+								small := func(key, label string) bool {
+									b := ui.ButtonBase(c.Key(key)).Height(26).PaddingX(10).Radius(7).Center().FocusRing(false).Label(tl(label))
+									b.Background(onOff(b.Hovered(), vid.press, vid.hover)).Children(func() {
+										ui.Text(c, tl(label)).FontSize(12).TextColor(vid.text).SingleLine()
+									})
+									return b.Clicked()
+								}
+								if small("send-link", "改发链接") {
+									a.shareLinkTo(s.v, u)
+								}
+								if small("copy-link", "复制视频链接") {
+									a.copyLink(s.v)
+								}
+							})
+						})
+					}
 				}
 				if shown == 0 {
 					text := "没有搜索到朋友"

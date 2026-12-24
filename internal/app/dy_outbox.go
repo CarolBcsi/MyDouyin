@@ -63,6 +63,7 @@ func (a *app) shareTo(v dy.Video, u dy.Sharee) {
 	}
 	key := shareKey(v, u)
 	a.shared[key] = "sending"
+	delete(a.shareFail, key)
 	send := a.sendShare
 	a.outbox.add(func() {
 		err := send(v, u)
@@ -74,10 +75,54 @@ func (a *app) shareTo(v dy.Video, u dy.Sharee) {
 			}
 			if err != nil {
 				delete(a.shared, key)
-				a.toast = "没分享给" + u.Name + "：" + err.Error()
+				a.imSendFailed("share", err, "分享", func(msg string) { a.shareFailed(key, u, msg) })
 				return
 			}
 			a.shared[key] = "done"
+		})
+	})
+}
+
+// shareFailed keeps why u got nothing under their row in the panel, and says
+// so in a toast when the panel is not there to show it.
+func (a *app) shareFailed(key string, u dy.Sharee, msg string) {
+	if a.shareFail == nil {
+		a.shareFail = map[string]string{}
+	}
+	a.shareFail[key] = "没分享给" + u.Name + "：" + msg
+	if !a.shareOpen {
+		a.toast = a.shareFail[key]
+	}
+}
+
+// shareLinkTo sends u the link of v as a text message, for a share Douyin's
+// panel did not take: messages go another way than its share panel (#1493).
+func (a *app) shareLinkTo(v dy.Video, u dy.Sharee) {
+	sendDM, chats := a.sendDM, a.fetchDMs
+	if a.c != nil {
+		if sendDM == nil {
+			sendDM = a.c.SendDirectMessage
+		}
+		if chats == nil {
+			chats = a.c.Chats
+		}
+	}
+	if a.shared == nil {
+		a.shared = map[string]string{}
+	}
+	key, text := shareKey(v, u), strings.TrimSpace(v.Desc+"\n"+a.videoURL(v))
+	a.shared[key] = "sending"
+	delete(a.shareFail, key)
+	a.outbox.add(func() {
+		err := sendNoteTo(chats, sendDM, u, text)
+		a.post(func() {
+			if err != nil {
+				delete(a.shared, key)
+				a.imSendFailed("share", err, "发链接", func(msg string) { a.shareFailed(key, u, msg) })
+				return
+			}
+			a.shared[key] = "done"
+			a.toast = "已把链接私信发给" + u.Name
 		})
 	})
 }

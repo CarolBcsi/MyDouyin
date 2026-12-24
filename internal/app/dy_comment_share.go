@@ -83,7 +83,7 @@ func (a *app) shareCommentTo(p *commentShare, u dy.Sharee) {
 				a.toast = "分享给" + u.Name + "：" + err.Error()
 			case err != nil:
 				delete(p.state, u.ID)
-				a.toast = "没分享给" + u.Name + "：" + err.Error()
+				a.imSendFailed("share", err, "分享", func(msg string) { a.toast = "没分享给" + u.Name + "：" + msg })
 			case noteErr != nil:
 				p.state[u.ID] = "done"
 				a.toast = "视频已分享给" + u.Name + "，附言没发出：" + noteErr.Error()
