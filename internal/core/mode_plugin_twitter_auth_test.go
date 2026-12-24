@@ -66,7 +66,6 @@ func callRawBody(t *testing.T, c *Core, method, path, contentType string, body [
 }
 
 func TestTwitterPluginAuthImportEndToEnd(t *testing.T) {
-	t.Parallel()
 	const wantHandle = "@x_auth_user"
 	var lastAuthCookie string
 	var lastCSRF string
@@ -229,7 +228,6 @@ func TestTwitterPluginAuthImportEndToEnd(t *testing.T) {
 }
 
 func TestTwitterTimelineLayoutCoreRoutingAndQuotedSynopsis(t *testing.T) {
-	t.Parallel()
 	videoTweet := map[string]any{
 		"__typename": "Tweet",
 		"rest_id":    "1890000000000000501",
@@ -418,7 +416,6 @@ func TestTwitterTimelineLayoutCoreRoutingAndQuotedSynopsis(t *testing.T) {
 }
 
 func TestTwitterDetailIncludesAutoTranslationForMobileAndTV(t *testing.T) {
-	t.Parallel()
 	translatedTweet := map[string]any{
 		"__typename":      "Tweet",
 		"rest_id":         "1890000000000000601",

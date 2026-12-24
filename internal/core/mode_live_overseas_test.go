@@ -32,7 +32,6 @@ func newNamedServer(t *testing.T, name string) *httptest.Server {
 // proxy of the settings and follows a change of it; the domestic platforms
 // do not go through it.
 func TestLiveTwitchUsesOverseasProxyDomesticDoesNot(t *testing.T) {
-	t.Parallel()
 	origin := newNamedServer(t, "origin")
 	proxy1 := newNamedServer(t, "proxy-1")
 	proxy2 := newNamedServer(t, "proxy-2")

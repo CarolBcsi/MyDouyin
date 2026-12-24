@@ -158,7 +158,6 @@ func TestSlowUploadDoesNotHoldProfiles(t *testing.T) {
 }
 
 func TestOverlappingSyncsKeepNewestSnapshot(t *testing.T) {
-	t.Parallel()
 	var mu sync.Mutex
 	exports := 0
 	firstHeld := make(chan struct{})
@@ -277,7 +276,6 @@ func TestCompanionPairMessage(t *testing.T) {
 }
 
 func TestCompPairHostPortAndAutoProbe(t *testing.T) {
-	t.Parallel()
 	srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{})
 	if err := srv.Start(); err != nil {
 		t.Fatal(err)
@@ -358,7 +356,6 @@ func TestCompPairHostPortAndAutoProbe(t *testing.T) {
 }
 
 func TestCompanionProxyOnlyFillsEmptyDevice(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{DeviceID: "phone-proxy"})
 	const desktop = "http://192.168.1.2:7890"
 	snap := companionSnapshot{PeerID: "A", Settings: companionDesktopSettings{
@@ -392,7 +389,6 @@ func TestCompanionProxyOnlyFillsEmptyDevice(t *testing.T) {
 // A desktop that no longer has a Douyin login takes back the one it brought,
 // never one made on this device since (#1440).
 func TestCompanionCleanupKeepsTheLoginMadeHere(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{DeviceID: "phone-login"})
 	file := filepath.Join(c.env.profileDir, "cookies.json")
 	brought := companionSnapshot{PeerID: "A", Files: []companion.File{
@@ -873,7 +869,6 @@ func TestCompanionTwitterSyncAndNonDestructivePluginAuthMerge(t *testing.T) {
 // A sync brings every account the desktop keeps and leaves the TV's own in
 // place, also once the desktop no longer sends any (#758).
 func TestCompanionSyncJoinsAccounts(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	writeProfileFile(t, c, "Douyin/youtube-session.json", ytLoginFile("tv"))
 	writeProfileFile(t, c, "Douyin/youtube-accounts.json", ytAccountsFile("tv"))

@@ -13,7 +13,6 @@ import (
 // #1387: the phones get 小红书's 关注 from the plugin alone: the people followed
 // as its filter, and the notes of the one picked.
 func TestXHSFollowChannelOnPhones1387(t *testing.T) {
-	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q, data := r.URL.Query(), `{}`
 		switch r.URL.Path {

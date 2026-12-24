@@ -223,7 +223,6 @@ func TestOpenSettingsNewModesDisabledReconcilesUnseenModes(t *testing.T) {
 }
 
 func TestSettingsPatchHiddenModesValidationAndDefaultFallback(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 
 	// Deduplicates HiddenModes and falls back DefaultMode when DefaultMode is hidden.
@@ -303,7 +302,6 @@ func TestSettingsPatchHiddenModesValidationAndDefaultFallback(t *testing.T) {
 }
 
 func TestShortVideoScaleDefaultsPersistenceAndValidation(t *testing.T) {
-	t.Parallel()
 	// Fresh install defaults to fit_center.
 	freshPath := filepath.Join(t.TempDir(), "tv-settings.json")
 	if got := openSettings(freshPath).Get().ShortVideoScale; got != VideoScaleFitCenter {

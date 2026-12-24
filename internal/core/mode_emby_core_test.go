@@ -245,7 +245,6 @@ func remoteJSON(t *testing.T, c *Core, method, path string, body any, withKey bo
 }
 
 func TestEmbyPluginSettingsEndpointsAndEvents(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &fakeEmbyInstance{
 		schema: plugin.SettingsSchema{
@@ -362,7 +361,6 @@ func TestEmbyPluginSettingsEndpointsAndEvents(t *testing.T) {
 }
 
 func TestPluginSettingsErrorScrubsSecretsFromResponseAndDiagnostics(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	manifestJSON := []byte(`{
 		"id": "secret_scrub_test",
@@ -415,7 +413,6 @@ func TestPluginSettingsErrorScrubsSecretsFromResponseAndDiagnostics(t *testing.T
 }
 
 func TestRemoteWebPluginSettingsAndAction(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &fakeEmbyInstance{
 		schema: plugin.SettingsSchema{
@@ -590,7 +587,6 @@ func TestImageConfiguredOriginZeroSSRF(t *testing.T) {
 }
 
 func TestEmbySubtitlesAudioTracksResumeAndPlayProgressLifecycle(t *testing.T) {
-	t.Parallel()
 	var (
 		subMu          sync.Mutex
 		subAuthHeaders = map[string]string{}
@@ -880,7 +876,6 @@ Dialogue: 0,0:00:03.00,0:00:04.00,{\p1}
 // A 继续观看 card is one episode, listed with its whole series: detail and play
 // start at that episode, whatever season it is in (#1358).
 func TestEmbyEpisodeCardStartsAtItsEpisode(t *testing.T) {
-	t.Parallel()
 	mediaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, "video.mp4", time.Time{}, strings.NewReader("FAKE-MP4-BYTES"))
 	}))
@@ -918,7 +913,6 @@ func TestEmbyEpisodeCardStartsAtItsEpisode(t *testing.T) {
 // Phones take an episode's wording from the core: in full, for a button and
 // for a tile under its season, and on the history card (#1351).
 func TestEmbyEpisodeWordingForPhones(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	registerFakeEmby(t, c, embyTestManifest(), &fakeEmbyInstance{
 		detailCard: plugin.CatalogCard{ID: "s", Title: "漫长的季节", ContentKind: "series", KindLabel: "电视剧", Year: 2023, Genres: []string{"悬疑"}},

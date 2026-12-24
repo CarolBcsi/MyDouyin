@@ -13,7 +13,6 @@ import (
 // settings under the desktop's names, hides all of them in 推荐 and App 推荐
 // alone, survives a restart and is taken back by saving the list without it.
 func TestDouyinBlockedAuthors(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	by := func(id, sec, uid string) dy.Video { return dy.Video{ID: id, AuthorID: sec, AuthorUID: uid} }
 	ad1, ad2, ad3, other := by("ad1", "sec-ad", "9"), by("ad2", "sec-ad", "9"), by("ad3", "sec-ad", "9"), by("ok", "sec-ok", "8")
@@ -93,7 +92,6 @@ func TestDouyinBlockedAuthors(t *testing.T) {
 // 推荐, with 增强过滤 带货 too, and out of 精选 only when asked to; an author's
 // page keeps them. A page of nothing but ads is read past.
 func TestDouyinSkipAds(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	ad, cart, plain := dy.Video{ID: "ad", AuthorID: "sec", Ad: true}, dy.Video{ID: "cart", AuthorID: "sec", Commerce: true}, dy.Video{ID: "plain", AuthorID: "sec"}
 	all := []dy.Video{ad, cart, plain}

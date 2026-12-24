@@ -138,7 +138,6 @@ func TestHEICToJPEGTallStripSupport1104(t *testing.T) {
 // #1104: Reader plugin chapter image proxy URLs also carry format=jpeg so any
 // HEIC plugin illustration transcodes cleanly while JPEG/PNG stays untouched.
 func TestReaderPluginImageURLRequestsJPEGFormat1104(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	u := c.env.readerImageURL(Mode("weread"), "https://res.weread.qq.com/wrepub/p1.jpg")
 	if !strings.Contains(u, "format=jpeg") {

@@ -39,7 +39,6 @@ func (a *mixAPI) MixVideos(id string) dy.Pager[dy.Video] {
 }
 
 func TestDouyinMineCollectionPlayback(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	m := newTestDYMode(t, &mixAPI{cdn: fakeCDN(t).URL}, true)
 	c.modes[ModeDouyin].a = m
@@ -76,7 +75,6 @@ func TestDouyinMineCollectionPlayback(t *testing.T) {
 // The iOS comment panel lists a video's 合集 and plays on from any of it (#1389):
 // the feed channel is the whole series in order, each card numbered.
 func TestDouyinMixFeed(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	c.modes[ModeDouyin].a = newTestDYMode(t, &mixAPI{cdn: fakeCDN(t).URL}, true)
 	var p FeedPage

@@ -34,6 +34,7 @@ func sumsOf(names ...string) map[string]string {
 }
 
 func TestVersionsCompareByNumber(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		a, b string
 		want int
@@ -59,6 +60,7 @@ func TestVersionsCompareByNumber(t *testing.T) {
 }
 
 func TestLatestTVVersionReadsTheVariantsAPKNames(t *testing.T) {
+	t.Parallel()
 	sums := sumsOf(append(releasedAPKs, "mydouyin-tv-0.2.100-universal.apk", "mydouyin-tv-api22-0.2.95-universal.apk")...)
 	if got := latestTVVersion(sums, false); got != "0.2.100" {
 		t.Errorf("standard latest = %s", got)
@@ -72,6 +74,7 @@ func TestLatestTVVersionReadsTheVariantsAPKNames(t *testing.T) {
 }
 
 func TestPickTVAssetFollowsTheDevicesABIsAndTheInstalledVariant(t *testing.T) {
+	t.Parallel()
 	all := sumsOf(releasedAPKs...)
 	for _, tc := range []struct {
 		name   string

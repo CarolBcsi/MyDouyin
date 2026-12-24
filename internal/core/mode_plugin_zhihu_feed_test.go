@@ -56,7 +56,6 @@ func feedManifest() plugin.Manifest {
 }
 
 func TestPluginFeedLayoutMapsCardMetadataAndEmptyCovers(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &fakeFeedInstance{
 		cards: []plugin.CatalogCard{
@@ -210,7 +209,6 @@ func TestPluginFeedLayoutMapsCardMetadataAndEmptyCovers(t *testing.T) {
 }
 
 func TestPluginFeedAnswerDetailForwardsQuestionMetadataAndImages(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &fakeFeedInstance{
 		detail: plugin.WorkDetail{

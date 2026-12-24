@@ -54,7 +54,6 @@ func (a *parallelBarrierAdapter) Auth(ctx context.Context) AuthState {
 }
 
 func TestListModesAndAuthStatusRunInParallelAndPreserveOrder(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	wantOrder := c.allModes()
 

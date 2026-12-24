@@ -16,7 +16,6 @@ import (
 )
 
 func TestTVBoxLocalT3ToggleAndMixedSites(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{ConfigDir: t.TempDir()})
 	resp, err := http.Get(c.Info().APIBaseURL + "/api/v1/native/bridge")
 	if err != nil {
@@ -229,7 +228,6 @@ func TestTVBoxLocalT3ToggleAndMixedSites(t *testing.T) {
 // desktop; with it off, the error says the desktop is offline and still
 // offers the local engine (#812).
 func TestTVBoxPairedDesktopOfflineFallsBackToLocalT3(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{ConfigDir: t.TempDir()})
 	conn := dialWS(t, c, "/api/v1/native/bridge")
 	ctx := context.Background()
@@ -303,7 +301,6 @@ func TestTVBoxPairedDesktopOfflineFallsBackToLocalT3(t *testing.T) {
 // off, so the app offers it in one press; the message keeps the reason and
 // the original exception (#1058).
 func TestTVBoxPairedDexLoaderFailureOffersLocalT3(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{ConfigDir: t.TempDir()})
 	sub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"spider":"./lib.jar","sites":[{"key":"db","name":"豆瓣","api":"csp_Douban","type":3}]}`)

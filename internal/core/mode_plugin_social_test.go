@@ -109,7 +109,6 @@ func wantUnsupported(t *testing.T, c *Core, method, path string, body any) {
 }
 
 func TestPluginCommentsRepliesPostAndEmotes(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &fakeSocialInstance{}
 	registerFakeSocial(t, c, notesManifest(), fake)
@@ -197,7 +196,6 @@ func TestPluginCommentsRepliesPostAndEmotes(t *testing.T) {
 }
 
 func TestPluginSocialEndpointsUnsupportedWithoutCapability(t *testing.T) {
-	t.Parallel()
 	// dongpian declares none of comments / comment_post / interact: even a
 	// runtime that has the hooks is not asked.
 	c := startCore(t, Config{EnableRemoteWeb: true})
@@ -309,7 +307,6 @@ func registerSocialNotes(t *testing.T, c *Core, fake *socialNotes) {
 }
 
 func TestPluginInteractLikesCollectsAndFollows(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &socialNotes{}
 	registerSocialNotes(t, c, fake)
@@ -371,7 +368,6 @@ func TestPluginInteractLikesCollectsAndFollows(t *testing.T) {
 }
 
 func TestPluginNoteDetailAndPlayCarrySocialState(t *testing.T) {
-	t.Parallel()
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, "v.mp4", time.Time{}, strings.NewReader("FAKE-VIDEO"))
 	}))
@@ -439,7 +435,6 @@ func TestPluginNoteDetailAndPlayCarrySocialState(t *testing.T) {
 }
 
 func TestPluginAuthorFeed(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &socialNotes{}
 	registerSocialNotes(t, c, fake)
@@ -511,7 +506,6 @@ func TestPluginAuthorFeed(t *testing.T) {
 // A reading plugin of the 阅读听书 group shows book covers; a listening one
 // keeps square station cards.
 func TestPluginReadListenCardShape(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	wm, ok := c.Plugins().Manifest("weread")
 	if !ok {
@@ -549,7 +543,6 @@ func (*tvChannels) HomeFeed(context.Context, string) (plugin.HomeFeed, error) {
 // Phones lay cards out at the shape the core names: a TV channel's logo frame is
 // wide, and a note community's covers are portrait.
 func TestPluginCardShapeForTVChannelsAndNotes(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	tv := plugin.Manifest{ID: "tv_test", Label: "测试电视", Group: plugin.GroupLiveHub, Capabilities: []string{"home"}}
 	t.Cleanup(func() { hub.UnregisterSource("tv_test") })
@@ -579,7 +572,6 @@ func TestPluginCardShapeForTVChannelsAndNotes(t *testing.T) {
 // A waterfall plugin's layout reaches clients on both the mode list and the
 // plugin list, so phones and the Web can lay its notes out as the desktop does.
 func TestPluginLayoutOnModeAndPluginLists(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	registerSocialNotes(t, c, &socialNotes{})
 
@@ -615,7 +607,6 @@ func TestPluginLayoutOnModeAndPluginLists(t *testing.T) {
 // Apps route a station to the audio player by the "audio" capability, so a
 // listen-group plugin that predates it must still be listed with it.
 func TestModesListLegacyListenPluginAsAudio(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	registerSocialNotes(t, c, &socialNotes{})
 	legacy := plugin.Manifest{

@@ -10,7 +10,6 @@ import (
 )
 
 func TestRemoteDiagnosticsSnapshotAndHTML(t *testing.T) {
-	t.Parallel()
 	c, err := Start(t.TempDir(), t.TempDir(), Config{
 		DeviceName:      "LivingRoomTV",
 		AppVersion:      "0.3.12",

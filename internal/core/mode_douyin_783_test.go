@@ -12,7 +12,6 @@ import (
 // where it stopped, as the player reports it (#783). One barely started or
 // already watched through starts from the beginning.
 func TestDouyinPlayResumesWhereItStopped(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	m := newTestDYMode(t, &fakeDYAPI{}, false)
 	m.e.hub = c.env.hub
@@ -50,7 +49,6 @@ func TestDouyinPlayResumesWhereItStopped(t *testing.T) {
 
 // A 合集 resumes the episode it stopped in, and only that one.
 func TestDouyinCollectionResumesItsOwnEpisode(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	m := newTestDYMode(t, &mixAPI{cdn: fakeCDN(t).URL}, true)
 	m.e.hub = c.env.hub

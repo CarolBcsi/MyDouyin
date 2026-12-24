@@ -13,7 +13,6 @@ import (
 // shows, and still shows after the app restarts; a plugin the user hid stays
 // hidden across restarts and updates until it is installed again.
 func TestInstalledPluginVisibilitySurvivesRestart(t *testing.T) {
-	t.Parallel()
 	const id = "cctv_1149"
 	t.Cleanup(func() { hub.UnregisterSource(id) })
 	dataDir, cacheDir := t.TempDir(), t.TempDir()

@@ -69,7 +69,6 @@ func wantImageBlocked(t *testing.T, c *Core, m Mode, target string) {
 }
 
 func TestImageRefusesLocalAndPrivateTargets(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	srv, hits := countingCDN(t, nil)
 	port := srv.URL[strings.LastIndexByte(srv.URL, ':'):]

@@ -9,7 +9,6 @@ import (
 // 网盘 leaves MyTV's tabs while hidden and comes back as it was (#1152); a
 // drive stays in 片源 either way.
 func TestTVBoxDiskTabFollowsTheSetting(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	ids := func() []string {
 		t.Helper()

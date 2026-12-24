@@ -94,7 +94,6 @@ func readEvent(t *testing.T, conn *websocket.Conn, typ string) map[string]any {
 }
 
 func TestAPIRequiresTheTokenAndAnswersTheEnvelope(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	resp, err := http.Get(c.Info().APIBaseURL + "/api/v1/health")
 	if err != nil {
@@ -128,7 +127,6 @@ func TestAPIRequiresTheTokenAndAnswersTheEnvelope(t *testing.T) {
 // After a restart only the mode opened is built; a saved login of another
 // mode still shows in the mode list and the accounts (#8).
 func TestSavedLoginShowsBeforeModeIsOpened(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	path := filepath.Join(filepath.Dir(c.env.profileDir), "Douyin", "cookies.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -155,7 +153,6 @@ func TestSavedLoginShowsBeforeModeIsOpened(t *testing.T) {
 }
 
 func TestSettingsPatchAndProxyValidation(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	var s Settings
 	call(t, c, "PUT", "/api/v1/settings", map[string]any{"danmakuArea": 0.5, "tiktokRegion": "JP"}, &s)
@@ -174,7 +171,6 @@ func TestSettingsPatchAndProxyValidation(t *testing.T) {
 
 // Danmaku can be held to a few rows on a big TV screen (#748).
 func TestSettingsDanmakuLines(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	var s Settings
 	call(t, c, "GET", "/api/v1/settings", nil, &s)
@@ -265,7 +261,6 @@ func TestPickLANIP(t *testing.T) {
 }
 
 func TestPhoneRemotePushesEventsToTheTV(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true, DeviceName: "客厅电视"})
 	remote := c.Info().RemoteWebURL
 	if !strings.Contains(remote, "/remote?k=") {
@@ -376,7 +371,6 @@ func TestParseOpen(t *testing.T) {
 }
 
 func TestNativeBridgeRoundTrip(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	conn := dialWS(t, c, "/api/v1/native/bridge")
 	go func() { // the Android app's side
@@ -477,7 +471,6 @@ func TestDouyinTVQRLoginPersistsOnlyConfirmedSession(t *testing.T) {
 func jsonString(s string) string { b, _ := json.Marshal(s); return string(b) }
 
 func TestWebWithoutCompanionOrBridgeAsksForTheCompanion(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	_, err := c.env.Web("tiktok").Eval(context.Background(), "return 1")
 	if e := asError(err); e.Action != ActionCompanion {
@@ -486,7 +479,6 @@ func TestWebWithoutCompanionOrBridgeAsksForTheCompanion(t *testing.T) {
 }
 
 func TestProgressGoesToHistoryAndDeleteHidesIt(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	card := MediaCard{Source: ModeBili, ID: "BV1xx411c7mD", Title: "标题", Cover: c.env.ImageURL(ModeBili, "https://i0.hdslb.com/a.jpg")}
 	call(t, c, "POST", "/api/v1/play/progress", ProgressReport{Card: card, PositionSec: 145, DurationSec: 620}, nil)
@@ -507,7 +499,6 @@ func TestProgressGoesToHistoryAndDeleteHidesIt(t *testing.T) {
 }
 
 func TestHistoryFiltersUnknownHubSources(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	now := time.Now()
 	c.env.hub.RecordBatch([]hub.Item{
@@ -565,7 +556,6 @@ func BenchmarkMergedHistory(b *testing.B) {
 // companion server: the pairing brings the desktop's sessions, settings and
 // history over, and the TV plays the episode named by the desktop's handoff.
 func TestCompanionPairSyncAndHandoff(t *testing.T) {
-	t.Parallel()
 	desk, _ := hub.OpenLog("")
 	desk.Record(hub.Item{Source: hub.Bili, ID: "BV9", Title: "桌面看的", Progress: 90 * time.Second, WatchedAt: time.Now().Add(-time.Minute)})
 	srv := companion.NewServer(companion.ServerConfig{Port: companionPort(t), StateDir: t.TempDir(), Name: "书房电脑"}, companion.Handlers{
@@ -654,7 +644,6 @@ func TestCompanionPairSyncAndHandoff(t *testing.T) {
 // A live play releases every older live session; a KeepLive play keeps a
 // live grid of up to maxMultiLiveSessions and releases the oldest beyond it.
 func TestLivePlayKeepsAGridOnlyWithKeepLive(t *testing.T) {
-	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		keepLive bool
@@ -720,7 +709,6 @@ func TestIOSDataDirMustBeApplicationSupport(t *testing.T) {
 
 // #1116: without a limit the history returns far more than the old 60, newest first.
 func TestHistoryWithoutALimitReturnsHundredsNewestFirst(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	const total = 240
 	base := time.Now().Add(-time.Hour)
@@ -748,7 +736,6 @@ func TestHistoryWithoutALimitReturnsHundredsNewestFirst(t *testing.T) {
 // #1117: ?mode= returns one platform's records, those older than the newest
 // 500 of all included, and an unknown mode is refused.
 func TestHistoryByModeFindsRecordsPastTheOverallLimit(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	base := time.Now().Add(-time.Hour)
 	var items []hub.Item

@@ -54,7 +54,6 @@ func TestCappedQuality(t *testing.T) {
 // A capped play asks the mode again for the quality within the cap, and an
 // explicit quality is left as asked (#875).
 func TestPlayCapsQualityOnMobileData(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	var asked []string
 	c.modes[ModeBili] = &lazyMode{a: &stubLiveAdapter{

@@ -38,7 +38,6 @@ func (f *videoTabNotes) BrowseCatalog(_ context.Context, q plugin.BrowseQuery) (
 }
 
 func TestWaterfallVideoChannelListsTheCatalogsVideos(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{EnableRemoteWeb: true})
 	fake := &videoTabNotes{}
 	m := notesManifest()

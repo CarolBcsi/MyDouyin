@@ -18,7 +18,6 @@ import (
 )
 
 func TestCoreSuspendAndResumeRecoversClosedAPIListener(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	info1 := c.Info()
 	if info1.APIBaseURL == "" || info1.MediaBaseURL == "" {

@@ -97,7 +97,6 @@ func TestPairedDouyinUsesTheWebViewThatLoggedIn(t *testing.T) {
 }
 
 func TestDouyinInteractionsKeepVerifiedAndroidPage(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	conn := dialWS(t, c, "/api/v1/native/bridge")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

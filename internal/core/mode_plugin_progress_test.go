@@ -13,7 +13,6 @@ import (
 // and opening the series again (from 继续观看 or a new search) goes on from that episode and second,
 // from the start when it was barely begun or played through.
 func TestDongpianProgressResumesAcrossRestart(t *testing.T) {
-	t.Parallel()
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		_, _ = io.WriteString(w, "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:5.0,\n/ok/seg0.ts\n#EXT-X-ENDLIST\n")

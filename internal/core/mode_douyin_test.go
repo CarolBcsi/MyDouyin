@@ -747,7 +747,6 @@ func TestDouyinAuthorFeedAndFollowInteract(t *testing.T) {
 }
 
 func TestDouyinDislikeHTTP(t *testing.T) {
-	t.Parallel()
 	for _, signedIn := range []bool{false, true} {
 		t.Run(fmt.Sprintf("signedIn=%t", signedIn), func(t *testing.T) {
 			c := startCore(t, Config{})
@@ -804,7 +803,6 @@ func TestDouyinDislikeHTTP(t *testing.T) {
 }
 
 func TestDouyinDislikesKeepLatest500DistinctVideos(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	path := filepath.Join(c.env.dataDir, "douyin-disliked.json")
 	ids := make([]string, 500)
@@ -832,7 +830,6 @@ func TestDouyinDislikesKeepLatest500DistinctVideos(t *testing.T) {
 }
 
 func TestDouyinSearchAndAuthorFeedHTTP(t *testing.T) {
-	t.Parallel()
 	api := &fakeDYAPI{
 		videoPages: [][]dy.Video{makeDYVideos("v", 1, 8), makeDYVideos("v", 9, 6), makeDYVideos("v", 15, 3)},
 		livePages: [][]dy.Video{{
@@ -1836,7 +1833,6 @@ func TestDouyinHiddenChannelsAndHotSearch(t *testing.T) {
 }
 
 func TestDouyinPickTabSettings(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	const path = "/api/v1/settings"
 	var saved struct {

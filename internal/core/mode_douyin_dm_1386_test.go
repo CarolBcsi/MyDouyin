@@ -13,7 +13,6 @@ import (
 
 // The iOS 私信 page shows a sent picture and answers in text (#1386).
 func TestDouyinDMPictureAndSend(t *testing.T) {
-	t.Parallel()
 	pic, err := dy.DecodeDMChatForTest(27, `{"resource_url":{"oid":"p","thumb_url_list":["https://p.douyinpic.com/small"],"origin_url_list":["https://p.douyinpic.com/whole"]}}`)
 	if err != nil {
 		t.Fatal(err)

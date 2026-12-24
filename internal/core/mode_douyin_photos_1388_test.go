@@ -18,7 +18,6 @@ import (
 // music or silence for its sound; to any other it is not there, and it stays
 // out of the history they share (#1388).
 func TestDouyinPhotoPosts(t *testing.T) {
-	t.Parallel()
 	music := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mpeg")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("ID3music")))
@@ -132,7 +131,6 @@ func TestDouyinPhotoPosts(t *testing.T) {
 // Everyone in 关注 is followed (#267), on a page read on to as well: a TV's
 // first page of nothing but 图文 posts leaves the next one's videos so.
 func TestDouyinFollowFeedPastAnEmptyPageIsFollowed(t *testing.T) {
-	t.Parallel()
 	clips := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "video/mp4")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("....ftypisom")))

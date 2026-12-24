@@ -209,7 +209,6 @@ func TestLiveCommentPageReadinessScriptAndDiagnostics(t *testing.T) {
 }
 
 func TestManualCookieImportUsesLoginURLAndCompanionRouteRecordsDiagnostics(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	defer c.Close()
 	conn := dialWS(t, c, "/api/v1/native/bridge")
@@ -267,7 +266,6 @@ func TestManualCookieImportUsesLoginURLAndCompanionRouteRecordsDiagnostics(t *te
 }
 
 func TestDouyinPostCommentVerifyErrorsAndDiagEventsEndpoint(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{})
 	defer c.Close()
 

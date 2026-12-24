@@ -78,7 +78,6 @@ func addDownload(t *testing.T, c *Core) DownloadItem {
 }
 
 func TestDownloadTVBoxShorterFallback(t *testing.T) {
-	t.Parallel()
 	cdn := fakeCDN(t)
 	c := startCore(t, Config{})
 	c.modes[ModeTVBox] = &lazyMode{a: &stubLiveAdapter{

@@ -678,7 +678,6 @@ func TestPhoneRemoteLiveFollowAndPlayAndCookieImport(t *testing.T) {
 }
 
 func TestCompanionAdditiveLiveFollowsMerge(t *testing.T) {
-	t.Parallel()
 	c := startCore(t, Config{DeviceID: "tv-live", DeviceName: "客厅电视"})
 
 	// 1. Seed TV-local follows first (TV user subscribed to huya:660000 with custom group "主机区").

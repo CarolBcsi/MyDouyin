@@ -20,7 +20,6 @@ import (
 // return all completed hits from fast sites instead of letting slow/hanging
 // sites trigger the outer searchTimeout and discard every hit (#1233).
 func TestTVBoxMultiSiteSearchPreservesFastHitsBeforeDeadline1233(t *testing.T) {
-	t.Parallel()
 	releaseHung := make(chan struct{})
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(releaseHung) }) }
@@ -130,7 +129,6 @@ func TestTVBoxMultiSiteSearchPreservesFastHitsBeforeDeadline1233(t *testing.T) {
 // SearchSection.Filters (active site first) and queries the chosen site
 // directly—even when that site sits beyond tvboxSearchSites (#1233).
 func TestTVBoxSearchSiteFilterReachesSitesPastMultiSiteCap1233(t *testing.T) {
-	t.Parallel()
 	const totalSearchable = tvboxSearchSites + 4
 
 	var mu sync.Mutex
