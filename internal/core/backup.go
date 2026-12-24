@@ -72,7 +72,7 @@ func portableSettings(s Settings) map[string]any {
 		"subtitleBilingual": s.SubtitleBilingual, "subtitleSize": s.SubtitleSize, "oledBlack": s.OLEDBlack,
 		"shortVideoScale": s.ShortVideoScale, "loudnessNorm": s.LoudnessNorm, "tiktokRegion": s.TikTokRegion,
 		"preferredQuality": s.PreferredQuality, "douyinLiveQuality": s.DouyinLiveQuality,
-		"hongguoResolution": s.HongguoResolution, "youtubeQuality": s.YouTubeQuality, "biliAudioQuality": s.BiliAudioQuality,
+		"hongguoResolution": s.HongguoResolution, "youtubeQuality": s.YouTubeQuality, "youtubeSignedPlay": s.YouTubeSignedPlay, "biliAudioQuality": s.BiliAudioQuality,
 		"tapToPause": s.TapToPause, "doubleTapLike": s.DoubleTapLike, "doubleTapSeek": s.DoubleTapSeek,
 		"backgroundPlayback": s.BackgroundPlayback, "incognito": s.Incognito, "refreshOnEnter": s.RefreshOnEnter,
 		"biliSponsor": s.BiliSponsor,

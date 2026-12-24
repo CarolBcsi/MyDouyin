@@ -210,7 +210,7 @@ func (c *Client) LiveWatch(ctx context.Context, id string) (*WatchSession, error
 	if !videoIDRe.MatchString(id) {
 		return nil, errLiveData
 	}
-	wp, err := c.loadWatchPage(ctx, "/watch?v="+id+"&hl=zh-CN")
+	wp, _, err := c.loadWatchPage(ctx, watchPath(id), c.webCookie)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -220,7 +220,7 @@ func (c *Client) LiveWatch(ctx context.Context, id string) (*WatchSession, error
 	// An OK public page needs no additional account request.
 	account := false
 	if (err != nil || playability(wp.player) == "" || wantsSignIn(wp.player)) && c.hasOAuth() {
-		player, authErr := c.liveAccountPlayer(ctx, id, asInt(wp.ytCfg["STS"]))
+		player, authErr := c.accountPlayer(ctx, id, asInt(wp.ytCfg["STS"]))
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -256,7 +256,7 @@ func (c *Client) LiveWatch(ctx context.Context, id string) (*WatchSession, error
 	if status == "" {
 		return nil, errLiveData
 	}
-	sess := &WatchSession{VideoID: id, LiveTV: account}
+	sess := &WatchSession{VideoID: id, TVClient: account}
 	populateWatchFromPlayer(sess, wp.player)
 	// TV player responses omit presentation fields such as title and author.
 	// The same video's watch page supplies them; never replace the player ID
@@ -303,10 +303,10 @@ func (c *Client) LiveWatch(ctx context.Context, id string) (*WatchSession, error
 	return sess, nil
 }
 
-// liveAccountPlayer pins the account generation for the whole player lookup.
+// accountPlayer pins the account generation for the whole player lookup.
 // An OAuth refresh may replace the token within that generation, but Logout or
 // account switching must invalidate both pending retries and their responses.
-func (c *Client) liveAccountPlayer(ctx context.Context, id string, sts int) (map[string]any, error) {
+func (c *Client) accountPlayer(ctx context.Context, id string, sts int) (map[string]any, error) {
 	tok, gen := c.oauthSession()
 	current := func() bool {
 		c.mu.RLock()

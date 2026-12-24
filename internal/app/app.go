@@ -1026,6 +1026,10 @@ type app struct {
 	biliDynamicGridDensity string // "large", "medium" (default), or "compact"
 	biliWatchLayout        string // "" (classic wide) or "immersive" (full-height player + integrated sidebar)
 
+	// ytAnonymous has MyYouTube play without its logins until YouTube wants
+	// one: 播放时携带 YouTube 登录态 off (#1349). Watch reads it off the UI thread.
+	ytAnonymous atomic.Bool
+
 	newYTService  func(yt.Config) yt.Service // test hook for lazy YouTube service creation
 	openYTStream  func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
 	prepareYTSABR func(ctx context.Context, svc yt.Service, ws *yt.WatchSession) (string, []byte, error)

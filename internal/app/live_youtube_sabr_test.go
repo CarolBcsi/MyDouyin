@@ -27,7 +27,7 @@ func (s *liveSABRTestService) LiveWatch(ctx context.Context, id string) (*yt.Wat
 }
 
 func liveSABRTestSession(tv bool) *yt.WatchSession {
-	return &yt.WatchSession{VideoID: "live0000001", IsLive: true, LiveTV: tv,
+	return &yt.WatchSession{VideoID: "live0000001", IsLive: true, TVClient: tv,
 		ClientVersion: "test-version", ServerABRURL: "https://rr1.googlevideo.com/sabr?n=original", UstreamerConfig: []byte{1},
 		Formats: []yt.Format{
 			{Itag: 137, IsVideo: true, MimeType: "video/mp4", Codecs: "avc1", Height: 1080},

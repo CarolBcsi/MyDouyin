@@ -208,6 +208,7 @@ type settings struct {
 	UIFont                string        `json:"uiFont,omitempty"`                // 界面字体, "" for default, preset value, or custom family list (#498)
 	YTQuality             int           `json:"ytQuality,omitempty"`             // MyYouTube's 固定画质, a height of ytQualities; 0 for 自动 (#128)
 	YTTheater             bool          `json:"ytTheater,omitempty"`             // MyYouTube opens videos in 剧场 (#130)
+	YTAnonymousPlay       bool          `json:"ytAnonymousPlay,omitempty"`       // 播放时携带 YouTube 登录态 is off (#1349)
 	AISub                 *aisub.Config `json:"aiSub,omitempty"`                 // AI 实时字幕接口与本地模型配置
 	AISubAuto             bool          `json:"aiSubAuto,omitempty"`             // 无自带字幕时自动启用 AI 字幕
 	Lang                  string        `json:"lang,omitempty"`                  // 界面语言: "" for Chinese, "en" for English (#228)
@@ -511,6 +512,7 @@ func (s settings) equal(other settings) bool {
 		strings.TrimSpace(s.UIFont) == strings.TrimSpace(other.UIFont) &&
 		s.YTQuality == other.YTQuality &&
 		s.YTTheater == other.YTTheater &&
+		s.YTAnonymousPlay == other.YTAnonymousPlay &&
 		eqAISub(s.AISub, other.AISub) &&
 		s.AISubAuto == other.AISubAuto &&
 		s.Lang == other.Lang &&
@@ -1081,6 +1083,7 @@ func (a *app) loadSettings(file string) {
 		a.ytQuality = s.YTQuality
 	}
 	a.ytTheater = s.YTTheater
+	a.ytAnonymous.Store(s.YTAnonymousPlay)
 	if s.AISub != nil {
 		a.aiSub.cfg = s.AISub.Normalized()
 	} else {
@@ -1393,6 +1396,7 @@ func (a *app) current() settings {
 		UIFont:                strings.TrimSpace(a.uiFont),
 		YTQuality:             a.ytQuality,
 		YTTheater:             a.ytTheater,
+		YTAnonymousPlay:       a.ytAnonymous.Load(),
 		AISub:                 aiSubCfg,
 		AISubAuto:             a.aiSub.autoEnable,
 		Lang:                  uiLang(),
@@ -2915,6 +2919,12 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			})
 			s.row("YouTube 默认剧场模式", "打开视频自动铺满窗口并收起侧栏", func() {
 				ui.Switch(c.Key("ytTheater"), &a.ytTheater).Label(tl("默认剧场模式开关"))
+			})
+			s.row("播放时携带 YouTube 登录态", "Premium 会员免前贴片广告等待、可用增强画质；取流失败时自动改用匿名播放。关闭后只在 YouTube 要求验证时使用", func() {
+				signed := !a.ytAnonymous.Load()
+				if ui.Switch(c.Key("ytSignedPlay"), &signed).Label(tl("播放时携带 YouTube 登录态开关")).Changed() {
+					a.ytAnonymous.Store(!signed)
+				}
 			})
 			a.ytBlockedRow(c, s.row)
 			s.row("YouTube 空降助手", "按 SponsorBlock 社区标注跳过赞助、片头片尾，各类别的处理与 B 站空降助手共用", func() {

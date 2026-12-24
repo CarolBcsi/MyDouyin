@@ -50,6 +50,7 @@ func contractFixtures() map[string]any {
 	settings.PreferredQuality = "1080P"
 	settings.BiliAudioQuality = "flac"
 	settings.YouTubeQuality = 1440
+	settings.YouTubeSignedPlay = false
 	settings.DefaultSpeed = 2.5
 	settings.HiddenDouyinChannels = []string{"picks"}
 	settings.HiddenDouyinPickTabs = []int{0}

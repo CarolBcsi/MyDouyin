@@ -1513,6 +1513,11 @@ private fun LazyListScope.platformAccountSettingsItems(
                 set { it.copy(youtubeQuality = nextYouTubeQuality(it.youtubeQuality)) }
             }
         }
+        item {
+            SettingRow("播放时携带 YouTube 登录态", if (s.youtubeSignedPlay) "开 · Premium 免广告等待" else "关 · 仅在要求验证时使用") {
+                set { it.copy(youtubeSignedPlay = !it.youtubeSignedPlay) }
+            }
+        }
         item { SettingRow("YouTube 浏览布局", if (vm.youtubeList) "单列列表" else "网格") { vm.toggleYouTubeLayout() } }
         item {
             SettingRow("YouTube 空降助手（SponsorBlock）", if (vm.youtubeSponsorBlock) "开 · 跳过赞助、片头与片尾" else "关") {

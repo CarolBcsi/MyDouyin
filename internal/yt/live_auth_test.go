@@ -134,7 +134,7 @@ func TestLiveWatchOAuthRecoversBotCheckUnplayable(t *testing.T) {
 			})
 			c.cfg.WebCookies = func() string { return "SID=fake-web-session" }
 			sess, err := c.LiveWatch(t.Context(), "live0000001")
-			if err != nil || sess == nil || sess.NeedSignIn || !sess.IsLive || !sess.LiveTV || sess.HLSManifestURL == "" || pages != 2 || players != 1 {
+			if err != nil || sess == nil || sess.NeedSignIn || !sess.IsLive || !sess.TVClient || sess.HLSManifestURL == "" || pages != 2 || players != 1 {
 				t.Fatalf("bot check did not recover with device OAuth: session=%+v error=%v pages=%d players=%d", sess, err, pages, players)
 			}
 		})
@@ -153,7 +153,7 @@ func TestLiveWatchTVAdaptivePlaybackUsesCurrentTimestampAndPageTitle(t *testing.
 		return liveAuthResponse(200, `{"playabilityStatus":{"status":"OK"},"videoDetails":{"videoId":"live0000001","channelId":"UC1234567890123456789012","isLive":true},"streamingData":{"serverAbrStreamingUrl":"https://rr1.googlevideo.com/videoplayback?n=test","adaptiveFormats":[{"itag":136,"mimeType":"video/mp4; codecs=\"avc1.4d401f\"","height":720,"width":1280},{"itag":140,"mimeType":"audio/mp4; codecs=\"mp4a.40.2\""}]},"playerConfig":{"mediaCommonConfig":{"mediaUstreamerRequestConfig":{"videoPlaybackUstreamerConfig":"AQID"}}}}`), nil
 	})
 	sess, err := c.LiveWatch(t.Context(), "live0000001")
-	if err != nil || !sess.IsLive || !sess.LiveTV || sess.Detail.Title != "Live rally" || sess.ServerABRURL == "" || len(sess.Formats) != 2 || len(sess.UstreamerConfig) != 3 || sess.ClientVersion != defaultTVClientVersion {
+	if err != nil || !sess.IsLive || !sess.TVClient || sess.Detail.Title != "Live rally" || sess.ServerABRURL == "" || len(sess.Formats) != 2 || len(sess.UstreamerConfig) != 3 || sess.ClientVersion != defaultTVClientVersion {
 		t.Fatalf("TV adaptive playback metadata incomplete: err=%v", err)
 	}
 }

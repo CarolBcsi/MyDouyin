@@ -720,6 +720,9 @@ func parseFormats(streamingData map[string]any) []Format {
 			if m == nil {
 				continue
 			}
+			if len(asSlice(m["drmFamilies"])) > 0 {
+				continue // no player here has the keys
+			}
 			mime := asString(m["mimeType"])
 			var codecs string
 			if cm := reCodecParam.FindStringSubmatch(mime); len(cm) > 1 {

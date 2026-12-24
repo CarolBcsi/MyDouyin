@@ -1451,6 +1451,7 @@
     "douyinLiveQuality": "",
     "hongguoResolution": 0,
     "youtubeQuality": 1440,
+    "youtubeSignedPlay": false,
     "biliAudioQuality": "flac",
     "hiddenModes": [
       "tiktok"

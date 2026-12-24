@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"net/url"
 	"strconv"
 	"sync"
 
@@ -45,39 +44,19 @@ func (a *app) liveYouTubeSABROptions(ctx context.Context, svc yt.Service, ws *yt
 		}
 		if a.prepareYTSABR != nil {
 			u, po, err := a.prepareYTSABR(pctx, ps, session)
-			if session.LiveTV {
+			if session.TVClient {
 				po = nil
 			}
 			return u, po, err
 		}
-		if !session.LiveTV {
-			return a.ytWeb.PrepareSABR(pctx, ps, session)
-		}
-		u, err := url.Parse(session.ServerABRURL)
-		if err != nil {
-			return "", nil, errors.New("无效的 SABR 流地址")
-		}
-		q := u.Query()
-		if n := q.Get("n"); n != "" {
-			if session.PlayerJSURL == "" {
-				return "", nil, errors.New("直播缺少播放器签名脚本")
-			}
-			solved, err := a.ytWeb.SolveN(pctx, ps, session.PlayerJSURL, n)
-			if err != nil {
-				return "", nil, err
-			}
-			q.Set("n", solved)
-			u.RawQuery = q.Encode()
-		}
-		return u.String(), nil, nil
+		return a.ytWeb.PrepareSABR(pctx, ps, session)
 	}
 	u, po, err := prep(ctx, svc, ws)
 	if err != nil {
 		return media.StreamOptions{}, err
 	}
 	src := a.ytSABRSource(svc, ws, v, audio, u, po, prep, nil)
-	if ws.LiveTV {
-		src.ClientNameID = 7
+	if ws.TVClient {
 		src.OnMintPo = nil
 	}
 	// LiveWatch preserves the live/TV request identity and avoids VOD fallback.
@@ -103,7 +82,7 @@ func (a *app) liveYouTubeSABROptions(ctx context.Context, svc yt.Service, ws *yt
 		if err != nil {
 			return media.SABRReloadResult{}, err
 		}
-		if nws == nil || nws.VideoID != ws.VideoID || nws.LiveTV != ws.LiveTV || nws.ClientVersion != ws.ClientVersion {
+		if nws == nil || nws.VideoID != ws.VideoID || nws.TVClient != ws.TVClient || nws.ClientVersion != ws.ClientVersion {
 			return media.SABRReloadResult{}, errors.New("直播播放来源已变化，请重试")
 		}
 		// The existing media plan keeps the original tracks across reloads.

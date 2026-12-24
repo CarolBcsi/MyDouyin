@@ -946,6 +946,14 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                         ) { openPicker(youtubeQualityPicker(vm)) }
                     }
                     add {
+                        SettingsSwitchRow(
+                            PhoneIcons.User,
+                            "播放时携带 YouTube 登录态",
+                            s.youtubeSignedPlay,
+                            subtitle = if (s.youtubeSignedPlay) "Premium 会员免前贴片广告等待，取流失败时自动改用匿名播放" else "只在 YouTube 要求验证时使用登录态",
+                        ) { on -> set { it.copy(youtubeSignedPlay = on) } }
+                    }
+                    add {
                         SettingsValueRow(
                             if (vm.youtubeList) PhoneIcons.ListIcon else PhoneIcons.Grid,
                             "YouTube 浏览布局",

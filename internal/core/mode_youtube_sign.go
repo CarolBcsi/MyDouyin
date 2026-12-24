@@ -38,7 +38,12 @@ func errNoYTSigner() *Error {
 }
 
 // prepare gives ws's SABR URL with its n solved and a poToken for its video.
+// The TV client's stream takes no poToken, so no WebView either.
 func (s *ytSigner) prepare(ctx context.Context, ws *yt.WatchSession) (string, []byte, error) {
+	if ws.TVClient {
+		u, err := s.solveURL(ctx, ws)
+		return u, nil, err
+	}
 	if o := s.e.companion(); o != nil {
 		req := YTPrepare{VideoID: ws.VideoID, ServerABRURL: ws.ServerABRURL, PlayerJSURL: ws.PlayerJSURL}
 		if ws.BgChallenge != nil {
@@ -65,6 +70,26 @@ func (s *ytSigner) prepare(ctx context.Context, ws *yt.WatchSession) (string, []
 		return s.local.prepare(ctx, ws)
 	}
 	return "", nil, errNoYTSigner()
+}
+
+func (s *ytSigner) solveURL(ctx context.Context, ws *yt.WatchSession) (string, error) {
+	u, err := url.Parse(ws.ServerABRURL)
+	if err != nil || ws.ServerABRURL == "" {
+		return "", errors.New("缺少 SABR 流地址")
+	}
+	q := u.Query()
+	if n := q.Get("n"); n != "" {
+		if ws.PlayerJSURL == "" {
+			return "", errors.New("缺少播放器签名脚本")
+		}
+		solved, err := s.solveN(ctx, ws.PlayerJSURL, n)
+		if err != nil {
+			return "", fmt.Errorf("解析播放参数失败：%w", err)
+		}
+		q.Set("n", solved)
+		u.RawQuery = q.Encode()
+	}
+	return u.String(), nil
 }
 
 // mintPo renews the video's proof after SABR rejects it (status 3).

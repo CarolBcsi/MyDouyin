@@ -1171,3 +1171,68 @@ func TestSABRSegCacheRespectsByteBudget(t *testing.T) {
 	}
 
 }
+
+// A reload can hand the stream to another client (the web player's to the
+// TV's, or back): the requests after it name that client, and leave out the
+// poToken made for the one before.
+func TestSABRReloadChangesTheClient(t *testing.T) {
+	t.Parallel()
+	vInit, aInit, vSegs, aSegs := makeSynthSABRMedia()
+	client := func(body []byte) (id uint64, version string) {
+		fields, _ := parsePBFields(body)
+		for _, f := range fields {
+			if f.field != 19 {
+				continue
+			}
+			ctx, _ := parsePBFields(f.bytes)
+			for _, sc := range ctx {
+				if sc.field != 1 {
+					continue
+				}
+				info, _ := parsePBFields(sc.bytes)
+				for _, i := range info {
+					switch i.field {
+					case 16:
+						id = i.varint
+					case 17:
+						version = string(i.bytes)
+					}
+				}
+			}
+		}
+		return id, version
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		id, version := client(body)
+		if r.URL.Path == "/web" {
+			if id != 1 || string(extractPoTokenFromReq(body)) != "web-pot" {
+				t.Errorf("first request: client %d, poToken %q", id, extractPoTokenFromReq(body))
+			}
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if id != 7 || version != "7.1" || len(extractPoTokenFromReq(body)) != 0 {
+			t.Errorf("after the reload: client %d %q, poToken %q, want the TV's and none", id, version, extractPoTokenFromReq(body))
+		}
+		w.Header().Set("Content-Type", "application/vnd.yt-ump")
+		var parts []umpPart
+		parts = append(parts, buildSABRMediaParts(1, "vid", 136, true, 0, 0, 0, vInit)...)
+		parts = append(parts, buildSABRMediaParts(2, "vid", 140, true, 0, 0, 0, aInit)...)
+		parts = append(parts, buildSABRMediaParts(3, "vid", 136, false, 1, 0, 1000, vSegs[0])...)
+		parts = append(parts, buildSABRMediaParts(4, "vid", 140, false, 1, 0, 1000, aSegs[0])...)
+		_, _ = w.Write(writeUMPParts(parts))
+	}))
+	defer srv.Close()
+	_, err := newSABRPlan(t.Context(), t.Context(), srv.Client(), &SABRSource{
+		VideoID: "vid", StreamingURL: srv.URL + "/web", UstreamerConfig: []byte("cfg"), PoToken: []byte("web-pot"), ClientNameID: 1,
+		Video: SABRTrack{Itag: 136, Width: 1280, Height: 720, Codecs: "avc1.4D401F"},
+		Audio: &SABRTrack{Itag: 140, AudioChannels: 2, Codecs: "mp4a.40.2"},
+		OnReload: func(context.Context, string) (SABRReloadResult, error) {
+			return SABRReloadResult{StreamingURL: srv.URL + "/tv", UstreamerConfig: []byte("cfg"), ClientNameID: 7, ClientVersion: "7.1"}, nil
+		},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+}

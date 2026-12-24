@@ -67,6 +67,10 @@ type SABRReloadResult struct {
 	StreamingURL    string
 	UstreamerConfig []byte
 	PoToken         []byte
+	// ClientNameID and ClientVersion are the client the new URL was given
+	// to, whose PoToken above is then the only one to send; 0 keeps both.
+	ClientNameID  int
+	ClientVersion string
 }
 
 // SABRSource configures a YouTube SABR VOD stream bridged over the local
@@ -1213,6 +1217,10 @@ func (p *sabrPlan) applyReloadLocked(r SABRReloadResult) {
 	}
 	if len(r.UstreamerConfig) > 0 {
 		p.ustreamerCfg = append([]byte(nil), r.UstreamerConfig...)
+	}
+	if r.ClientNameID > 0 {
+		p.src.ClientNameID, p.src.ClientVersion = r.ClientNameID, r.ClientVersion
+		p.poToken = nil
 	}
 	if len(r.PoToken) > 0 {
 		p.poToken = append([]byte(nil), r.PoToken...)

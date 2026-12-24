@@ -469,6 +469,8 @@ class ContractJsonTest {
         assertEquals("1080P", s.preferredQuality)
         assertEquals("flac", s.biliAudioQuality)
         assertEquals(1440, s.youtubeQuality)
+        assertFalse(s.youtubeSignedPlay)
+        assertTrue(CoreJson.decodeFromString(TvSettings.serializer(), "{}").youtubeSignedPlay)
         assertEquals(2.5f, s.defaultSpeed)
         assertEquals(listOf(Mode.TIKTOK), s.hiddenModes)
         assertTrue(s.newModesDisabled)

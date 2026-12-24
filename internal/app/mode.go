@@ -517,6 +517,8 @@ func (a *app) ytConfig() yt.Config {
 		AllowAV1:   ytSupportsAV1Hardware(),
 		PreferH264: !ytSupportsAV1Hardware(),
 		WebCookies: a.ytWebSignIn,
+
+		AnonymousFirst: a.ytAnonymous.Load,
 	}
 }
 

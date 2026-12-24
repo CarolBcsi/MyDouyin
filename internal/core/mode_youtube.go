@@ -74,6 +74,8 @@ func newYTMode(e *env) (adapter, error) {
 		ProxyURL:   strings.TrimSpace(e.settings.Get().ProxyURL),
 		AllowAV1:   av1,
 		PreferH264: !av1,
+
+		AnonymousFirst: func() bool { return !e.settings.Get().YouTubeSignedPlay },
 	}
 	svc := newYTService(cfg)
 	return &ytMode{
@@ -936,20 +938,28 @@ func ytAudioTracks(formats []yt.Format, playing *yt.Format) []Quality {
 // through the same chooser.
 func (m *ytMode) sabrSource(ws *yt.WatchSession, vf, af *yt.Format, solved string, po []byte) *media.SABRSource {
 	var mu sync.Mutex
-	jsURL := ws.PlayerJSURL
+	cur := ws // as the last reload got it
+	current := func() *yt.WatchSession {
+		mu.Lock()
+		defer mu.Unlock()
+		return cur
+	}
 	src := &media.SABRSource{
 		VideoID: ws.VideoID, StreamingURL: solved, UstreamerConfig: ws.UstreamerConfig, PoToken: po,
-		ClientNameID: 1, ClientVersion: ws.ClientVersion, Video: ytSABRTrack(*vf),
+		ClientNameID: ws.SABRClient(), ClientVersion: ws.ClientVersion, Video: ytSABRTrack(*vf),
 		Duration: time.Duration(ws.Detail.DurationSec) * time.Second, Live: ws.IsLive,
-		OnMintPo: func(ctx context.Context) ([]byte, error) { return m.sign.mintPo(ctx, ws.VideoID) },
+		OnMintPo: func(ctx context.Context) ([]byte, error) {
+			if current().TVClient {
+				return nil, nil
+			}
+			return m.sign.mintPo(ctx, ws.VideoID)
+		},
 		OnSolveN: func(ctx context.Context, origN string) (string, error) {
-			mu.Lock()
-			js := jsURL
-			mu.Unlock()
-			return m.sign.solveN(ctx, js, origN)
+			return m.sign.solveN(ctx, current().PlayerJSURL, origN)
 		},
 		OnReload: func(ctx context.Context, _ string) (media.SABRReloadResult, error) {
-			nws, err := m.svc.Watch(ctx, ws.VideoID)
+			old := current()
+			nws, err := yt.Renew(ctx, m.svc, old)
 			if err != nil {
 				return media.SABRReloadResult{}, err
 			}
@@ -960,12 +970,16 @@ func (m *ytMode) sabrSource(ws *yt.WatchSession, vf, af *yt.Format, solved strin
 			if err != nil {
 				return media.SABRReloadResult{}, err
 			}
-			if nws.PlayerJSURL != "" {
-				mu.Lock()
-				jsURL = nws.PlayerJSURL
-				mu.Unlock()
+			if nws.PlayerJSURL == "" {
+				nws.PlayerJSURL = old.PlayerJSURL
 			}
-			return media.SABRReloadResult{StreamingURL: nu, UstreamerConfig: nws.UstreamerConfig, PoToken: np}, nil
+			mu.Lock()
+			cur = nws
+			mu.Unlock()
+			return media.SABRReloadResult{
+				StreamingURL: nu, UstreamerConfig: nws.UstreamerConfig, PoToken: np,
+				ClientNameID: nws.SABRClient(), ClientVersion: nws.ClientVersion,
+			}, nil
 		},
 	}
 	if af != nil {

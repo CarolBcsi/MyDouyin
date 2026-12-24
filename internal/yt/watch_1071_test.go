@@ -89,16 +89,17 @@ func TestWatchFallsBackToAnonymousWatchPageWithoutWebCookies(t *testing.T) {
 
 // TestWatchBotCheckedEverywhereStillAsksForVerification: when the watch
 // page refuses too, the answer is still the bot check, with no more requests
-// than the one fallback (and the signed-in retry when there are cookies).
+// than the one fallback (and /player and the page signed in when there are cookies).
 func TestWatchBotCheckedEverywhereStillAsksForVerification(t *testing.T) {
 	for _, tc := range []struct {
 		name               string
 		cookies            func() string
+		wantPlayer         int
 		wantWatch          int
 		wantSignedWatchHit bool
 	}{
-		{"no web cookies", nil, 1, false},
-		{"web cookies", func() string { return "SAPISID=abc; LOGIN_INFO=xyz" }, 2, true},
+		{"no web cookies", nil, 1, 1, false},
+		{"web cookies", func() string { return "SAPISID=abc; LOGIN_INFO=xyz" }, 2, 2, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, hits := fakeYouTube(t, playerReload, playerLogin, playerLogin)
@@ -112,8 +113,8 @@ func TestWatchBotCheckedEverywhereStillAsksForVerification(t *testing.T) {
 			if !ws.NeedSignIn || !strings.Contains(ws.PlayabilityErr, "机器人") {
 				t.Fatalf("NeedSignIn=%v err=%q, want the bot check", ws.NeedSignIn, ws.PlayabilityErr)
 			}
-			if hits.player != 1 || hits.watch != tc.wantWatch {
-				t.Fatalf("asked /player %d and /watch %d times, want 1 and %d", hits.player, hits.watch, tc.wantWatch)
+			if hits.player != tc.wantPlayer || hits.watch != tc.wantWatch {
+				t.Fatalf("asked /player %d and /watch %d times, want %d and %d", hits.player, hits.watch, tc.wantPlayer, tc.wantWatch)
 			}
 			signed := strings.Contains(strings.Join(hits.watchCookies, "|"), "SAPISID")
 			if signed != tc.wantSignedWatchHit {

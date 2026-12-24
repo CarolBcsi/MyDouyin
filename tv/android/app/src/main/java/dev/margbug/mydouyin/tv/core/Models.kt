@@ -1297,6 +1297,8 @@ data class TvSettings(
     val hongguoResolution: Int = 0,
     /** The height YouTube videos start at, or the highest below it; 0 is 自动. */
     val youtubeQuality: Int = 0,
+    /** YouTube videos play as the account where that spares them an ad's wait (#1349); off, only when YouTube wants a sign-in. */
+    val youtubeSignedPlay: Boolean = true,
     val biliAudioQuality: String = "",
     /** Platforms hidden by the user; always leaves at least one platform visible. */
     val hiddenModes: List<Mode> = emptyList(),
