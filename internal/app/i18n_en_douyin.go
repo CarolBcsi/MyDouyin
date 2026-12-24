@@ -361,11 +361,13 @@ var enTextDouyin = map[string]string{
 	"回复了你的评论": "replied to your comment",
 	"关注了你":    "followed you",
 	// ../dy/collect_folders.go
-	"读取收藏夹：%w":        "Reading favorites folders: %w",
-	"读取收藏夹：抖音响应缺少状态码": "Reading favorites folders: Douyin's response has no status code",
-	"读取收藏夹：抖音返回状态 %d": "Reading favorites folders: Douyin returned status %d",
-	"读取收藏夹：抖音没有返回下一页": "Reading favorites folders: Douyin didn't return the next page",
-	"抖音未返回新收藏夹的 ID":   "Douyin didn't return the new folder's ID",
+	"读取收藏夹：%w":           "Reading favorites folders: %w",
+	"读取收藏夹：抖音响应缺少状态码":    "Reading favorites folders: Douyin's response has no status code",
+	"读取收藏夹：抖音返回状态 %d":    "Reading favorites folders: Douyin returned status %d",
+	"读取收藏夹：抖音没有返回下一页":    "Reading favorites folders: Douyin didn't return the next page",
+	"抖音未返回新收藏夹的 ID":      "Douyin didn't return the new folder's ID",
+	"评论未发送，请稍后重试":        "Comment not sent. Please try again later.",
+	"无法确认抖音网页登录状态，请稍后重试": "Couldn't confirm your Douyin sign-in. Please try again later.",
 	// ../dy/comment_publish.go
 	"评论发送失败（HTTP %d）":  "Couldn't post the comment (HTTP %d)",
 	"评论返回数据解析失败：%w":    "Couldn't parse the comment response: %w",

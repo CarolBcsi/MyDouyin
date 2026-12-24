@@ -279,7 +279,8 @@ var errRetry = errors.New("retry")
 
 const (
 	form           = "application/x-www-form-urlencoded; charset=UTF-8"
-	writeHost      = "https://www-hj.douyin.com"
+	WriteDomain    = "www-hj.douyin.com"
+	writeHost      = "https://" + WriteDomain
 	followEndpoint = "https://www.douyin.com/aweme/v1/web/commit/follow/user/"
 )
 
@@ -337,6 +338,11 @@ func (c *Client) sendResult(endpoint, query, body, typ string, tries int, intera
 	defer writeGate.unlock()
 	if c.web == nil {
 		return nil, errNoWeb
+	}
+	if w, ok := c.web.(interface{ PrepareDouyinWrite() error }); ok && c.SignedIn() && strings.HasPrefix(endpoint, writeHost+"/") {
+		if err := w.PrepareDouyinWrite(); err != nil {
+			return nil, err
+		}
 	}
 	params, err := url.ParseQuery(query)
 	if err != nil {

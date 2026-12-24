@@ -435,8 +435,75 @@ func sessionCookies(s *mygo.Session, site string) ([]mygo.Cookie, error) {
 	}), nil
 }
 
+var readDouyinWebCookies = func(session *mygo.Session) ([]mygo.Cookie, error) {
+	return sessionCookies(session, "douyin.com")
+}
+
+// PrepareDouyinWrite makes a www-only login available to the site's write
+// host. Use only this WebView's current cookies, never an earlier disk login.
+func (w *web) PrepareDouyinWrite() error {
+	session := w.session.Load()
+	list, err := readDouyinWebCookies(session)
+	if err != nil {
+		return err
+	}
+	www := make(map[string]mygo.Cookie)
+	shared, write := make(map[string]string), make(map[string]string)
+	now := time.Now()
+	for _, ck := range list {
+		if !douyinWriteCookie(ck.Name) || ck.Value == "" || ck.Path != "" && ck.Path != "/" {
+			continue
+		}
+		if !ck.Expires.IsZero() && !ck.Expires.After(now) {
+			continue
+		}
+		switch strings.TrimPrefix(strings.ToLower(ck.Domain), ".") {
+		case "www.douyin.com":
+			www[ck.Name] = ck
+		case "douyin.com":
+			shared[ck.Name] = ck.Value
+		case dy.WriteDomain:
+			write[ck.Name] = ck.Value
+		}
+	}
+	login := firstNonEmptyStr(shared["sessionid"], www["sessionid"].Value)
+	if login == "" {
+		return dy.ErrNeedLogin
+	}
+	// Never mix credentials from two accounts or overwrite a renewed login.
+	for _, other := range []string{www["sessionid"].Value, write["sessionid"]} {
+		if other != "" && other != login {
+			return errors.New("无法确认抖音网页登录状态，请稍后重试")
+		}
+	}
+	var pending []mygo.Cookie
+	for name, ck := range www {
+		if shared[name] != "" || write[name] != "" {
+			continue
+		}
+		ck.Domain, ck.Path, ck.Secure = dy.WriteDomain, "/", true
+		ck.HTTPOnly = ck.HTTPOnly || !strings.HasPrefix(name, "passport_csrf_")
+		pending = append(pending, ck)
+	}
+	if w.session.Load() != session {
+		return errPageHeld
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	return writeWebCookies(session, pending)
+}
+
+func douyinWriteCookie(name string) bool {
+	switch name {
+	case "sessionid", "sessionid_ss", "sid_tt", "sid_guard", "passport_csrf_token", "passport_csrf_token_default":
+		return true
+	}
+	return false
+}
+
 func (w *web) Cookies() ([]dy.Cookie, error) {
-	list, err := sessionCookies(w.session.Load(), "douyin.com")
+	list, err := readDouyinWebCookies(w.session.Load())
 	if err != nil {
 		return nil, err
 	}
@@ -444,13 +511,19 @@ func (w *web) Cookies() ([]dy.Cookie, error) {
 }
 
 func dyCookies(list []mygo.Cookie) []dy.Cookie {
-	cs := make([]dy.Cookie, len(list))
-	for i, k := range list {
-		cs[i] = dy.Cookie{Name: k.Name, Value: k.Value, Domain: k.Domain, Path: k.Path, Expires: k.Expires.Unix(),
-			Secure: k.Secure, HTTPOnly: k.HTTPOnly}
-		if k.Expires.IsZero() {
-			cs[i].Expires = 0
+	cs := make([]dy.Cookie, 0, len(list))
+	for _, k := range list {
+		// A host-specific copy must never replace the primary login in
+		// cookies.json or keep the account signed in after www logs out.
+		if strings.EqualFold(strings.TrimPrefix(k.Domain, "."), dy.WriteDomain) && douyinWriteCookie(k.Name) {
+			continue
 		}
+		var expiry int64
+		if !k.Expires.IsZero() {
+			expiry = k.Expires.Unix()
+		}
+		cs = append(cs, dy.Cookie{Name: k.Name, Value: k.Value, Domain: k.Domain, Path: k.Path, Expires: expiry,
+			Secure: k.Secure, HTTPOnly: k.HTTPOnly})
 	}
 	return cs
 }

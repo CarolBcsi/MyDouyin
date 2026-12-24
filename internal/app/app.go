@@ -1982,12 +1982,17 @@ func (a *app) toggleCommentLike(sh *sheet, id string, reply bool) {
 }
 
 func (a *app) recheckLogin(what string) {
+	// A rejection from the write host alone does not invalidate the page.
+	a.toast = "正在确认登录…"
+	gen := a.acctGen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		st := a.web.checkSignedIn(ctx)
 		cancel()
 		a.post(func() {
-			a.applyLoginRecheck(what, st)
+			if a.acctGen == gen && !a.isTikTok() {
+				a.applyLoginRecheck(what, st)
+			}
 		})
 	}()
 }
@@ -1997,6 +2002,7 @@ func (a *app) applyLoginRecheck(what string, st loginCheck) {
 		a.toast = what + "没成功：抖音没接受，登录还在，请稍后再试"
 		return
 	}
+	a.toast = dy.ErrNeedLogin.Error()
 	a.signedIn = false
 	a.openLogin()
 }
