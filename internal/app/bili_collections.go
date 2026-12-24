@@ -16,7 +16,19 @@ type biliCollectionKey struct {
 
 type biliMineCollection struct {
 	bili.Collection
+	kind   string // 合集, 订阅夹 or 系列
 	videos *biliVideoList
+}
+
+// biliCollections is a row of 合集 and the videos of the one chosen: those
+// the account collected, or an uploader's own.
+type biliCollections struct {
+	items           []biliMineCollection
+	active          *biliMineCollection
+	loaded, loading bool
+	err             string
+	gen             int
+	videos          func(context.Context, bili.Collection) (bili.Collection, []bili.Video, error)
 }
 
 func (col *biliMineCollection) key() biliCollectionKey {
@@ -24,7 +36,7 @@ func (col *biliMineCollection) key() biliCollectionKey {
 }
 
 func (col *biliMineCollection) label() string {
-	label := tl(onOff(col.Season, "合集", "订阅夹")) + " · " + col.Title
+	label := tl(col.kind) + " · " + col.Title
 	if col.Count > 0 {
 		label += fmt.Sprintf(" (%d)", col.Count)
 	}
@@ -32,66 +44,88 @@ func (col *biliMineCollection) label() string {
 }
 
 func (a *app) biliLoadMineCollections() {
-	b := a.bili
-	m := b.mine
-	if m.collectionsLoading {
-		return
-	}
-	cs, ok := b.svc.(bili.CollectionService)
+	cols := &a.bili.mine.collections
+	cs, ok := a.bili.svc.(bili.CollectionService)
 	if !ok {
-		m.collectionsLoaded = true
-		m.collections = nil
+		cols.loaded, cols.items = true, nil
 		return
 	}
-	m.collectionsLoading = true
-	m.collectionsErr = ""
-	m.collectionsGen++
-	gen := m.collectionsGen
+	cols.videos = cs.CollectionVideos
+	a.biliLoadCollections(cols, "订阅夹", cs.CollectedFolders)
+}
+
+func (a *app) biliLoadSpaceCollections(sp *biliSpaceState) {
+	cs, ok := a.bili.svc.(bili.SpaceCollectionService)
+	if !ok {
+		return
+	}
+	owner := bili.Author{MID: sp.mid, Name: biliFirstNonEmpty(sp.profile.Name, sp.fallbackName)}
+	sp.collections.videos = func(ctx context.Context, col bili.Collection) (bili.Collection, []bili.Video, error) {
+		col, items, err := cs.SpaceCollectionVideos(ctx, col)
+		for i := range items {
+			items[i].Owner = owner // the lists leave out whose videos they are
+		}
+		return col, items, err
+	}
+	a.biliLoadCollections(&sp.collections, "系列", func(ctx context.Context) ([]bili.Collection, error) {
+		return cs.SpaceCollections(ctx, sp.mid)
+	})
+}
+
+// biliLoadCollections lists into cols what list gives; kind names those that are no 合集.
+func (a *app) biliLoadCollections(cols *biliCollections, kind string, list func(context.Context) ([]bili.Collection, error)) {
+	if cols.loading {
+		return
+	}
+	b := a.bili
+	cols.loading = true
+	cols.err = ""
+	cols.gen++
+	gen := cols.gen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
-		cols, err := cs.CollectedFolders(ctx)
+		found, err := list(ctx)
 		cancel()
 		a.post(func() {
-			if a.bili != b || b.mine != m || m.collectionsGen != gen {
+			if a.bili != b || cols.gen != gen {
 				return
 			}
-			m.collectionsLoading = false
+			cols.loading = false
 			if err != nil {
-				m.collectionsErr = err.Error()
+				cols.err = err.Error()
 				return
 			}
-			m.collectionsLoaded = true
+			cols.loaded = true
 			// Each refresh owns fresh video lists, even when the selection survives.
-			m.collections = make([]biliMineCollection, len(cols))
-			if len(cols) == 0 {
-				m.activeCollection = nil
+			cols.items = make([]biliMineCollection, len(found))
+			if len(found) == 0 {
+				cols.active = nil
 				return
 			}
-			active := &m.collections[0]
-			for i, col := range cols {
-				m.collections[i].Collection = col
-				if m.activeCollection != nil && m.collections[i].key() == m.activeCollection.key() {
-					active = &m.collections[i]
+			active := &cols.items[0]
+			for i, col := range found {
+				cols.items[i] = biliMineCollection{Collection: col, kind: onOff(col.Season, "合集", kind)}
+				if cols.active != nil && cols.items[i].key() == cols.active.key() {
+					active = &cols.items[i]
 				}
 			}
-			a.biliSelectCollection(active)
+			a.biliSelectCollection(cols, active)
 		})
 	}()
 }
 
-func (a *app) biliSelectCollection(col *biliMineCollection) {
+func (a *app) biliSelectCollection(cols *biliCollections, col *biliMineCollection) {
 	b := a.bili
-	b.mine.activeCollection = col
+	cols.active = col
 	if col.videos != nil && col.videos.err == "" {
 		return
 	}
-	cs := b.svc.(bili.CollectionService)
 	list := &biliVideoList{loading: true}
 	col.videos = list
-	request := col.Collection
+	request, videos := col.Collection, cols.videos
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
-		info, items, err := cs.CollectionVideos(ctx, request)
+		info, items, err := videos(ctx, request)
 		cancel()
 		a.post(func() {
 			if a.bili != b {
@@ -118,17 +152,17 @@ func (a *app) biliSelectCollection(col *biliMineCollection) {
 	}()
 }
 
-func (a *app) biliMineCollectionsBody(c *ui.Context, b *biliApp, m *biliMineState) {
+func (a *app) biliCollectionsBody(c *ui.Context, b *biliApp, cols *biliCollections, empty string, reload func()) {
 	winW, _ := a.roomSize(c)
 	inset := biliFeedMargin(winW - a.pageLeft())
-	if m.collectionsErr != "" {
+	if cols.err != "" {
 		ui.Column(c).Padding(16, inset).Children(func() {
-			a.biliErrorBanner(c, "mine-collections", m.collectionsErr, a.biliLoadMineCollections)
+			a.biliErrorBanner(c, "collections", cols.err, reload)
 		})
 	}
-	if len(m.collections) == 0 {
-		if m.collectionsErr == "" {
-			text := onOff(m.collectionsLoading, "载入合集与订阅中…", "暂无收藏的合集与订阅")
+	if len(cols.items) == 0 {
+		if cols.err == "" {
+			text := onOff(cols.loading, "载入合集与订阅中…", empty)
 			ui.Column(c).Grow(1).Center().Children(func() {
 				ui.Text(c, tl(text)).FontSize(12.5).TextColor(pal.faint)
 			})
@@ -137,14 +171,14 @@ func (a *app) biliMineCollectionsBody(c *ui.Context, b *biliApp, m *biliMineStat
 	}
 
 	ui.ScrollHorizontal(c.Key("bili-collections-bar")).Height(40+barGutter).Padding(8, inset+barGutter, barGutter, inset).Gap(8).AlignItems(ui.Center).Children(func() {
-		for i := range m.collections {
-			col := &m.collections[i]
-			if a.biliPill(c, fmt.Sprintf("bcol:%t:%d", col.Season, col.ID), col.label(), m.activeCollection == col) {
-				a.biliSelectCollection(col)
+		for i := range cols.items {
+			col := &cols.items[i]
+			if a.biliPill(c, fmt.Sprintf("bcol:%t:%d", col.Season, col.ID), col.label(), cols.active == col) {
+				a.biliSelectCollection(cols, col)
 			}
 		}
 	})
-	active := m.activeCollection
+	active := cols.active
 	col, list := active.Collection, active.videos
 	key := fmt.Sprintf("collection:%t:%d", col.Season, col.ID)
 	if len(list.items) > 0 {
@@ -159,5 +193,5 @@ func (a *app) biliMineCollectionsBody(c *ui.Context, b *biliApp, m *biliMineStat
 	list.onOpen = func(idx int, _ bili.Video) {
 		a.biliOpenCollectionPlaylist(col, list.items, idx, biliPlayOrderSeq)
 	}
-	a.biliVideoGrid(c, b, key, list, "暂无可播放的视频", nil, func() { a.biliSelectCollection(active) })
+	a.biliVideoGrid(c, b, key, list, "暂无可播放的视频", nil, func() { a.biliSelectCollection(cols, active) })
 }

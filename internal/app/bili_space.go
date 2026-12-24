@@ -149,12 +149,7 @@ type biliMineState struct {
 	favLists       map[int64]*biliVideoList
 	favBatch       biliFavBatchState
 
-	collections        []biliMineCollection
-	collectionsLoaded  bool
-	collectionsLoading bool
-	collectionsErr     string
-	collectionsGen     int
-	activeCollection   *biliMineCollection
+	collections biliCollections
 
 	watchLater        []bili.Video
 	watchLaterLoaded  bool
@@ -190,12 +185,7 @@ func (m *biliMineState) resetAll() {
 	m.activeFolderID = 0
 	m.favLists = map[int64]*biliVideoList{}
 	m.resetFavBatch()
-	m.collections = nil
-	m.collectionsLoaded = false
-	m.collectionsLoading = false
-	m.collectionsErr = ""
-	m.collectionsGen++
-	m.activeCollection = nil
+	m.collections = biliCollections{gen: m.collections.gen + 1}
 	m.watchLater = nil
 	m.watchLaterLoaded = false
 	m.watchLaterLoading = false
@@ -203,6 +193,14 @@ func (m *biliMineState) resetAll() {
 	m.watchLaterGen++
 	m.watchLaterList = ui.ListState{}
 }
+
+type biliSpaceTab uint8
+
+const (
+	biliSpaceVideos biliSpaceTab = iota
+	biliSpaceCollections
+	biliSpacePosts
+)
 
 type biliSpaceState struct {
 	mid            int64
@@ -215,7 +213,8 @@ type biliSpaceState struct {
 	followBusy     bool
 
 	posts         *biliDynamicState
-	showPosts     bool
+	tab           biliSpaceTab
+	collections   biliCollections
 	order         string // "pubdate", "click", "stow"
 	videos        *biliVideoList
 	guestFallback bool
@@ -461,7 +460,7 @@ func (a *app) biliEnsureMineLoaded() {
 			}
 		}
 	case biliMineTabCollections:
-		if !m.collectionsLoaded && m.collectionsErr == "" {
+		if !m.collections.loaded && m.collections.err == "" {
 			a.biliLoadMineCollections()
 		}
 	case biliMineTabWatchLater:
@@ -778,7 +777,7 @@ func (a *app) biliMineView(c *ui.Context, b *biliApp) {
 	case biliMineTabFavorites:
 		a.biliMineFavoritesBody(c, b, m)
 	case biliMineTabCollections:
-		a.biliMineCollectionsBody(c, b, m)
+		a.biliCollectionsBody(c, b, &m.collections, "暂无收藏的合集与订阅", a.biliLoadMineCollections)
 	case biliMineTabWatchLater:
 		a.biliMineWatchLaterBody(c, b, m)
 	default:
@@ -1104,12 +1103,21 @@ func (a *app) biliLoadSpaceProfile(sp *biliSpaceState, p *biliPage) {
 // which the space archive APIs leave out.
 func biliFillSpaceAvatars(sp *biliSpaceState) {
 	face := sp.profile.Avatar
-	if face == "" || sp.videos == nil {
+	if face == "" {
 		return
 	}
-	for i := range sp.videos.items {
-		if o := &sp.videos.items[i].Owner; o.Avatar == "" && o.MID == sp.mid {
-			o.Avatar = face
+	lists := []*biliVideoList{sp.videos}
+	if col := sp.collections.active; col != nil {
+		lists = append(lists, col.videos)
+	}
+	for _, l := range lists {
+		if l == nil {
+			continue
+		}
+		for i := range l.items {
+			if o := &l.items[i].Owner; o.Avatar == "" && o.MID == sp.mid {
+				o.Avatar = face
+			}
 		}
 	}
 }
@@ -1259,22 +1267,28 @@ func (a *app) biliSpaceView(c *ui.Context, b *biliApp, p *biliPage) {
 					{"click", "最多播放"},
 					{"stow", "最多收藏"},
 				} {
-					if a.biliUnderlineTab(c, "bsp-ord:"+ord.key, ord.lbl, !sp.showPosts && sp.order == ord.key) {
-						sp.showPosts = false
+					if a.biliUnderlineTab(c, "bsp-ord:"+ord.key, ord.lbl, sp.tab == biliSpaceVideos && sp.order == ord.key) {
+						sp.tab = biliSpaceVideos
 						if sp.order != ord.key {
 							sp.order = ord.key
 							a.biliLoadSpaceVideos(sp, true)
 						}
 					}
 				}
-				if a.biliUnderlineTab(c, "bsp-posts", "动态", sp.showPosts) && !sp.showPosts {
-					sp.showPosts = true
+				if _, ok := b.svc.(bili.SpaceCollectionService); ok && a.biliUnderlineTab(c, "bsp-collections", "合集", sp.tab == biliSpaceCollections) {
+					sp.tab = biliSpaceCollections
+					if !sp.collections.loaded {
+						a.biliLoadSpaceCollections(sp)
+					}
+				}
+				if a.biliUnderlineTab(c, "bsp-posts", "动态", sp.tab == biliSpacePosts) {
+					sp.tab = biliSpacePosts
 					if sp.posts == nil {
 						sp.posts = &biliDynamicState{all: true, mid: sp.mid, space: true, hasMore: true}
 						a.biliLoadPosts(sp.posts)
 					}
 				}
-				if !sp.showPosts && sp.guestFallback && !b.signedIn {
+				if sp.tab == biliSpaceVideos && sp.guestFallback && !b.signedIn {
 					ui.Spacer(c)
 					ui.Text(c, tl("游客模式受风控限制，仅展示部分视频")).FontSize(11.5).TextColor(pal.faint)
 					if ui.Button(c.Key("bsp-login"), tl("登录看全部")).Clicked() {
@@ -1286,7 +1300,12 @@ func (a *app) biliSpaceView(c *ui.Context, b *biliApp, p *biliPage) {
 		})
 	})
 
-	if sp.showPosts {
+	switch sp.tab {
+	case biliSpaceCollections:
+		biliFillSpaceAvatars(sp) // the profile and each 合集 come in any order
+		a.biliCollectionsBody(c, b, &sp.collections, "这位 UP 主还没有合集", func() { a.biliLoadSpaceCollections(sp) })
+		return
+	case biliSpacePosts:
 		d := sp.posts
 		load := func() { a.biliLoadPosts(d) }
 		a.biliVideoGrid(c, b, fmt.Sprintf("space-posts:%d", sp.mid), d.videoList(), "暂无动态", load, load)

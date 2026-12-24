@@ -168,3 +168,49 @@ func TestBiliCollectionsRetryAndEmpty(t *testing.T) {
 	click(t, tt, "刷新")
 	waitUntil(t, a, tt, "empty collections", func() bool { return tt.HasText("暂无收藏的合集与订阅") })
 }
+
+func (s *stubBiliCollections) SpaceCollections(_ context.Context, mid int64) ([]bili.Collection, error) {
+	if mid != 99 {
+		return nil, nil
+	}
+	return []bili.Collection{
+		{ID: 7, Season: true, Title: "剪辑入门", Count: 3, Owner: bili.Author{MID: 99}},
+		{ID: 8, Title: "老视频", Count: 1, Owner: bili.Author{MID: 99}},
+	}, nil
+}
+
+func (s *stubBiliCollections) SpaceCollectionVideos(_ context.Context, col bili.Collection) (bili.Collection, []bili.Video, error) {
+	return col, slices.Clone(onOff(col.Season, s.season, s.folder)), nil
+}
+
+// An UP's own page lists their 合集, without a login, and plays one through (#1470).
+func TestBiliSpaceCollections1470(t *testing.T) {
+	t.Parallel()
+	svc := newBiliCollectionsService()
+	svc.loggedIn = false
+	a, tt, _ := newBiliTestApp(t, svc)
+	a.switchMode(modeBili)
+	tt.Frame()
+	a.biliAutoNext = true
+	a.biliOpenSpace(99, "剪辑师", "")
+	tt.Frame()
+	click(t, tt, "合集")
+	waitUntil(t, a, tt, "first collection", func() bool { return tt.HasText("合集 · 剪辑入门 (3)") && tt.HasText(svc.season[0].Title) })
+	click(t, tt, "系列 · 老视频 (1)")
+	waitUntil(t, a, tt, "series", func() bool { return tt.HasText(svc.folder[0].Title) && !tt.HasText(svc.season[0].Title) })
+	click(t, tt, "合集 · 剪辑入门 (3)")
+	click(t, tt, svc.season[1].Title)
+	waitUntil(t, a, tt, "plays from the collection", func() bool {
+		bp := a.bili.player
+		return bp != nil && bp.pl.vp != nil && bp.video.BVID == svc.season[1].BVID && bp.playlist != nil && bp.playlist.pos == 1 && len(bp.playlist.queue) == 3
+	})
+	a.biliFinish(a.bili.player, time.Minute, time.Minute)
+	waitUntil(t, a, tt, "goes on to the next", func() bool {
+		return a.bili.player != nil && a.bili.player.video.BVID == svc.season[2].BVID
+	})
+
+	a.biliOpenSpace(5, "新人", "")
+	tt.Frame()
+	click(t, tt, "合集")
+	waitUntil(t, a, tt, "no collections", func() bool { return tt.HasText("这位 UP 主还没有合集") })
+}

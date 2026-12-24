@@ -23,6 +23,7 @@ type dyDramaList struct {
 	msg, emptyText string
 	gen            int
 	gridList       ui.ListState
+	creatorMixes   bool // the 合集 tab of an author's page, beside 短剧 (#1470)
 	collectedMode  bool // true for 我的收藏短剧 & 我的收藏→合集收藏 (#1189)
 	episodeGrid    bool // true for mix/drama episode page with watched contrast (#1189)
 	syncedRev      int  // last dyMixStore revision merged into items (#1189)
@@ -71,13 +72,19 @@ func (a *app) moreDramas(p *page) {
 	}()
 }
 
-func (a *app) openCreatorDramas(p *page) {
+// openCreatorDramas lists an author's 短剧, or with mixes their 合集 (#1470).
+func (a *app) openCreatorDramas(p *page, mixes bool) {
 	if a.c == nil || p == nil || p.authorID == "" {
 		return
 	}
 	client, secUID := a.c, p.authorID
+	list, empty := client.CreatorDramas, "该作者暂无短剧"
+	if mixes {
+		list, empty = client.CreatorMixes, "该作者暂无合集"
+	}
 	dp := &page{title: p.title, authorID: p.authorID, user: p.user, grid: true, covers: portraitCovers,
-		dramas: newDyDramaList(func() dy.Pager[dy.Drama] { return client.CreatorDramas(secUID) }, false, "该作者暂无短剧")}
+		dramas: newDyDramaList(func() dy.Pager[dy.Drama] { return list(secUID) }, false, empty)}
+	dp.dramas.creatorMixes = mixes
 	a.open(dp)
 	a.moreDramas(dp)
 }

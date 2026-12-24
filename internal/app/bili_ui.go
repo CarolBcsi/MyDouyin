@@ -1180,23 +1180,43 @@ func (a *app) biliSearchView(c *ui.Context, b *biliApp, p *biliPage) {
 			}
 		})
 		if p.searchTab == biliSearchTabVideo {
-			ui.Row(c.Key("bsrch-order")).Padding(2, inset, 8, inset).Gap(8).Children(func() {
+			pick := func(f bili.SearchFilter) {
+				if f != p.searchFilter {
+					p.searchFilter = f
+					a.biliLoadSearch(p, true)
+				}
+			}
+			choices := func(key string, opts []bili.Partition, cur int, set func(*bili.SearchFilter, int)) {
+				for _, opt := range opts {
+					if a.biliPill(c, fmt.Sprintf("%s:%d", key, opt.ID), opt.Name, opt.ID == cur) {
+						f := p.searchFilter
+						set(&f, opt.ID)
+						pick(f)
+					}
+				}
+			}
+			ui.ScrollHorizontal(c.Key("bsrch-order")).Height(34+barGutter).Padding(2, inset, barGutter, inset).Gap(8).AlignItems(ui.Center).Children(func() {
 				for _, opt := range []struct {
 					order bili.SearchOrder
 					label string
 				}{
-					{bili.SearchDefault, "综合排序"},
+					{"", "综合排序"},
 					{bili.SearchViews, "最多播放"},
 					{bili.SearchNewest, "最新发布"},
 					{bili.SearchDanmaku, "最多弹幕"},
 					{bili.SearchFavorites, "最多收藏"},
 				} {
-					active := opt.order == p.searchOrder
-					if a.biliPill(c, "bsrch-order:"+string(opt.order), opt.label, active) && !active {
-						p.searchOrder = opt.order
-						a.biliLoadSearch(p, true)
+					if a.biliPill(c, "bsrch-order:"+string(opt.order), opt.label, opt.order == p.searchFilter.Order) {
+						f := p.searchFilter
+						f.Order = opt.order
+						pick(f)
 					}
 				}
+				ui.Box(c).Width(1).Height(16).Background(pal.hairline)
+				choices("bsrch-duration", bili.SearchDurations, p.searchFilter.Duration, func(f *bili.SearchFilter, id int) { f.Duration = id })
+			})
+			ui.ScrollHorizontal(c.Key("bsrch-tid")).Height(34+barGutter).Padding(2, inset, barGutter, inset).Gap(8).AlignItems(ui.Center).Children(func() {
+				choices("bsrch-tid", bili.SearchPartitions, p.searchFilter.TID, func(f *bili.SearchFilter, id int) { f.TID = id })
 			})
 		}
 		ui.Box(c).FillWidth().Height(1).Background(pal.hairline)

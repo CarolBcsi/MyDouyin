@@ -302,7 +302,7 @@ func TestBiliDynamicPostView(t *testing.T) {
 	click("镜头日记")
 	click("动态")
 	wait("纯文字内容")
-	if top := a.bili.top(); top == nil || top.space == nil || !top.space.showPosts || len(top.space.posts.items) != 1 {
+	if top := a.bili.top(); top == nil || top.space == nil || top.space.tab != biliSpacePosts || len(top.space.posts.items) != 1 {
 		t.Fatal("expected the uploader’s posts in the space, not the following feed")
 	}
 	click("纯文字内容")

@@ -2444,15 +2444,15 @@ func (a *app) browserCloneTabContext(src, dst *browserTab) {
 						a.biliSearch(q)
 					} else {
 						db.stack = append(db.stack, &biliPage{
-							kind:        biliPageSearch,
-							title:       top.title,
-							query:       q,
-							searchTab:   top.searchTab,
-							searchOrder: top.searchOrder,
-							results:     newBiliVideoList(),
-							pgcResults:  newBiliPGCList(),
-							liveResults: newBiliLiveList(),
-							userResults: newBiliUserList(),
+							kind:         biliPageSearch,
+							title:        top.title,
+							query:        q,
+							searchTab:    top.searchTab,
+							searchFilter: top.searchFilter,
+							results:      newBiliVideoList(),
+							pgcResults:   newBiliPGCList(),
+							liveResults:  newBiliLiveList(),
+							userResults:  newBiliUserList(),
 						})
 					}
 				}

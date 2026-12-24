@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -168,7 +169,7 @@ func (s *stubBiliService) Search(ctx context.Context, keyword string, page int) 
 	return nil, false, nil
 }
 
-func (s *stubBiliService) SearchWithOrder(ctx context.Context, keyword string, page int, order bili.SearchOrder) ([]bili.Video, bool, error) {
+func (s *stubBiliService) SearchFiltered(ctx context.Context, keyword string, page int, _ bili.SearchFilter) ([]bili.Video, bool, error) {
 	return s.Search(ctx, keyword, page)
 }
 
@@ -931,8 +932,11 @@ func TestBiliModeSwitchLazyInitAndPersistence(t *testing.T) {
 
 type orderedBiliSearch struct{ *stubBiliService }
 
-func (s orderedBiliSearch) SearchWithOrder(_ context.Context, keyword string, page int, order bili.SearchOrder) ([]bili.Video, bool, error) {
-	title := fmt.Sprintf("%s-%s-%d", keyword, order, page)
+func (s orderedBiliSearch) SearchFiltered(_ context.Context, keyword string, page int, f bili.SearchFilter) ([]bili.Video, bool, error) {
+	title := fmt.Sprintf("%s-%s-%d", keyword, cmp.Or(f.Order, bili.SearchDefault), page)
+	if f.TID > 0 || f.Duration > 0 {
+		title += fmt.Sprintf("-t%d-d%d", f.TID, f.Duration)
+	}
 	return []bili.Video{{BVID: title, Title: title}}, page == 1, nil
 }
 
@@ -963,6 +967,17 @@ func TestBiliVideoSearchSort(t *testing.T) {
 	}
 	a.biliSearch("狗")
 	waitUntil(t, a, tt, "new keyword resets order", func() bool { return tt.HasText("狗-totalrank-1") })
+
+	// 时长 and 分区 add to the order and to each other, on every page (#1470).
+	for _, step := range []struct{ label, want string }{
+		{"60分钟以上", "狗-totalrank-2-t0-d4"}, {"游戏", "狗-totalrank-2-t4-d4"}, {"最多播放", "狗-click-2-t4-d4"},
+		{"全部时长", "狗-click-2-t4-d0"}, {"全部分区", "狗-click-2"}, {"音乐", "狗-click-2-t3-d0"},
+	} {
+		click(t, tt, step.label)
+		waitUntil(t, a, tt, step.label, func() bool { return tt.HasText(step.want) })
+	}
+	a.biliSearch("鸟")
+	waitUntil(t, a, tt, "new keyword resets the filter", func() bool { return tt.HasText("鸟-totalrank-1") })
 }
 
 func TestBiliOriginalHomepagePartitionsRefreshPopularRankSearch(t *testing.T) {

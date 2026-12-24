@@ -40,7 +40,12 @@ func TestDyCreatorDramaTabAndEpisodePlayback(t *testing.T) {
 			}
 			return `{"status_code":0,"cursor":0,"has_more":0,"series_infos":[{"series_id":"s99","series_name":"总裁重生记","cover_url":{"url_list":["https://img/s99.jpg"]},"author":{"nickname":"剧场号","sec_uid":"sec_drama"},"stats":{"updated_to_episode":60,"total_episode":60,"play_vv":120000},"status":{"status_desc":"已完结","is_finished":1}}]}`
 		case "/aweme/v1/web/mix/list/":
+			if r.URL.Query().Get("sec_user_id") == "sec_drama" {
+				return `{"status_code":0,"cursor":0,"has_more":0,"mix_infos":[{"mix_id":"m7","mix_name":"片场花絮","author":{"nickname":"剧场号","sec_uid":"sec_drama"},"statis":{"updated_to_episode":2}}]}`
+			}
 			return `{"status_code":0,"cursor":0,"has_more":0,"mix_infos":[]}`
+		case "/aweme/v1/web/mix/aweme/":
+			return `{"status_code":0,"cursor":2,"has_more":0,"aweme_list":[{"aweme_id":"m_ep1","desc":"花絮第一集","video":{"duration":45000,"play_addr":{"url_list":["https://www.douyin.com/aweme/v1/play/?video_id=m1"]}},"mix_info":{"mix_id":"m7","mix_name":"片场花絮","statis":{"current_episode":1,"updated_to_episode":2}}}]}`
 		case "/aweme/v1/web/series/aweme/":
 			return `{"status_code":0,"cursor":2,"has_more":0,"aweme_list":[{"aweme_id":"v_ep1","desc":"第一集 豪门开局","author":{"nickname":"剧场号","sec_uid":"sec_drama"},"video":{"duration":45000,"cover":{"url_list":["https://img/e1.jpg"]},"play_addr":{"url_list":["https://www.douyin.com/aweme/v1/play/?video_id=e1"]}},"series_info":{"series_id":"s99","series_name":"总裁重生记","stats":{"current_episode":1,"updated_to_episode":60}}},{"aweme_id":"v_ep2","desc":"第二集 绝地反击","author":{"nickname":"剧场号","sec_uid":"sec_drama"},"video":{"duration":48000,"cover":{"url_list":["https://img/e2.jpg"]},"play_addr":{"url_list":["https://www.douyin.com/aweme/v1/play/?video_id=e2"]}}}]}`
 		default:
@@ -51,6 +56,17 @@ func TestDyCreatorDramaTabAndEpisodePlayback(t *testing.T) {
 	a := withRoots(&app{pages: []*page{stub("推荐", 1), works}, c: client, posted: make(chan func(), 32)})
 	tt := newTesterSized(a, 1200, 960)
 	tt.Frame()
+	tt.Frame()
+
+	// An author with 短剧 has their 合集 beside them (#1470).
+	click(t, tt, "合集")
+	waitUntil(t, a, tt, "creator mixes loaded", func() bool { return tt.HasText("片场花絮") })
+	if tt.HasText("总裁重生记") {
+		t.Fatal("合集 lists the author's 短剧")
+	}
+	click(t, tt, "片场花絮")
+	waitUntil(t, a, tt, "mix episodes loaded", func() bool { return tt.HasText("花絮第一集") })
+	a.back()
 	tt.Frame()
 
 	if err := tt.Click("短剧"); err != nil {
@@ -84,6 +100,8 @@ func TestDyCreatorDramaTabAndEpisodePlayback(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitUntil(t, a, tt, "empty creator dramas", func() bool { return tt.HasText("该作者暂无短剧") })
+	click(t, tt, "合集")
+	waitUntil(t, a, tt, "empty creator mixes", func() bool { return tt.HasText("该作者暂无合集") })
 }
 
 func TestDyDramaDockReuseAndSavedTab(t *testing.T) {

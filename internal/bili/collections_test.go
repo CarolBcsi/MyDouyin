@@ -64,3 +64,51 @@ func TestCollectedFoldersAndVideos(t *testing.T) {
 		t.Fatalf("folder: %+v %v", vs, err)
 	}
 }
+
+func TestSpaceCollections1470(t *testing.T) {
+	const lists, season, series = "/x/polymer/web-space/seasons_series_list", "/x/polymer/web-space/seasons_archives_list", "/x/series/archives"
+	c, req := pgcTestServer(t, map[string]string{
+		lists: `{"code":0,"data":{"items_lists":{"page":{"page_num":1,"page_size":20,"total":2},
+			"seasons_list":[{"meta":{"season_id":2046621,"mid":946974,"name":"合集·样片日记","title":"样片日记","total":26,"cover":"//archive.biliimg.com/c.jpg"}}],
+			"series_list":[{"meta":{"series_id":88,"mid":946974,"name":"旧系列","total":1}}]}}}`,
+		season: `{"code":0,"data":{"archives":[{"aid":238588630,"bvid":"BV1be41127ft","title":"第一集","duration":974,"stat":{"view":3334646}},{"aid":1,"bvid":"BV1second0001","title":"第二集"}],"page":{"total":2}}}`,
+		series: `{"code":0,"data":{"archives":[{"aid":3,"bvid":"BV1series0001","title":"旧视频"}],"page":{"total":1}}}`,
+	})
+	c.wbiKey, c.wbiAt = "test", time.Now()
+	cols, err := c.SpaceCollections(t.Context(), 946974)
+	if err != nil || len(cols) != 2 {
+		t.Fatalf("collections = %+v, %v", cols, err)
+	}
+	if got := cols[0]; got.ID != 2046621 || !got.Season || got.Title != "样片日记" || got.Count != 26 || got.Owner.MID != 946974 {
+		t.Errorf("合集 = %+v", got)
+	}
+	if got := cols[1]; got.ID != 88 || got.Season || got.Title != "旧系列" {
+		t.Errorf("系列 = %+v", got)
+	}
+	_, vs, err := c.SpaceCollectionVideos(t.Context(), cols[0])
+	if err != nil || len(vs) != 2 || vs[0].BVID != "BV1be41127ft" || vs[0].Duration != 974*time.Second || vs[0].Owner.MID != 946974 || req(season).Get("season_id") != "2046621" {
+		t.Errorf("合集 videos = %+v, %v, asked %v", vs, err, req(season))
+	}
+	_, vs, err = c.SpaceCollectionVideos(t.Context(), cols[1])
+	if err != nil || len(vs) != 1 || vs[0].BVID != "BV1series0001" || req(series).Get("series_id") != "88" {
+		t.Errorf("系列 videos = %+v, %v, asked %v", vs, err, req(series))
+	}
+}
+
+func TestVideoSearchFilter1470(t *testing.T) {
+	const path = "/x/web-interface/wbi/search/type"
+	c, req := pgcTestServer(t, map[string]string{path: `{"code":0,"data":{"numPages":1,"result":[{"bvid":"BV1"}]}}`})
+	c.wbiKey, c.wbiAt = "test", time.Now()
+	if _, _, err := c.SearchFiltered(t.Context(), "Go", 1, SearchFilter{TID: 4, Duration: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if q := req(path); q.Get("tids") != "4" || q.Get("duration") != "2" || q.Get("order") != "totalrank" {
+		t.Errorf("filtered search asked %v", q)
+	}
+	if _, _, err := c.Search(t.Context(), "Go", 1); err != nil {
+		t.Fatal(err)
+	}
+	if q := req(path); q.Has("tids") || q.Has("duration") {
+		t.Errorf("plain search asked %v", q)
+	}
+}

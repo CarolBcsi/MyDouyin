@@ -1,6 +1,7 @@
 package bili
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -619,11 +620,11 @@ func (c *Client) Ranking(ctx context.Context, rid int) ([]Video, error) {
 
 // Search queries Bilibili videos by keyword.
 func (c *Client) Search(ctx context.Context, keyword string, page int) ([]Video, bool, error) {
-	return c.SearchWithOrder(ctx, keyword, page, SearchDefault)
+	return c.SearchFiltered(ctx, keyword, page, SearchFilter{})
 }
 
-// SearchWithOrder asks Bilibili to sort the full result set before paging.
-func (c *Client) SearchWithOrder(ctx context.Context, keyword string, page int, order SearchOrder) ([]Video, bool, error) {
+// SearchFiltered asks Bilibili to sort and filter the full result set before paging.
+func (c *Client) SearchFiltered(ctx context.Context, keyword string, page int, filter SearchFilter) ([]Video, bool, error) {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {
 		return nil, false, nil
@@ -633,9 +634,15 @@ func (c *Client) SearchWithOrder(ctx context.Context, keyword string, page int, 
 	}
 	params := map[string]string{
 		"search_type": "video",
-		"order":       string(order),
+		"order":       string(cmp.Or(filter.Order, SearchDefault)),
 		"keyword":     keyword,
 		"page":        itoa(page),
+	}
+	if filter.TID > 0 {
+		params["tids"] = itoa(filter.TID)
+	}
+	if filter.Duration > 0 {
+		params["duration"] = itoa(filter.Duration)
 	}
 	data, err := c.searchType(ctx, params)
 	if err != nil {

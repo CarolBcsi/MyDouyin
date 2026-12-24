@@ -21,7 +21,7 @@ func TestVideoSearchOrder(t *testing.T) {
 		t.Fatalf("default search order = %q, err = %v", req(path).Get("order"), err)
 	}
 	for order, want := range map[SearchOrder]string{SearchViews: "click", SearchNewest: "pubdate", SearchDanmaku: "dm", SearchFavorites: "stow"} {
-		videos, more, err := c.SearchWithOrder(t.Context(), "Go", 2, order)
+		videos, more, err := c.SearchFiltered(t.Context(), "Go", 2, SearchFilter{Order: order})
 		q := req(path)
 		if err != nil || !more || len(videos) != 1 || q.Get("order") != want || q.Get("page") != "2" || q.Get("search_type") != "video" || q.Get("w_rid") == "" {
 			t.Fatalf("%s search: got order %q, page %q, %d videos, more=%v, err=%v", want, q.Get("order"), q.Get("page"), len(videos), more, err)

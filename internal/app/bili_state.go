@@ -193,19 +193,19 @@ func (l *biliUserList) appendUnique(items []bili.SearchUser) {
 
 // biliPage is one pushed sub-page in MyBili (search, video/PGC player, UP space, live room).
 type biliPage struct {
-	kind        biliPageKind
-	title       string
-	query       string
-	searchTab   int
-	searchOrder bili.SearchOrder
-	results     *biliVideoList
-	pgcResults  *biliPGCList
-	liveResults *biliLiveList
-	userResults *biliUserList
-	video       bili.Video
-	space       *biliSpaceState
-	post        *biliPostState
-	live        bili.LiveRoom
+	kind         biliPageKind
+	title        string
+	query        string
+	searchTab    int
+	searchFilter bili.SearchFilter
+	results      *biliVideoList
+	pgcResults   *biliPGCList
+	liveResults  *biliLiveList
+	userResults  *biliUserList
+	video        bili.Video
+	space        *biliSpaceState
+	post         *biliPostState
+	live         bili.LiveRoom
 }
 
 // Keep the cursor and unfiltered cards in Mine. The search grid only needs
@@ -545,10 +545,13 @@ func (a *app) biliRefreshKey() {
 	case top.kind == biliPageDynamic:
 		a.biliLoadComments(top.post.panel.comments, true)
 	case top.kind == biliPageSpace && top.space != nil:
-		if top.space.showPosts {
+		switch top.space.tab {
+		case biliSpacePosts:
 			top.space.posts.resetFeed()
 			a.biliLoadPosts(top.space.posts)
-		} else {
+		case biliSpaceCollections:
+			a.biliLoadSpaceCollections(top.space)
+		default:
 			a.biliLoadSpaceVideos(top.space, true)
 		}
 	}
@@ -1000,7 +1003,7 @@ func (a *app) biliSearch(raw string) {
 	}
 	if top := b.top(); top != nil && top.kind == biliPageSearch {
 		if top.query != q {
-			top.searchOrder = bili.SearchDefault
+			top.searchFilter = bili.SearchFilter{}
 		}
 		top.query = q
 		top.title = "搜索 · " + q
@@ -1044,7 +1047,6 @@ func (a *app) biliSearchWord(q string) {
 func (a *app) biliPushSearch(b *biliApp, q string) {
 	p := &biliPage{
 		kind:        biliPageSearch,
-		searchOrder: bili.SearchDefault,
 		title:       "搜索 · " + q,
 		query:       q,
 		results:     newBiliVideoList(),
@@ -1196,12 +1198,12 @@ func (a *app) biliLoadSearch(p *biliPage, reset bool) {
 	l.err = ""
 	gen := l.gen
 	reqPage := max(1, l.page)
-	q, order := p.query, p.searchOrder
+	q, filter := p.query, p.searchFilter
 	svc := b.svc
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
-		items, hasMore, err := svc.SearchWithOrder(ctx, q, reqPage, order)
+		items, hasMore, err := svc.SearchFiltered(ctx, q, reqPage, filter)
 		cancel()
 		a.post(func() {
 			if !a.ownsBili(b) || l.gen != gen {

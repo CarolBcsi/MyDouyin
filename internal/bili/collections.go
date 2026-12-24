@@ -1,6 +1,7 @@
 package bili
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -156,6 +157,101 @@ func (c *Client) CollectionVideos(ctx context.Context, f Collection) (Collection
 		}
 		if !p.more(len(seen)) || len(seen) == before {
 			return f, out, nil
+		}
+	}
+}
+
+// SpaceCollections lists mid's 合集, then their 系列, as the 合集和系列 tab of
+// their space does.
+func (c *Client) SpaceCollections(ctx context.Context, mid int64) ([]Collection, error) {
+	owner := strconv.FormatInt(mid, 10)
+	var seasons, series []Collection
+	for page := 1; ; page++ {
+		data, _, err := c.getAPI(ctx, "/x/polymer/web-space/seasons_series_list", map[string]string{
+			"mid": owner, "page_num": itoa(page), "page_size": "20",
+		}, true, "https://space.bilibili.com/"+owner+"/lists")
+		if err != nil {
+			return nil, err
+		}
+		type item struct {
+			Meta rawSpaceCollection `json:"meta"`
+		}
+		var p struct {
+			Lists struct {
+				Page struct {
+					Total int `json:"total"`
+				} `json:"page"`
+				Seasons []item `json:"seasons_list"`
+				Series  []item `json:"series_list"`
+			} `json:"items_lists"`
+		}
+		if err := json.Unmarshal(data, &p); err != nil {
+			return nil, err
+		}
+		for _, it := range p.Lists.Seasons {
+			seasons = append(seasons, it.Meta.collection())
+		}
+		for _, it := range p.Lists.Series {
+			series = append(series, it.Meta.collection())
+		}
+		if len(p.Lists.Seasons)+len(p.Lists.Series) == 0 || len(seasons)+len(series) >= p.Lists.Page.Total {
+			return append(seasons, series...), nil
+		}
+	}
+}
+
+type rawSpaceCollection struct {
+	SeasonID int64  `json:"season_id"`
+	SeriesID int64  `json:"series_id"`
+	MID      int64  `json:"mid"`
+	Name     string `json:"name"`
+	Title    string `json:"title"` // the name of a 合集 without its 合集· prefix
+	Cover    string `json:"cover"`
+	Total    int    `json:"total"`
+}
+
+func (r rawSpaceCollection) collection() Collection {
+	return Collection{
+		ID: cmp.Or(r.SeasonID, r.SeriesID), Season: r.SeasonID > 0, Title: cleanHTMLText(cmp.Or(r.Title, r.Name)),
+		Cover: NormalizeImageURL(r.Cover), Count: r.Total, Owner: Author{MID: r.MID},
+	}
+}
+
+// SpaceCollectionVideos reads every video of a 合集 or 系列 SpaceCollections
+// listed, in the order its uploader gave them.
+func (c *Client) SpaceCollectionVideos(ctx context.Context, col Collection) (Collection, []Video, error) {
+	id, owner := strconv.FormatInt(col.ID, 10), strconv.FormatInt(col.Owner.MID, 10)
+	var out []Video
+	for page := 1; ; page++ {
+		path, params := "/x/series/archives", map[string]string{
+			"mid": owner, "series_id": id, "only_normal": "true", "sort": "desc", "pn": itoa(page), "ps": "100",
+		}
+		if col.Season {
+			path, params = "/x/polymer/web-space/seasons_archives_list", map[string]string{
+				"mid": owner, "season_id": id, "sort_reverse": "false", "page_num": itoa(page), "page_size": "100",
+			}
+		}
+		data, _, err := c.getAPI(ctx, path, params, col.Season, "https://space.bilibili.com/"+owner)
+		if err != nil {
+			return col, nil, err
+		}
+		var p struct {
+			Archives []rawVideo `json:"archives"`
+			Page     struct {
+				Total int `json:"total"`
+			} `json:"page"`
+		}
+		if err := json.Unmarshal(data, &p); err != nil {
+			return col, nil, err
+		}
+		for _, raw := range p.Archives {
+			if v := raw.toVideo(); v.BVID != "" {
+				v.Owner.MID = col.Owner.MID
+				out = append(out, v)
+			}
+		}
+		if len(p.Archives) == 0 || page*100 >= p.Page.Total {
+			return col, out, nil
 		}
 	}
 }

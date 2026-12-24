@@ -10,7 +10,7 @@ func (a *app) creatorTabs(c *ui.Context, p *page) {
 		a.authorWorksHeader(c, p)
 		return
 	}
-	tabs := []string{"作品", "短剧"}
+	tabs := []string{"作品", "合集", "短剧"}
 	if p.user != nil && p.user.UID != "" {
 		tabs = append(tabs, "直播回放")
 	}
@@ -19,7 +19,7 @@ func (a *app) creatorTabs(c *ui.Context, p *page) {
 	case p.replays:
 		cur = "直播回放"
 	case p.dramas != nil:
-		cur = "短剧"
+		cur = onOff(p.dramas.creatorMixes, "合集", "短剧")
 	}
 	ui.Row(c.Key("creator-tabs")).Padding(0, 24, 0, 24).Children(func() {
 		ui.Box(c).Padding(0, 0, 10, 0).Children(func() {
@@ -33,8 +33,10 @@ func (a *app) creatorTabs(c *ui.Context, p *page) {
 				switch tab {
 				case "作品":
 					return
+				case "合集":
+					a.openCreatorDramas(a.cur(), true)
 				case "短剧":
-					a.openCreatorDramas(a.cur())
+					a.openCreatorDramas(a.cur(), false)
 				case "直播回放":
 					base := a.cur()
 					if base.user == nil {
