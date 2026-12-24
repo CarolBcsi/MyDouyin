@@ -340,7 +340,7 @@ func TestEngineFallbackPrefetchChapterDoneAndSpeedClamp(t *testing.T) {
 		FallbackVoice:  "Tingting",
 		Format:         FormatWAV,
 		Cache:          cache,
-		Speed:          3.5, // should clamp to 2.0
+		Speed:          5, // above the 4x limit
 		NewPlayer: func(clip AudioClip) (AudioPlayer, error) {
 			fp := &fakePlayer{clip: clip}
 			playersMu.Lock()
@@ -365,7 +365,7 @@ func TestEngineFallbackPrefetchChapterDoneAndSpeedClamp(t *testing.T) {
 		eng.Wait()
 	}()
 
-	if got := eng.State().Speed; got != MaxSpeed {
+	if got := eng.State().Speed; got != 4 {
 		t.Fatalf("initial speed = %v, want %v", got, MaxSpeed)
 	}
 	if got := eng.SetSpeed(0.1); got != MinSpeed {
@@ -488,8 +488,13 @@ func TestDefaultPlayerFactoryDecodesWAV(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DefaultPlayerFactory(WAV): %v", err)
 	}
-	p.SetSpeed(1.5)
+	defer p.Close()
 	p.SetPreservesPitch(true)
 	p.SetVolume(0.8)
-	p.Close()
+	for _, speed := range []float64{1.5, 3, 4} {
+		p.SetSpeed(speed)
+		if got := p.(mygoPlayer).p.Speed(); got != speed {
+			t.Fatalf("WAV playback speed = %v, want %v", got, speed)
+		}
+	}
 }

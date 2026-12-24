@@ -23,7 +23,7 @@ const (
 	FormatMP3 = "mp3"
 
 	MinSpeed     = 0.5
-	MaxSpeed     = 2.0
+	MaxSpeed     = 4.0
 	DefaultSpeed = 1.0
 
 	DefaultCacheLimitMB = 200
@@ -36,7 +36,7 @@ const (
 )
 
 // SpeedPresets lists the playback rates offered in the reader bar and settings.
-var SpeedPresets = []float64{0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0}
+var SpeedPresets = []float64{MinSpeed, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, MaxSpeed}
 
 var (
 	ErrUnavailable     = errors.New("tts: system offline speech is unavailable on this platform")

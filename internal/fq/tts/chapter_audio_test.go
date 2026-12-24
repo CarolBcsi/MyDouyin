@@ -352,11 +352,11 @@ func TestEngineChapterAudioPlaybackSeekControlsAndChapterDone(t *testing.T) {
 	}
 	cp.mu.Unlock()
 
-	eng.SetSpeed(1.5)
+	eng.SetSpeed(4)
 	eng.SetVolume(0.4)
 	eng.Resume()
 	cp.mu.Lock()
-	if !cp.playing || cp.speed != 1.5 || cp.volume != 0.4 {
+	if !cp.playing || cp.speed != 4 || cp.volume != 0.4 {
 		t.Fatalf("after resume/speed/vol: playing=%v speed=%v vol=%v", cp.playing, cp.speed, cp.volume)
 	}
 	cp.mu.Unlock()

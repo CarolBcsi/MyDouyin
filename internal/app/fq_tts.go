@@ -322,16 +322,6 @@ func fqTTSSpeedLabel(speed float64) string {
 	return txt + "x"
 }
 
-func fqTTSNextSpeed(cur float64) float64 {
-	cur = tts.ClampSpeed(cur)
-	for _, p := range tts.SpeedPresets {
-		if p > cur+0.01 {
-			return p
-		}
-	}
-	return tts.SpeedPresets[0]
-}
-
 func fqTTSFormatClock(d time.Duration) string {
 	if d < 0 {
 		d = 0
@@ -1515,19 +1505,7 @@ func (a *app) fqTTSFloatingBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 				}
 			}
 
-			speedText := fqTTSSpeedLabel(a.fqTTSSpeedValue())
-			spd := ui.ButtonBase(c.Key("fq-tts-speed")).Size(54, 26).Radius(13).
-				Center().FocusRing(false).Border(1, rp.hairline).Background(rp.chrome).
-				Label(tl("切换语速")).Tooltip(tl("切换语速"))
-			if spd.Hovered() {
-				spd.Background(rp.hover)
-			}
-			spd.Children(func() {
-				rawText(c, speedText).FontSize(11.5).FontWeight(600).TextColor(rp.strong).SingleLine()
-			})
-			if spd.Clicked() {
-				a.fqTTSSetSpeed(fqTTSNextSpeed(a.fqTTSSpeedValue()))
-			}
+			a.fqTTSSpeedPicker(c, f, rp)
 
 			ui.Box(c).Width(1).Height(16).Margin(0, 2, 0, 2).Background(rp.hairline)
 
@@ -1560,6 +1538,47 @@ func (a *app) fqTTSFloatingBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 	}
 	if f.tts.volumeOpen {
 		a.fqTTSVolumePopover(c, rp, leftX, barW, winW, stacked)
+	}
+}
+
+func (a *app) fqTTSSpeedPicker(c *ui.Context, f *fqApp, rp fqReaderPalette) {
+	speed := a.fqTTSSpeedValue()
+	sel := ui.SelectBase(c.Key("fq-tts-speed"), &speed)
+	btn := sel.Trigger.Size(54, 26).Radius(13).Center().FocusRing(false).
+		Border(1, rp.hairline).Background(rp.chrome).Label(tl("切换语速")).Tooltip(tl("切换语速"))
+	if sel.Open() {
+		f.tts.volumeOpen, f.tts.toneMenuOpen = false, false
+		btn.Background(rp.accent.Alpha(0.12))
+	} else if btn.Hovered() {
+		btn.Background(rp.hover)
+	}
+	btn.Children(func() {
+		rawText(c, fqTTSSpeedLabel(speed)).FontSize(11.5).FontWeight(600).TextColor(rp.strong).SingleLine()
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Margin(6, 0, 0, 0).Width(104).Padding(5).Radius(12).Background(rp.popover).
+			Border(1, rp.hairline).Shadow(0, 10, 28, -6, rp.shadow)
+		ui.Scroll(c).Shrink(1).Children(func() {
+			for _, rate := range tts.SpeedPresets {
+				label := fqTTSSpeedLabel(rate)
+				row := sel.Item(rate).Label(rawStr(label)).FillWidth().Height(28).PaddingX(10).Radius(7).
+					AlignItems(ui.Center).Justify(ui.SpaceBetween)
+				if rate == speed {
+					row.Background(rp.accent.Alpha(0.12))
+				} else if row.Highlighted() {
+					row.Background(rp.hover)
+				}
+				row.Children(func() {
+					rawText(c, label).FontSize(12).FontWeight(600).TextColor(onOff(rate == speed, rp.accent, rp.strong))
+					if rate == speed {
+						ui.Icon(c, iconCheck).Size(13, 13).TextColor(rp.accent)
+					}
+				})
+			}
+		})
+	})
+	if btn.Changed() {
+		a.fqTTSSetSpeed(speed)
 	}
 }
 
@@ -1969,7 +1988,7 @@ func (a *app) fqTTSSettingsRows(c *ui.Context, row func(string, string, func()))
 		})
 	}
 
-	row("默认朗读语速", "支持 0.5x～2.0x 变速不变调", func() {
+	row("默认朗读语速", "支持 0.5x～4.0x 变速不变调", func() {
 		opts := make([]string, len(tts.SpeedPresets))
 		curSpd := a.fqTTSSpeedValue()
 		selected := fqTTSSpeedLabel(curSpd)

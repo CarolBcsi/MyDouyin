@@ -416,7 +416,7 @@ var enTextFanqie = map[string]string{
 	"默认 WAV 兼容性最好；MP3 占用空间更小":           "WAV is best supported by default; MP3 uses less space",
 	"听书音频格式":                            "TTS audio format",
 	"默认朗读语速":                            "Default speech speed",
-	"支持 0.5x～2.0x 变速不变调":                "0.5x–2.0x pitch-preserving playback",
+	"支持 0.5x～4.0x 变速不变调":                "0.5x–4.0x pitch-preserving playback",
 	"听书缓存上限":                            "TTS cache limit",
 	"默认存放在番茄小说数据目录下的 tts-cache":         "Stored by default under fanqie/tts-cache",
 	"已关闭听书音频缓存":                         "TTS audio cache disabled",

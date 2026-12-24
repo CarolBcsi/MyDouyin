@@ -442,13 +442,13 @@ func TestEngineStreamTTSStepParagraphControlsAndStopCleanly(t *testing.T) {
 
 	// Verify Pause / Resume / SetSpeed / SetVolume propagate to the active segment player.
 	eng.Pause()
-	eng.SetSpeed(1.5)
+	eng.SetSpeed(3)
 	eng.SetVolume(0.35)
 	playersMu.Lock()
 	curS1 := byURL["https://cdn.example/s1.mp4"][len(byURL["https://cdn.example/s1.mp4"])-1]
 	playersMu.Unlock()
 	curS1.mu.Lock()
-	if curS1.playing || curS1.speed != 1.5 || curS1.volume != 0.35 {
+	if curS1.playing || curS1.speed != 3 || curS1.volume != 0.35 {
 		t.Fatalf("after pause/speed/vol: playing=%v speed=%v vol=%v", curS1.playing, curS1.speed, curS1.volume)
 	}
 	curS1.mu.Unlock()

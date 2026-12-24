@@ -809,11 +809,13 @@ func TestFQReaderDualPageInlineBubblePlacementAndStableTTSSpeedControl(t *testin
 	if !okSpd || !okPause || !okStop {
 		t.Fatalf("missing TTS floating bar controls: speed=%v pause=%v stop=%v", okSpd, okPause, okStop)
 	}
-	for range len(tts.SpeedPresets) + 1 {
-		if err := tt.Click("切换语速"); err != nil {
-			t.Fatalf("click 切换语速: %v", err)
-		}
+	for _, rate := range tts.SpeedPresets {
+		click(t, tt, "切换语速")
+		click(t, tt, fqTTSSpeedLabel(rate))
 		tt.Frame()
+		if got := a.fqTTSSpeedValue(); got != rate {
+			t.Fatalf("speed = %v, want %v", got, rate)
+		}
 		curSpd, _ := tt.Access("切换语速")
 		curPause, _ := tt.Access("暂停朗读")
 		curStop, _ := tt.Access("停止听书")
@@ -831,9 +833,8 @@ func TestFQReaderDualPageInlineBubblePlacementAndStableTTSSpeedControl(t *testin
 	tt.Frame()
 	narrowSpdBase, _ := tt.Access("切换语速")
 	narrowPauseBase, _ := tt.Access("暂停朗读")
-	if err := tt.Click("切换语速"); err != nil {
-		t.Fatalf("narrow click 切换语速: %v", err)
-	}
+	click(t, tt, "切换语速")
+	click(t, tt, "1.25x")
 	tt.Frame()
 	narrowSpdNext, _ := tt.Access("切换语速")
 	narrowPauseNext, _ := tt.Access("暂停朗读")

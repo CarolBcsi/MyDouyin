@@ -585,8 +585,7 @@ func (e *Engine) Seek(at time.Duration) {
 	e.deliver(seq, st, cb)
 }
 
-// SetSpeed updates playback speed (clamped to 0.5..2.0) and preserves pitch on
-// the active player immediately.
+// SetSpeed updates the active player immediately without changing pitch.
 func (e *Engine) SetSpeed(speed float64) float64 {
 	s := ClampSpeed(speed)
 	e.playerMu.Lock()
