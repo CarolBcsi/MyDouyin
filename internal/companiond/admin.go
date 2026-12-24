@@ -104,6 +104,8 @@ func (s *Server) AdminHandler() http.Handler {
 	apiMux.HandleFunc("POST /admin/api/plugins", s.requireAdmin(s.handleInstallPlugin))
 	apiMux.HandleFunc("DELETE /admin/api/plugins/{id}", s.requireAdmin(s.handleDeletePlugin))
 	apiMux.HandleFunc("POST /admin/api/plugins/{id}/verify", s.requireAdmin(s.handleVerifyPlugin))
+	apiMux.HandleFunc("GET /admin/api/plugins/{id}/settings", s.requireAdmin(s.handlePluginSettings))
+	apiMux.HandleFunc("POST /admin/api/plugins/{id}/settings", s.requireAdmin(s.handlePluginSettings))
 
 	apiMux.HandleFunc("GET /admin/api/backup/export", s.requireAdmin(s.handleBackupExport))
 	apiMux.HandleFunc("POST /admin/api/backup/import", s.requireAdmin(s.handleBackupImport))

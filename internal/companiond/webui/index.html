@@ -860,6 +860,40 @@ dialog[open] {
   font-size: 12px;
   color: var(--muted);
 }
+.plugin-settings-box {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.plugin-settings-box[aria-busy="true"] {
+  opacity: 0.6;
+}
+.plugin-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.plugin-setting input:not([type="checkbox"]),
+.plugin-setting select {
+  width: 260px;
+  max-width: 100%;
+}
+.plugin-setting input[type="checkbox"] {
+  width: auto;
+}
+.plugin-setting-label {
+  font-size: 13px;
+}
+.plugin-setting-title {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
 .divider-line {
   height: 1px;
   background: var(--line-soft);
@@ -1211,7 +1245,7 @@ dialog[open] {
         <div class="card-head">
           <div>
             <h2 class="card-title">动态插件管理</h2>
-            <p class="card-desc">安装或更新 <code>.mdp</code> / <code>.zip</code> / GitHub 插件扩展，并同步至已配对的 Android TV</p>
+            <p class="card-desc">安装或更新 <code>.mdp</code> / <code>.zip</code> / GitHub 插件扩展，管理插件设置与漫源，并同步至已配对的设备</p>
           </div>
           <span class="pill accent" id="pluginsCountPill">0 个</span>
         </div>
@@ -2646,6 +2680,23 @@ dialog[open] {
       });
       actions.appendChild(verifyBtn);
 
+      var settingsBox = document.createElement('div');
+      settingsBox.className = 'plugin-settings-box';
+      settingsBox.hidden = true;
+      if (p.configurable) {
+        var setBtn = document.createElement('button');
+        setBtn.type = 'button';
+        setBtn.className = 'btn alt sm';
+        setBtn.textContent = '插件设置';
+        setBtn.setAttribute('aria-expanded', 'false');
+        setBtn.addEventListener('click', function() {
+          settingsBox.hidden = !settingsBox.hidden;
+          setBtn.setAttribute('aria-expanded', String(!settingsBox.hidden));
+          if (!settingsBox.hidden) loadPluginSettings(p, settingsBox);
+        });
+        actions.appendChild(setBtn);
+      }
+
       if (!p.builtin) {
         var delBtn = document.createElement('button');
         delBtn.type = 'button';
@@ -2674,7 +2725,243 @@ dialog[open] {
       row.appendChild(main);
       row.appendChild(actions);
       row.appendChild(verifyBox);
+      row.appendChild(settingsBox);
       box.appendChild(row);
+    });
+  }
+
+  // A plugin's own settings, drawn from what it declares. Stored passwords and
+  // keys never reach this page: a field only says that one is saved.
+  function node(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function pluginSettingsURL(p) {
+    return '/admin/api/plugins/' + encodeURIComponent(p.id) + '/settings';
+  }
+
+  function loadPluginSettings(p, box) {
+    box.drafts = {};
+    box.textContent = '正在读取设置…';
+    api('GET', pluginSettingsURL(p)).then(function(view) {
+      renderPluginSettings(p, box, view);
+    }).catch(function(err) {
+      box.textContent = '读取设置失败：' + (err.message || '未知错误');
+    });
+  }
+
+  // saved are the keys of the drafts body sends.
+  function sendPluginSetting(p, box, body, saved) {
+    box.setAttribute('aria-busy', 'true');
+    return api('POST', pluginSettingsURL(p), body).then(function(view) {
+      (saved || []).forEach(function(k) { delete box.drafts[k]; });
+      renderPluginSettings(p, box, view);
+      toast(view.message || '已保存');
+    }).catch(function(err) {
+      toast(err.message || '保存失败', true);
+    }).finally(function() {
+      box.removeAttribute('aria-busy');
+    });
+  }
+
+  function settingButton(text, cls, onClick) {
+    var b = node('button', 'btn sm ' + (cls || 'alt'), text);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  // draftInput is a text or password field. What is typed stays in box.drafts,
+  // as every answer draws the panel anew.
+  function draftInput(box, key, f) {
+    var secret = f.kind === 'password';
+    var input = node('input');
+    input.type = secret ? 'password' : 'text';
+    input.value = key in box.drafts ? box.drafts[key] : (secret ? '' : (f.value || ''));
+    input.placeholder = secret && f.saved ? '已保存，留空则保持不变' : (f.placeholder || '');
+    input.autocomplete = secret ? 'new-password' : 'off';
+    input.setAttribute('aria-label', f.label);
+    input.addEventListener('input', function() { box.drafts[key] = input.value; });
+    return input;
+  }
+
+  // settingControl draws one field and calls save with its new value: a switch
+  // or a choice at once, a text on its 保存.
+  function settingControl(box, key, f, save) {
+    var input;
+    if (f.kind !== 'select' && f.kind !== 'toggle') {
+      var wrap = node('div', 'list-actions');
+      input = draftInput(box, key, f);
+      wrap.appendChild(input);
+      wrap.appendChild(settingButton('保存', '', function() {
+        if (f.kind === 'password' && input.value === '') return;
+        save(input.value);
+      }));
+      return wrap;
+    }
+    if (f.kind === 'select') {
+      input = node('select');
+      (f.options || []).forEach(function(o) {
+        var opt = node('option', '', o.label);
+        opt.value = o.value;
+        input.appendChild(opt);
+      });
+      input.value = f.value;
+    } else {
+      input = node('input');
+      input.type = 'checkbox';
+      input.checked = !!f.on;
+    }
+    input.setAttribute('aria-label', f.label);
+    input.addEventListener('change', function() {
+      save(f.kind === 'toggle' ? String(input.checked) : input.value);
+    });
+    return input;
+  }
+
+  function settingRow(label, note, control) {
+    var row = node('div', 'plugin-setting');
+    var text = node('div', 'list-main');
+    text.appendChild(node('div', 'plugin-setting-label', label));
+    if (note) text.appendChild(node('div', 'list-sub', note));
+    row.appendChild(text);
+    row.appendChild(control);
+    return row;
+  }
+
+  function renderPluginSettings(p, box, view) {
+    box.textContent = '';
+    if (view.schema) renderSchema(p, box, view.schema);
+    if (view.comic) renderComicSources(p, box, view.comic);
+  }
+
+  function renderSchema(p, box, schema) {
+    if (schema.status) box.appendChild(node('div', 'list-sub', schema.status));
+    var values = {};
+    (schema.sections || []).forEach(function(sec) {
+      box.appendChild(node('h3', 'plugin-setting-title', sec.title));
+      if (sec.description) box.appendChild(node('div', 'list-sub', sec.description));
+      (sec.fields || []).forEach(function(f) {
+        var action = f.action_id || f.key;
+        if (f.kind === 'button') {
+          box.appendChild(settingRow(f.label, f.description, settingButton(f.button_label || f.label, '', function() {
+            var payload = {};
+            Object.keys(values).forEach(function(k) {
+              var v = k in box.drafts ? box.drafts[k] : values[k];
+              if (v) payload[k] = v;
+            });
+            payload.key = f.key;
+            sendPluginSetting(p, box, { action: action, payload: payload }, Object.keys(values));
+          })));
+          return;
+        }
+        if (f.kind === 'list') {
+          box.appendChild(node('div', 'plugin-setting-label', f.label));
+          (f.items || []).forEach(function(it) {
+            var ctl = node('div', 'list-actions');
+            if (it.has_toggle) {
+              ctl.appendChild(settingControl(box, '', { kind: 'toggle', on: it.enabled, label: it.title }, function(v) {
+                sendPluginSetting(p, box, { action: action, payload: { key: f.key, item_id: it.id, op: 'toggle', enabled: v } });
+              }));
+            }
+            if (it.removable) {
+              ctl.appendChild(settingButton('移除', 'danger', function() {
+                sendPluginSetting(p, box, { action: action, payload: { key: f.key, item_id: it.id, op: 'remove' } });
+              }));
+            }
+            box.appendChild(settingRow(it.title, it.subtitle, ctl));
+          });
+          return;
+        }
+        if (f.kind !== 'toggle') values[f.key] = f.kind === 'password' ? '' : (f.value || '');
+        box.appendChild(settingRow(f.label, f.description, settingControl(box, f.key, {
+          kind: f.kind, label: f.label, value: f.value, on: f.bool_value,
+          saved: f.has_secret, placeholder: f.placeholder, options: f.options
+        }, function(v) {
+          sendPluginSetting(p, box, { action: action, payload: { key: f.key, value: v } }, [f.key]);
+        })));
+      });
+    });
+  }
+
+  function renderComicSources(p, box, comic) {
+    function run(op, payload, saved) {
+      return sendPluginSetting(p, box, { comic: op, payload: payload }, saved);
+    }
+    function urlRow(label, note, button, op) {
+      var ctl = node('div', 'list-actions');
+      var input = draftInput(box, op, { kind: 'text', label: label, placeholder: 'https://' });
+      ctl.appendChild(input);
+      ctl.appendChild(settingButton(button, '', function() {
+        if (input.value.trim()) run(op, { url: input.value.trim() }, [op]);
+      }));
+      box.appendChild(settingRow(label, note, ctl));
+    }
+
+    var installed = {};
+    comic.sources.forEach(function(s) { installed[s.key] = s; });
+
+    box.appendChild(node('h3', 'plugin-setting-title', '漫源仓库'));
+    urlRow('添加仓库', 'Venera 漫源仓库的 index.json 地址', '添加', 'addRepo');
+    comic.repos.forEach(function(r) {
+      var ctl = node('div', 'list-actions');
+      ctl.appendChild(settingButton('刷新', '', function() { run('refreshRepo', { url: r.url }); }));
+      ctl.appendChild(settingButton('删除', 'danger', function() { run('removeRepo', { url: r.url }); }));
+      box.appendChild(settingRow(r.name || r.url, r.url, ctl));
+      (r.sources || []).forEach(function(e) {
+        var have = installed[e.key];
+        if (have && have.version === e.version) return;
+        box.appendChild(settingRow('　' + (e.name || e.key), 'v' + (e.version || '?'), settingButton(have ? '更新' : '安装', '', function() {
+          run('install', { url: e.url, repoUrl: r.url });
+        })));
+      });
+    });
+
+    box.appendChild(node('h3', 'plugin-setting-title', '已安装漫源'));
+    urlRow('从地址安装', '单个漫源的 .js 地址', '安装', 'install');
+    comic.sources.forEach(function(s) {
+      var ctl = node('div', 'list-actions');
+      ctl.appendChild(settingControl(box, '', { kind: 'toggle', on: s.enabled, label: '启用 ' + s.name }, function(v) {
+        run('enable', { key: s.key, value: v });
+      }));
+      if (s.signedIn) {
+        ctl.appendChild(settingButton('退出账号', '', function() { run('logout', { key: s.key }); }));
+      }
+      ctl.appendChild(settingButton('卸载', 'danger', function() { run('remove', { key: s.key }); }));
+      box.appendChild(settingRow(s.name, 'v' + (s.version || '?') + (s.signedIn ? ' · 已登录' : ''), ctl));
+
+      if (s.supportsLogin && !s.signedIn) {
+        var login = node('div', 'list-actions');
+        var user = draftInput(box, s.key + ' account', { kind: 'text', label: s.name + ' 账号', placeholder: '账号' });
+        var pass = draftInput(box, s.key + ' password', { kind: 'password', label: s.name + ' 密码', placeholder: '密码' });
+        login.appendChild(user);
+        login.appendChild(pass);
+        login.appendChild(settingButton('登录', '', function() {
+          run('login', { key: s.key, account: user.value, password: pass.value }, [s.key + ' account', s.key + ' password']);
+        }));
+        box.appendChild(settingRow('　账号登录', '', login));
+      }
+      if (s.supportsCookie && !s.signedIn) {
+        box.appendChild(settingRow('　导入 Cookie', '粘贴 Cookie 或 Copy as cURL', settingControl(box, s.key + ' cookie', { kind: 'password', label: s.name + ' Cookie' }, function(v) {
+          run('cookie', { key: s.key, cookie: v }, [s.key + ' cookie']);
+        })));
+      }
+      s.settings.forEach(function(f) {
+        var draft = s.key + ' ' + f.key;
+        box.appendChild(settingRow('　' + (f.title || f.key), '', settingControl(box, draft, {
+          kind: f.secret ? 'password' : (f.type === 'switch' ? 'toggle' : (f.type === 'select' ? 'select' : 'text')),
+          label: s.name + ' ' + (f.title || f.key),
+          value: f.value === undefined || f.value === null ? '' : String(f.value),
+          on: f.value === true || f.value === 'true',
+          saved: f.hasSecret,
+          options: (f.options || []).map(function(o) { return { value: o.value, label: o.text || o.value }; })
+        }, function(v) {
+          run('setting', { key: s.key, setting: f.key, value: v }, [draft]);
+        })));
+      });
     });
   }
 

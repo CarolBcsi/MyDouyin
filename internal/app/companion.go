@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/bili"
+	"douyin/internal/comic"
 	"douyin/internal/companion"
 	"douyin/internal/dy"
 	"douyin/internal/fq"
@@ -326,6 +327,8 @@ func companionExportWithPlugins(_ context.Context, parts []string, extraPluginID
 			addFile(rel)
 		}
 		switch part {
+		case companion.PartComic:
+			out.Files = append(out.Files, comic.SyncFiles(filepath.Join(root, "Douyin"))...)
 		case companion.PartConfig:
 			for _, id := range extraPluginIDs {
 				if cleanID := sanitizePluginFileID(id); cleanID != "" {

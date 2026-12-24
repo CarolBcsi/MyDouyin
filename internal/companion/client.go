@@ -488,6 +488,13 @@ func (c *Client) Export(ctx context.Context, parts ...string) (Export, error) {
 	return out, err
 }
 
+// Import sends files for the companion to merge into its own.
+func (c *Client) Import(ctx context.Context, files []File) (ImportResult, error) {
+	var out ImportResult
+	err := c.call(ctx, http.MethodPost, importPath, Export{Files: files}, &out)
+	return out, err
+}
+
 // SyncHistory sends the TV's timeline and returns the desktop's merged one.
 func (c *Client) SyncHistory(ctx context.Context, items []hub.Item) ([]hub.Item, error) {
 	var out HistorySync

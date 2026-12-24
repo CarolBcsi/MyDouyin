@@ -103,7 +103,9 @@ func (s *Server) handleBackupImport(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.importMu.Lock()
 	restored, err := s.applyBackupArchive(archive)
+	s.importMu.Unlock()
 	if err != nil {
 		writeAdminErr(w, err)
 		return
@@ -265,8 +267,16 @@ func (s *Server) buildBackupArchive(now time.Time) (BackupArchive, error) {
 	return ar, nil
 }
 
+// applyBackupArchive merges ar into this machine's files. The caller holds
+// importMu.
 func (s *Server) applyBackupArchive(ar BackupArchive) ([]string, error) {
 	var restored []string
+
+	// An open plugin holds its settings and keys in memory, and would go on
+	// with the old ones and save them over the new. Each opens anew on use.
+	if s.plugins != nil {
+		_ = s.plugins.Close()
+	}
 
 	if len(bytes.TrimSpace(ar.Settings)) > 0 && string(bytes.TrimSpace(ar.Settings)) != "null" {
 		if _, err := s.settings.MergeBackupSettings(ar.Settings); err != nil {
@@ -805,19 +815,14 @@ func (s *Server) restorePluginHistoryBackup(id string, payload []byte) error {
 	if id == "" || len(bytes.TrimSpace(payload)) == 0 {
 		return nil
 	}
-	var incoming []plugin.HistoryEntry
-	if err := json.Unmarshal(payload, &incoming); err != nil {
-		return errBadInput(fmt.Sprintf("插件 %s 历史备份格式无效：%v", id, err))
-	}
 	path := s.pluginHistoryPath(id)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	st, err := plugin.NewHistoryStore(path)
-	if err != nil {
-		return err
+	if err := plugin.MergeHistoryFile(path, payload); err != nil {
+		return errBadInput(fmt.Sprintf("插件 %s 历史备份格式无效：%v", id, err))
 	}
-	return st.Restore(incoming)
+	return nil
 }
 
 func (s *Server) restorePluginSessionBackup(id string, payload []byte) error {
@@ -854,5 +859,10 @@ func (s *Server) restorePluginStateFileBackup(id, suffix string, payload []byte,
 		}
 		return nil
 	}
-	return writeAtomic0600(dest, trimmed)
+	kept, _ := os.ReadFile(dest)
+	merged, _, err := companion.MergePluginState(suffix, kept, trimmed)
+	if err != nil {
+		return errBadInput(fmt.Sprintf("插件 %s 状态备份格式无效：%v", id, err))
+	}
+	return writeAtomic0600(dest, merged)
 }

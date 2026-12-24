@@ -27,6 +27,7 @@ type PluginView struct {
 	AccentColor  string   `json:"accentColor"`
 	Builtin      bool     `json:"builtin"`
 	Capabilities []string `json:"capabilities"`
+	Configurable bool     `json:"configurable"` // has settings GET /admin/api/plugins/{id}/settings shows
 }
 
 func toPluginView(m plugin.Manifest) PluginView {
@@ -51,6 +52,7 @@ func toPluginView(m plugin.Manifest) PluginView {
 		AccentColor:  m.EffectiveAccent(),
 		Builtin:      m.Builtin,
 		Capabilities: caps,
+		Configurable: pluginConfigurable(m),
 	}
 }
 

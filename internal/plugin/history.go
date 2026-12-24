@@ -143,6 +143,20 @@ func (s *HistoryStore) Restore(entries []HistoryEntry) error {
 	return s.Flush()
 }
 
+// MergeHistoryFile restores raw, a history file from another device, into the
+// one at path, which no open plugin may be using.
+func MergeHistoryFile(path string, raw []byte) error {
+	var entries []HistoryEntry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return err
+	}
+	s, err := NewHistoryStore(path)
+	if err != nil {
+		return err
+	}
+	return s.Restore(entries)
+}
+
 // mergeWatched is the episodes in either, as a new map when both have some:
 // entries handed out by Get and List share theirs.
 func mergeWatched(a, b map[string]bool) map[string]bool {

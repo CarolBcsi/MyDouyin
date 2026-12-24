@@ -53,6 +53,7 @@ const (
 	CapWebEval  = "web-eval"
 	CapTVEngine = "tvbox-engine"
 	CapHandoff  = "handoff"
+	CapImport   = "import" // takes a device's files (#1371)
 )
 
 // Peer is a desktop found on the LAN.
@@ -94,6 +95,10 @@ type PingInfo struct {
 const (
 	PartConfig   = "config"   // settings and TVBox sources, disks, lives, TMDB key
 	PartSessions = "sessions" // the seven sites' sign-ins
+	// PartComic is MyComic's sources, shelf and progress (#1371). They are a
+	// part of their own because a client must merge them: one that does not
+	// know them would write them over its own shelf.
+	PartComic = "comic"
 )
 
 // Export is GET /companion/v1/export: files under the desktop's
@@ -106,6 +111,13 @@ type Export struct {
 type File struct {
 	Path string `json:"path"`
 	Data []byte `json:"data"`
+}
+
+// ImportResult answers POST /companion/v1/import, an Export a device sends to
+// be merged into the companion's own files.
+type ImportResult struct {
+	Applied []string `json:"applied"`
+	Skipped []string `json:"skipped"` // known files the companion kept its own of
 }
 
 // HistorySync is POST /companion/v1/history/sync both ways: the TV's items

@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"douyin/internal/bili"
+	"douyin/internal/comic"
 	"douyin/internal/companion"
+	"douyin/internal/dy"
 	"douyin/internal/hub"
 	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
@@ -64,6 +66,7 @@ var exportFilesByPart = map[string][]string{
 		"Douyin/huya-cookies.json",
 		"Douyin/douyu-cookies.json",
 		"Douyin/cookies.json",
+		"Douyin/" + dy.LoginsFile,
 		"Douyin/fanqie/fanqie-session.json",
 		"TikTok/cookies.json",
 	},
@@ -134,6 +137,8 @@ type Server struct {
 	tvbox       *tvboxManager
 	accounts    *accountManager
 	comp        *companion.Server
+
+	importMu sync.Mutex // one backup or push is merged at a time
 
 	television *iptv
 	adminLn    net.Listener
@@ -309,6 +314,7 @@ func (s *Server) Start() error {
 func (s *Server) startCompanionServer() (*companion.Server, error) {
 	handlers := companion.Handlers{
 		Export:      s.exportCompanionFiles,
+		Import:      s.importCompanionFiles,
 		History:     s.hubLog,
 		EngineURL:   s.tvbox.EngineURL,
 		EngineReply: s.tvbox.client.ExplainEngineReply,
@@ -513,6 +519,7 @@ func (s *Server) capabilities() []string {
 	return []string{
 		companion.CapHandoff,
 		companion.CapExport,
+		companion.CapImport,
 		companion.CapHistory,
 		companion.CapTVEngine,
 	}
@@ -553,6 +560,8 @@ func (s *Server) exportCompanionFiles(_ context.Context, parts []string) (compan
 			addRelFile(part, rel)
 		}
 		switch part {
+		case companion.PartComic:
+			out.Files = append(out.Files, comic.SyncFiles(s.douyinDir())...)
 		case companion.PartSessions:
 			if s.accounts != nil {
 				for _, spec := range s.accounts.allPlatformSpecs() {

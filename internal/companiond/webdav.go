@@ -391,7 +391,9 @@ func (s *Server) handleWebDAVPull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s.importMu.Lock()
 	restored, err := s.applyBackupArchive(ar)
+	s.importMu.Unlock()
 	if err != nil {
 		writeAdminErr(w, err)
 		return
