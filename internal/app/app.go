@@ -242,6 +242,7 @@ type page struct {
 	list         []*slot
 	grid         bool
 	playing      bool   // a grid page playing its idx
+	liveStrip    bool   // the rooms of a 直播中 strip, or one of an account, opened by hand (openLiveRooms)
 	liveOnly     bool   // dedicated 直播 page: never filtered by skipLive
 	dmShares     bool   // shares from one conversation occupy a single back-stack entry
 	watchHistory bool   // by when each was watched, the latest first, live rooms among the videos
@@ -5999,13 +6000,14 @@ func (pl players) pause() {
 }
 
 // step moves to the next (+1) or previous (-1) video. A wheel's momentum sends
-// events for a second after the finger lifts, so one step per 400 ms.
+// events for a second after the finger lifts, so one step per 400 ms, or per
+// liveStripWait through a strip's rooms.
 func (a *app) step(d int) {
-	now := time.Now()
-	if now.Sub(a.lastNav) < 400*time.Millisecond {
+	now, p := time.Now(), a.cur()
+	if now.Sub(a.lastNav) < onOff(p.liveStrip, liveStripWait, 400*time.Millisecond) {
 		return
 	}
-	a.stepVideo(a.cur(), d, now)
+	a.stepVideo(p, d, now)
 }
 
 func (a *app) stepVideo(p *page, d int, now time.Time) {

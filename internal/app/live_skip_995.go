@@ -27,7 +27,7 @@ type liveSkip struct {
 // does not skip this room: 连播 off, set to stay on rooms (#1020), a 直播
 // tab, the viewer kept or picked it, or nothing comes after it (#1235).
 func (a *app) tickLiveSkip(p *page, s *slot, now time.Time) (time.Duration, bool) {
-	if !a.autoNext || a.liveStay || p.isLiveOnly() || s.v.Live == nil || !a.hasAutoNext(p) && !a.mayLoadNext(p) {
+	if !a.autoNext || a.liveStay || p.isLiveOnly() || p.liveStrip || s.v.Live == nil || !a.hasAutoNext(p) && !a.mayLoadNext(p) {
 		return 0, false
 	}
 	ls := &a.liveSkip

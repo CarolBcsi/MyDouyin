@@ -1476,14 +1476,16 @@ func (a *app) usersRow(c *ui.Context, us []dy.User, rooms []dy.Video) {
 	ui.ScrollHorizontal(c).Height(84+barGutter).Padding(0, 18, barGutter, 18).Gap(4).AlignItems(ui.Center).Children(func() {
 		live := make(map[string]bool, len(rooms))
 		liveUID := make(map[string]bool, len(rooms))
-		for _, v := range rooms {
+		for i, v := range rooms {
 			if v.AuthorID != "" {
 				live[v.AuthorID] = true
 			}
 			if v.AuthorUID != "" {
 				liveUID[v.AuthorUID] = true
 			}
-			a.followLiveAvatar(c.Key(dyLiveKey(v)), v)
+			if a.followLiveAvatar(c.Key(dyLiveKey(v)), v) {
+				a.openLiveRooms(rooms, i)
+			}
 		}
 		seen := make(map[string]bool, len(us))
 		for _, u := range us {
@@ -1508,7 +1510,8 @@ func (a *app) usersRow(c *ui.Context, us []dy.User, rooms []dy.Video) {
 	})
 }
 
-func (a *app) followLiveAvatar(c *ui.Context, v dy.Video) {
+// followLiveAvatar reports whether the avatar, not the name, was clicked.
+func (a *app) followLiveAvatar(c *ui.Context, v dy.Video) (watch bool) {
 	ui.Column(c).Width(68).Gap(2).AlignItems(ui.Center).Children(func() {
 		b := ui.ButtonBase(c.Key("watch")).Size(62, 54).Radius(10).Center().FocusRing(false).
 			Cursor(ui.CursorPointer).Label(tl("观看" + v.Author + "的直播"))
@@ -1523,9 +1526,7 @@ func (a *app) followLiveAvatar(c *ui.Context, v dy.Video) {
 				ui.Text(c, tl("直播中")).FontSize(10).FontWeight(700).TextColor(white).SingleLine()
 			})
 		})
-		if b.Clicked() {
-			a.openAccountLive(v)
-		}
+		watch = b.Clicked()
 		if v.AuthorID == "" {
 			ui.Text(c, tl(v.Author)).FontSize(11.5).TextColor(pal.muted).SingleLine().MaxWidth(64)
 			return
@@ -1542,6 +1543,7 @@ func (a *app) followLiveAvatar(c *ui.Context, v dy.Video) {
 			a.openAuthor(a.cur(), v.Author, v.AuthorID)
 		}
 	})
+	return watch
 }
 
 // mineHeader tops 我的: the user's profile, and the tabs of their videos,

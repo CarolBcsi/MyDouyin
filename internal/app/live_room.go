@@ -56,10 +56,28 @@ func (a *app) refreshFollowLive() {
 	}()
 }
 
+// liveStripWait is the least time between two rooms of a strip gone through
+// with the wheel or keys: each asks Douyin for the room and joins its chat, and
+// Douyin turns away those who ask too often (#758).
+const liveStripWait = time.Second
+
 func (a *app) openAccountLive(v dy.Video) {
-	live := *v.Live // opening updates the slot's room, not its preview
-	v.Live = &live
-	a.open(&page{title: v.Author + "的直播", done: true, list: []*slot{{v: v}}})
+	a.openLiveRooms([]dy.Video{v}, 0)
+}
+
+// openLiveRooms plays rooms[at], with the wheel and ↑/↓ going on to the
+// others in their order.
+func (a *app) openLiveRooms(rooms []dy.Video, at int) {
+	p := &page{title: rooms[at].Author + "的直播", done: true, liveStrip: true, idx: at}
+	if len(rooms) > 1 {
+		p.title = "直播中"
+	}
+	for _, v := range rooms {
+		live := *v.Live // opening updates the slot's room, not its preview
+		v.Live = &live
+		p.list = append(p.list, &slot{v: v})
+	}
+	a.open(p)
 }
 
 func (a *app) setLiveChatHidden(hidden bool) {
