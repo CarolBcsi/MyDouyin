@@ -400,6 +400,10 @@ func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Respo
 			return nil, fmt.Errorf("%w: credential header refused", sdk.ErrAuthenticationRequired)
 		}
 	}
+	req, err := applyShortFilterPicks(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 	method := req.Method
 	if method == "" {
 		method = http.MethodGet
@@ -541,11 +545,18 @@ func (c *Client) ShortFilterPanel(ctx context.Context, genre string) ([]FilterRo
 }
 
 func (c *Client) ShortFilter(ctx context.Context, genre string, selected map[string]string, cursor string) (Page[Series], error) {
-	selections := buildShortFilterSelections(genre, selected)
-	page, err := c.sdkClient().ShortFilter(ctx, sdk.ShortFilterQuery{
-		Selections: selections,
-		Cursor:     cursor,
-	})
+	// The SDK refuses a row it does not know, and 红果 adds rows (#1504): it
+	// gets the genre, which picks the scene, and the transport the rest.
+	picks := buildShortFilterSelections(genre, selected)
+	var query sdk.ShortFilterQuery
+	if g := picks["genre"]; len(g) > 0 {
+		query.Selections = map[string][]string{"genre": g}
+	}
+	query.Cursor = cursor
+	page, err := c.sdkClient().ShortFilter(withShortFilterPicks(ctx, picks), query)
+	if errors.Is(err, sdk.ErrContentUnavailable) {
+		return Page[Series]{}, nil // nothing matches
+	}
 	if err != nil {
 		return Page[Series]{}, err
 	}

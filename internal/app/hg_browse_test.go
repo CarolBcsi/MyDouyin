@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -1182,6 +1183,49 @@ func TestHGTrackOpensOnRecentWithoutFavorites(t *testing.T) {
 	if tt.HasText("只看没追的剧") {
 		t.Fatalf("picking 我的追剧 should show favorites only: %q", tt.Texts())
 	}
+}
+
+// #1504: each genre has rows and ids of its own, so picking 漫剧 brings its
+// rows, keeps the picks they have too, and drops the rest.
+func TestHGFilterGenreBringsItsRows(t *testing.T) {
+	t.Parallel()
+	svc := &stubHGService{
+		filterPanelFn: func(_ context.Context, genre string) ([]hg.FilterRow, error) {
+			rows := []hg.FilterRow{
+				{Key: "genre", Options: []hg.FilterOption{{Name: "全部体裁", Selected: genre == ""}, {Name: "漫剧", Value: "comic_series", Selected: genre == "comic_series"}}},
+				{Key: "sort", Options: []hg.FilterOption{{Name: "全部推荐", Selected: true}, {Name: "最高热度", Value: "hot_score"}}},
+			}
+			if genre == "comic_series" {
+				return append(rows,
+					hg.FilterRow{Key: "category_dim_theme", Options: []hg.FilterOption{{Name: "全部主题", Selected: true}, {Name: "爱情", Value: "cate_5876"}}},
+					hg.FilterRow{Key: "category_dim_art_style", Options: []hg.FilterOption{{Name: "全部画风", Selected: true}, {Name: "3D漫", Value: "cate_5415"}}}), nil
+			}
+			return append(rows,
+				hg.FilterRow{Key: "category_dim_theme", Options: []hg.FilterOption{{Name: "全部主题", Selected: true}, {Name: "爱情", Value: "cate_5000"}}}), nil
+		},
+		filterFn: func(_ context.Context, genre string, sel map[string]string, _ string) (hg.Page[hg.Series], error) {
+			return hg.Page[hg.Series]{Items: []hg.Series{{ID: "1", Title: fmt.Sprintf("%s|%s|%s|%s", genre, sel["sort"], sel["category_dim_theme"], sel["category_dim_art_style"])}}}, nil
+		},
+	}
+	a, tt := newHGTestApp(t, svc)
+	a.switchMode(modeHongguo)
+	tt.Frame()
+	pick := func(name, want string) {
+		t.Helper()
+		if err := tt.Click(name); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, a, tt, name+" loaded", func() bool {
+			return a.hg.filterPanelLoaded && a.hg.filterResult.loaded && tt.HasText(want)
+		})
+	}
+	pick("分类", "|||")
+	pick("最高热度", "|hot_score||")
+	pick("爱情", "|hot_score|cate_5000|")
+	pick("漫剧", "comic_series|hot_score||")
+	pick("爱情", "comic_series|hot_score|cate_5876|")
+	pick("3D漫", "comic_series|hot_score|cate_5876|cate_5415")
+	pick("全部体裁", "|hot_score||")
 }
 
 // #155: 收起筛选 folds the filter rows to one of what is picked, the 全部

@@ -1284,6 +1284,7 @@ func (a *app) hgLoadFilterPanel(genre string) {
 			h.filterPanelLoading = false
 			if err != nil {
 				h.filterPanelErr = hg.ClassifyError(err)
+				h.filterResult.loading = false
 				return
 			}
 			h.filterPanelLoaded = true
@@ -1292,6 +1293,11 @@ func (a *app) hgLoadFilterPanel(genre string) {
 			if h.filterSelected == nil {
 				h.filterSelected = map[string]string{}
 			}
+			maps.DeleteFunc(h.filterSelected, func(key, value string) bool {
+				return !slices.ContainsFunc(rows, func(row hg.FilterRow) bool {
+					return row.Key == key && slices.ContainsFunc(row.Options, func(opt hg.FilterOption) bool { return opt.Value == value })
+				})
+			})
 			for _, row := range rows {
 				if _, exists := h.filterSelected[row.Key]; exists {
 					continue
@@ -1324,7 +1330,13 @@ func (a *app) hgSelectFilterOption(rowKey, value string) {
 	}
 	h.filterSelected[rowKey] = value
 	if rowKey == "genre" {
+		// Each genre has its own rows, and its own ids for the same 主题 (#1504).
 		h.filterGenre = value
+		h.filterPanelLoaded = false
+		h.filterResult.reset()
+		h.filterResult.loading = true
+		a.hgLoadFilterPanel(value)
+		return
 	}
 	a.hgLoadFilterResults(true)
 }
