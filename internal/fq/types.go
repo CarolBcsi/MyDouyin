@@ -399,6 +399,8 @@ type ShelfItem struct {
 	Category       string         `json:"category,omitempty"`
 	Score          string         `json:"score,omitempty"`
 	ChapterTotal   int            `json:"chapter_total,omitempty"`
+	HasUpdate      bool           `json:"has_update,omitempty"`
+	Finished       bool           `json:"finished,omitempty"`
 	LastItemID     string         `json:"last_item_id,omitempty"`
 	LastTitle      string         `json:"last_title,omitempty"`
 	LastOrder      int            `json:"last_order,omitempty"`

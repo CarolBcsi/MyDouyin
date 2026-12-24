@@ -82,6 +82,10 @@ type Service struct {
 	sidecarMu sync.RWMutex
 	sidecar   *SidecarClient
 
+	shelfCheckMu  sync.Mutex
+	shelfChecked  map[string]time.Time
+	shelfChecking bool
+
 	progressMu            sync.Mutex
 	progressCooldownUntil time.Time
 	progressUploadWG      sync.WaitGroup

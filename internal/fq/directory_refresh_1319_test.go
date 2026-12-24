@@ -97,7 +97,8 @@ func TestDirectoryCreationStatusShelfTotalAndStaleFallback1319(t *testing.T) {
 	status = "0"
 	mu.Unlock()
 
-	dir2, err := svc.Directory(context.Background(), BuiltinSourceID, bookID, true)
+	svc.CheckShelfUpdates(context.Background())
+	dir2, err := svc.Directory(context.Background(), BuiltinSourceID, bookID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestDirectoryCreationStatusShelfTotalAndStaleFallback1319(t *testing.T) {
 		t.Fatalf("dir2 = status:%q len:%d, want status:0 len:3", dir2.CreationStatus, len(dir2.Chapters))
 	}
 	shelfItem, ok := svc.GetShelfItem(BuiltinSourceID, bookID)
-	if !ok || shelfItem.ChapterTotal != 3 {
+	if !ok || shelfItem.ChapterTotal != 3 || !shelfItem.HasUpdate || !shelfItem.Finished {
 		t.Fatalf("shelf ChapterTotal = %d (ok=%v), want 3", shelfItem.ChapterTotal, ok)
 	}
 

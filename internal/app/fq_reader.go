@@ -611,6 +611,9 @@ func (a *app) fqOpenChapterAt(sourceID, bookID, itemID string, order, targetPara
 				}
 				a.toast = "原章节已更新，已定位至对应章节"
 			}
+			if srcID == fq.BuiltinSourceID {
+				_ = svc.AcknowledgeBook(bookID, false)
+			}
 			rd.chapter = ch
 			rd.scroll = ui.ScrollState{}
 			rd.prevScrollY = 0

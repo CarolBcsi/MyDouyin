@@ -275,6 +275,9 @@ func (f *fanqieMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 			return FeedPage{Items: f.comicShelfCards(ctx), Filters: filters}, nil
 		}
 		f.syncCloudShelf(ctx, false)
+		checkCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		f.svc.CheckShelfUpdates(checkCtx)
+		cancel()
 		f.svc.EnrichShelfScores(ctx)
 		return FeedPage{Items: f.shelfCards(f.svc.ListShelf()), Filters: filters}, nil
 	case fqChRecent:
@@ -654,6 +657,9 @@ func (f *fanqieMode) shelfCards(items []fq.ShelfItem) []MediaCard {
 			Cover: f.e.ImageURL(ModeFanqie, it.CoverURL), Aspect: Aspect3x4,
 			Episode: it.LastOrder, TotalEpisodes: it.ChapterTotal, Subtitle: "未开始",
 		}
+		if it.HasUpdate && it.InShelf {
+			c.Badge = "有更新"
+		}
 		if it.LastTitle != "" {
 			c.Subtitle = "读到 " + it.LastTitle
 		} else if it.LastOrder > 0 {
@@ -765,6 +771,9 @@ func (f *fanqieMode) book(ctx context.Context, id string, refresh bool) (fq.Book
 }
 
 func (f *fanqieMode) directory(ctx context.Context, id string, refresh bool) (fq.Directory, error) {
+	if it, ok := f.svc.GetShelfItem(fq.BuiltinSourceID, id); ok && it.HasUpdate {
+		refresh = true
+	}
 	if !refresh {
 		if d, ok := f.dirs.get(id); ok {
 			return d, nil
@@ -854,6 +863,7 @@ func (f *fanqieMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) 
 	}
 	if it, ok := f.svc.GetShelfItem(fq.BuiltinSourceID, q.ID); ok {
 		det.Collected = it.InShelf
+		_ = f.svc.AcknowledgeBook(q.ID, fqStatus(b.CreationStatus, b.Status) == "已完结")
 		if det.Card.Score == "" && it.Score != "" {
 			det.Card.Score = fq.NormalizeBookScore(it.Score)
 		}
@@ -941,7 +951,7 @@ func (f *fanqieMode) shelfMeta(b fq.BookDetail) fq.ShelfItem {
 	}
 	return fq.ShelfItem{
 		BookID: b.BookID, SourceID: fq.BuiltinSourceID, Title: b.Title, Author: b.Author,
-		CoverURL: b.CoverURL, Category: b.Category, Score: fq.NormalizeBookScore(b.Score), ChapterTotal: n,
+		CoverURL: b.CoverURL, Category: b.Category, Score: fq.NormalizeBookScore(b.Score), ChapterTotal: n, Finished: fqStatus(b.CreationStatus, b.Status) == "已完结",
 	}
 }
 
@@ -1061,6 +1071,7 @@ func (f *fanqieMode) ChapterWithRefresh(ctx context.Context, bookID, itemID stri
 	if err != nil {
 		return ReadChapter{}, err
 	}
+	_ = f.svc.AcknowledgeBook(bookID, bookStatus == "已完结")
 	out.Title = firstNonEmptyString(ch.Title, meta.Title)
 	switch {
 	case ch.Locked || len(ch.Paragraphs) == 0:

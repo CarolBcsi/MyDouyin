@@ -143,6 +143,11 @@ func TestFanqieSubscribedBookPicksUpNewChapters1319(t *testing.T) {
 	order = []string{ch1, ch2, ch3}
 	mu.Unlock()
 
+	var updated FeedPage
+	if st := call(t, c, "GET", "/api/v1/modes/fanqie/feed?channel=shelf", nil, &updated); st != http.StatusOK || len(updated.Items) != 1 || updated.Items[0].Badge != "有更新" || updated.Items[0].TotalEpisodes != 3 {
+		t.Fatalf("updated shelf HTTP %d: %+v", st, updated.Items)
+	}
+
 	// 2a. Reopening the subscribed book (even without refresh=1, landing on old last chapter of ongoing book)
 	// automatically refreshes from upstream and exposes ch3.
 	var resumed ReadChapter
@@ -158,7 +163,7 @@ func TestFanqieSubscribedBookPicksUpNewChapters1319(t *testing.T) {
 	if st := call(t, c, "GET", "/api/v1/modes/fanqie/feed?channel=shelf", nil, &shelf); st != http.StatusOK {
 		t.Fatalf("shelf feed: HTTP %d", st)
 	}
-	if len(shelf.Items) != 1 || shelf.Items[0].TotalEpisodes != 3 {
+	if len(shelf.Items) != 1 || shelf.Items[0].TotalEpisodes != 3 || shelf.Items[0].Badge != "" {
 		t.Fatalf("shelf items = %+v, want TotalEpisodes=3", shelf.Items)
 	}
 

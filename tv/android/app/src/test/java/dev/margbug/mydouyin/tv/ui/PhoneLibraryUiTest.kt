@@ -58,7 +58,7 @@ class PhoneLibraryUiTest {
                     PhoneTestCore.json("""{"error":{"code":"need_login","message":"请先登录","action":"login"}}""", 401)
                 } else feed()
                 "/api/v1/modes/renren/feed" -> feed(MediaCard(Mode.RENREN, "rr1", "漫长的季节"))
-                "/api/v1/modes/fanqie/feed" -> feed(MediaCard(Mode.FANQIE, "fq1", "诡秘之主", author = "爱潜水的乌贼"))
+                "/api/v1/modes/fanqie/feed" -> feed(MediaCard(Mode.FANQIE, "fq1", "诡秘之主", author = "爱潜水的乌贼", badge = "有更新"))
                 "/api/v1/modes/ximalaya/feed" -> feed(MediaCard(Mode.XIMALAYA, "xm1", "三国演义评书", totalEpisodes = 120))
                 "/api/v1/downloads" -> PhoneTestCore.json(
                     CoreJson.encodeToString(
@@ -135,6 +135,7 @@ class PhoneLibraryUiTest {
         compose.onNodeWithText("书架订阅").performClick()
         core.await { compose.onAllNodes(hasText("喜马订阅")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("喜马听过").assertDoesNotExist()
+        compose.onNodeWithText("有更新").assertIsDisplayed()
     }
 
     @Test

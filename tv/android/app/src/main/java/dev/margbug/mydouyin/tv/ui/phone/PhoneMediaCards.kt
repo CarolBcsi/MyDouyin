@@ -499,7 +499,7 @@ internal fun BookListRow(card: MediaCard, cover: String, modifier: Modifier = Mo
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (card.score.isNotEmpty()) Pill("${card.score} 分", tokens.scoreGold)
                 val category = card.extraText("category").ifEmpty { card.badge }
-                if (category.isNotEmpty()) Pill(category, tokens.textSecondary)
+                if (category.isNotEmpty()) Pill(category, if (category == "有更新") tokens.danger else tokens.textSecondary)
             }
             if (card.subtitle.isNotEmpty()) PhoneText(card.subtitle, style = PhoneTypography.meta, color = tokens.textTertiary, maxLines = 2)
             if (progress > 0f) {

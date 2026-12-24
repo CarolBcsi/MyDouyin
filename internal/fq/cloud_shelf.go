@@ -764,6 +764,12 @@ func (s *Service) syncCloudShelf(ctx context.Context) (CloudShelfSyncResult, err
 	if err != nil {
 		return CloudShelfSyncResult{}, err
 	}
+	// multidetail already returned these chapter counts.
+	for _, it := range items {
+		if it.ChapterTotal > 0 {
+			s.noteShelfCheck(it.BookID)
+		}
+	}
 	if ctx.Err() == nil {
 		s.EnrichShelfScores(ctx)
 	}
