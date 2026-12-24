@@ -931,6 +931,14 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                 if (Mode.HONGGUO !in hidden) add {
                     SettingsValueRow(PhoneIcons.Play, "红果偏好分辨率", hongguoResolutionLabel(s.hongguoResolution)) { openPicker(hongguoResolutionPicker(vm)) }
                 }
+                if (Mode.HONGGUO !in hidden) add {
+                    SettingsSwitchRow(
+                        PhoneIcons.EyeOff,
+                        "红果隐藏进度条",
+                        vm.hongguoProgressHidden,
+                        subtitle = "播放时不显示底部进度条，暂停时显示；左右滑动画面仍可快进快退",
+                    ) { on -> vm.updateHongguoProgressHidden(on) }
+                }
                 if (Mode.TVBOX !in hidden) add {
                     SettingsSwitchRow(
                         PhoneIcons.Tv,

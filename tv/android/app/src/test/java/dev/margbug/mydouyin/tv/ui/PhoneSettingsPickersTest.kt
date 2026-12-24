@@ -118,6 +118,9 @@ class PhoneSettingsPickersTest {
             vm.settings.tiktokRegion == "JP"
         }
         pickOption("红果偏好分辨率", listOf("1080p", "720p", "540p", "480p", "360p"), "720p") { vm.settings.hongguoResolution == 720 }
+        assertFalse("off by default", vm.hongguoProgressHidden)
+        tapRow("红果隐藏进度条")
+        assertTrue(vm.hongguoProgressHidden)
         pickOption("B 站默认最高音质", listOf("最高（含杜比）", "无损（跳过杜比）", "高音质 192K", "标准 132K", "流畅 64K"), "无损（跳过杜比）") {
             vm.settings.biliAudioQuality == "flac"
         }

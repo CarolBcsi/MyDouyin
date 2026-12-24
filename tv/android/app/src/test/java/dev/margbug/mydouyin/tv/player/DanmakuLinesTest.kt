@@ -94,6 +94,12 @@ class DanmakuLinesTest {
     }
 
     @Test
+    fun danmakuAreOneSizeInEveryPhonePlayerAndLargerOnTv() {
+        assertEquals(14.5f, danmakuBaseSp(isTv = false))
+        assertEquals(22f, danmakuBaseSp(isTv = true))
+    }
+
+    @Test
     fun tvSettingsCycleTheLineLimitAndSaveIt() {
         val saved = CopyOnWriteArrayList<TvSettings>()
         MockWebServer().use { server ->

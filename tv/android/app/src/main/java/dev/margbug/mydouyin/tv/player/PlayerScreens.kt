@@ -336,9 +336,12 @@ internal fun danmakuLanes(heightPx: Float, lineHeightPx: Float, maxLines: Int): 
     return if (maxLines > 0) minOf(fit, maxLines) else fit
 }
 
+/** Danmaku text at 字号 100%: one size for every phone and tablet player, so 字号 means the same in each (#1500). */
+internal fun danmakuBaseSp(isTv: Boolean): Float = if (isTv) 22f else 14.5f
+
 /**
  * Canvas danmaku in the top [TvSettings.danmakuArea] of the video; only draw invalidates per frame.
- * [baseSp] is the TV's 22 sp unless a phone passes its compact size; [paused] holds the bullets still.
+ * [paused] holds the bullets still.
  */
 @Composable
 fun DanmakuLayer(
@@ -346,7 +349,6 @@ fun DanmakuLayer(
     settings: TvSettings,
     live: Boolean,
     modifier: Modifier = Modifier,
-    baseSp: Float = 22f,
     paused: Boolean = false,
 ) {
     if (!settings.danmakuEnabled) return
@@ -373,7 +375,7 @@ fun DanmakuLayer(
             bullets = pb.danmaku.tick(pos, held)
         }
     }
-    val baseSp = baseSp * settings.danmakuFontScale
+    val baseSp = danmakuBaseSp(LocalIsTv.current) * settings.danmakuFontScale
     val opacity = settings.danmakuOpacity
     // Each bullet is laid out once while it is on screen; frames only move it.
     val layouts = remember(baseSp, opacity, LocalDensity.current) { HashMap<Bullet, TextLayoutResult>() }

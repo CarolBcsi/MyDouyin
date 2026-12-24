@@ -432,6 +432,7 @@ internal enum class DouyinRecommendOrient(val key: String, val label: String) {
 }
 private const val PREF_DOUYIN_AUTO_LANDSCAPE = "douyinAutoLandscape"
 private const val PREF_DOUYIN_LANDSCAPE_HIDES_INFO = "douyinLandscapeHidesInfo"
+private const val PREF_HONGGUO_PROGRESS_HIDDEN = "hongguoProgressHidden"
 private const val PREF_TABLET_SIDEBAR_COLLAPSED = "tabletSidebarCollapsed"
 
 /** The id of 媒体库's 稍后观看 shelf (yt.BrowseWatchLater). */
@@ -1406,6 +1407,15 @@ class AppViewModel internal constructor(
     fun updateDouyinLandscapeHidesInfo(on: Boolean) {
         douyinLandscapeHidesInfo = on
         modePreferences.edit().putBoolean(PREF_DOUYIN_LANDSCAPE_HIDES_INFO, on).apply()
+    }
+
+    /** 红果隐藏进度条 (#1500): the phone player shows a drama's progress only while it is paused. Off by default. */
+    var hongguoProgressHidden by mutableStateOf(modePreferences.getBoolean(PREF_HONGGUO_PROGRESS_HIDDEN, false))
+        private set
+
+    fun updateHongguoProgressHidden(on: Boolean) {
+        hongguoProgressHidden = on
+        modePreferences.edit().putBoolean(PREF_HONGGUO_PROGRESS_HIDDEN, on).apply()
     }
 
     /** 推荐画幅 (#1101): Douyin 推荐 keeps every video, the portrait ones or the landscape ones. Kept across launches. */

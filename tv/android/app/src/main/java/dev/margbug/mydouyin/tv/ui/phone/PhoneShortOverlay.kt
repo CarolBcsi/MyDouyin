@@ -555,6 +555,9 @@ internal class ShortMoreActions(
     val onToggleClean: () -> Unit,
     val autoplayNext: Boolean?,
     val onAutoplayNext: (Boolean) -> Unit,
+    /** 隐藏进度条 (#1500), null where the setting does not apply. */
+    val progressHidden: Boolean?,
+    val onProgressHidden: (Boolean) -> Unit,
     val onDownload: (() -> Unit)?,
     val onDownloadCover: (() -> Unit)?,
     val onShare: () -> Unit,
@@ -624,6 +627,9 @@ internal fun PhoneShortMoreSheet(
             }
             actions.autoplayNext?.let { enabled ->
                 PhoneChip("自动连播下一集", enabled, { sheet.dismiss { actions.onAutoplayNext(!enabled) } })
+            }
+            actions.progressHidden?.let { hidden ->
+                PhoneChip("隐藏进度条", hidden, { sheet.dismiss { actions.onProgressHidden(!hidden) } })
             }
             actions.danmaku?.invoke()
             SheetSection("画面缩放")

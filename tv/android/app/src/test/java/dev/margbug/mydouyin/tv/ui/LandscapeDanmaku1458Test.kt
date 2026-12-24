@@ -120,13 +120,13 @@ class LandscapeDanmaku1458Test {
     @Test fun recommendInLandscapeFliesFromTheTopAcrossTheScreen() {
         val vm = open(area = 1f)
         assertLayer(top = 0f, height = 390f - 56f)
-        // Rows to the controls: 334 dp of 22 sp text at 1.45 is ten. Robolectric never draws, so draw once.
+        // Rows to the controls: 334 dp of 14.5 sp text at 1.45 is fifteen. Robolectric never draws, so draw once.
         val lanes = compose.runMain {
             val root = compose.activity.window.decorView
             root.draw(Canvas(Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)))
             vm.playback.danmaku.laneCount
         }
-        assertEquals(10, lanes)
+        assertEquals(15, lanes)
     }
 
     @Test fun theAreaSettingSizesTheLandscapeLayer() {

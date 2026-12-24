@@ -600,7 +600,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                         DanmakuLayer(
                             pb, vm.settings, state.live,
                             Modifier.align(Alignment.TopCenter).padding(top = if (fullscreen || sideBySide) 12.dp else 4.dp),
-                            baseSp = 14.5f, paused = !pb.isPlaying,
+                            paused = !pb.isPlaying,
                         )
                         SubtitleLayer(
                             pb, vm.settings,

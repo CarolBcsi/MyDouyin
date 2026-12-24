@@ -2,6 +2,7 @@ package dev.margbug.mydouyin.tv.ui.phone
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +32,8 @@ internal val FEED_SCRUBBER_TOUCH_HEIGHT = 32.dp
 /**
  * The feed's progress with its controls up (#1124): the bar and the time on one row, lifted above the system's
  * bottom gesture zone, so pressing the bar scrubs instead of swiping to the recent apps. Fades and takes its
- * colour from 按钮、时间与进度条 (#1120).
+ * colour from 按钮、时间与进度条 (#1120). [hidden] leaves its room empty, so the controls above stay where they are and
+ * touches there reach the picture (#1500).
  */
 @Composable
 internal fun FeedProgressRow(
@@ -41,11 +43,17 @@ internal fun FeedProgressRow(
     onScrub: (Long?) -> Unit,
     onSeek: (Long) -> Unit,
     look: OverlayAppearance,
+    hidden: Boolean,
 ) {
+    val room = Modifier.fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Bottom))
+        .padding(top = 2.dp, bottom = 2.dp)
+    if (hidden) {
+        Spacer(room.height(FEED_SCRUBBER_TOUCH_HEIGHT))
+        return
+    }
     Row(
-        Modifier.fillMaxWidth().testTag(SHORT_PROGRESS_TAG).alpha(look.effectiveControlsAlpha())
-            .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Bottom))
-            .padding(top = 2.dp, bottom = 2.dp),
+        Modifier.testTag(SHORT_PROGRESS_TAG).alpha(look.effectiveControlsAlpha()).then(room),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HairlineScrubber(
