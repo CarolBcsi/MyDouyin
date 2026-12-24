@@ -180,6 +180,16 @@ go test -short . ./internal/...
 
 ---
 
+## Code signing policy (Windows)
+
+- **Attribution**: Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+- **Signed artifacts**: Official Windows desktop executables (`MyDouyin.exe`) and NSIS installers (`mydouyin-setup-<version>-amd64.exe`, `mydouyin-setup-<version>-arm64.exe`).
+- **Build and approval process**: All signed Windows binaries are built exclusively from public source code on GitHub-hosted runners via [`.github/workflows/windows-sign.yml`](.github/workflows/windows-sign.yml); production signing (`release-signing`) requires maintainer review and approval.
+- **Team roles**: Committer, reviewer, and approver roles are held by repository maintainer `@margbug01`.
+- **Privacy policy**: MyDouyin collects zero telemetry and does not transmit user data to third-party servers. All credentials, watch history, and settings stay local unless the user explicitly configures WebDAV or LAN companion sync.
+
+---
+
 ## Roadmap, contributing, and license
 
 - **Roadmap**: Long-term platform plans live in [ROADMAP.md](ROADMAP.md).

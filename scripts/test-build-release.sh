@@ -889,4 +889,67 @@ assert "mydouyin-ios-0.4.0-unsigned.ipa" not in m["assets"], m["assets"]
 assert "mydouyin-tv-0.4.0-arm64-v8a.apk" in sums and "mydouyin-ios-0.4.1-unsigned.ipa" in sums, sums
 PY
 
+# 13. inject-signed-windows-exe.sh replaces MyDouyin.exe by arch and skips non-app files.
+sig_test="$tmp/signpath-inject"
+mkdir -p "$sig_test/signed/windows-amd64" "$sig_test/signed/windows-arm64" \
+         "$sig_test/stage/.staging-windows-amd64-1" "$sig_test/stage/.staging-windows-arm64-2"
+printf 'signed-amd64' >"$sig_test/signed/windows-amd64/MyDouyin.exe"
+printf 'signed-arm64' >"$sig_test/signed/windows-arm64/MyDouyin.exe"
+printf 'unsigned-amd64' >"$sig_test/stage/.staging-windows-amd64-1/MyDouyin.exe"
+printf 'unsigned-arm64' >"$sig_test/stage/.staging-windows-arm64-2/MyDouyin.exe"
+printf 'setup-bin' >"$sig_test/stage/.staging-windows-amd64-1/mydouyin-setup-0.2.99-amd64.exe"
+SIGNPATH_SIGNED_EXE_DIR="$sig_test/signed" SIGNPATH_ALLOW_UNSIGNED_TEST=1 \
+  "$script_dir/inject-signed-windows-exe.sh" "$sig_test/stage/.staging-windows-amd64-1/MyDouyin.exe" >/dev/null
+SIGNPATH_SIGNED_EXE_DIR="$sig_test/signed" SIGNPATH_ALLOW_UNSIGNED_TEST=1 \
+  "$script_dir/inject-signed-windows-exe.sh" "$sig_test/stage/.staging-windows-arm64-2/MyDouyin.exe" >/dev/null
+SIGNPATH_SIGNED_EXE_DIR="$sig_test/signed" SIGNPATH_ALLOW_UNSIGNED_TEST=1 \
+  "$script_dir/inject-signed-windows-exe.sh" "$sig_test/stage/.staging-windows-amd64-1/mydouyin-setup-0.2.99-amd64.exe" >/dev/null
+[[ $(cat "$sig_test/stage/.staging-windows-amd64-1/MyDouyin.exe") == "signed-amd64" ]] || { echo "amd64 exe not replaced" >&2; exit 1; }
+[[ $(cat "$sig_test/stage/.staging-windows-arm64-2/MyDouyin.exe") == "signed-arm64" ]] || { echo "arm64 exe not replaced" >&2; exit 1; }
+[[ $(cat "$sig_test/stage/.staging-windows-amd64-1/mydouyin-setup-0.2.99-amd64.exe") == "setup-bin" ]] || { echo "setup exe should not be modified" >&2; exit 1; }
+
+# 14. release-desktop.sh --windows-run-id merges signed Windows artifacts and SHA256SUMS.
+desk_sp_rel="$tmp/release-signpath-0.2.99"
+desk_sp_win="$tmp/win-signed-0.2.99"
+mkdir -p "$desk_sp_rel/darwin-arm64" "$desk_sp_win/windows-amd64" "$desk_sp_win/windows-arm64"
+printf 'darwin-archive\n' >"$desk_sp_rel/darwin-arm64/mydouyin-0.2.99-darwin-arm64.tar.gz"
+printf '{"version":"0.2.99"}\n' >"$desk_sp_rel/darwin-arm64/update-darwin-arm64.json"
+printf 'deadbeef\n' >"$desk_sp_rel/SOURCE_COMMIT"
+printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  mydouyin-0.2.99-darwin-arm64.tar.gz\n' >"$desk_sp_rel/SHA256SUMS"
+printf '9999999999999999999999999999999999999999999999999999999999999999  mydouyin-setup-0.2.99-amd64.exe\n' >>"$desk_sp_rel/SHA256SUMS"
+
+printf 'deadbeef\n' >"$desk_sp_win/SOURCE_COMMIT"
+printf 'win-amd64-signed\n' >"$desk_sp_win/windows-amd64/MyDouyin.exe"
+printf 'win-arm64-signed\n' >"$desk_sp_win/windows-arm64/MyDouyin.exe"
+printf 'setup-amd64-signed\n' >"$desk_sp_win/windows-amd64/mydouyin-setup-0.2.99-amd64.exe"
+printf 'setup-arm64-signed\n' >"$desk_sp_win/windows-arm64/mydouyin-setup-0.2.99-arm64.exe"
+printf 'install-ps1\n' >"$desk_sp_win/windows-amd64/install.ps1"
+printf 'install-ps1\n' >"$desk_sp_win/windows-arm64/install.ps1"
+printf '{"version":"0.2.99"}\n' >"$desk_sp_win/windows-amd64/update-windows-amd64.json"
+printf '{"version":"0.2.99"}\n' >"$desk_sp_win/windows-arm64/update-windows-arm64.json"
+cat >"$desk_sp_win/SHA256SUMS" <<'EOF'
+1111111111111111111111111111111111111111111111111111111111111111  install.ps1
+2222222222222222222222222222222222222222222222222222222222222222  mydouyin-setup-0.2.99-amd64.exe
+3333333333333333333333333333333333333333333333333333333333333333  mydouyin-setup-0.2.99-arm64.exe
+EOF
+
+desk_sp_log="$tmp/desk-sp.log"
+: >"$desk_sp_log"
+PATH="$fake_bin:$PATH" MYDOUYIN_REPO="$repo" MOCK_PUB_LOG="$desk_sp_log" \
+  EXISTING_SHA256SUMS_FILE="" \
+  SIGNPATH_WINDOWS_ARTIFACT_DIR="$desk_sp_win" \
+  SIGNPATH_ALLOW_UNSIGNED_TEST=1 \
+  "$script_dir/release-desktop.sh" --release-dir "$desk_sp_rel" --windows-run-id 12345 --r2-only --no-site --no-prune >/dev/null
+
+python3 - "$desk_sp_rel/SHA256SUMS" "$desk_sp_rel/windows-amd64/MyDouyin.exe" "$desk_sp_rel/windows-arm64/MyDouyin.exe" <<'PY'
+import pathlib, sys
+sums = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+assert "9999999999999999999999999999999999999999999999999999999999999999" not in sums, sums
+assert "2222222222222222222222222222222222222222222222222222222222222222  mydouyin-setup-0.2.99-amd64.exe" in sums, sums
+assert "3333333333333333333333333333333333333333333333333333333333333333  mydouyin-setup-0.2.99-arm64.exe" in sums, sums
+assert "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  mydouyin-0.2.99-darwin-arm64.tar.gz" in sums, sums
+assert pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").strip() == "win-amd64-signed"
+assert pathlib.Path(sys.argv[3]).read_text(encoding="utf-8").strip() == "win-arm64-signed"
+PY
+
 echo "PASS: test-build-release.sh"

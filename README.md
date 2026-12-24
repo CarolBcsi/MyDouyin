@@ -192,6 +192,16 @@ go test -short . ./internal/...
 
 ---
 
+## 代码签名策略（Windows）
+
+- **致谢与证书来源**：Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)。
+- **签名范围**：官方发布的 Windows 桌面端可执行文件（`MyDouyin.exe`）及 NSIS 安装包（`mydouyin-setup-<版本>-amd64.exe`、`mydouyin-setup-<版本>-arm64.exe`）。
+- **构建与审批流程**：所有待签名 Windows 产物均在 GitHub 托管构建环境（GitHub-hosted runners）中通过 [`.github/workflows/windows-sign.yml`](.github/workflows/windows-sign.yml) 从本仓库公开源码直接编译生成，不接受本地构建产物上传；正式发布签名（`release-signing`）需由维护者审批后签发。
+- **团队角色**：作者、代码审阅与签名审批人（Member / Approver）均为仓库维护者 `@margbug01`。
+- **隐私声明**：MyDouyin 不包含任何遥测、统计或第三方数据上报，所有登录凭据、观看历史与设置仅保存在用户本机（可选的 WebDAV 或局域网伴侣同步均由用户自行配置）。
+
+---
+
 ## 路线图、贡献与开源许可
 
 - **规划路线**：跨端与长期规划见 [ROADMAP.md](ROADMAP.md)。

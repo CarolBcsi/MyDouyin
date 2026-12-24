@@ -1,0 +1,258 @@
+name: Windows Sign & Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      signing_policy:
+        description: SignPath signing policy (test-signing for testing, release-signing for production)
+        type: choice
+        default: test-signing
+        options:
+          - test-signing
+          - release-signing
+      publish_github:
+        description: Upload signed Windows assets to existing GitHub Release v<version>
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-sign-${{ github.ref }}-${{ inputs.signing_policy || 'test-signing' }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-sign:
+    name: Build & Sign Windows (${{ inputs.signing_policy || 'test-signing' }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install NSIS (makensis >= 3.08)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nsis osslsigncode
+          makensis -VERSION
+
+      - name: Read version and commit
+        id: meta
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Stage 1 - Compile unsigned Windows executables (amd64, arm64)
+        run: |
+          chmod +x scripts/inject-signed-windows-exe.sh
+          go tool mygo build -platform windows/amd64,windows/arm64 -skip-installer -o build-stage1
+          mkdir -p stage1-exe/windows-amd64 stage1-exe/windows-arm64
+          cp build-stage1/windows-amd64/MyDouyin.exe stage1-exe/windows-amd64/MyDouyin.exe
+          cp build-stage1/windows-arm64/MyDouyin.exe stage1-exe/windows-arm64/MyDouyin.exe
+
+      - name: Upload unsigned Windows executables for SignPath
+        id: upload-exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned-exe-${{ steps.meta.outputs.version }}
+          path: stage1-exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign Windows executables with SignPath
+        id: sign-exe
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: MyDouyin
+          signing-policy-slug: ${{ inputs.signing_policy || 'test-signing' }}
+          artifact-configuration-slug: windows-zip
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: signed-exe
+
+      - name: Verify signed executables
+        run: |
+          for arch in amd64 arm64; do
+            f="signed-exe/windows-$arch/MyDouyin.exe"
+            test -f "$f"
+            osslsigncode verify -in "$f" || true
+          done
+          python3 - signed-exe/windows-amd64/MyDouyin.exe signed-exe/windows-arm64/MyDouyin.exe <<'PY'
+          import struct, sys
+          for path in sys.argv[1:]:
+              with open(path, "rb") as f:
+                  dos = f.read(64)
+                  pe = struct.unpack_from("<I", dos, 0x3C)[0]
+                  f.seek(pe)
+                  hdr = f.read(26)
+                  magic = struct.unpack_from("<H", hdr, 24)[0]
+                  dirs = 96 if magic == 0x10B else 112
+                  f.seek(pe + 24 + dirs - 4)
+                  data = f.read(44)
+                  count = struct.unpack_from("<I", data, 0)[0]
+                  cert_size = struct.unpack_from("<I", data, 4 + 4 * 8 + 4)[0]
+                  assert count > 4 and cert_size > 0, f"{path}: missing Authenticode signature"
+                  print(f"Verified PE Authenticode table on {path} ({cert_size} bytes)")
+          PY
+
+      - name: Stage 2 - Build NSIS installers, tar.gz, deltas, and update manifests with signed executables
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          SIGNPATH_SIGNED_EXE_DIR: ${{ github.workspace }}/signed-exe
+          LC_ALL: C.UTF-8
+        run: |
+          cp mygo.json mygo.json.orig
+          trap 'mv -f mygo.json.orig mygo.json' EXIT
+          python3 - <<'PY'
+          import json
+          with open("mygo.json", "r", encoding="utf-8") as f:
+              cfg = json.load(f)
+          cfg.setdefault("windows", {})["signCommand"] = "./scripts/inject-signed-windows-exe.sh %1"
+          with open("mygo.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+              f.write("\n")
+          PY
+          go tool mygo build -platform windows/amd64,windows/arm64 -o build-stage2
+          cmp -s signed-exe/windows-amd64/MyDouyin.exe build-stage2/windows-amd64/MyDouyin.exe
+          cmp -s signed-exe/windows-arm64/MyDouyin.exe build-stage2/windows-arm64/MyDouyin.exe
+          ver="${{ steps.meta.outputs.version }}"
+          mkdir -p stage2-setup/windows-amd64 stage2-setup/windows-arm64
+          cp "build-stage2/windows-amd64/mydouyin-setup-${ver}-amd64.exe" "stage2-setup/windows-amd64/mydouyin-setup-${ver}-amd64.exe"
+          cp "build-stage2/windows-arm64/mydouyin-setup-${ver}-arm64.exe" "stage2-setup/windows-arm64/mydouyin-setup-${ver}-arm64.exe"
+
+      - name: Upload unsigned NSIS installers for SignPath
+        id: upload-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned-setup-${{ steps.meta.outputs.version }}
+          path: stage2-setup
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign NSIS installers with SignPath
+        id: sign-setup
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: MyDouyin
+          signing-policy-slug: ${{ inputs.signing_policy || 'test-signing' }}
+          artifact-configuration-slug: windows-zip
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: signed-setup
+
+      - name: Assemble signed Windows release bundle & recompute SHA256SUMS
+        run: |
+          ver="${{ steps.meta.outputs.version }}"
+          for arch in amd64 arm64; do
+            src="signed-setup/windows-$arch/mydouyin-setup-${ver}-${arch}.exe"
+            dst="build-stage2/windows-$arch/mydouyin-setup-${ver}-${arch}.exe"
+            test -f "$src"
+            cp -f "$src" "$dst"
+          done
+          python3 - \
+            "build-stage2/windows-amd64/MyDouyin.exe" \
+            "build-stage2/windows-arm64/MyDouyin.exe" \
+            "build-stage2/windows-amd64/mydouyin-setup-${ver}-amd64.exe" \
+            "build-stage2/windows-arm64/mydouyin-setup-${ver}-arm64.exe" <<'PY'
+          import struct, sys
+          for path in sys.argv[1:]:
+              with open(path, "rb") as f:
+                  dos = f.read(64)
+                  pe = struct.unpack_from("<I", dos, 0x3C)[0]
+                  f.seek(pe)
+                  hdr = f.read(26)
+                  magic = struct.unpack_from("<H", hdr, 24)[0]
+                  dirs = 96 if magic == 0x10B else 112
+                  f.seek(pe + 24 + dirs - 4)
+                  data = f.read(44)
+                  count = struct.unpack_from("<I", data, 0)[0]
+                  cert_size = struct.unpack_from("<I", data, 4 + 4 * 8 + 4)[0]
+                  assert count > 4 and cert_size > 0, f"{path}: missing Authenticode signature"
+                  print(f"Verified PE Authenticode table on {path} ({cert_size} bytes)")
+          PY
+          python3 - build-stage2 <<'PY'
+          import hashlib, os, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          seen = {}
+          for sub in ("windows-amd64", "windows-arm64"):
+              d = root / sub
+              for p in sorted(d.iterdir()):
+                  if not p.is_file():
+                      continue
+                  name = p.name
+                  if name == "MyDouyin.exe" or name.startswith(".") or name.startswith("update-"):
+                      continue
+                  if not (name == "install.ps1" or name.endswith((".exe", ".tar.gz", ".delta"))):
+                      continue
+                  h = hashlib.sha256(p.read_bytes()).hexdigest()
+                  if name in seen and seen[name] != h:
+                      raise SystemExit(f"checksum mismatch for duplicate file {name}")
+                  seen[name] = h
+          out = root / "SHA256SUMS"
+          out.write_text("".join(f"{seen[k]}  {k}\n" for k in sorted(seen)), encoding="utf-8")
+          print(out.read_text(encoding="utf-8"))
+          PY
+          printf '%s\n' "${{ steps.meta.outputs.commit }}" > build-stage2/SOURCE_COMMIT
+          printf '%s\n' "${{ inputs.signing_policy || 'test-signing' }}" > build-stage2/SIGNING_POLICY
+
+      - name: Upload signed Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-signed-v${{ steps.meta.outputs.version }}
+          path: build-stage2
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload signed Windows assets to GitHub Release (optional)
+        if: ${{ inputs.publish_github }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.meta.outputs.version }}"
+          gh release view "$tag" -R "${{ github.repository }}" >/dev/null
+          files=(
+            build-stage2/windows-amd64/MyDouyin.exe
+            build-stage2/windows-amd64/install.ps1
+            build-stage2/windows-amd64/update-windows-amd64.json
+            build-stage2/windows-amd64/mydouyin-setup-${{ steps.meta.outputs.version }}-amd64.exe
+            build-stage2/windows-amd64/mydouyin-${{ steps.meta.outputs.version }}-windows-amd64.tar.gz
+            build-stage2/windows-arm64/update-windows-arm64.json
+            build-stage2/windows-arm64/mydouyin-setup-${{ steps.meta.outputs.version }}-arm64.exe
+            build-stage2/windows-arm64/mydouyin-${{ steps.meta.outputs.version }}-windows-arm64.tar.gz
+          )
+          shopt -s nullglob
+          for f in build-stage2/windows-amd64/*.delta build-stage2/windows-arm64/*.delta; do
+            files+=("$f")
+          done
+          gh release upload "$tag" -R "${{ github.repository }}" --clobber "${files[@]}"
+
+      - name: Write summary
+        run: |
+          {
+            echo "### Windows SignPath Build (v${{ steps.meta.outputs.version }})"
+            echo "- Policy: \`${{ inputs.signing_policy || 'test-signing' }}\`"
+            echo "- Commit: \`${{ steps.meta.outputs.commit }}\`"
+            echo "- Executable signing request: ${{ steps.sign-exe.outputs.signing-request-web-url }}"
+            echo "- Installer signing request: ${{ steps.sign-setup.outputs.signing-request-web-url }}"
+            echo ""
+            echo '```text'
+            cat build-stage2/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
