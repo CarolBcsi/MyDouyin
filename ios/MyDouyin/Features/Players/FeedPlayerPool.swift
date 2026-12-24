@@ -78,9 +78,7 @@ final class FeedPlayerPool {
         for slot in slots {
             slot.engine.onStateChange = { [weak self, weak slot] state in
                 guard let self, let slot, let index = slot.pageIndex else { return }
-                if state.videoSize.width > 0, state.videoSize.height > 0 {
-                    self.applyVideoGravity(to: slot, videoSize: state.videoSize)
-                }
+                self.applyVideoGravity(to: slot, state: state)
                 if slot === self.activeSlot {
                     self.onActiveStateChange?(index, state)
                 } else {
@@ -92,6 +90,21 @@ final class FeedPlayerPool {
                 self.onActiveEnded?(index)
             }
         }
+    }
+
+    /// Whether the video is wider than tall: by the size the player reports, already turned upright; before that by the
+    /// core's word in its play session, then on its card. One nothing is known of counts as landscape, so 铺满裁剪
+    /// never cuts it (#1461).
+    static func isLandscape(videoSize: CGSize, session: PlaySessionData?, cardIsVertical: Bool) -> Bool {
+        if videoSize.width > 0, videoSize.height > 0 { return videoSize.width > videoSize.height }
+        if let session { return !session.card.isVertical && session.aspectRatio > 1 }
+        return !cardIsVertical
+    }
+
+    /// `isLandscape` for the page at `index`, by what its slot knows if one holds it.
+    func isLandscape(_ entry: FeedPoolEntry, at index: Int) -> Bool {
+        let state = slots.first { $0.pageIndex == index && $0.key == entry.key }?.engine.state
+        return Self.isLandscape(videoSize: state?.videoSize ?? .zero, session: state?.session, cardIsVertical: entry.isVertical)
     }
 
     /// Returns the engine currently holding `index` (active, `index + 1` warm, or `index - 1` warm), if any.
@@ -330,14 +343,16 @@ final class FeedPlayerPool {
         }
     }
 
-    private func applyVideoGravity(to slot: Slot, videoSize: CGSize? = nil) {
-        switch store.settings.shortVideoScale {
+    private func applyVideoGravity(to slot: Slot, state: PlaybackState? = nil) {
+        let state = state ?? slot.engine.state
+        let landscape = Self.isLandscape(videoSize: state.videoSize, session: state.session, cardIsVertical: slot.isVertical)
+        switch store.settings.shortVideoScale.applied(toLandscape: landscape) {
         case .cropZoom:
             slot.engine.setVideoGravity(.resizeAspectFill)
         case .stretchFill:
             slot.engine.setVideoGravity(.resize)
         case .fitCenter, .fitTop:
-            let size = videoSize ?? slot.engine.state.videoSize
+            let size = state.videoSize
             let isVerticalVideo: Bool
             if size.width > 0 && size.height > 0 {
                 isVerticalVideo = size.height > size.width

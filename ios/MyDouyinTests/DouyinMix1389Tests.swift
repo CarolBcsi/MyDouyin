@@ -41,18 +41,18 @@ struct DouyinHarness {
     }
 
     /// A one-minute picture, so a player has something to hold.
-    static func clip() async throws -> URL {
+    static func clip(width: Int = 90, height: Int = 160) async throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 90, AVVideoHeightKey: 160,
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
         ])
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.add(input)
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
         var frame: CVPixelBuffer?
-        CVPixelBufferCreate(nil, 90, 160, kCVPixelFormatType_32BGRA, nil, &frame)
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &frame)
         adaptor.append(try XCTUnwrap(frame), withPresentationTime: .zero)
         input.markAsFinished()
         writer.endSession(atSourceTime: CMTime(seconds: 60, preferredTimescale: 600))

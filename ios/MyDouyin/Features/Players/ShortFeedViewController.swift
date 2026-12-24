@@ -1112,6 +1112,12 @@ final class ShortFeedViewController: UIViewController {
         requestMoreIfNeeded()
     }
 
+    private func fitCover(of cell: ShortFeedCell, at index: Int) {
+        guard poolEntries.indices.contains(index) else { return }
+        let scale = store.settings.shortVideoScale
+        cell.setCoverLetterboxed(scale.applied(toLandscape: pool.isLandscape(poolEntries[index], at: index)) != scale)
+    }
+
     private func mountPlayerInActiveCell() {
         guard playingIndex == currentIndex,
               let cell = activeCell,
@@ -1203,6 +1209,7 @@ final class ShortFeedViewController: UIViewController {
             danmakuEngine.positionDidChange(state.currentSec)
         }
         guard index == currentIndex, let cell = activeCell else { return }
+        fitCover(of: cell, at: index)
         let duration = state.durationSec > 0 ? Int(state.durationSec) : pages[index].durationSec
         cell.showPhotos(state.session?.photoURLs ?? [], playing: state.isPlaying)
         cell.updatePlaybackTime(elapsed: Int(state.currentSec), duration: duration)
@@ -1336,6 +1343,29 @@ final class ShortFeedViewController: UIViewController {
         sheet.popoverPresentationController?.sourceView = anchor
         sheet.popoverPresentationController?.sourceRect = anchor.bounds
         present(sheet, animated: true)
+    }
+
+    private func presentScalePicker(from anchor: UIView) {
+        let sheet = UIAlertController(title: "画面缩放", message: nil, preferredStyle: .actionSheet)
+        for option in VideoScaleOption.allCases {
+            let isCurrent = option == store.settings.shortVideoScale
+            sheet.addAction(UIAlertAction(title: isCurrent ? "\(option.rawValue)（当前）" : option.rawValue, style: .default) { [weak self] _ in
+                self?.pickVideoScale(option)
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        sheet.popoverPresentationController?.sourceView = anchor
+        sheet.popoverPresentationController?.sourceRect = anchor.bounds
+        present(sheet, animated: true)
+    }
+
+    /// Saves the scale, and says why 铺满裁剪 changes nothing over a landscape video (#1461).
+    func pickVideoScale(_ option: VideoScaleOption) {
+        store.settings.shortVideoScale = option
+        guard poolEntries.indices.contains(currentIndex) else { return }
+        if option.applied(toLandscape: pool.isLandscape(poolEntries[currentIndex], at: currentIndex)) != option {
+            ToastPresenter.show("铺满裁剪只用于竖屏视频，横屏视频仍完整显示", in: self)
+        }
     }
 
     private static func formatSpeed(_ speed: Float) -> String {
@@ -1848,6 +1878,7 @@ final class ShortFeedViewController: UIViewController {
         danmakuEngine.applySettings()
         for case let cell as ShortFeedCell in collectionView.visibleCells {
             cell.setDanmakuEnabled(store.settings.danmakuEnabled)
+            if let index = collectionView.indexPath(for: cell)?.item { fitCover(of: cell, at: index) }
         }
     }
 
@@ -1872,6 +1903,12 @@ final class ShortFeedViewController: UIViewController {
             let speedText = Self.formatSpeed(pool.playbackRate)
             sheet.addAction(UIAlertAction(title: "倍速播放（\(speedText)）", style: .default) { [weak self] _ in
                 self?.presentSpeedPicker(from: sourceView)
+            })
+        }
+
+        if activeCell?.showsPhotos != true {
+            sheet.addAction(UIAlertAction(title: "画面缩放（\(store.settings.shortVideoScale.rawValue)）", style: .default) { [weak self] _ in
+                self?.presentScalePicker(from: sourceView)
             })
         }
 
@@ -2064,6 +2101,16 @@ final class ShortFeedViewController: UIViewController {
                 systemImage: "gauge.medium"
             ) { [weak self] in
                 self?.presentSpeedPicker(from: sourceView)
+            })
+        }
+
+        if activeCell?.showsPhotos != true {
+            extraActions.append(DouyinShareUtilityAction(
+                id: "scale",
+                title: "画面缩放",
+                systemImage: "aspectratio"
+            ) { [weak self] in
+                self?.presentScalePicker(from: sourceView)
             })
         }
 
@@ -2470,6 +2517,8 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         cell.onSpeedBoostChanged = { [weak self] active in
             self?.setSpeedBoost(active)
         }
+
+        fitCover(of: cell, at: index)
 
         if let slotEngine = pool.engine(for: index) {
             cell.mountPlayer(slotEngine.videoView)
@@ -2977,6 +3026,11 @@ private final class ShortFeedCell: UICollectionViewCell {
         overlayView.frame = danmakuHost.bounds
         overlayView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         danmakuHost.addSubview(overlayView)
+    }
+
+    /// The cover is shown whole where the video behind it will be (#1461).
+    func setCoverLetterboxed(_ on: Bool) {
+        if stageArtwork.isLetterboxed != on { stageArtwork.isLetterboxed = on }
     }
 
     /// The cover stays up until the first video frame is on screen, and while the feed listens.

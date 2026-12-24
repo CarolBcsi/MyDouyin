@@ -70,6 +70,14 @@ final class MediaArtworkView: UIView {
 
     private var wantsBottomScrim = true
 
+    /// Shows the image whole on black, as a player does a video of another shape, rather than filling the view with it.
+    var isLetterboxed = false {
+        didSet {
+            remoteImageView.contentMode = isLetterboxed ? .scaleAspectFit : .scaleAspectFill
+            backgroundColor = isLetterboxed ? .black : Theme.surfaceElevated
+        }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         setup()

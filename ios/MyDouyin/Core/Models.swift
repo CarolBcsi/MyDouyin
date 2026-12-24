@@ -788,6 +788,11 @@ enum VideoScaleOption: String, CaseIterable, Sendable {
     case fitTop = "置顶自适应"
     case cropZoom = "铺满裁剪"
     case stretchFill = "拉伸填满"
+
+    /// How a feed shows a video under this setting: 铺满裁剪 is for portrait ones, and cuts most of a landscape one away (#1461).
+    func applied(toLandscape landscape: Bool) -> VideoScaleOption {
+        self == .cropZoom && landscape ? .fitCenter : self
+    }
 }
 
 enum ReaderPaperTheme: String, CaseIterable, Sendable {
