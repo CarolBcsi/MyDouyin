@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -42,7 +43,32 @@ type pluginReplyState struct {
 	hasMore   bool
 	loading   bool
 	err       string
-	remaining int64
+}
+
+// openReplies returns root's replies unfolded, starting from those the
+// site shows unasked, which stay where they are as the rest load.
+func (cm *pluginComments) openReplies(root plugin.CommentItem) *pluginReplyState {
+	rs := cm.expanded[root.ID]
+	if rs == nil {
+		rs = &pluginReplyState{
+			items:   slices.Clone(root.Replies),
+			hasMore: root.ReplyHasMore || root.ReplyCount > int64(len(root.Replies)),
+		}
+		if cm.expanded == nil {
+			cm.expanded = map[string]*pluginReplyState{}
+		}
+		cm.expanded[root.ID] = rs
+	}
+	return rs
+}
+
+// add appends replies but those shown already, as the first page repeats.
+func (rs *pluginReplyState) add(replies []plugin.CommentReplyItem) {
+	for _, r := range replies {
+		if r.ID == "" || !slices.ContainsFunc(rs.items, func(have plugin.CommentReplyItem) bool { return have.ID == r.ID }) {
+			rs.items = append(rs.items, r)
+		}
+	}
 }
 
 func (p *pluginApp) commentsCapable() (plugin.Commenter, bool) {
@@ -112,11 +138,7 @@ func (a *app) pluginLoadReplies(p *pluginApp, cm *pluginComments, root plugin.Co
 	if !ok {
 		return
 	}
-	rs := cm.expanded[root.ID]
-	if rs == nil {
-		rs = &pluginReplyState{remaining: root.ReplyCount}
-		cm.expanded[root.ID] = rs
-	}
+	rs := cm.openReplies(root)
 	if rs.loading {
 		return
 	}
@@ -131,7 +153,7 @@ func (a *app) pluginLoadReplies(p *pluginApp, cm *pluginComments, root plugin.Co
 				rs.err = err.Error()
 				return
 			}
-			rs.items = append(rs.items, page.Replies...)
+			rs.add(page.Replies)
 			rs.cursor = page.ReplyCursor
 			rs.hasMore = page.ReplyHasMore
 		})
@@ -175,26 +197,19 @@ func (a *app) pluginPostComment(p *pluginApp, cm *pluginComments) {
 			if target == "" {
 				cm.items = append([]plugin.CommentItem{item}, cm.items...)
 			} else {
-				var prevReplies int64
+				rep := plugin.CommentReplyItem{CommentItem: item, ReplyTo: replyName}
+				rs := cm.expanded[target]
 				for i := range cm.items {
 					if cm.items[i].ID == target {
-						prevReplies = cm.items[i].ReplyCount
+						rs = cm.openReplies(cm.items[i])
 						cm.items[i].ReplyCount++
 						break
 					}
 				}
-				if cm.expanded == nil {
-					cm.expanded = map[string]*pluginReplyState{}
+				if rs == nil { // to a reply, which has none of its own shown
+					rs = cm.openReplies(plugin.CommentItem{ID: target})
 				}
-				rep := plugin.CommentReplyItem{CommentItem: item, ReplyTo: replyName}
-				if rs := cm.expanded[target]; rs != nil {
-					rs.items = append(rs.items, rep)
-				} else {
-					cm.expanded[target] = &pluginReplyState{
-						items:   []plugin.CommentReplyItem{rep},
-						hasMore: prevReplies > 0,
-					}
-				}
+				rs.items = append(rs.items, rep)
 			}
 		})
 	}()
@@ -303,9 +318,10 @@ func (a *app) pluginCommentRow(c *ui.Context, p *pluginApp, cm *pluginComments, 
 						}
 					}
 				})
-				if it.ReplyCount > 0 {
-					rs := cm.expanded[it.ID]
-					a.pluginReplyBlock(c, p, cm, it, rs)
+				if pluginIsFeed(p) {
+					a.pluginFeedReplies(c, p, cm, prefix+":"+it.ID, it, nil)
+				} else if it.ReplyCount > 0 {
+					a.pluginReplyBlock(c, p, cm, it, cm.expanded[it.ID])
 				}
 			})
 		})
@@ -315,20 +331,14 @@ func (a *app) pluginCommentRow(c *ui.Context, p *pluginApp, cm *pluginComments, 
 
 func (a *app) pluginReplyBlock(c *ui.Context, p *pluginApp, cm *pluginComments, root plugin.CommentItem, rs *pluginReplyState) {
 	prefix := "pl-" + p.id + "-cm"
-	isFeed := pluginIsFeed(p)
-	btnSize := onOff(isFeed, tlFont(12, p.uiScale()), float32(11.5))
-	btnWeight := onOff(isFeed, 500, 600)
 	if rs == nil {
 		lbl := fmt.Sprintf("展开 %d 条回复", root.ReplyCount)
 		ui.Row(c.Key(prefix+"-exp-row:"+root.ID)).FillWidth().AlignItems(ui.Center).Justify(ui.Start).Children(func() {
 			btn := ui.ButtonBase(c.Key(prefix+"-exp:"+root.ID)).Row().Gap(6).Padding(2, 0).
 				AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).FocusRing(false).Label(tl(lbl))
 			btn.Children(func() {
-				if isFeed {
-					ui.Box(c).Width(16).Height(1).Background(pal.hairline)
-				}
-				ui.Text(c, tl(lbl)).FontSize(btnSize).FontWeight(btnWeight).
-					TextColor(onOff(isFeed, onOff(btn.Hovered(), feedBlueTextColor(), feedLinkColor()), pal.accent)).SingleLine()
+				ui.Text(c, tl(lbl)).FontSize(11.5).FontWeight(600).
+					TextColor(pal.accent).SingleLine()
 			})
 			if btn.Clicked() {
 				a.pluginLoadReplies(p, cm, root)
@@ -336,13 +346,9 @@ func (a *app) pluginReplyBlock(c *ui.Context, p *pluginApp, cm *pluginComments, 
 		})
 		return
 	}
-	ui.Column(c.Key(prefix+"-reps:"+root.ID)).FillWidth().Gap(onOff(isFeed, float32(10), 8)).Margin(6, 0, 0, 0).Children(func() {
+	ui.Column(c.Key(prefix+"-reps:"+root.ID)).FillWidth().Gap(8).Margin(6, 0, 0, 0).Children(func() {
 		for _, r := range rs.items {
 			rep := r
-			if isFeed {
-				a.pluginFeedReplyItem(c, p, cm, prefix+"-rr:"+rep.ID, rep)
-				continue
-			}
 			ui.Row(c.Key(prefix + "-rr:" + rep.ID)).Gap(6).AlignItems(ui.Start).Children(func() {
 				a.pluginAvatar(c, p, rep.Avatar, rep.Author, 22)
 				ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
@@ -378,9 +384,9 @@ func (a *app) pluginReplyBlock(c *ui.Context, p *pluginApp, cm *pluginComments, 
 		}
 		ui.Row(c).FillWidth().Gap(14).AlignItems(ui.Center).Justify(ui.Start).Children(func() {
 			if rs.loading {
-				ui.Text(c, tl("载入回复中…")).FontSize(btnSize).TextColor(pal.muted).SingleLine()
+				ui.Text(c, tl("载入回复中…")).FontSize(11.5).TextColor(pal.muted).SingleLine()
 			} else if rs.err != "" {
-				ui.Text(c, tl("回复加载失败")).FontSize(btnSize).TextColor(pal.faint).SingleLine()
+				ui.Text(c, tl("回复加载失败")).FontSize(11.5).TextColor(pal.faint).SingleLine()
 				if ui.Button(c.Key(prefix+"-repretry:"+root.ID), tl("重试")).Clicked() {
 					a.pluginLoadReplies(p, cm, root)
 				}
@@ -388,8 +394,8 @@ func (a *app) pluginReplyBlock(c *ui.Context, p *pluginApp, cm *pluginComments, 
 				btn := ui.ButtonBase(c.Key(prefix+"-expmore:"+root.ID)).Row().Padding(2, 0).
 					AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).FocusRing(false).Label(tl("继续展开回复"))
 				btn.Children(func() {
-					ui.Text(c, tl("继续展开回复")).FontSize(btnSize).FontWeight(btnWeight).
-						TextColor(onOff(isFeed, onOff(btn.Hovered(), feedBlueTextColor(), feedLinkColor()), pal.accent)).SingleLine()
+					ui.Text(c, tl("继续展开回复")).FontSize(11.5).FontWeight(600).
+						TextColor(pal.accent).SingleLine()
 				})
 				if btn.Clicked() {
 					a.pluginLoadReplies(p, cm, root)
@@ -398,10 +404,9 @@ func (a *app) pluginReplyBlock(c *ui.Context, p *pluginApp, cm *pluginComments, 
 			if len(rs.items) > 0 {
 				col := ui.ButtonBase(c.Key(prefix+"-collapse:"+root.ID)).Row().Padding(2, 0).
 					AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).FocusRing(false).Label(tl("收起回复 ∧"))
-				restFg := onOff(isFeed, feedMutedColor(), pal.muted)
 				col.Children(func() {
-					ui.Text(c, tl("收起回复 ∧")).FontSize(btnSize).FontWeight(500).
-						TextColor(onOff(col.Hovered(), pal.accent, restFg)).SingleLine()
+					ui.Text(c, tl("收起回复 ∧")).FontSize(11.5).FontWeight(500).
+						TextColor(onOff(col.Hovered(), pal.accent, pal.muted)).SingleLine()
 				})
 				if col.Clicked() {
 					delete(cm.expanded, root.ID)

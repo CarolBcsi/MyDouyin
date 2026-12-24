@@ -1304,9 +1304,8 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 		dock = ui.Column(c.Key(key))
 	}
 	dock.Absolute().Left(dockLeft).Top(top).
-		Padding(8, 7).Gap(5).Radius(22).Clip().AlignItems(ui.Stretch).
-		Background(pal.dockTint).Border(1, pal.dockBorder).
-		InsetShadow(0, 1, 0, 0, pal.dockInset).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
+		Padding(9, 8).Gap(5).Radius(22).Clip().AlignItems(ui.Stretch).
+		Material(glassLook()).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
 	if a.dockFrameRect.atEdge {
 		// Away, it waits past the window's left edge: the pointer at that edge
 		// brings it out over the page, until it leaves the dock.
@@ -1356,9 +1355,8 @@ func (a *app) edgeModes(c *ui.Context, key string, dockBottom, winH float32) (ho
 	}
 	entryTop := max(dockMinTop, min(dockBottom+dockBackToTopGap, winH-dockBottomClear-edgeModesH))
 	entry := ui.Column(c.Key(key+"-modes")).Absolute().Left(dockLeft).Top(entryTop).Width(dockCollapsedW).
-		Padding(8, 3).Radius(22).Clip().AlignItems(ui.Stretch).
-		Background(pal.dockTint).Border(1, pal.dockBorder).
-		InsetShadow(0, 1, 0, 0, pal.dockInset).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
+		Padding(9, 4).Radius(22).Clip().AlignItems(ui.Stretch).
+		Material(glassLook()).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
 	var modes []appMode
 	for _, g := range a.visibleModeGroups() {
 		modes = append(modes, g.modes...)
@@ -1450,13 +1448,11 @@ func (a *app) renderDockBackToTop(c *ui.Context) {
 	b := ui.ButtonBase(c.Key("dock-back-to-top")).Absolute().Left(left).Top(top).
 		Size(dockBackToTopSize, dockBackToTopSize).Radius(dockBackToTopSize/2).
 		Center().FocusRing(false).Label(tl("回到顶部")).Tooltip(tl("回到顶部")).
-		Border(1, pal.dockBorder).
-		InsetShadow(0, 1, 0, 0, pal.dockInset).
 		Shadow(0, 10, 26, -6, pal.dockShadow).
 		ZIndex(35)
-	hoverBg := pal.dockHoverBg.Over(pal.dockTint).Alpha(float32(pal.dockTint.A) / 255)
-	bg := onOff(b.Hovered(), hoverBg, pal.dockTint)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 140 * time.Millisecond, Oklab: true}))
+	look := glassLook()
+	look.Interactive = true
+	b.Material(look)
 	color := onOff(b.Hovered(), pal.strong, pal.muted)
 	iconScale := float32(1)
 	switch {

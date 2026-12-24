@@ -1,7 +1,10 @@
 package app
 
 import (
+	"fmt"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/hub"
 	"douyin/internal/plugin"
@@ -114,6 +117,11 @@ func installZhihuFooterTestPlugin(t *testing.T, id string) *pluginTestEnv {
 						reply_cursor: "next",
 						reply_has_more: true
 					};
+				}
+				if (rootId === "cm_withprev") {
+					const replies = [{ id: "r_pre1", author: "lerrorgk", text: "预览子回复内容", time_text: "10:59" }];
+					for (let i = 0; i < 39; i++) replies.push({ id: "r_more" + i, author: "丙", text: "子回复" + i, time_text: "11:00" });
+					return { comments: [], root_id: rootId, replies };
 				}
 				return {
 					comments: [
@@ -288,8 +296,7 @@ func TestZhihuChapterImageFitsInsideDockedSheetAt120Scale(t *testing.T) {
 		rdR := rdHead.Bounds
 		s := p.uiScale()
 		sheetPadX := tlPx(30, s)
-		const padX = float32(26)
-		sheetRight := rdR.X + rdR.W - padX - barGutter - sheetPadX
+		sheetRight := rdR.X + rdR.W - sheetPadX // the header is as wide as the sheet
 		if imgR.W <= 0 || imgR.H <= 0 {
 			t.Fatalf("%s: invalid image bounds %+v", label, imgR)
 		}
@@ -437,5 +444,77 @@ func TestZhihuAnswerCardLoadsQuestionAnswerCountAndVisibleDescription(t *testing
 	}
 	if d := (countRect.Y + countRect.H/2) - (drillRect.Y + drillRect.H/2); d < -2 || d > 2 {
 		t.Fatalf("expected 284 个回答 (%+v) aligned on same row as 全部回答 › (%+v)", countRect, drillRect)
+	}
+}
+
+// Unfolding a comment's replies leaves the one shown unasked where it is,
+// while the others load and once they are there; the first page repeating it
+// shows it once. Folding a long thread from its end brings its comment back.
+func TestZhihuRepliesUnfoldInPlace(t *testing.T) {
+	t.Parallel()
+	env := installZhihuFooterTestPlugin(t, "zhihu_unfold")
+	env.tt.SetSize(1440, 960)
+	env.a.switchMode(pluginMode("zhihu_unfold"))
+	env.wait(t, "answer loaded", func() bool { return env.tt.HasText("评论 63") })
+	clearToasts(env.tt)
+	p := env.a.activePlugin()
+	if err := env.tt.Click("评论 63"); err != nil {
+		t.Fatal(err)
+	}
+	env.wait(t, "comments", func() bool { return env.tt.HasText("展开 4 条回复") })
+	cm := p.feedCommentBox(p.feed.cmOwner).cm
+	for i := range 20 { // to scroll past the thread
+		cm.items = append(cm.items, plugin.CommentItem{ID: fmt.Sprint("after", i), Author: "乙", Text: fmt.Sprint("后面的评论", i)})
+	}
+	env.tt.Frame()
+
+	at := func(text string) ui.Rect {
+		t.Helper()
+		r, ok := env.tt.Find(text)
+		if !ok {
+			t.Fatalf("%q is gone; texts=%q", text, env.tt.Texts())
+		}
+		return r
+	}
+	moved := func(a, b ui.Rect) bool { return max(a.X-b.X, b.X-a.X, a.Y-b.Y, b.Y-a.Y) > 0.1 }
+	preview, action := at("预览子回复内容"), at("展开 4 条回复")
+	if err := env.tt.Click("展开 4 条回复"); err != nil {
+		t.Fatal(err)
+	}
+	if got := at("预览子回复内容"); moved(got, preview) {
+		t.Fatalf("loading moved the reply shown: %+v, was %+v", got, preview)
+	}
+	if got := at("载入回复中…"); moved(ui.Rect{Y: got.Y}, ui.Rect{Y: action.Y}) {
+		t.Fatalf("loading moved the action: %+v, was %+v", got, action)
+	}
+	env.wait(t, "replies", func() bool { return env.tt.HasText("收起回复 ∧") })
+	if got := at("预览子回复内容"); moved(got, preview) {
+		t.Fatalf("unfolding moved the reply shown: %+v, was %+v", got, preview)
+	}
+	n := 0
+	for _, s := range env.tt.Texts() {
+		if s == "预览子回复内容" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("the reply shown unasked shows %d times", n)
+	}
+
+	fold := at("收起回复 ∧")
+	p.feed.cmScroll.Y = fold.Y - 500
+	env.tt.Frame()
+	if r := at("带预览回复的根评论正文"); r.H > 0 {
+		t.Fatalf("the thread is too short to scroll its comment away: %+v", r)
+	}
+	if err := env.tt.Click("收起回复 ∧"); err != nil {
+		t.Fatal(err)
+	}
+	head, _ := env.tt.Access("评论顶栏")
+	if r := at("带预览回复的根评论正文"); r.H == 0 || r.Y < head.Bounds.Y+head.Bounds.H || r.Y > 300 {
+		t.Fatalf("folding left the comment at %+v, header %+v", r, head.Bounds)
+	}
+	if !env.tt.HasText("展开 4 条回复") {
+		t.Fatal("not folded")
 	}
 }

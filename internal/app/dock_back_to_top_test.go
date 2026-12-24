@@ -30,7 +30,7 @@ func dockPillRect(t *testing.T, tt *ui.Tester, labels []string) ui.Rect {
 	var top, bottom float32
 	found := false
 	for _, in := range tt.AccessAll() {
-		if in.Bounds.W <= 0 || in.Bounds.H <= 0 {
+		if in.Bounds.W <= 0 || in.Bounds.H < 8 { // out of sight, or an edge of the next row of a dock that scrolls
 			continue
 		}
 		if in.Bounds.X < dockLeft || in.Bounds.X > dockLeft+dockCollapsedW {
@@ -62,7 +62,7 @@ func dockPillRect(t *testing.T, tt *ui.Tester, labels []string) ui.Rect {
 	if !found {
 		t.Fatalf("no dock items found among %q", labels)
 	}
-	// dockFrame uses Padding(8, 7) around its children.
+	// dockFrame leaves at least 8 around its children.
 	y := top - 8
 	h := (bottom + 8) - y
 	return ui.Rect{X: dockLeft, Y: y, W: dockCollapsedW, H: h}

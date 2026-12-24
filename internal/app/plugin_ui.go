@@ -216,7 +216,12 @@ func (a *app) pluginView(c *ui.Context) {
 		}
 		a.pluginDock(c, p, winH)
 		a.topRight(c)
-		ui.Column(c.Key(prefix + "-shell")).Fill().Children(func() {
+		shell := ui.Column(c.Key(prefix + "-shell")).Fill()
+		if top := p.top(); pluginIsFeed(p) && (top == nil || top.kind == pluginPageSearch || top.kind == pluginPageFeedQuestion) {
+			// A wash of color for the glass bars and white sheets to stand on.
+			shell.Gradient(onOff(pal.dark, ui.Hex("#111726"), ui.Hex("#DFEAFB")), onOff(pal.dark, ui.Hex("#0B0A12"), ui.Hex("#F2EDF8")), 150)
+		}
+		shell.Children(func() {
 			a.pluginTopBar(c, p)
 			body := ui.Column(c.Key(prefix + "-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft())
 			if pluginIsTimeline(p) {
@@ -306,7 +311,7 @@ func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
 			ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 			for _, ch := range chans {
 				on := len(p.stack) == 0 && ch.ID == cur.ID
-				if dockRow(c, prefix+":ch:"+ch.ID, pluginFeedDockIcon(ch.ID), pluginFirstNonEmpty(ch.Title, ch.ID), on, pal.accent, look, "") {
+				if dockRow(c, prefix+":ch:"+ch.ID, pluginFeedDockIcon(ch.ID), pluginFirstNonEmpty(ch.Title, ch.ID), on, feedBlueTextColor(), look, "") {
 					a.pluginFeedSelect(p, ch.ID)
 				}
 			}

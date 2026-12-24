@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"douyin/internal/plugin"
 )
 
 // 推荐 leaves out what it showed the account before, in this run or an
@@ -56,4 +58,50 @@ func (a *app) keepShownInFeed(ids []string) {
 	}
 	b, _ := json.Marshal(a.feedSeen)
 	a.saveInBackground(file, "feed seen", b)
+}
+
+// feedShownMaxPages is how many pages in a row a feed plugin's 推荐 passes
+// over for holding only what it showed before.
+const feedShownMaxPages = 4
+
+func (a *app) pluginFeedShownFile(p *pluginApp) string {
+	dir := a.pluginProfileDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, p.id+"-feed-seen.json")
+}
+
+// pluginFeedShown is shownInFeed for a feed plugin (MyZhihu): of its pages
+// about one card in ten had been served before (2026-12-24, 152 cards).
+func (a *app) pluginFeedShown(p *pluginApp) []string {
+	if p.feed.shown == nil {
+		if file := a.pluginFeedShownFile(p); file != "" {
+			if b, err := os.ReadFile(file); err == nil {
+				json.Unmarshal(b, &p.feed.shown)
+			}
+		}
+		if p.feed.shown == nil {
+			p.feed.shown = map[string][]string{}
+		}
+	}
+	return p.feed.shown[p.authInfo.UserID]
+}
+
+// keepPluginFeedShown adds cards to what p's 推荐 showed its account, keeping
+// the last feedSeenKeep, and writes them down.
+func (a *app) keepPluginFeedShown(p *pluginApp, cards []plugin.CatalogCard) {
+	shown := a.pluginFeedShown(p)
+	for _, card := range cards {
+		if card.ID != "" {
+			shown = append(shown, card.ID)
+		}
+	}
+	p.feed.shown[p.authInfo.UserID] = shown[max(0, len(shown)-feedSeenKeep):]
+	file := a.pluginFeedShownFile(p)
+	if file == "" {
+		return
+	}
+	b, _ := json.Marshal(p.feed.shown)
+	a.saveInBackground(file, p.id+" feed seen", b)
 }

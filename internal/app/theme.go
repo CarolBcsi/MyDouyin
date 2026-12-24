@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,7 +24,7 @@ type palette struct {
 	veil                []ui.GradientStop // 引力场's backdrop
 
 	searchTint, searchFocus, searchBorder, focusBorder, searchInset, searchShadow ui.Color
-	dockTint, dockBorder, dockInset, dockShadow, dockActiveBg, dockHoverBg        ui.Color
+	dockShadow, dockActiveBg, dockHoverBg                                         ui.Color
 	pillBg, pillHoverBg, pillBorder                                               ui.Color
 	tabActiveBg, tabActiveBd, tabHoverBg                                          ui.Color
 	cardBorder, cardHoverBd, cardShadow                                           ui.Color
@@ -59,9 +60,6 @@ var (
 		focusBorder:  ui.RGBA(15, 23, 42, 0.24),
 		searchInset:  ui.RGBA(255, 255, 255, 1),
 		searchShadow: ui.RGBA(15, 23, 42, 0.09),
-		dockTint:     ui.RGBA(255, 255, 255, 0.92),
-		dockBorder:   ui.RGBA(15, 23, 42, 0.08),
-		dockInset:    ui.RGBA(255, 255, 255, 1),
 		dockShadow:   ui.RGBA(15, 23, 42, 0.08),
 		dockActiveBg: ui.RGBA(15, 23, 42, 0.08),
 		dockHoverBg:  ui.RGBA(15, 23, 42, 0.05),
@@ -109,9 +107,6 @@ var (
 		focusBorder:  ui.RGBA(255, 255, 255, 0.40),
 		searchInset:  ui.RGBA(255, 255, 255, 0.10),
 		searchShadow: ui.RGBA(135, 165, 240, 0.14),
-		dockTint:     ui.RGBA(18, 19, 25, 0.92),
-		dockBorder:   ui.RGBA(255, 255, 255, 0.09),
-		dockInset:    ui.RGBA(255, 255, 255, 0.08),
 		dockShadow:   ui.RGBA(0, 0, 0, 0.85),
 		dockActiveBg: ui.RGBA(255, 255, 255, 0.12),
 		dockHoverBg:  ui.RGBA(255, 255, 255, 0.07),
@@ -195,6 +190,12 @@ func paletteFor(dark bool, mode appMode) palette {
 		p.accent = douyinAccent
 	}
 	return p
+}
+
+// glassLook is the Liquid Glass of the bars and docks that float over a page,
+// tinted enough to read their controls over running text.
+func glassLook() glass.Glass {
+	return glass.Glass{Tint: onOff(pal.dark, ui.RGBA(30, 33, 44, 0.62), ui.RGBA(255, 255, 255, 0.62))}
 }
 
 func (a *app) paletteFor(dark bool, mode appMode) palette {
