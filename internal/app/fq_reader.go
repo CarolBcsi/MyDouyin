@@ -544,7 +544,7 @@ func (a *app) fqOpenChapterAt(sourceID, bookID, itemID string, order, targetPara
 	rd.loading = true
 	svc := f.svc
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fqRequestTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), fqChapterTimeout(srcID))
 		defer cancel()
 		activeItemID := itemID
 		activeOrder := order
@@ -1011,10 +1011,19 @@ func (a *app) fqReaderPrefetchNext(f *fqApp, ch *fq.ChapterContent) {
 	svc := f.svc
 	nextID := nb.nextID
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fqRequestTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), fqChapterTimeout(srcID))
 		defer cancel()
 		_, _ = svc.Chapter(ctx, srcID, bookID, nextID, false)
 	}()
+}
+
+// fqChapterTimeout is how long reading a chapter may take. A custom source's
+// can be several pages, on sites that take seconds over each (#1482).
+func fqChapterTimeout(srcID string) time.Duration {
+	if srcID == fq.BuiltinSourceID || srcID == fq.LocalTXTSourceID || fq.IsExternalSource(srcID) {
+		return fqRequestTimeout
+	}
+	return time.Minute
 }
 
 type fqNeighborInfo struct {

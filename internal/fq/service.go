@@ -845,9 +845,12 @@ func (s *Service) Chapter(ctx context.Context, sourceID, bookID, itemID string, 
 		}
 	}
 
+	var stale *ChapterContent // still better than nothing when the source cannot be reached
 	if !refresh && bookID != "" {
 		if cached, ok, err := s.cache.GetChapter(srcID, bookID, itemID); err != nil {
 			return nil, err
+		} else if ok && lacksPages(srcID, cached) {
+			stale = cached
 		} else if ok && ((cached.SourceName != SourceApp && cached.SourceName != SourceWeb) || cached.Format >= chapterPicturesFormat) {
 			return cached, nil
 		}
@@ -874,6 +877,9 @@ func (s *Service) Chapter(ctx context.Context, sourceID, bookID, itemID string, 
 			return nil, ErrNotFound
 		}
 		ch, err = s.sourceClient.Chapter(ctx, src, bookID, itemID)
+	}
+	if err != nil && stale != nil {
+		return stale, nil
 	}
 	if err != nil {
 		return nil, err

@@ -9,10 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -545,7 +548,21 @@ func (sc *SourceClient) Directory(ctx context.Context, src BookSource, bookID st
 	}, nil
 }
 
-// Chapter executes src's declarative chapter rule and sanitizes extracted text.
+// maxChapterPages bounds the pages of one chapter.
+const maxChapterPages = 50
+
+// sourcePagesFormat marks a custom source's chapter read with all its pages
+// (#1482); one cached before that may hold only the first.
+const sourcePagesFormat = 1
+
+// lacksPages reports whether ch, a cached chapter of source srcID, was read
+// before the pages of a chapter were.
+func lacksPages(srcID string, ch *ChapterContent) bool {
+	return srcID != BuiltinSourceID && srcID != LocalTXTSourceID && !IsExternalSource(srcID) && ch.Format < sourcePagesFormat
+}
+
+// Chapter executes src's declarative chapter rule on every page the chapter
+// has and sanitizes extracted text.
 func (sc *SourceClient) Chapter(ctx context.Context, src BookSource, bookID, itemID string) (*ChapterContent, error) {
 	src = normalizeBookSource(src)
 	if err := ValidateBookSource(src); err != nil {
@@ -557,11 +574,10 @@ func (sc *SourceClient) Chapter(ctx context.Context, src BookSource, bookID, ite
 	if src.Chapter == nil {
 		return nil, fmt.Errorf("%w: source %s has no chapter rule", ErrInvalidSource, src.ID)
 	}
-	target := expandTemplateURL(src.Chapter.URL, map[string]string{
+	first, err := resolveSourceURL(src.BaseURL, expandTemplateURL(src.Chapter.URL, map[string]string{
 		"book_id": bookID,
 		"item_id": itemID,
-	})
-	body, err := sc.fetch(ctx, src, target)
+	}))
 	if err != nil {
 		return nil, err
 	}
@@ -571,29 +587,120 @@ func (sc *SourceClient) Chapter(ctx context.Context, src BookSource, bookID, ite
 		ItemID:     itemID,
 		SourceID:   src.ID,
 		SourceName: src.ID,
+		Format:     sourcePagesFormat,
 		FetchedAt:  sc.now().UTC(),
 	}
-	switch normalizeRuleMode(src.Chapter.Mode) {
+	seen := map[string]bool{}
+	for page := first; page != "" && !seen[page]; {
+		if len(seen) == maxChapterPages {
+			return nil, fmt.Errorf("fq: source %s chapter %s has more than %d pages", src.ID, itemID, maxChapterPages)
+		}
+		seen[page] = true
+		body, err := sc.fetch(ctx, src, page)
+		if errors.Is(err, ErrNotFound) && len(seen) > 1 {
+			// The chapter is there: not found would have the reader look for another.
+			return nil, fmt.Errorf("fq: source %s chapter %s: page %d is missing", src.ID, itemID, len(seen))
+		}
+		if err != nil {
+			return nil, err
+		}
+		part, next, err := parseChapterPage(src, body)
+		if err != nil {
+			return nil, err
+		}
+		if len(seen) == 1 {
+			ch.Title, ch.PrevItemID = part.Title, part.PrevItemID
+		}
+		// On the pages before the last, the site's next link is a page's.
+		ch.NextItemID = part.NextItemID
+		ch.Locked = ch.Locked || part.Locked
+		ch.Paragraphs = append(ch.Paragraphs, part.Paragraphs...)
+
+		switch {
+		case next != "":
+			if page, err = nextChapterPage(page, next); err != nil {
+				return nil, fmt.Errorf("fq: source %s chapter.next_page: %w", src.ID, err)
+			}
+		case src.Chapter.NextPage == "" && src.Chapter.Mode == RuleModeRegex:
+			page = linkedChapterPage(body, first, len(seen)+1)
+		default:
+			page = ""
+		}
+	}
+	return ch, nil
+}
+
+// nextChapterPage resolves next, a link on page, which must stay on its site:
+// the source's headers go with the request.
+func nextChapterPage(page, next string) (string, error) {
+	resolved, err := resolveSourceURL(page, html.UnescapeString(next))
+	if err != nil {
+		return "", err
+	}
+	from, err := url.Parse(page)
+	if err != nil {
+		return "", ErrInvalidURL
+	}
+	to, err := url.Parse(resolved)
+	if err != nil {
+		return "", ErrInvalidURL
+	}
+	if !strings.EqualFold(from.Scheme, to.Scheme) || !strings.EqualFold(from.Host, to.Host) {
+		return "", fmt.Errorf("%w: %s leaves the site", ErrInvalidURL, to.Host)
+	}
+	to.Fragment = ""
+	return to.String(), nil
+}
+
+var hrefRe = regexp.MustCompile(`(?i)\bhref\s*=\s*["']([^"']+)["']`)
+
+// linkedChapterPage returns the URL of page n of the chapter that starts at
+// first, 5_2.html for 5.html, when body links to it, or "".
+func linkedChapterPage(body []byte, first string, n int) string {
+	u, err := url.Parse(first)
+	if err != nil {
+		return ""
+	}
+	ext := path.Ext(u.Path)
+	want := *u
+	want.Path, want.RawPath = fmt.Sprintf("%s_%d%s", strings.TrimSuffix(u.Path, ext), n, ext), ""
+	for _, m := range hrefRe.FindAllSubmatch(body, maxSourceMatches) {
+		href, err := u.Parse(html.UnescapeString(string(m[1])))
+		if err == nil && href.Path == want.Path && href.RawQuery == want.RawQuery {
+			return want.String()
+		}
+	}
+	return ""
+}
+
+// pageMarkRe is the 第(1/3)页 a site prints above and below each page's text.
+var pageMarkRe = regexp.MustCompile(`^第\s*[(（]\s*\d+\s*/\s*\d+\s*[)）]\s*页$`)
+
+// parseChapterPage applies src's chapter rule to one page of a chapter, and
+// returns what next_page found on it.
+func parseChapterPage(src BookSource, body []byte) (part ChapterContent, next string, err error) {
+	switch src.Chapter.Mode {
 	case RuleModeJSON:
 		root, err := decodeJSONWithNumbers(body)
 		if err != nil {
-			return nil, fmt.Errorf("fq: source %s chapter json: %w", src.ID, err)
+			return part, "", fmt.Errorf("fq: source %s chapter json: %w", src.ID, err)
 		}
-		ch.Title = StripHTMLText(evalJSONString(root, src.Chapter.Title))
-		ch.PrevItemID = strings.TrimSpace(evalJSONString(root, src.Chapter.PrevItemID))
-		ch.NextItemID = strings.TrimSpace(evalJSONString(root, src.Chapter.NextItemID))
+		part.Title = StripHTMLText(evalJSONString(root, src.Chapter.Title))
+		part.PrevItemID = strings.TrimSpace(evalJSONString(root, src.Chapter.PrevItemID))
+		part.NextItemID = strings.TrimSpace(evalJSONString(root, src.Chapter.NextItemID))
+		next = strings.TrimSpace(evalJSONString(root, src.Chapter.NextPage))
 		if src.Chapter.Locked != "" {
-			ch.Locked = jsonValueBool(evalJSONPath(root, src.Chapter.Locked))
+			part.Locked = jsonValueBool(evalJSONPath(root, src.Chapter.Locked))
 		}
 		if src.Chapter.Paragraphs != "" {
 			if arr, ok := evalJSONPath(root, src.Chapter.Paragraphs).([]any); ok {
 				for _, el := range arr {
-					ch.Paragraphs = append(ch.Paragraphs, SanitizeChapterHTML(jsonValueString(el))...)
+					part.Paragraphs = append(part.Paragraphs, SanitizeChapterHTML(jsonValueString(el))...)
 				}
 			}
 		}
-		if len(ch.Paragraphs) == 0 && src.Chapter.Content != "" {
-			ch.Paragraphs = SanitizeChapterHTML(evalJSONString(root, src.Chapter.Content))
+		if len(part.Paragraphs) == 0 && src.Chapter.Content != "" {
+			part.Paragraphs = SanitizeChapterHTML(evalJSONString(root, src.Chapter.Content))
 		}
 	case RuleModeRegex:
 		regs, err := compileRegexSlice(
@@ -603,29 +710,32 @@ func (sc *SourceClient) Chapter(ctx context.Context, src BookSource, bookID, ite
 			src.Chapter.Locked,
 			src.Chapter.Paragraphs,
 			src.Chapter.Content,
+			src.Chapter.NextPage,
 		)
 		if err != nil {
-			return nil, err
+			return part, "", err
 		}
 		text := string(body)
-		ch.Title = StripHTMLText(matchRegexFirst(regs[0], text))
-		ch.PrevItemID = strings.TrimSpace(matchRegexFirst(regs[1], text))
-		ch.NextItemID = strings.TrimSpace(matchRegexFirst(regs[2], text))
+		part.Title = StripHTMLText(matchRegexFirst(regs[0], text))
+		part.PrevItemID = strings.TrimSpace(matchRegexFirst(regs[1], text))
+		part.NextItemID = strings.TrimSpace(matchRegexFirst(regs[2], text))
 		if regs[3] != nil {
-			ch.Locked = matchRegexFirst(regs[3], text) != ""
+			part.Locked = matchRegexFirst(regs[3], text) != ""
 		}
 		if regs[4] != nil {
 			for _, p := range matchRegexAll(regs[4], text) {
-				ch.Paragraphs = append(ch.Paragraphs, SanitizeChapterHTML(p)...)
+				part.Paragraphs = append(part.Paragraphs, SanitizeChapterHTML(p)...)
 			}
 		}
-		if len(ch.Paragraphs) == 0 && regs[5] != nil {
-			ch.Paragraphs = SanitizeChapterHTML(matchRegexFirst(regs[5], text))
+		if len(part.Paragraphs) == 0 && regs[5] != nil {
+			part.Paragraphs = SanitizeChapterHTML(matchRegexFirst(regs[5], text))
 		}
+		next = strings.TrimSpace(matchRegexFirst(regs[6], text))
 	default:
-		return nil, fmt.Errorf("%w: unsupported chapter.mode %q", ErrInvalidSource, src.Chapter.Mode)
+		return part, "", fmt.Errorf("%w: unsupported chapter.mode %q", ErrInvalidSource, src.Chapter.Mode)
 	}
-	return ch, nil
+	part.Paragraphs = slices.DeleteFunc(part.Paragraphs, pageMarkRe.MatchString)
+	return part, next, nil
 }
 
 func compileRegexSlice(patterns ...string) ([]*regexp.Regexp, error) {

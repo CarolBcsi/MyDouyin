@@ -101,6 +101,11 @@ type DirectoryRule struct {
 
 // ChapterRule fetches and extracts chapter body text.
 // URL supports {book_id} and {item_id}.
+//
+// A chapter the site splits over several pages is read whole. NextPage finds
+// the link to the chapter's next page, and nothing on its last page; without
+// it, a regex rule still follows links that number the pages 5.html,
+// 5_2.html, 5_3.html.
 type ChapterRule struct {
 	URL        string `json:"url"`
 	Mode       string `json:"mode"` // "json" | "regex"
@@ -110,6 +115,7 @@ type ChapterRule struct {
 	PrevItemID string `json:"prev_item_id,omitempty"`
 	NextItemID string `json:"next_item_id,omitempty"`
 	Locked     string `json:"locked,omitempty"`
+	NextPage   string `json:"next_page,omitempty"`
 }
 
 func validateSourceURL(raw string, allowLocal bool) (*url.URL, error) {
@@ -419,6 +425,7 @@ func ValidateBookSource(src BookSource) error {
 				{"prev_item_id", src.Chapter.PrevItemID},
 				{"next_item_id", src.Chapter.NextItemID},
 				{"locked", src.Chapter.Locked},
+				{"next_page", src.Chapter.NextPage},
 			}); err != nil {
 				return err
 			}
