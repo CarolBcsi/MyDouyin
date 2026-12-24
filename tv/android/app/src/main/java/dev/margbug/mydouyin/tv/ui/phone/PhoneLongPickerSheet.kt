@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -62,6 +63,17 @@ internal enum class LongPickerTab(val label: String) { QUALITY("画质与线路"
 
 internal fun biliCollectionRoute(s: PlaySession): RouteOption? =
     s.routes.firstOrNull { (it.id == "season" || it.id == "collection") && (it.episodes.size > 1 || (it.active && s.episodes.size > 1)) }
+
+/** Every video of the 合集 [route], whether it plays or 选集 does. */
+internal fun biliCollectionEpisodes(s: PlaySession, route: RouteOption): List<Episode> =
+    if (route.active) s.episodes else route.episodes
+
+/**
+ * The playing video's place in the 合集, -1 when it is not in it. The session keeps the id it was
+ * opened with, so once the 合集 plays only its index tells which video is on (#1476).
+ */
+internal fun biliCollectionPosition(s: PlaySession, route: RouteOption): Int =
+    biliCollectionEpisodes(s, route).indexOfFirst { if (route.active) it.index == s.currentEpisodeIndex else it.id == s.id }
 
 /** The B站 分P route stays independently selectable while the 合集 route is active. */
 internal data class BiliPartsPicker(val routeId: String?, val episodes: List<Episode>, val currentIndex: Int)
@@ -171,15 +183,17 @@ internal fun PhoneLongPickerSheet(vm: AppViewModel, session: PlaySession, initia
                 }
                 LongPickerTab.COLLECTION -> {
                     val coll = biliCollectionRoute(session)
-                    val eps = if (coll?.active == true) session.episodes else coll?.episodes.orEmpty()
+                    val eps = coll?.let { biliCollectionEpisodes(session, it) }.orEmpty()
+                    val playing = coll?.let { biliCollectionPosition(session, it) } ?: -1
                     val tokens = MyDouyinColors.current
                     val accent = LocalAccent.current
                     LazyColumn(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        state = rememberLazyListState(initialFirstVisibleItemIndex = (playing - 2).coerceAtLeast(0)),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(eps, key = { i, ep -> "${ep.id}:$i" }) { i, ep ->
-                            val current = ep.id == session.id || (coll?.active == true && ep.index == session.currentEpisodeIndex)
+                            val current = i == playing
                             val shape = RoundedCornerShape(MyDouyinRadius.control)
                             Row(
                                 Modifier.fillMaxWidth().clip(shape)
@@ -285,6 +299,7 @@ private fun EpisodeGrid(episodes: List<Episode>, current: Int, onBatch: (() -> U
         LazyVerticalGrid(
             GridCells.Fixed(5),
             Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+            state = rememberLazyGridState(initialFirstVisibleItemIndex = (currentPos % EPISODE_RANGE_SIZE / 5 - 1).coerceAtLeast(0) * 5),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

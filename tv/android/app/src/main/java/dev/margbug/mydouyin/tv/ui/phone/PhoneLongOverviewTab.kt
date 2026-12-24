@@ -189,9 +189,9 @@ internal fun PhoneLongOverviewTab(
                     )
                 }
                 biliCollectionRoute(session)?.let { coll ->
-                    val eps = if (coll.active) session.episodes else coll.episodes
+                    val eps = biliCollectionEpisodes(session, coll)
                     if (eps.size > 1) {
-                        val cur = eps.indexOfFirst { it.id == session.id || (coll.active && it.index == session.currentEpisodeIndex) }
+                        val cur = biliCollectionPosition(session, coll)
                         val titleLabel = if (cur >= 0) "合集 ${cur + 1}/${eps.size}" else "合集"
                         item("collection") {
                             CollectionBar(titleLabel, coll.name, coll.active) { host.openPicker(LongPickerTab.COLLECTION) }

@@ -537,6 +537,7 @@ func (a *app) biliPlaylistDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) 
 	ui.Box(c).FillWidth().Height(1).Background(pal.hairline)
 
 	nRows := len(pl.queue)
+	bp.locate(&pl.list, fmt.Sprintf("playlist:%d:%d", pl.order, pl.pos), pl.pos)
 	pl.list.KeepOffset = true
 	pl.list.Key = func(row int) any {
 		if row == nRows {

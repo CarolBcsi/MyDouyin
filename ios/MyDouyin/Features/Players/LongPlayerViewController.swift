@@ -315,6 +315,15 @@ final class LongPlayerViewController: UIViewController {
         detail.routes.first { $0.id == "season" && $0.episodes.count > 1 }
     }
 
+    /// The playing video's place in the 合集. `card` stays the video the player opened with, so once
+    /// the 合集 plays only `episodeIndex` tells which one is on (#1476).
+    private var seasonPosition: Int {
+        if routeOptions.indices.contains(selectedRouteIndex), routeOptions[selectedRouteIndex].id == "season" {
+            return episodeIndex
+        }
+        return seasonRoute?.episodes.firstIndex { $0.id == card.id } ?? 0
+    }
+
     private var displayedComments: [CommentItem] {
         let pinned = comments.filter(\.isPinned)
         let normal = comments.filter { !$0.isPinned }
@@ -3512,7 +3521,7 @@ final class LongPlayerViewController: UIViewController {
         titleLabel.isUserInteractionEnabled = false
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        let currentPos = (route.episodes.firstIndex { $0.id == card.id } ?? episodeIndex) + 1
+        let currentPos = seasonPosition + 1
         let icon = UIImageView(image: UIImage(
             systemName: "chart.bar.fill",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium)
@@ -5716,11 +5725,12 @@ final class LongPlayerViewController: UIViewController {
 
     @objc private func didTapCollectionBar() {
         guard let season = seasonRoute else { return }
+        let currentIdx = seasonPosition
         if let seasonIdx = routeOptions.firstIndex(where: { $0.id == "season" }), seasonIdx != selectedRouteIndex {
             selectedRouteIndex = seasonIdx
+            episodeIndex = currentIdx
             engine.reopen({ $0.routeId = "season"; $0.episodeId = card.id }, keepPosition: true)
         }
-        let currentIdx = season.episodes.firstIndex { $0.id == card.id } ?? episodeIndex
         let sheetVC = LongPlayerPickerSheetController(
             initialSegment: 1,
             qualities: (session?.qualities ?? []).isEmpty ? [selectedQualityLabel] : (session?.qualities ?? []).map(\.label),
@@ -6144,7 +6154,7 @@ private final class PlayerPaddedBadgeLabel: UILabel {
 // MARK: - Quality / Route / Episode Picker Sheet
 
 @MainActor
-private final class LongPlayerPickerSheetController: UIViewController {
+final class LongPlayerPickerSheetController: UIViewController {
     private let headerTitleLabel = UILabel()
     private let closeButton = UIButton(type: .system)
     private let headerHairline = UIView()
@@ -6166,6 +6176,9 @@ private final class LongPlayerPickerSheetController: UIViewController {
     private var selectedEpisodeIndex: Int
     private let accent: UIColor
     private let interfaceStyle: UIUserInterfaceStyle
+    private weak var currentEpisodeButton: UIButton?
+    /// The sheet settles on its height while it comes up, so the playing episode is centred until it has.
+    private var hasAppeared = false
 
     private let onSelectQuality: (Int) -> Void
     private let onSelectAudioQuality: (Int) -> Void
@@ -6415,6 +6428,10 @@ private final class LongPlayerPickerSheetController: UIViewController {
                         )
                         btn.configuration = cfg
                         btn.tag = ep.index
+                        if active {
+                            btn.accessibilityTraits.insert(.selected)
+                            currentEpisodeButton = btn
+                        }
                         btn.heightAnchor.constraint(equalToConstant: 44).isActive = true
                         btn.addTarget(self, action: #selector(didPickEpisode(_:)), for: .touchUpInside)
                         row.addArrangedSubview(btn)
@@ -6449,6 +6466,30 @@ private final class LongPlayerPickerSheetController: UIViewController {
     @objc private func didChangeSegment() {
         headerTitleLabel.text = segmented.selectedSegmentIndex == 1 ? "选集 · 共 \(episodes.count) 集" : "播放设置"
         rebuild()
+        showCurrentEpisode()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if !hasAppeared { showCurrentEpisode() }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        showCurrentEpisode()
+        hasAppeared = true
+    }
+
+    /// Opens 选集 at the episode playing, in the middle of the sheet (#1476); the settings open at their top.
+    private func showCurrentEpisode() {
+        // The view's own pass comes before the stack's and the row's.
+        for v in [scrollView, stack, currentEpisodeButton?.superview] { v?.layoutIfNeeded() }
+        var y: CGFloat = 0
+        if segmented.selectedSegmentIndex == 1, let button = currentEpisodeButton {
+            y = button.convert(button.bounds, to: scrollView).midY - scrollView.bounds.height / 2
+        }
+        let end = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+        scrollView.contentOffset.y = min(max(0, y), end)
     }
 
     @objc private func didPickQuality(_ sender: UIButton) {

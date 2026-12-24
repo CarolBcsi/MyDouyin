@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/url"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -220,6 +221,7 @@ type biliPlayer struct {
 	pgcWantEPID int64
 	pgcEpIdx    int
 	partsList   ui.ListState
+	located     string // what 选集 or 播放列表 last scrolled to; "" while neither shows
 	// A season opened by itself, from a card or a search (#302), picks up
 	// where it was left, once its detail and B站's word on it (pgcStatus,
 	// when signed in) are both in.
@@ -741,6 +743,17 @@ func (a *app) biliOpenVideoAt(v bili.Video, resume time.Duration) {
 	a.biliOpenVideoWithPlaylist(v, resume, nil, false)
 }
 
+// leadsTo reports that v is another video of the queue or the 合集 bp plays, so
+// the side panel stays as it is.
+func (bp *biliPlayer) leadsTo(v bili.Video, pl *biliPlaylist) bool {
+	if bp == nil || bp.playlist != pl {
+		return false
+	}
+	return pl != nil || bp.detail.Season != nil && slices.ContainsFunc(bp.detail.Season.Episodes, func(ep bili.SeasonEpisode) bool {
+		return ep.BVID == v.BVID
+	})
+}
+
 func (a *app) biliNewVideoPlayer(b *biliApp, owner *biliWindow, v bili.Video, resume time.Duration, pl *biliPlaylist, keepDrawerFrom *biliPlayer) *biliPlayer {
 	var hint biliResumeHint
 	if resume <= 0 {
@@ -770,6 +783,9 @@ func (a *app) biliNewVideoPlayer(b *biliApp, owner *biliWindow, v bili.Video, re
 		bp.drawerOpen = keepDrawerFrom.drawerOpen
 		bp.drawerTab = keepDrawerFrom.drawerTab
 		bp.drawerFull = keepDrawerFrom.drawerFull
+		if pl == nil {
+			bp.detail.Season = keepDrawerFrom.detail.Season // its list stays up while v's own detail loads
+		}
 	} else if !a.clear {
 		switch normalizeDefaultVideoPanel(a.defaultVideoPanel) {
 		case "comments":
@@ -815,7 +831,7 @@ func (a *app) biliOpenVideoInMain(v bili.Video, resume time.Duration, pl *biliPl
 	}
 	b := a.ensureBili()
 	var keepDrawerFrom *biliPlayer
-	if !initialPlaylist && pl != nil && b.player != nil && b.player.playlist == pl {
+	if !initialPlaylist && b.player.leadsTo(v, pl) {
 		keepDrawerFrom = b.player
 	}
 	audioOnly := b.player.continuesAudio(v, pl)
@@ -2100,6 +2116,9 @@ func (a *app) biliRenderPlayer(c *ui.Context, b *biliApp, bp *biliPlayer) {
 		bp.drawerInit = true
 	}
 	bp.drawerFull.follow(theater, &bp.drawerOpen)
+	if !bp.drawerOpen {
+		bp.located = ""
+	}
 
 	below := a.commentsBelow && bp.drawerOpen // 互动面板位置 下方: the panel under the video (#207)
 	if theater && below {
@@ -3576,6 +3595,9 @@ func (a *app) biliDrawer(c *ui.Context, b *biliApp, bp *biliPlayer, sideW float3
 			})
 			ui.Box(c).FillWidth().Height(1).Background(pal.hairline)
 
+			if bp.drawerTab != biliDrawerTabPlaylist && bp.drawerTab != biliDrawerTabParts {
+				bp.located = ""
+			}
 			switch bp.drawerTab {
 			case biliDrawerTabDetail:
 				a.biliDetailDrawerBody(c, b, bp, !immersive)
@@ -3629,6 +3651,16 @@ func (a *app) biliSideRow(c *ui.Context, b *biliApp, bp *biliPlayer, key, title,
 	return row.Clicked()
 }
 
+// locate centers list on row, the one playing, as its tab opens and as another
+// video takes over (#1476). In between the list stays where it was scrolled.
+func (bp *biliPlayer) locate(list *ui.ListState, key string, row int) {
+	if row < 0 || bp.located == key {
+		return
+	}
+	bp.located = key
+	list.ScrollTo(row, ui.Center)
+}
+
 func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 	if bp.pgc != nil && len(bp.pgc.Episodes) > 0 {
 		eps := bp.pgc.Episodes
@@ -3662,6 +3694,8 @@ func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 				bp.partsList = ui.ListState{}
 			}
 		})
+		bp.locate(&bp.partsList, fmt.Sprintf("pgc:%d:%d:%t", bp.pgc.SeasonID, bp.pgcEpIdx, bp.epGridMode),
+			onOff(bp.epGridMode, bp.pgcEpIdx/5, bp.pgcEpIdx))
 
 		if bp.epGridMode {
 			const cols = 5
@@ -3743,7 +3777,10 @@ func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 		seasonEp  *bili.SeasonEpisode
 	}
 	var rows []partRow
+	activeSeasonIdx := bp.seasonEpIndex()
+	playing := -1 // the row to open at: of 分P and 合集, the longer list's
 	if len(bp.detail.Pages) > 1 {
+		playing = 1 + bp.partIdx
 		rows = append(rows, partRow{isHeader: true, header: fmt.Sprintf("视频选集（%d/%d）", bp.partIdx+1, len(bp.detail.Pages)), dlSource: biliDLSourcePages})
 		for i := range bp.detail.Pages {
 			rows = append(rows, partRow{pageIdx: i})
@@ -3751,6 +3788,9 @@ func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 	}
 	if sn := bp.detail.Season; sn != nil && len(sn.Episodes) > 1 {
 		rows = append(rows, partRow{isHeader: true, header: "合集 · " + biliFirstNonEmpty(sn.Title, "视频合集"), dlSource: biliDLSourceSeason})
+		if activeSeasonIdx >= 0 && len(sn.Episodes) > len(bp.detail.Pages) {
+			playing = len(rows) + activeSeasonIdx
+		}
 		for i := range sn.Episodes {
 			ep := sn.Episodes[i]
 			rows = append(rows, partRow{pageIdx: -1, seasonIdx: i, seasonEp: &ep})
@@ -3759,7 +3799,7 @@ func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 	if len(rows) == 0 {
 		return
 	}
-	activeSeasonIdx := bp.seasonEpIndex()
+	bp.locate(&bp.partsList, fmt.Sprintf("parts:%s:%d", bp.video.BVID, playing), playing)
 	bp.partsList.KeepOffset = true
 	bp.partsList.Key = func(row int) any {
 		r := rows[row]

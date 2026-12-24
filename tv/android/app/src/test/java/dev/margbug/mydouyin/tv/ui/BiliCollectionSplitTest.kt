@@ -1,8 +1,11 @@
 package dev.margbug.mydouyin.tv.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +24,7 @@ import dev.margbug.mydouyin.tv.player.DrawerTab
 import dev.margbug.mydouyin.tv.player.drawerEpisodes
 import dev.margbug.mydouyin.tv.player.drawerTabs
 import dev.margbug.mydouyin.tv.ui.phone.LongPickerTab
+import dev.margbug.mydouyin.tv.ui.phone.PhoneLongPickerSheet
 import dev.margbug.mydouyin.tv.ui.phone.biliPartsPicker
 import dev.margbug.mydouyin.tv.ui.phone.longPickerTabs
 import dev.margbug.mydouyin.tv.remote.UiIntent
@@ -188,4 +192,34 @@ class BiliCollectionSplitTest {
         val req = plays.single()
         assertEquals(listOf("BVme", "season", "BVc", "2"), listOf(req.id, req.routeId, req.episodeId, req.episodeIndex.toString()))
     }
+
+    /** #1476: 60 videos opened at one, and [playing] on now; the session keeps the id it was opened with. */
+    private fun longCollection(opened: Int, playing: Int, active: Boolean): PlaySession {
+        val all = List(60) { Episode(it, "BV${it + 1}", "合集第${it + 1}集") }
+        return session(parts.take(1), active).copy(
+            id = "BV${opened + 1}",
+            episodes = if (active) all else parts.take(1),
+            currentEpisodeIndex = if (active) playing else 0,
+            routes = listOf(
+                RouteOption("route-0", "选集", active = !active, episodes = parts.take(1)),
+                RouteOption("season", "合集", active = active, episodes = if (active) emptyList() else all),
+            ),
+        )
+    }
+
+    private fun assertPickerOpensAt(session: PlaySession, playing: Int) {
+        val vm = AppViewModel(RuntimeEnvironment.getApplication(), startRuntime = { _, _ -> dev.margbug.mydouyin.tv.core.CoreStart.LibraryMissing("test") })
+        composeRule.setContent {
+            CompositionLocalProvider(LocalIsTv provides false) { PhoneLongPickerSheet(vm, session, LongPickerTab.COLLECTION) {} }
+        }
+        composeRule.onNodeWithText("合集第${playing + 1}集").assertIsDisplayed()
+        composeRule.onAllNodes(isSelected() and hasText("合集第", substring = true)).assertCountEquals(1)
+        composeRule.onNode(isSelected() and hasText("合集第${playing + 1}集")).assertIsDisplayed()
+    }
+
+    @Test
+    fun phoneCollectionOpensAtTheVideoPlaying() = assertPickerOpensAt(longCollection(opened = 55, playing = 55, active = false), 55)
+
+    @Test
+    fun phoneCollectionFollowsTheEpisodePickedFromIt() = assertPickerOpensAt(longCollection(opened = 55, playing = 30, active = true), 30)
 }
