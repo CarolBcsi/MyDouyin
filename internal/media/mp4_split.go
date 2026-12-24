@@ -26,7 +26,9 @@ const (
 	// mp4SplitLead is how long before a block is in the next one is asked
 	// for: more than a round trip to the CDN, and short enough that the two
 	// share a slow line only at the end of the first.
-	mp4SplitLead         = 500 * time.Millisecond
+	mp4SplitLead = 500 * time.Millisecond
+	// mp4SplitSeekBlocks is the most blocks a seek asks for at once.
+	mp4SplitSeekBlocks   = 4
 	mp4SplitRangeRetries = 2
 	mp4SplitRetryDelay   = 250 * time.Millisecond
 	// Douyin's moov takes about 48 KB per minute. 2 MiB stopped at about
@@ -465,6 +467,81 @@ func (s *mp4Split) block(index int64) *mp4Block {
 	return block
 }
 
+// seekTo asks at once for the blocks a seek to at takes. The decoder starts on
+// the keyframe before it, 7 s back in some Douyin videos, and the picture
+// stands until all of them are in: one after the other, that was a round trip
+// to the CDN for each (#1059).
+func (s *mp4Split) seekTo(at time.Duration) {
+	from, to, ok := mp4SeekSpan(s.head, uint64(s.total), at)
+	headLen := uint64(len(s.head))
+	if !ok || to < headLen || to >= uint64(s.total) {
+		return
+	}
+	first, last := int64(max(from, headLen)-headLen)/mp4SplitBlock, int64(to-headLen)/mp4SplitBlock
+	for i := first; i <= min(last, first+mp4SplitSeekBlocks-1); i++ {
+		s.block(i)
+	}
+}
+
+// mp4SeekSpan is where in the file the picture's frame at at starts, and the
+// keyframe it is decoded from.
+func mp4SeekSpan(head []byte, total uint64, at time.Duration) (key, frame uint64, ok bool) {
+	video, _, ok := mp4SplitTracks(head, total)
+	if !ok {
+		return 0, 0, false
+	}
+	be := binary.BigEndian.Uint32
+	mdia := mp4Child(head, video, fourCC("mdia"))
+	stbl := mp4Child(head, mp4Child(head, mdia, fourCC("minf")), fourCC("stbl"))
+	box := func(name string) []byte { return mp4Child(head, stbl, fourCC(name)).payload(head, 0) }
+	mdhd := mp4Child(head, mdia, fourCC("mdhd")).payload(head, 0)
+	scaleAt := 12
+	if len(mdhd) > 0 && mdhd[0] == 1 {
+		scaleAt = 20
+	}
+	if len(mdhd) < scaleAt+4 {
+		return 0, 0, false
+	}
+	left := uint64(at.Seconds() * float64(be(mdhd[scaleAt:])))
+	n := uint64(0) // the frame's index
+	for stts := box("stts"); len(stts) >= 16; stts = stts[8:] {
+		count, step := uint64(be(stts[8:])), uint64(be(stts[12:]))
+		if left < count*step {
+			n += left / step
+			break
+		}
+		n, left = n+count, left-count*step
+	}
+	sizes, err := parseStsz(box("stsz"))
+	if err != nil || n >= uint64(len(sizes)) {
+		return 0, 0, false
+	}
+	first := uint64(0)
+	if stss := box("stss"); len(stss) >= 8 {
+		for keys := stss[8:]; len(keys) >= 4 && uint64(be(keys)) <= n+1; keys = keys[4:] {
+			first = uint64(max(be(keys), 1)) - 1
+		}
+	} else {
+		first = n // each frame is a keyframe
+	}
+	chunks, err := parseStco(box("stco"))
+	if co64 := box("co64"); len(co64) > 0 {
+		chunks, err = parseCo64(co64)
+	}
+	if err != nil {
+		return 0, 0, false
+	}
+	stsc, err := parseStsc(box("stsc"))
+	if err != nil {
+		return 0, 0, false
+	}
+	samples, _ := buildProgressiveSamples(sizes[:n+1], chunks, stsc)
+	if uint64(len(samples)) != n+1 {
+		return 0, 0, false
+	}
+	return samples[first].offset, samples[n].offset, true
+}
+
 // startLocked is block index, fetched from now on unless it was: nil past the
 // end of the file and once the split failed.
 func (s *mp4Split) startLocked(index int64) *mp4Block {
@@ -610,15 +687,15 @@ func (s *mp4Split) fetchBlock(index int64, block *mp4Block, from, end int64) {
 		if err == nil {
 			err = io.ErrUnexpectedEOF
 		}
+		if s.playCtx.Err() != nil {
+			return // the player closed, or left the split: nothing went wrong
+		}
 		if attempt >= mp4SplitRangeRetries {
 			break
 		}
 		VideoDiagf("split MP4 range retry %d/%d at +%d: %v", attempt+1, mp4SplitRangeRetries, offset, err)
 	}
 	if offset < len(block.data) {
-		if s.route.ctx.Err() != nil || s.playCtx.Err() != nil {
-			return
-		}
 		s.failed.Store(true)
 		VideoDiagf("split MP4 range: %v", err)
 	}

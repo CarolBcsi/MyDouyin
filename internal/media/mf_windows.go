@@ -841,6 +841,9 @@ func (l *Live) Seek(at time.Duration) {
 					l.split.p.Play()
 				}
 			case l.split.mp4 != nil:
+				if s := l.split.mp4.proxy; s != nil {
+					go s.seekTo(at)
+				}
 				l.split.p.Pause()
 				l.split.seek(at, now)
 			default:
