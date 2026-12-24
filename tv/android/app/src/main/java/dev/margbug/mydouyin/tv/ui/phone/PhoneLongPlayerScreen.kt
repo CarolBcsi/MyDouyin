@@ -919,7 +919,7 @@ private fun ScrubPill(s: ScrubState, preview: SeekPreview?, frameWidth: Dp, modi
 
 /**
  * Every stage gesture of the iOS player: taps follow [longStageTap] (the 暂停手势 tap plays or pauses, a double
- * tap at either side seeks 10 s), a press held 300 ms plays 2×, a horizontal pan scrubs, the left and right edges' vertical
+ * tap at either side seeks 10 s, and live always pauses on a double tap), a press held 300 ms plays 2×, a horizontal pan scrubs, the left and right edges' vertical
  * pans set brightness and volume, and the middle's vertical swipe enters, leaves or closes.
  */
 @Composable
@@ -979,8 +979,8 @@ private fun BoxScope.StageGestureLayer(
                     }
                     2 -> {
                         val delta = if (live) 0 else doubleTapSeekDelta(xf, seeks)
-                        val single = longStageTap(double = false, mode, delta)
-                        val double = longStageTap(double = true, mode, delta)
+                        val single = longStageTap(double = false, mode, delta, live)
+                        val double = longStageTap(double = true, mode, delta, live)
                         if (double == StageTap.NONE) {
                             tap(single)
                             return@awaitEachGesture

@@ -815,9 +815,10 @@ internal fun shortFeedTap(double: Boolean, mode: TapToPause, live: Boolean, canL
  * The long player: a double tap on a side of a seekable video seeks ([seekDelta] from `doubleTapSeekDelta`, 0 in
  * the middle and on live). Elsewhere the [TapToPause] tap plays or pauses; under double-tap pause the single tap
  * shows or hides the controls, and under single-tap pause the middle's double tap is no gesture, so a tap there
- * pauses at once.
+ * pauses at once. [live] taps as double-tap pause whichever is set: its options are behind the single tap (#1489).
  */
-internal fun longStageTap(double: Boolean, mode: TapToPause, seekDelta: Int): StageTap = when {
+internal fun longStageTap(double: Boolean, mode: TapToPause, seekDelta: Int, live: Boolean = false): StageTap = when {
+    live -> if (double) StageTap.PLAY_PAUSE else StageTap.TOGGLE_CONTROLS
     double && seekDelta != 0 -> StageTap.SEEK
     (mode == TapToPause.SINGLE) != double -> StageTap.PLAY_PAUSE
     double -> StageTap.NONE

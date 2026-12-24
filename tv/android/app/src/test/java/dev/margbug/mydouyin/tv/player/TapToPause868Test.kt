@@ -54,8 +54,14 @@ class TapToPause868Test {
             assertEquals(StageTap.TOGGLE_CONTROLS, longStageTap(double = false, TapToPause.DOUBLE, side))
             assertEquals(StageTap.SEEK, longStageTap(double = true, TapToPause.DOUBLE, side))
         }
-        // Live cannot seek (delta 0): a double tap anywhere pauses.
-        assertEquals(StageTap.PLAY_PAUSE, longStageTap(double = true, TapToPause.DOUBLE, seekDelta = 0))
+    }
+
+    /** #1489: the single tap reaches a live room's options, whichever tap pauses videos. */
+    @Test fun longPlayerLiveTapsTheControlsAndPausesOnADoubleTapWhateverTheSetting() {
+        for (mode in TapToPause.entries) {
+            assertEquals(StageTap.TOGGLE_CONTROLS, longStageTap(double = false, mode, seekDelta = 0, live = true))
+            assertEquals(StageTap.PLAY_PAUSE, longStageTap(double = true, mode, seekDelta = 0, live = true))
+        }
     }
 
     @Test fun longPlayerSingleTapPausePausesAtOnceInTheMiddleAndSeeksAtTheSides() {

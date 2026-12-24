@@ -292,7 +292,7 @@ internal fun mobileDataQualityPicker(vm: AppViewModel): SettingsPicker = Setting
 
 internal fun tapToPausePicker(vm: AppViewModel): SettingsPicker = SettingsPicker(
     title = "暂停手势",
-    message = "调整播放画面点击时的暂停方式。开着「双击点赞」时，抖音等能点赞的短视频单击暂停、双击点赞",
+    message = "调整播放画面点击时的暂停方式。开着「双击点赞」时，抖音等能点赞的短视频单击暂停、双击点赞。直播不受影响：单击显示或隐藏控制栏，双击暂停",
     options = TapToPause.entries.map { mode -> PickerOption(mode.name, mode.label) },
     selected = vm.settings.tapToPause.name,
     onSelect = { name ->

@@ -417,6 +417,42 @@ class ShortProgressUiTest {
         assertTrue(player.seeks.isEmpty())
     }
 
+    /** #1489: with 单击暂停 a tap on a short video pauses it, and on a live room shows or hides its options. */
+    @Test
+    @Config(qualifiers = "sw412dp-w412dp-h915dp-port-xhdpi")
+    fun singleTapPauseStopsAShortVideoButOnlyTogglesALiveRoomsControls() {
+        val vm = createReadyVm()
+        vm.pinSettings { it.copy(tapToPause = TapToPause.SINGLE, doubleTapLike = false) }
+        val player = FakePlayerState(45_000L, 180_000L, playing = true)
+        composeRule.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
+        fun open(session: PlaySession, intent: UiIntent) = composeRule.runOnIdle {
+            attachPlayer(vm.playback, player.asExoPlayer())
+            vm.intent(intent)
+            vm.playback.applyOpenedState(session, PlayRequest(session.source, session.id))
+        }
+        open(douyinSession(), UiIntent.PlayShort)
+        composeRule.onRoot().performTouchInput { click(center) }
+        composeRule.mainClock.advanceTimeBy(500L)
+        composeRule.runOnIdle { assertFalse("a tap pauses the short video", player.playing) }
+
+        composeRule.runOnIdle { player.playing = true }
+        for (source in listOf(Mode.DOUYIN, Mode.LIVE, Mode.BILI)) {
+            open(douyinSession(id = "live-${source.id}", live = true).copy(source = source, isVertical = false), UiIntent.PlayLong(live = true))
+            composeRule.onNodeWithContentDescription("更多").assertExists()
+            val stage = composeRule.onNodeWithTag(LONG_STAGE_TAG)
+            stage.performTouchInput { click(center) }
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            composeRule.onNodeWithContentDescription("更多").assertDoesNotExist()
+            stage.performTouchInput { click(center) }
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            composeRule.onNodeWithContentDescription("更多").assertExists()
+            composeRule.runOnIdle { assertTrue("taps on ${source.id} live keep it playing", player.playing) }
+        }
+        composeRule.onNodeWithTag(LONG_STAGE_TAG).performTouchInput { doubleClick(center) }
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.runOnIdle { assertFalse("a double tap pauses it", player.playing) }
+    }
+
     /** #985: holding for 2× in the phone 红果 feed showed 「2.0x 倍速播放中」 over 「▶▶ 2× 倍速中」. */
     @Test
     @Config(qualifiers = "sw412dp-w412dp-h915dp-port-xhdpi")
