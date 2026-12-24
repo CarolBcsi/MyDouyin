@@ -1086,7 +1086,7 @@ func TestPluginDongpianPlayerChunkedEpisodesLineSwitchingVariantsAndHistory(t *t
 	env.a.pluginCheckpointFor(p, true)
 
 	saved, ok := p.hist.Get("av_fanren_s1")
-	if !ok || saved.EpisodeNum != 52 || int(saved.PositionSec) != 95 {
+	if !ok || saved.EpisodeNum != 52 || int(saved.PositionSec) != 95 || saved.Counts.Total != 65 {
 		t.Fatalf("HistoryStore entry = (%+v, %v), want ep 52 at 95s", saved, ok)
 	}
 

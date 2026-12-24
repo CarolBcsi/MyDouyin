@@ -924,6 +924,35 @@ func (a *app) pluginPosterCard(
 	a.pluginPosterCardWithAspect(c, p, key, card, cardW, badgeOverride, onPick, openInTab)
 }
 
+func (p *pluginApp) dramaPosters() bool {
+	if p == nil || isRadioPlugin(p) || p.hasCap(plugin.CapReader) || p.hasCap(plugin.CapComic) || p.manifest.IsAudio() || pluginIsFeed(p) || pluginIsSocialFeed(p) {
+		return false
+	}
+	group := p.manifest.EffectiveGroup()
+	return group == plugin.GroupVODDrama || group == plugin.GroupHongguo
+}
+
+func pluginWatchCaption(e plugin.HistoryEntry) (release, progress string) {
+	if e.ContentKind != "movie" {
+		switch {
+		case e.Counts.Complete():
+			release = fmt.Sprintf(tl("全集 %d 集"), e.Counts.Total)
+		case e.Counts.Total > 0:
+			release = fmt.Sprintf(tl("共 %d 集"), e.Counts.Total)
+		case e.Counts.Current > 0:
+			release = fmt.Sprintf(tl("更新至 %d 集"), e.Counts.Current)
+		}
+		progress = e.EpisodeText()
+		if e.EpisodeNum > 0 && e.ContentKind != "episode" && (progress == "" || release != "") {
+			progress = fmt.Sprintf(tl("已看到第 %d 集"), e.EpisodeNum)
+		}
+	}
+	if e.PositionSec > 0 {
+		progress = strings.Join(rrNonEmpty(progress, clock(pluginSecDuration(e.PositionSec))), " · ")
+	}
+	return release, progress
+}
+
 func (a *app) pluginPosterCardWithAspect(
 	c *ui.Context,
 	p *pluginApp,
@@ -995,6 +1024,13 @@ func (a *app) pluginPosterCardWithAspect(
 					}
 				})
 			}
+			release := ""
+			if p.dramaPosters() && !a.incognito {
+				if e, ok := p.hist.Get(card.ID); ok && (e.PositionSec > 0 || e.EpisodeNum > 0 || len(e.Watched) > 0) {
+					release, badgeOverride = pluginWatchCaption(e)
+					card.PositionSec, card.DurationSec, card.ProgressPercent = e.PositionSec, e.DurationSec, 0
+				}
+			}
 			progFrac := float32(0)
 			if card.ProgressPercent > 0 {
 				progFrac = float32(card.ProgressPercent / 100)
@@ -1006,13 +1042,18 @@ func (a *app) pluginPosterCardWithAspect(
 			} else if progFrac > 1 {
 				progFrac = 1
 			}
-			hasProgress := progFrac > 0 && progFrac < 1
+			hasProgress := progFrac > 0 && (progFrac < 1 || release != "")
 			remark := pluginFirstNonEmpty(badgeOverride, card.Remarks)
-			if remark != "" {
+			if remark != "" || release != "" {
 				remBottom := onOff(hasProgress, float32(4), 0)
-				ui.Row(c).Absolute().Left(0).Right(0).Bottom(remBottom).Padding(16, 8, 7, 8).
-					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.78), 180).AlignItems(ui.End).Children(func() {
-					rawText(c, remark).FontSize(11).FontWeight(600).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
+				ui.Column(c).Absolute().Left(0).Right(0).Bottom(remBottom).Padding(16, 8, 7, 8).Gap(2).
+					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.82), 180).AlignItems(ui.Stretch).Children(func() {
+					if release != "" {
+						rawText(c, release).FontSize(11).FontWeight(600).TextColor(white).SingleLine()
+					}
+					if remark != "" {
+						rawText(c, remark).FontSize(11).FontWeight(600).TextColor(white).SingleLine().MinWidth(0)
+					}
 				})
 			}
 			if hasProgress {
@@ -1092,7 +1133,7 @@ func (a *app) pluginHomeView(c *ui.Context, p *pluginApp) {
 			if sec := pluginReadingSection(p.hist.List(), p.homeSections, p.readSync.cards); len(sec.Cards) > 0 && !a.incognito {
 				a.pluginTiles(c, p, prefix+"-home-reading", sec, innerW)
 			}
-		} else if entries, pages := p.hist.Page(p.historyPage, cols); pages > 0 {
+		} else if entries, pages := p.hist.Page(p.historyPage, cols); pages > 0 && !a.incognito {
 			p.historyPage = min(p.historyPage, pages-1)
 			a.pluginContinueWatchingRail(c, p, entries, pages, cardW)
 		}
@@ -1212,6 +1253,10 @@ func (a *app) pluginHomeHead(c *ui.Context, p *pluginApp) {
 			ui.Text(c, tl(title)).FontSize(20).FontWeight(700).TextColor(pal.strong)
 			ui.Text(c, tl(sub)).FontSize(12.5).TextColor(pal.muted)
 		})
+		if p.dramaPosters() && !a.incognito {
+			works, episodes := p.hist.WatchedSummary()
+			ui.Text(c, tl(fmt.Sprintf("已看完：%d 部，合计：%d 集", works, episodes))).FontSize(13).FontWeight(600).TextColor(pal.muted).SingleLine().Margin(0, 8, 0, 8)
+		}
 		if p.manifest.HomePreload && p.homePreload.stalled {
 			a.pluginRefreshBtn(c, prefix+"-home-refresh", p.homeLoading, func() { a.pluginLoadHomeFor(p, false) })
 		}

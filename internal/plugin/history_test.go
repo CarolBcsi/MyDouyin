@@ -42,6 +42,30 @@ func TestHistoryWatchedEpisodesAddUp(t *testing.T) {
 	}
 }
 
+func TestCompletedHistory1486(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.json")
+	s, err := NewHistoryStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Put(HistoryEntry{VariantID: "serial", Remarks: "更新至2集 / 共14集", Watched: map[string]bool{"1": true, "2": true}})
+	s.Put(HistoryEntry{VariantID: "unknown", Remarks: "更新至1集", Watched: map[string]bool{"1": true}})
+	s.Put(HistoryEntry{VariantID: "jump", Remarks: "全3集", EpisodeNum: 3, Watched: map[string]bool{"3": true}})
+	s.Put(HistoryEntry{VariantID: "done", Counts: EpisodeCounts{2, 2}, Watched: map[string]bool{"1": true}})
+	s.Put(HistoryEntry{VariantID: "done", Watched: map[string]bool{"2": true}})
+	s, err = NewHistoryStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, eps := s.WatchedSummary(); n != 1 || eps != 2 {
+		t.Fatalf("got %d titles, %d episodes", n, eps)
+	}
+	s.Put(HistoryEntry{VariantID: "done", Counts: EpisodeCounts{3, 4}})
+	if n, _ := s.WatchedSummary(); n != 0 {
+		t.Fatal("new episodes did not reopen title")
+	}
+}
+
 func TestPlayedThrough(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

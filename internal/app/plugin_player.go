@@ -1025,6 +1025,7 @@ func (a *app) pluginCheckpointFor(p *pluginApp, force bool) {
 			DurationSec:  dur.Seconds(),
 			UpdatedAt:    now,
 			Watched:      watched,
+			Counts:       plugin.EpisodeCounts{Current: pl.detail.CurrentEpisodeCount, Total: pl.detail.TotalEpisodeCount},
 		})
 		if force {
 			_ = p.hist.Flush()

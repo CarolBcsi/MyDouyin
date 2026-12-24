@@ -193,6 +193,7 @@ type pluginWorkBundle struct {
 }
 
 type pluginPlayMeta struct {
+	counts       plugin.EpisodeCounts
 	title        string
 	posterURL    string
 	contentKind  string
@@ -2364,6 +2365,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 	p.rememberPlay(variantID, pluginPlayMeta{
 		title:        title,
 		posterURL:    rawCoverURL,
+		counts:       plugin.EpisodeCounts{Current: bundle.Detail.CurrentEpisodeCount, Total: bundle.Detail.TotalEpisodeCount},
 		contentKind:  card.ContentKind,
 		kindLabel:    card.KindLabel,
 		remarks:      card.Remarks,
@@ -2753,6 +2755,7 @@ func (p *pluginMode) Report(_ context.Context, r ProgressReport) error {
 		DurationSec:  durSec,
 		UpdatedAt:    time.Now().UTC(),
 		Watched:      watched,
+		Counts:       meta.counts,
 	})
 	return hStore.Flush()
 }

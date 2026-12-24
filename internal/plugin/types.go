@@ -918,6 +918,8 @@ type HistoryEntry struct {
 	PositionSec  float64   `json:"position_sec"`
 	DurationSec  float64   `json:"duration_sec"`
 	UpdatedAt    time.Time `json:"updated_at"`
+
+	Counts EpisodeCounts `json:"episode_counts,omitzero"`
 	// Watched is the work's episodes played through, by EpisodeItem.HistoryKey.
 	// HistoryStore.Put adds to it and never takes away; read only.
 	Watched map[string]bool `json:"watched,omitempty"`
