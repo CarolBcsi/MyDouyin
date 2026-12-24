@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Network
 import UIKit
@@ -38,6 +39,51 @@ struct WebLoginSite: Sendable, Hashable {
     }
 }
 
+/// The Douyin session cookies.json and the web views last agreed on, kept (as a digest) from run to run. When the two
+/// differ it tells which one moved: the core's, by an import or an account switch, which the web views take; or the
+/// web views', by the page renewing its login, which the core has yet to read back (#1455).
+struct AgreedLogin {
+    static let key = "MyDouyin.bridge.douyinAgreedLogin"
+    /// The cookies that make up the login; a renewal replaces them together.
+    static let cookieNames: Set<String> = [
+        "sessionid", "sessionid_ss", "sid_tt", "sid_guard", "passport_csrf_token", "passport_csrf_token_default",
+    ]
+
+    let defaults: UserDefaults
+
+    func agree(on session: String) {
+        let digest = Self.digest(session)
+        if defaults.string(forKey: Self.key) != digest { defaults.set(digest, forKey: Self.key) }
+    }
+
+    func clear() {
+        defaults.removeObject(forKey: Self.key)
+    }
+
+    /// Whether `held`, the web views' cookies, carry a login renewed from `saved`, the core's session.
+    /// When they do not, the two agree on `saved` from here on.
+    func isRenewed(from saved: String, in held: [HTTPCookie]) -> Bool {
+        let sessions = Self.sessions(in: held)
+        if !sessions.isEmpty, !sessions.contains(saved), defaults.string(forKey: Self.key) == Self.digest(saved) {
+            return true
+        }
+        agree(on: saved)
+        return false
+    }
+
+    /// The sessions `cookies` send to www.douyin.com.
+    static func sessions(in cookies: [HTTPCookie]) -> [String] {
+        cookies.filter { cookie in
+            cookie.name == "sessionid" && !cookie.value.isEmpty
+                && ["douyin.com", "www.douyin.com"].contains(WebLoginSite.normalized(cookie.domain))
+        }.map(\.value)
+    }
+
+    private static func digest(_ session: String) -> String {
+        SHA256.hash(data: Data(session.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 enum NativeBridgeError: LocalizedError, Equatable {
     case timeout(Int)
     case pageFailed(String)
@@ -68,10 +114,30 @@ final class NativeReverseBridge: NSObject {
     private var bridgeTask: Task<Void, Never>?
     private var pathMonitor: NWPathMonitor?
     private var lastProxy: String?
+    private let agreedLogin: AgreedLogin
+    /// Whether the user is signing in to Douyin now, so a new session in the web views may be another account's.
+    var signingInToDouyin: () -> Bool = { false }
 
-    init(client: CoreClient) {
+    init(client: CoreClient, defaults: UserDefaults = .standard) {
         self.client = client
+        agreedLogin = AgreedLogin(defaults: defaults)
         super.init()
+    }
+
+    /// Notes the login about to be handed to the core. One from a web page is what the web views hold, and the page may
+    /// renew it before the core asks again; one pasted in is new to them, and takes over whatever they hold (#1455).
+    func importingDouyinLogin(_ cookies: [CoreCookie]) async {
+        let held = AgreedLogin.sessions(in: await WKWebsiteDataStore.default().httpCookieStore.allCookies())
+        if let session = cookies.first(where: { $0.name == "sessionid" })?.value, held.contains(session) {
+            agreedLogin.agree(on: session)
+        } else {
+            agreedLogin.clear()
+        }
+    }
+
+    /// After signing out, whatever login the core gets next replaces the one the web views still hold.
+    func forgetDouyinLogin() {
+        agreedLogin.clear()
     }
 
     func start() {
@@ -394,7 +460,8 @@ final class NativeReverseBridge: NSObject {
 
     /// Writes the core's login cookies for Douyin or TikTok into the web view's store.
     /// Returns true when they carry a different login than the store had, so the page must reload.
-    private func seed(_ seeds: [CoreCookie], for url: String) async -> Bool {
+    /// A Douyin login the page renewed since the core saved its own stays, for the core to read back (#1455).
+    func seed(_ seeds: [CoreCookie], for url: String) async -> Bool {
         guard let site = WebLoginSite.matching(url), site.seedsCookies else { return false }
         let now = Int64(Date().timeIntervalSince1970)
         let valid = seeds.filter { cookie in
@@ -412,8 +479,16 @@ final class NativeReverseBridge: NSObject {
         }
         let store = WKWebsiteDataStore.default().httpCookieStore
         let existing = await store.allCookies().filter { site.owns(cookieDomain: $0.domain) }
-        let changedLogin = !existing.contains { $0.name == session.name && $0.value == session.value }
-        for cookie in valid {
+        var renewed = false
+        if site == .douyin, session.name == "sessionid" {
+            if signingInToDouyin() {
+                agreedLogin.clear()
+            } else {
+                renewed = agreedLogin.isRenewed(from: session.value, in: existing)
+            }
+        }
+        let changedLogin = !renewed && !existing.contains { $0.name == session.name && $0.value == session.value }
+        for cookie in valid where !(renewed && AgreedLogin.cookieNames.contains(cookie.name)) {
             let domain = WebLoginSite.normalized(cookie.domain).isEmpty ? site.domain : WebLoginSite.normalized(cookie.domain)
             let present = existing.contains {
                 $0.name == cookie.name && WebLoginSite.normalized($0.domain) == domain && !$0.value.isEmpty
@@ -433,6 +508,10 @@ final class NativeReverseBridge: NSObject {
                 properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE"
             }
             if let httpCookie = HTTPCookie(properties: properties) {
+                // WebKit keeps an HttpOnly cookie over one without the mark, and a pasted login has none.
+                for old in existing where old.name == cookie.name && WebLoginSite.normalized(old.domain) == domain {
+                    await store.deleteCookie(old)
+                }
                 await store.setCookie(httpCookie)
             }
         }

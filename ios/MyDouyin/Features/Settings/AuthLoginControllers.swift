@@ -352,6 +352,7 @@ final class QRLoginViewController: UIViewController {
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.layoutMarginsGuide.leadingAnchor),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: view.layoutMarginsGuide.trailingAnchor),
         ])
+        store.beginSignIn(to: mode, on: self)
         start()
     }
 
@@ -359,6 +360,7 @@ final class QRLoginViewController: UIViewController {
         super.viewDidDisappear(animated)
         if isBeingDismissed || navigationController?.isBeingDismissed == true {
             pollTask?.cancel()
+            store.endSignIn(on: self)
         }
     }
 
@@ -473,6 +475,7 @@ final class QRLoginViewController: UIViewController {
             case "scanned":
                 statusLabel.text = "已扫码，请在手机上确认"
             case "confirmed":
+                store.endSignIn(on: self)
                 await store.refreshModeStatuses()
                 let account = result.account.isEmpty ? "" : "：\(result.account)"
                 let presenter = presentingViewController
@@ -519,7 +522,9 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
     private var progressObservation: NSKeyValueObservation?
     /// Session cookies already in the shared store when the page opened: a stale one must not count as a login.
     private var initialSessions: [String: String] = [:]
-    private var importing = false
+    private var importing = false {
+        didSet { importing ? store.endSignIn(on: self) : store.beginSignIn(to: mode, on: self) }
+    }
 
     static func configure(_ configuration: WKWebViewConfiguration, for mode: ModeID) -> String? {
         if mode == .twitter {
@@ -589,6 +594,7 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
             }
         }
 
+        store.beginSignIn(to: mode, on: self)
         let cookieStore = configuration.websiteDataStore.httpCookieStore
         Task {
             initialSessions = sessionValues(await cookieStore.allCookies())
@@ -600,6 +606,7 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         if isBeingDismissed || navigationController?.isBeingDismissed == true {
+            store.endSignIn(on: self)
             webView.configuration.websiteDataStore.httpCookieStore.remove(self)
             for popup in popupWebViews {
                 popup.navigationDelegate = nil

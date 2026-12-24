@@ -79,7 +79,9 @@ final class AppStore {
     private var recoveryTaskForced = false
     private var eventStream: CoreEventStream?
     private var eventTask: Task<Void, Never>?
-    private var bridge: NativeReverseBridge?
+    private(set) var bridge: NativeReverseBridge?
+    /// The page the user is signing in to Douyin on, until it hands its login to the core or closes (#1455).
+    private weak var douyinSignInPage: UIViewController?
     private var eventsConnectedBefore = false
     private var hongguoSyncTask: Task<Void, Never>?
     private var lastHongguoSync: Date?
@@ -205,9 +207,7 @@ final class AppStore {
         do {
             let client = try makeCoreClient(endpoint: endpoint)
             let repository = CoreMediaRepository(client: client)
-            let bridge = NativeReverseBridge(client: client)
-            bridge.start()
-            self.bridge = bridge
+            startBridge(client: client)
             startEvents(client: client)
             attachCore(state: state, client: client, repository: repository)
             postBootRefreshTask?.cancel()
@@ -393,9 +393,7 @@ final class AppStore {
                 let client = try makeCoreClient(endpoint: nextEndpoint)
                 let repository = CoreMediaRepository(client: client)
                 stopCoreSockets()
-                let bridge = NativeReverseBridge(client: client)
-                bridge.start()
-                self.bridge = bridge
+                startBridge(client: client)
                 startEvents(client: client)
                 attachCore(state: nextState, client: client, repository: repository)
                 NotificationCenter.default.post(name: .myDouyinCoreDidRecover, object: self)
@@ -413,6 +411,13 @@ final class AppStore {
             NotificationCenter.default.post(name: .myDouyinCoreDidRecover, object: self)
         }
         return true
+    }
+
+    private func startBridge(client: CoreClient) {
+        let bridge = NativeReverseBridge(client: client, defaults: defaults)
+        bridge.signingInToDouyin = { [weak self] in self?.douyinSignInPage != nil }
+        bridge.start()
+        self.bridge = bridge
     }
 
     private func stopCoreSockets() {
@@ -1483,16 +1488,28 @@ final class AppStore {
 
     // MARK: - Accounts
 
+    /// Notes that `page` is up for the user to sign in to `mode`; `endSignIn` when it is done.
+    func beginSignIn(to mode: ModeID, on page: UIViewController) {
+        if mode == .douyin { douyinSignInPage = page }
+    }
+
+    func endSignIn(on page: UIViewController) {
+        if douyinSignInPage === page { douyinSignInPage = nil }
+    }
+
     /// POST /api/v1/auth/{mode}/logout, then the new login state.
     func logout(_ mode: ModeID) async throws {
         try await client().logout(mode: mode)
+        if mode == .douyin { bridge?.forgetDouyinLogin() }
         await refreshModeStatuses()
     }
 
     /// Hands cookies to the mode (POST /api/v1/auth/{mode}/import), then the new login state.
     @discardableResult
     func importCookies(_ cookies: [CoreCookie], for mode: ModeID) async throws -> CoreAuthState {
-        let state = try await client().importAuth(mode: mode, payload: cookies)
+        let client = try await client()
+        if mode == .douyin { await bridge?.importingDouyinLogin(cookies) }
+        let state = try await client.importAuth(mode: mode, payload: cookies)
         await refreshModeStatuses()
         return state
     }
