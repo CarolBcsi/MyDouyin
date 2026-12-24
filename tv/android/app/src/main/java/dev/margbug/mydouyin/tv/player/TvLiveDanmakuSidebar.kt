@@ -163,7 +163,7 @@ internal fun rememberTvLiveDanmakuSidebarPrefs(context: Context): TvLiveDanmakuS
 
 /**
  * 10-foot Android TV live danmaku/chat sidebar (#1339). Sits on the right side of the split layout
- * without stealing D-pad playback focus, auto-scrolling to incoming live messages.
+ * without stealing D-pad playback focus, always scrolled to the newest message.
  */
 @Composable
 internal fun TvLiveDanmakuSidebar(
@@ -175,14 +175,8 @@ internal fun TvLiveDanmakuSidebar(
     val nicknameColor = remember(accent) { tvLiveNicknameColor(accent) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(items.size, items.lastOrNull()) {
-        if (items.isEmpty()) return@LaunchedEffect
-        val total = listState.layoutInfo.totalItemsCount
-        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        if (total == 0 || lastVisible < 0 || lastVisible >= total - 3) {
-            listState.scrollToItem(items.lastIndex)
-        }
-    }
+    // The remote's keys are taken, so nobody scrolls this list back down: always show the newest line (#1398).
+    LaunchedEffect(items) { if (items.isNotEmpty()) listState.scrollToItem(items.lastIndex) }
 
     Row(
         modifier
