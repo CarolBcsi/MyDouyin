@@ -103,6 +103,10 @@ type rawDynamicItem struct {
 				} `json:"article"`
 			} `json:"major"`
 		} `json:"module_dynamic"`
+		Stat struct {
+			Comment struct{ Count int64 } `json:"comment"`
+			Like    struct{ Count int64 } `json:"like"`
+		} `json:"module_stat"`
 	} `json:"modules"`
 	Orig *rawDynamicItem `json:"orig"`
 }
@@ -145,6 +149,7 @@ func appendUniqueImageURLs(dst []string, urls ...string) []string {
 // or the feed id for a missing album/article id.
 func (it *rawDynamicItem) setCommentTarget(p *DynamicPost) {
 	p.CommentType, p.CommentOID = it.Basic.CommentType, int64(it.Basic.CommentID)
+	p.CommentCount, p.LikeCount = it.Modules.Stat.Comment.Count, it.Modules.Stat.Like.Count
 	major := it.Modules.Dynamic.Major
 	if p.CommentType == 0 {
 		switch {

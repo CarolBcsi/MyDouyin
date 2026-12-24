@@ -178,7 +178,7 @@ class XhsPhotoNoteTest {
         composeRule.onNodeWithText("图文笔记").assertIsDisplayed()
         composeRule.onNodeWithText("小红").assertIsDisplayed()
         composeRule.onNodeWithText("保存全部 2 张图片").assertIsDisplayed()
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("评论 7"))
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("第一行正文"))
         composeRule.onNodeWithText("第一行正文").assertIsDisplayed()
         composeRule.onNodeWithText("赞 10 · 收藏 3").assertIsDisplayed()
         assertFalse("图文笔记不应请求视频流", paths.any { it.startsWith("/api/v1/play") })

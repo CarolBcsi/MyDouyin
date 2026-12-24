@@ -151,6 +151,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
         if card.source == .hongguo, !ep.isEmpty {
             return "\(card.id):\(ep)"
         }
+        // A Bilibili post's comments are filed under its own thread, not under its `dyn:` id (#1134).
+        if let thread = card.extra["commentTarget"]?.stringValue, !thread.isEmpty { return thread }
         return card.id
     }
 

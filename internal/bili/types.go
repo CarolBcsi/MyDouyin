@@ -531,6 +531,8 @@ type DynamicPost struct {
 	Kind         string // "draw", "word", "article", "forward"
 	CommentOID   int64
 	CommentType  int
+	CommentCount int64
+	LikeCount    int64
 	Title        string
 	Text         string
 	Topic        string

@@ -683,6 +683,12 @@ func (b *biliMode) dynamicPostCard(v bili.Video) (MediaCard, bool) {
 	if post != nil && post.CommentType > 0 && post.CommentOID > 0 {
 		extra["commentTarget"] = fmt.Sprintf("comment:%d:%d", post.CommentType, post.CommentOID)
 	}
+	if post != nil && post.CommentCount > 0 {
+		extra["commentCount"] = post.CommentCount
+	}
+	if post != nil && post.LikeCount > 0 {
+		extra["likeCount"] = post.LikeCount
+	}
 	if post != nil && post.BodyRef.OpusID != "" {
 		extra["opusId"] = post.BodyRef.OpusID
 		if post.BodyRef.CVID != "" {

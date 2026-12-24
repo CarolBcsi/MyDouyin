@@ -136,6 +136,10 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
         }
     }
     var commentsOpen by remember(ui.card.source, ui.card.id) { mutableStateOf(false) }
+    // Only plugins declare capabilities. A dynamic that names its thread always has comments (#1134).
+    val canComment = core != null && commentsTarget != null &&
+        (!note || "comments" in vm.modeInfo(ui.card.source).capabilities)
+    val hasSocial = canComment || ui.card.socialCounts().isNotEmpty()
     val cardImages = remember(post, vm.client) {
         post.allImages.map { vm.imageUrl(it, ui.card.source) }.filter { it.isNotBlank() }
     }
@@ -243,12 +247,6 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
                 } else if (images.isNotEmpty()) {
                     item("grid") { ImageGrid(images, openImage) }
                 }
-                if (commentsTarget != null) item("post-social") {
-                    NoteSocialRow(
-                        ui.card,
-                        canComment = core != null && "comments" in vm.modeInfo(ui.card.source).capabilities,
-                    ) { commentsOpen = true }
-                }
                 item("actions") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
                         if (post.origBvid.isNotEmpty()) {
@@ -278,8 +276,9 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
                         }
                     }
                 }
-                item("bottom") { Spacer(Modifier.navigationBarsPadding()) }
+                if (!hasSocial) item("bottom") { Spacer(Modifier.navigationBarsPadding()) }
             }
+            if (hasSocial) PostSocialBar(ui.card, canComment) { commentsOpen = true }
         }
 
         if (ui.fullscreenImage && images.isNotEmpty()) {
@@ -303,21 +302,36 @@ internal fun PhoneDynamicPostSheet(vm: AppViewModel) {
 
 private fun MediaCard.extraCount(key: String): Long = extra[key]?.jsonPrimitive?.longOrNull ?: 0L
 
-/** A dynamic post's likes, collects and comments under its text; the comment count opens its thread. */
-@Composable
-private fun NoteSocialRow(card: MediaCard, canComment: Boolean, onComments: () -> Unit) {
-    val tokens = MyDouyinColors.current
-    val counts = listOf("赞" to card.extraCount("likeCount"), "收藏" to card.extraCount("collectCount"))
+private fun MediaCard.socialCounts(): String =
+    listOf("赞" to extraCount("likeCount"), "收藏" to extraCount("collectCount"))
         .filter { it.second > 0 }
         .joinToString(" · ") { "${it.first} ${compactCount(it.second)}" }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (counts.isNotEmpty()) {
-            Text(counts, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), color = tokens.textSecondary)
-        }
-        Spacer(Modifier.weight(1f))
-        if (canComment) {
-            val n = card.extraCount("commentCount")
-            PhoneSecondaryButton(if (n > 0) "评论 ${compactCount(n)}" else "评论", onComments, height = 34.dp)
+
+/** A post's likes, collects and comments, pinned under the page so a long post never hides its thread. */
+@Composable
+private fun PostSocialBar(card: MediaCard, canComment: Boolean, onComments: () -> Unit) {
+    val tokens = MyDouyinColors.current
+    val counts = card.socialCounts()
+    Column(Modifier.fillMaxWidth().background(tokens.headerFrosted)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.hairline))
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (counts.isNotEmpty()) {
+                Text(counts, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), color = tokens.textSecondary)
+            }
+            if (canComment) {
+                val n = card.extraCount("commentCount")
+                PhoneSecondaryButton(
+                    if (n > 0) "评论 ${compactCount(n)}" else "查看评论",
+                    onComments,
+                    Modifier.weight(1f),
+                    leadingIcon = PhoneIcons.Comment,
+                    height = 40.dp,
+                )
+            }
         }
     }
 }

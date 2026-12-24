@@ -7,13 +7,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
@@ -60,7 +57,7 @@ class BiliDynamicPhoneOpen1134Test {
             when (url.encodedPath) {
                 "/api/v1/auth/status" -> PhoneTestCore.json("""{"modes":{"bili":{"signedIn":true,"account":"手机测试号"}}}""")
                 "/api/v1/modes" -> PhoneTestCore.json(
-                    """{"modes":[{"id":"bili","name":"MyBili","label":"哔哩哔哩","ready":true,"signedIn":true,"capabilities":["comments"]}]}""",
+                    """{"modes":[{"id":"bili","name":"MyBili","label":"哔哩哔哩","ready":true,"signedIn":true}]}""",
                 )
                 "/api/v1/modes/bili/channels" -> PhoneTestCore.json(
                     """{"channels":[{"id":"home","title":"首页","kind":"grid"},{"id":"dynamic","title":"动态","kind":"grid"}]}""",
@@ -78,7 +75,7 @@ class BiliDynamicPhoneOpen1134Test {
                                         "cover":"http://127.0.0.1/img/d1.jpg","aspect":"16:9","badge":"图文 · 2图",
                                         "extra":{
                                             "kind":"dynamic","dynamicType":"draw","dynamicId":"800","opusId":"800",
-                                            "commentTarget":"comment:11:800001","pubTime":"5分钟前","postTitle":"图文动态标题",
+                                            "commentTarget":"comment:11:800001","commentCount":12,"pubTime":"5分钟前","postTitle":"图文动态标题",
                                             "text":"这是图文动态的正文","images":["http://127.0.0.1/img/d1.jpg","http://127.0.0.1/img/d2.jpg"]
                                         }
                                     },
@@ -156,7 +153,7 @@ class BiliDynamicPhoneOpen1134Test {
     @Test
     fun tappingBiliDynamicInPhoneBrowseOpensDynamicSheetWithFallbackImagesAndComments() {
         val vm = core.readyVm(Mode.BILI)
-        core.setState(vm, "modes", listOf(ModeInfo(Mode.BILI, label = "哔哩哔哩", ready = true, signedIn = true, capabilities = listOf("comments"))))
+        core.setState(vm, "modes", listOf(ModeInfo(Mode.BILI, label = "哔哩哔哩", ready = true, signedIn = true)))
         compose.setContent {
             CompositionLocalProvider(LocalIsTv provides false) {
                 Box(Modifier.size(390.dp, 844.dp)) { AppRoot(vm) }
@@ -186,18 +183,17 @@ class BiliDynamicPhoneOpen1134Test {
         compose.onNodeWithText("保存全部 2 张图片").assertIsDisplayed()
         compose.onNode(hasContentDescription("动态图片 1/2")).assertExists()
 
-        // Open comments on the dynamic post (sheet's LazyColumn is on top of browse's LazyColumn).
-        compose.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText("评论"))
-        compose.onNodeWithText("评论").performClick()
+        // The core declares no capabilities for a built-in mode; the bar shows without scrolling all the same.
+        compose.onNodeWithText("评论 12").assertIsDisplayed().performClick()
         core.await { core.paths().contains("/api/v1/modes/bili/comments") }
-        pump()
+        compose.awaitMain { compose.onAllNodesWithText("图文评论可读").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("图文评论可读").assertIsDisplayed()
     }
 
     @Test
     fun biliCreatorProfileDynamicTabListsAndOpensImageDynamicOnPhone() {
         val vm = core.readyVm(Mode.BILI)
-        core.setState(vm, "modes", listOf(ModeInfo(Mode.BILI, label = "哔哩哔哩", ready = true, signedIn = true, capabilities = listOf("comments"))))
+        core.setState(vm, "modes", listOf(ModeInfo(Mode.BILI, label = "哔哩哔哩", ready = true, signedIn = true)))
         compose.setContent {
             CompositionLocalProvider(LocalIsTv provides false) {
                 Box(Modifier.size(390.dp, 844.dp)) { AppRoot(vm) }

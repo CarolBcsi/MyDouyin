@@ -63,6 +63,19 @@ final class PhotoNoteTests: XCTestCase {
         XCTAssertEqual(nav.viewControllers.count, 2, "the note page takes the post page's place")
     }
 
+    func testBilibiliPostReadsCommentsFromItsOwnThread() async throws {
+        MockURLProtocol.reset()
+        MockURLProtocol.route("/api/v1/modes/bili/comments", 200, Data(#"{"items":[{"id":"c1","author":"读者","text":"好看"}],"total":1}"#.utf8))
+        let post = card(.bili, id: "dyn:5", extra: [
+            "kind": .string("dynamic"), "commentTarget": .string("comment:11:418184837"),
+        ])
+        let page = try await coreStore().media().comments(for: post, cursor: "")
+        XCTAssertEqual(page.items.map(\.text), ["好看"])
+        let sent = try XCTUnwrap(MockURLProtocol.captured(path: "/api/v1/modes/bili/comments").last?.request.url)
+        XCTAssertEqual(URLComponents(url: sent, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value,
+                       "comment:11:418184837", "the core knows no thread by a dyn: id")
+    }
+
     // MARK: - Text
 
     func testCleanNoteBodyDropsTopicMarkupAndKeepsTopics() {

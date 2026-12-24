@@ -244,6 +244,7 @@ final class MediaDetailViewController: UIViewController {
     private let postSection = UIStackView()
     /// A post (a Bilibili dynamic, an article) has nothing to play or download.
     private var isPost: Bool { card.destination == .post }
+    private var reviewNoun: String { isPost ? "评论" : isBookshelfMode ? "书评" : "剧评" }
     /// A plugin post is liked from its page when the plugin declares `interact`.
     private var offersLike: Bool { isPost && card.source.capabilities.contains(.interact) }
     private let likeButton = FrostedCircleActionButton()
@@ -629,7 +630,7 @@ final class MediaDetailViewController: UIViewController {
             action: #selector(didTapComments)
         )
         commentItem.tintColor = .white
-        commentItem.accessibilityLabel = isBookshelfMode ? "书评" : "剧评"
+        commentItem.accessibilityLabel = reviewNoun
 
         let shareItem = UIBarButtonItem(
             image: UIImage(
@@ -686,7 +687,7 @@ final class MediaDetailViewController: UIViewController {
                 self?.didTapStudioFollow()
             },
             UIAction(
-                title: isBookshelfMode ? "查看书评" : "查看剧评",
+                title: "查看\(reviewNoun)",
                 image: UIImage(systemName: "bubble.right")
             ) { [weak self] _ in
                 self?.didTapComments()
@@ -912,7 +913,7 @@ final class MediaDetailViewController: UIViewController {
         // 3. Compact Single-Line Cinema Metadata (tappable rating opens comments)
         metadataControl.translatesAutoresizingMaskIntoConstraints = false
         metadataControl.addTarget(self, action: #selector(didTapComments), for: .touchUpInside)
-        metadataControl.accessibilityHint = isBookshelfMode ? "双击查看全部书评" : "双击查看全部剧评"
+        metadataControl.accessibilityHint = "双击查看全部\(reviewNoun)"
 
         let metadataRow = UIStackView()
         metadataRow.axis = .horizontal
@@ -2312,11 +2313,12 @@ final class MediaDetailViewController: UIViewController {
     }
 
     private func updateBottomCommentsRow() {
-        let actionTitle = isBookshelfMode ? "查看全部书评" : "查看全部剧评"
-        let countText = formattedReviewCountBadge()
+        let actionTitle = "查看全部\(reviewNoun)"
+        // A post whose card has no count says nothing rather than "0 条".
+        let countText = isPost && card.commentCountText.isEmpty ? "" : formattedReviewCountBadge()
         bottomCommentsLabel.text = actionTitle
         bottomCommentsCountLabel.text = countText
-        bottomCommentsControl.accessibilityLabel = "\(actionTitle)，共 \(countText)"
+        bottomCommentsControl.accessibilityLabel = countText.isEmpty ? actionTitle : "\(actionTitle)，共 \(countText)"
     }
 
     private func formattedReviewCountBadge() -> String {
