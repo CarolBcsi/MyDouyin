@@ -152,6 +152,7 @@ func mergeBackupEntry(local, in WatchEntry) WatchEntry {
 	}
 	takeProgress := !hasWatchHistory(local) ||
 		Ahead(imp.EpisodeIndex, imp.Position, out.EpisodeIndex, out.Position) &&
+			!out.replays(imp.EpisodeIndex, imp.Position, imp.Duration, imp.UpdatedAt) &&
 			(out.RewoundAt.IsZero() || imp.UpdatedAt.After(out.RewoundAt))
 	if takeProgress {
 		out.EpisodeID, out.EpisodeIndex = imp.EpisodeID, imp.EpisodeIndex

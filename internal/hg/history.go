@@ -1,6 +1,7 @@
 package hg
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,10 +35,20 @@ func ShouldPreferCloudProgress(local WatchEntry, hasLocal bool, cloud CloudProgr
 	if !hasLocal || !hasWatchHistory(local) {
 		return true
 	}
-	if !Ahead(cloud.EpisodeIndex, cloud.Position, local.EpisodeIndex, local.Position) {
+	if !Ahead(cloud.EpisodeIndex, cloud.Position, local.EpisodeIndex, local.Position) ||
+		local.replays(cloud.EpisodeIndex, cloud.Position, cloud.Duration, cloud.UpdatedAt) {
 		return false
 	}
 	return local.RewoundAt.IsZero() || cloud.UpdatedAt.After(local.RewoundAt)
+}
+
+// replays reports whether e is part way through episode index again, which a
+// record has at its end, pos of dur, from before. That end is no further on:
+// taken for it, the episode would start over each time (#1473).
+func (e WatchEntry) replays(index int, pos, dur time.Duration, at time.Time) bool {
+	return index == e.EpisodeIndex && PlayedThrough(pos, dur) &&
+		e.Position > 0 && !PlayedThrough(e.Position, cmp.Or(e.Duration, dur)) &&
+		(e.Done[index] || e.UpdatedAt.After(at))
 }
 
 // MergeCloudHistory writes further-ahead cloud watch records into the

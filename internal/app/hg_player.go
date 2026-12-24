@@ -176,6 +176,9 @@ type hgPlayer struct {
 	seekTarget      time.Duration
 	seeking         bool
 	seekWait        seekWait
+	resumeTo        time.Duration // where the episode was opened to go on from, until it plays past there
+	resumeTries     int           // seeks there made again, the last at resumeTried
+	resumeTried     time.Time
 	savedAt         time.Time
 	openedUnchanged bool
 	openedEpID      string
@@ -679,8 +682,44 @@ func (hp *hgPlayer) pauseMedia() {
 
 // jump is a seek the user asked for: the stage shows when it waits for data.
 func (hp *hgPlayer) jump(t time.Duration) {
+	hp.resumeTo = 0
 	hp.seekMedia(t)
 	hp.seekWait.start()
+}
+
+// Media Foundation drops a seek without a word where the source has no time to
+// seek to yet, as it may as it opens. The episode then played from its start,
+// and the next checkpoint wrote that over where it was left (#1473).
+const (
+	hgResumeSlack = 2 * time.Second // short of resumeTo by this, the seek did not land
+	hgResumeRetry = 500 * time.Millisecond
+	hgResumeTries = 6
+)
+
+func (hp *hgPlayer) resumeMissed(at time.Duration) bool {
+	return hp.resumeTo > 0 && at < hp.resumeTo-hgResumeSlack
+}
+
+// settleResume seeks to resumeTo again while the picture at at is short of it,
+// and reports whether it is still to get there.
+func (hp *hgPlayer) settleResume(at time.Duration, now time.Time) bool {
+	switch {
+	case !hp.resumeMissed(at):
+		if at > hp.resumeTo+time.Second {
+			hp.resumeTo = 0
+		}
+		return false
+	case now.Sub(hp.resumeTried) < hgResumeRetry:
+		return true
+	case hp.resumeTries == hgResumeTries:
+		log.Printf("hongguo: %s did not go on from %v: the picture is at %v", hp.series.ID, hp.resumeTo, at)
+		hp.resumeTo = 0
+		return false
+	}
+	hp.resumeTries++
+	hp.resumeTried = now
+	hp.seekMedia(hp.resumeTo)
+	return true
 }
 
 func (hp *hgPlayer) seekMedia(t time.Duration) {
@@ -1729,6 +1768,7 @@ func (a *app) hgShowEpisode(h *hgApp, hp *hgPlayer, ep hg.Episode, o hgOpened, r
 		startPos = 0
 	}
 	hp.applySpeed(a.rateOf(modeHongguo))
+	hp.resumeTo, hp.resumeTries, hp.resumeTried = startPos, 0, time.Time{}
 	if startPos > 0 {
 		hp.seekMedia(startPos)
 	} else {
@@ -1823,6 +1863,9 @@ func (a *app) hgCheckpoint(force bool) {
 		return
 	}
 	pos := hp.currentPos()
+	if hp.resumeMissed(pos) {
+		return
+	}
 	if hp.openedUnchanged && hp.openedEpID == ep.ID && hp.openedEpIdx == ep.Index && (pos-hp.openedPos).Abs() < time.Second {
 		return
 	}
@@ -2171,6 +2214,7 @@ func (a *app) hgTickAt(hp *hgPlayer, at, dur time.Duration, now time.Time) {
 		if cur := hp.currentPos(); cur > 0 {
 			pos = cur
 		}
+		pos = max(pos, hp.resumeTo)
 		a.post(func() {
 			if a.hg != h || h.player != hp || hp.loadGen != gen || hp.loading {
 				return
@@ -2194,6 +2238,9 @@ func (a *app) hgTickAt(hp *hgPlayer, at, dur time.Duration, now time.Time) {
 		}
 		hp.seeking = false
 		hp.lastAt = at
+		return
+	}
+	if hp.settleResume(at, now) {
 		return
 	}
 	if hp.paused {
