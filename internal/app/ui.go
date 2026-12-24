@@ -338,6 +338,19 @@ func (a *app) effectiveUIFont() string {
 	return a.resolveCurrentUIFont().stack
 }
 
+// themeFont is the font a window's theme takes. Bullet comments are shaped
+// apart from the theme, so they take it up here, and those shaped in the font
+// before go: a pick in the settings changes it, and so does the list of
+// installed fonts once it has loaded (#1480).
+func (a *app) themeFont() string {
+	if font := a.effectiveUIFont(); font != a.dmFont {
+		a.dmFont = font
+		a.dmShapes = danmakuShapeCache{}
+		a.clearDanmakuCanvases()
+	}
+	return a.dmFont
+}
+
 func (a *app) setUIFont(raw string) {
 	v := strings.TrimSpace(raw)
 	for _, p := range uiFontPresets {
@@ -487,7 +500,7 @@ func (a *app) view(c *ui.Context) {
 	t.Accent, t.AccentText = pal.accent, white
 	t.Inverse, t.InverseText = onOff(pal.dark, white, ui.Hex("#11141e")), onOff(pal.dark, ui.Hex("#11141e"), white) // toasts': by default the text is the Background, clear here
 	t.Selection = pal.accent.Alpha(0.35)
-	t.Font = a.effectiveUIFont()
+	t.Font = a.themeFont()
 	c.SetTheme(&t)
 	defer a.sweepModeImages(a.hubUI.open)
 	defer a.fqSweepImages()
@@ -3605,7 +3618,7 @@ func (a *app) pipView(c *ui.Context) {
 	t := *ui.DarkTheme()
 	t.Inverse, t.InverseText = t.Text, t.Background // keep tooltip text opaque over the transparent video surface
 	t.Background = ui.Color{}
-	t.Font = a.effectiveUIFont()
+	t.Font = a.themeFont()
 	c.SetTheme(&t)
 	a.syncAwake() // paused here while the main window builds no frame
 	a.pipVideo.begin(a.pip)

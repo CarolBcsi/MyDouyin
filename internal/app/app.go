@@ -599,6 +599,7 @@ type app struct {
 	dmOff          bool               // bullet comments hidden in a mode whose 弹 was never toggled: the one 弹 of before #771
 	dmOffBy        map[string]bool    // each mode's own 弹, by appMode.String (#771)
 	dmStyle        danmakuStyle       // bullet-comment speed, font size, stroke, opacity
+	dmFont         string             // the family bullet comments are shaped in: the interface's, as themeFont last gave it (#1480)
 	dmMergeOff     bool               // repeats each shown, rather than folded into one as 来了×12
 	dmMergeText    bool               // a folded one's count as 来了(12) in its own white, not a pill (#349)
 	dmOverBars     bool               // comments fly from the stage's top, over the black bar above a wide picture (#349)

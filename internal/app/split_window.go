@@ -362,7 +362,7 @@ func (a *app) splitWindowView(c *ui.Context) {
 	t.Accent, t.AccentText = pal.accent, white
 	t.Inverse, t.InverseText = onOff(pal.dark, white, ui.Hex("#11141e")), onOff(pal.dark, ui.Hex("#11141e"), white)
 	t.Selection = pal.accent.Alpha(0.35)
-	t.Font = a.effectiveUIFont()
+	t.Font = a.themeFont()
 	if a.splitWin != nil && a.split.winBg != pal.bgHex {
 		a.split.winBg = pal.bgHex
 		_ = a.splitWin.SetBackgroundColor(pal.bgHex)
