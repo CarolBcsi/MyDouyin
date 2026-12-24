@@ -164,6 +164,7 @@ type Video struct {
 	Subtitles []SubtitleTrack // optional WebVTT caption tracks (e.g. TikTok subtitleInfos)
 
 	CommentSearch SearchPrompt // the 大家都在搜 word Douyin shows atop the video's comments, if any
+	SearchWords   []string     // every word Douyin suggests searching beside the video, 大家都在搜 first
 
 	Mentions []Mention // the @某人 in Desc that Douyin names, each with their sec_uid
 
@@ -1545,6 +1546,24 @@ func (a aweme) commentSearchPrompt() SearchPrompt {
 	return fallback
 }
 
+// searchWords are the words of a's 大家都在搜 and then of its 相关搜索, each
+// once. Other scenes carry no hint and repeat them (read 2026-12-24).
+func (a aweme) searchWords() (out []string) {
+	for _, hint := range []string{searchPromptHint, "相关搜索"} {
+		for _, s := range a.SuggestWords.List {
+			if !strings.Contains(s.Hint, hint) && !(hint == searchPromptHint && s.Scene == "comment_top_rec") {
+				continue
+			}
+			for _, w := range s.Words {
+				if word := strings.TrimSpace(w.Word); word != "" && !slices.Contains(out, word) {
+					out = append(out, word)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // first is an address's first URL, or "".
 func (a addr) first() string {
 	if len(a.URLs) == 0 {
@@ -1607,7 +1626,7 @@ func videos(list []aweme) []Video {
 			Likes: a.Stats.Likes, Comments: a.Stats.Comments, Collects: a.Stats.Collects, Shares: a.Stats.Shares,
 			Cover: a.Video.Cover.first(), Poster: firstNonEmpty(a.Video.Origin.first(), a.Video.Cover.first()), WideCover: a.Video.Wide.first(),
 			Avatar: a.Author.Avatar.first(), Created: time.Unix(a.Created, 0), Place: strings.TrimPrefix(a.Place, "IP属地："),
-			Liked: a.Digged == 1, Saved: a.Saved == 1, Recommended: a.Recommended == 2, Pinned: a.Top == 1, CommentSearch: a.commentSearchPrompt(),
+			Liked: a.Digged == 1, Saved: a.Saved == 1, Recommended: a.Recommended == 2, Pinned: a.Top == 1, CommentSearch: a.commentSearchPrompt(), SearchWords: a.searchWords(),
 			Mentions: a.mentions(), Chapters: a.chapters(), Thumbs: media.BigThumbFrames(a.Video.Thumbs),
 			Commerce: a.commerce(), Music: a.Music.music()}
 		v.CoCreators, v.AuthorRole = a.coCreators()

@@ -33,6 +33,8 @@ protocol AppRouting: AnyObject {
     /// The accounts & proxy page; with a mode, its login methods open right away.
     func openAccounts(highlighting mode: ModeID?, from presenter: UIViewController)
     func switchToSearchTab()
+    /// Search on `card`'s platform, offering what it is related to (#1491).
+    func openSearch(relatedTo card: MediaCard)
     func switchToTab(_ tab: AppTab)
     func registerLongPlayer(_ player: LongPlayerViewController)
     func restoreLongPlayerFromPiP(_ player: LongPlayerViewController, completion: @escaping (Bool) -> Void)
@@ -311,6 +313,11 @@ final class AppRouter: AppRouting {
 
     func switchToSearchTab() {
         shell?.selectTab(.search)
+    }
+
+    func openSearch(relatedTo card: MediaCard) {
+        shell?.selectTab(.search)
+        shell?.searchController?.offerSearches(relatedTo: card)
     }
 
     func switchToTab(_ tab: AppTab) {

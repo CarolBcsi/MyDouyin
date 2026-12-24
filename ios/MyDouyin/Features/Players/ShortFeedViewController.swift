@@ -58,6 +58,7 @@ final class ShortFeedViewController: UIViewController {
     /// Toggled by single-tapping the video surface in Hongguo drama mode (#1304): hides/shows chrome without pausing playback.
     private(set) var isDramaControlsHidden: Bool = false
     var currentPageIndex: Int { currentIndex }
+    var currentPageCard: MediaCard? { pages.indices.contains(currentIndex) ? pages[currentIndex].card : nil }
     var currentVideoPosition: (id: String, seconds: Int)? {
         guard poolEntries.indices.contains(currentIndex), !poolEntries[currentIndex].isLive else { return nil }
         let seconds = pool.activeEngine?.currentSeconds ?? 0

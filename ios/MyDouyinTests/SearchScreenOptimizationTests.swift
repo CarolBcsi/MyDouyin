@@ -263,6 +263,31 @@ final class SearchScreenOptimizationTests: XCTestCase {
         return (shell, router, window)
     }
 
+    // MARK: - Related searches (#1491)
+
+    func testSearchFromAVideoOffersItsWordsAndAnEmptySearchLooksForTheFirst() async throws {
+        let (_, router, vc, _) = try makeCoreBackedSearch(mode: .bili)
+        _ = router
+        MockURLProtocol.route("/api/v1/search/suggest", 200, Data(#"{"suggestions":[],"hot":["美食"],"recent":[]}"#.utf8))
+        MockURLProtocol.route("/api/v1/search", 200, Data(Self.douyinMultiSectionSearchJSON.utf8))
+        vc.openSearch(query: "旧词")
+        let words = JSONValue.array([.string("坦克300改装"), .string("越野"), .string("阿强")])
+        let video = try DouyinHarness().card("d0", extra: ["relatedSearches": words])
+        vc.offerSearches(relatedTo: video)
+        settle(vc)
+
+        let field = try XCTUnwrap(firstDescendant(ofType: UITextField.self, in: vc.view))
+        XCTAssertEqual(field.text, "", "nothing is typed for the user")
+        XCTAssertEqual(field.attributedPlaceholder?.string, "坦克300改装")
+        let labels = allVisibleLabels(in: vc.view).compactMap(\.text)
+        for text in ["当前视频相关", "坦克300改装", "越野"] {
+            XCTAssertTrue(labels.contains(text), "\(text) is missing from \(labels)")
+        }
+
+        _ = vc.textFieldShouldReturn(field)
+        XCTAssertEqual(field.text, "坦克300改装")
+    }
+
     private func makeCoreBackedSearch(mode: ModeID) throws -> (AppStore, AppRouter, SearchViewController, UIWindow) {
         let suite = "SearchScreenOptimizationTests.core.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

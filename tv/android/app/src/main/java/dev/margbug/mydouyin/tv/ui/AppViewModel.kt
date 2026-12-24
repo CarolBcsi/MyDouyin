@@ -43,6 +43,7 @@ import dev.margbug.mydouyin.tv.core.CommentPage
 import dev.margbug.mydouyin.tv.core.CompanionPeer
 import dev.margbug.mydouyin.tv.core.CompanionStatus
 import dev.margbug.mydouyin.tv.core.CoreClient
+import dev.margbug.mydouyin.tv.core.relatedSearches
 import dev.margbug.mydouyin.tv.core.runningAbi
 import dev.margbug.mydouyin.tv.core.CoreEvent
 import dev.margbug.mydouyin.tv.core.CoreException
@@ -942,7 +943,12 @@ data class SearchUi(
     val submission: SearchSubmission? = null,
     /** When non-null, search is locked strictly to this single platform (#469). */
     val lockedMode: Mode? = null,
+    /** The short video search was opened from (#1491). */
+    val openedFrom: MediaCard? = null,
 ) {
+    /** Words of [openedFrom] to offer while nothing is typed; the first is what an empty search looks for. */
+    val related: List<String> get() = openedFrom?.takeIf { it.source == lockedMode }?.relatedSearches.orEmpty()
+
     fun press(key: String): SearchUi =
         if (layout == KeyboardLayout.T9 && T9.options(key).isNotEmpty()) copy(picking = key) else copy(text = text + key, picking = null)
 
@@ -5111,6 +5117,7 @@ class AppViewModel internal constructor(
         returnPage: Page = if (page == Page.SEARCH) (searchReturnPage ?: Page.FEED) else page,
     ) {
         if (!modeSupportsSearch(targetMode, modeInfo(targetMode))) return
+        val openedFrom = if (page == Page.SEARCH) search.openedFrom else currentPlayerCard()?.takeIf { inShortFeed }
         if (remote !is RemoteState.Browse) {
             leaveOverlays()
         }
@@ -5123,7 +5130,7 @@ class AppViewModel internal constructor(
         }
         searchReturnPage = returnPage
         searchReturnFocusKey = restoreKey
-        search = SearchUi(layout = search.layout, lockedMode = targetMode)
+        search = SearchUi(layout = search.layout, lockedMode = targetMode, openedFrom = openedFrom)
         focusedTarget = FocusedTarget.ContentOther
         restoreFocusKey = null
         page = Page.SEARCH

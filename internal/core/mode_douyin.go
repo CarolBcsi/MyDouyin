@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"douyin/internal/hub"
 	"douyin/internal/media"
 	"douyin/internal/tiktok"
+	"unicode/utf8"
 )
 
 func init() { constructors[ModeDouyin] = newDYMode }
@@ -2560,6 +2562,50 @@ func pubDay(v dy.Video) string {
 	return v.Created.Format("2006-01-02")
 }
 
+var (
+	descTag = regexp.MustCompile(`[#＃]([^\s#＃@，。！？、；：,!?;:…｜|]+)`)
+	// Tags that enter a video in a campaign or ask for views say nothing of what is in it.
+	campaignTag = regexp.MustCompile(`(?i)计划|征稿|热门|抖音小助手|^dou\+?$`)
+	descClause  = regexp.MustCompile(`[^\s，。！？、；：,!?;:…｜|~～]+`)
+	descNames   = regexp.MustCompile(`[#＃@][^\s#＃@]*`)
+)
+
+// relatedSearches is what to search for more like v, the likeliest first, for
+// a client to offer when search opens from it (#1491): Douyin's own words for
+// it, its #话题 and its author. A video with neither words nor tags gives the
+// start of its caption; a live room's streamer comes first, its title being
+// no search.
+func relatedSearches(v dy.Video) (out []string) {
+	const maxWords, maxTags, maxClause = 6, 3, 16
+	add := func(word string) bool {
+		word = strings.Trim(strings.TrimSpace(word), "《》「」【】“”\"")
+		if word == "" || slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, word) }) {
+			return false
+		}
+		out = append(out, word)
+		return true
+	}
+	if v.Live != nil {
+		add(v.Author)
+	}
+	for _, w := range v.SearchWords[:min(len(v.SearchWords), maxWords)] {
+		add(w)
+	}
+	tags := 0
+	for _, m := range descTag.FindAllStringSubmatch(v.Desc, -1) {
+		if tags < maxTags && !campaignTag.MatchString(m[1]) && add(m[1]) {
+			tags++
+		}
+	}
+	if len(out) == 0 {
+		if clause := descClause.FindString(descNames.ReplaceAllString(v.Desc, " ")); utf8.RuneCountInString(clause) <= maxClause {
+			add(clause)
+		}
+	}
+	add(v.Author)
+	return out
+}
+
 func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	extra := map[string]any{"likes": v.Likes, "comments": v.Comments}
 	if v.Collects > 0 {
@@ -2579,6 +2625,9 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	}
 	if v.CommentSearch.Word != "" {
 		extra["commentSearch"] = v.CommentSearch.Word
+	}
+	if words := relatedSearches(v); len(words) > 0 {
+		extra["relatedSearches"] = words
 	}
 	if v.Avatar != "" {
 		extra["authorAvatar"] = e.ImageURL(mode, v.Avatar)

@@ -858,6 +858,7 @@ private fun TouchSearchPane(vm: AppViewModel) {
         keyboard?.hide()
         focus.clearFocus()
     }
+    fun typedOrRelated() = state.text.ifBlank { state.related.firstOrNull().orEmpty() }
     Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             Modifier
@@ -883,12 +884,12 @@ private fun TouchSearchPane(vm: AppViewModel) {
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = TvColors.text),
                 cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit(state.text) }),
+                keyboardActions = KeyboardActions(onSearch = { submit(typedOrRelated()) }),
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (state.text.isEmpty()) {
                             Text(
-                                if (lockedInfo != null) "搜索 ${lockedInfo.label}…" else "搜索视频、剧集或作者",
+                                state.related.firstOrNull() ?: if (lockedInfo != null) "搜索 ${lockedInfo.label}…" else "搜索视频、剧集或作者",
                                 color = TvColors.textDim,
                                 style = MaterialTheme.typography.bodyLarge,
                             )
@@ -898,7 +899,7 @@ private fun TouchSearchPane(vm: AppViewModel) {
                 },
             )
             if (state.text.isNotEmpty()) PillButton("清空", vm::clearInput)
-            PillButton("搜索", { submit(state.text) }, selected = true)
+            PillButton("搜索", { submit(typedOrRelated()) }, selected = true)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val listWidth = maxWidth
@@ -929,6 +930,7 @@ private fun TouchSearchPane(vm: AppViewModel) {
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 if (state.text.isBlank()) {
+                    if (state.related.isNotEmpty()) item { SearchWords("当前视频相关", state.related, ::submit) }
                     if (state.suggest.recent.isNotEmpty()) item {
                         SearchWords("最近搜索", state.suggest.recent, ::submit)
                         PillButton("清空最近搜索", { vm.deleteRecent("") })

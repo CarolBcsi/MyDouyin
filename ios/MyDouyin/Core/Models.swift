@@ -245,6 +245,11 @@ enum CardPresentation: Equatable {
 extension MediaCard {
     var presentation: CardPresentation { .of(source, aspect: aspect) }
 
+    /// What to search for more like this short video, the likeliest first: Douyin's words, its tags, its author (#1491).
+    var relatedSearches: [String] {
+        (extra["relatedSearches"]?.arrayValue ?? []).compactMap(\.stringValue)
+    }
+
     /// When and where a short video was posted, "2026-12-13 · 广东"; what is unknown is left out (#1467).
     var postedText: String {
         [publishedText, extra["ipLabel"]?.stringValue ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")

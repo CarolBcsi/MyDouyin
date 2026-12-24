@@ -48,6 +48,8 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
     }
 
     private enum SearchSection {
+        /// What the short video search was opened from is related to.
+        case related([String])
         case recent([String])
         /// One platform's hot searches: all of them, or its top few in the 全部 overview.
         case hotTrends(mode: ModeID, items: [HotTrendItem], isPreview: Bool)
@@ -60,7 +62,7 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         var itemCount: Int {
             switch self {
             case .aiAnswer: return 1
-            case .recent(let words): return words.count
+            case .related(let words), .recent(let words): return words.count
             case .hotTrends(_, let trends, _): return trends.count
             case .suggestions(let words): return words.count
             case .results(let displayed): return displayed.data.items.count
@@ -97,6 +99,13 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
     private static let userPreviewLimit = 3
 
     private var currentQuery: String = ""
+    /// The short video search was opened from (#1491), until the tab is left.
+    private var openedFrom: MediaCard?
+    /// Its words to offer while nothing is typed; the first is what an empty search looks for.
+    private var related: [String] {
+        guard let openedFrom, target.mode == openedFrom.source, !usesAISearch else { return [] }
+        return openedFrom.relatedSearches
+    }
     private var target: SearchTarget
     private(set) var selectedResultTab: SearchResultTab = .all
     /// The platform's POST /api/v1/modes/{mode}/ai_search instead of its search, for plugins that have it.
@@ -196,6 +205,16 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         super.viewWillAppear(animated)
         navigationController?.syncNavigationBarHiddenForTopViewController(animated: animated)
         refreshSidebarRevealButton()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // A result opened over search comes back to it; another tab may come back from another video.
+        guard openedFrom != nil, navigationController?.topViewController === self,
+              view.window?.rootViewController?.presentedViewController == nil else { return }
+        openedFrom = nil
+        updateTargetControls()
+        rebuildSections()
     }
 
     override func viewDidLayoutSubviews() {
@@ -413,7 +432,7 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         case .platform(let mode): placeholder = usesAISearch ? "用一句话描述想看的剧情或感觉" : "搜索\(mode.label)"
         }
         searchTextField.attributedPlaceholder = NSAttributedString(
-            string: placeholder,
+            string: related.first ?? placeholder,
             attributes: [.foregroundColor: Theme.textTertiary]
         )
     }
@@ -692,7 +711,7 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         let inset = Theme.Space.lg
 
         switch section {
-        case .recent:
+        case .related, .recent:
             let itemSize = NSCollectionLayoutSize(widthDimension: .estimated(110), heightDimension: .absolute(34))
             let item = NSCollectionLayoutItem(layoutSize: itemSize)
             let groupSize = NSCollectionLayoutSize(widthDimension: .estimated(110), heightDimension: .absolute(34))
@@ -884,6 +903,9 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         var built: [SearchSection] = []
 
         if trimmed.isEmpty {
+            if !related.isEmpty {
+                built.append(.related(related))
+            }
             if !store.recentSearches.isEmpty {
                 built.append(.recent(store.recentSearches))
             }
@@ -1171,6 +1193,16 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         applyQuery(trimmed, commitRecent: true)
     }
 
+    /// Starts over on `card`'s platform with its related searches: a chip each, the first in the empty box.
+    func offerSearches(relatedTo card: MediaCard) {
+        loadViewIfNeeded()
+        openedFrom = card
+        usesAISearch = false
+        selectTarget(.platform(card.source), search: false)
+        updateTargetControls()
+        didTapClear()
+    }
+
     private func applyQuery(_ keyword: String, commitRecent: Bool) {
         currentQuery = keyword
         searchTextField.text = keyword
@@ -1251,7 +1283,8 @@ extension SearchViewController: UITextFieldDelegate {
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         let trimmed = (textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        applyQuery(trimmed, commitRecent: !trimmed.isEmpty)
+        let query = trimmed.isEmpty ? related.first ?? "" : trimmed
+        applyQuery(query, commitRecent: !query.isEmpty)
         return true
     }
 }
@@ -1271,6 +1304,14 @@ extension SearchViewController: UICollectionViewDataSource, UICollectionViewDele
         let section = sections[indexPath.section]
 
         switch section {
+        case .related(let words):
+            guard let cell = collectionView.dequeueReusableCell(
+                withReuseIdentifier: RecentSearchChipCell.reuseId,
+                for: indexPath
+            ) as? RecentSearchChipCell else { return UICollectionViewCell() }
+            cell.configure(word: words[indexPath.item], onRemove: nil)
+            return cell
+
         case .recent(let words):
             guard let cell = collectionView.dequeueReusableCell(
                 withReuseIdentifier: RecentSearchChipCell.reuseId,
@@ -1438,6 +1479,15 @@ extension SearchViewController: UICollectionViewDataSource, UICollectionViewDele
         }
 
         switch sections[indexPath.section] {
+        case .related:
+            guard let header = collectionView.dequeueReusableSupplementaryView(
+                ofKind: kind,
+                withReuseIdentifier: ShelfSectionHeaderView.reuseId,
+                for: indexPath
+            ) as? ShelfSectionHeaderView else { return UICollectionReusableView() }
+            header.configure(title: "当前视频相关")
+            return header
+
         case .recent:
             guard let header = collectionView.dequeueReusableSupplementaryView(
                 ofKind: kind,
@@ -1503,7 +1553,7 @@ extension SearchViewController: UICollectionViewDataSource, UICollectionViewDele
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard sections.indices.contains(indexPath.section) else { return }
         switch sections[indexPath.section] {
-        case .recent(let words):
+        case .related(let words), .recent(let words):
             guard words.indices.contains(indexPath.item) else { return }
             applyQuery(words[indexPath.item], commitRecent: true)
 
@@ -1642,6 +1692,7 @@ private final class RecentSearchChipCell: UICollectionViewCell {
     private var onRemove: (() -> Void)?
     private let titleLabel = UILabel()
     private let removeButton = UIButton(type: .system)
+    private lazy var removeButtonWidth = removeButton.widthAnchor.constraint(equalToConstant: 28)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -1669,7 +1720,7 @@ private final class RecentSearchChipCell: UICollectionViewCell {
             removeButton.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 2),
             removeButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -4),
             removeButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            removeButton.widthAnchor.constraint(equalToConstant: 28),
+            removeButtonWidth,
             removeButton.heightAnchor.constraint(equalToConstant: 34),
         ])
     }
@@ -1686,8 +1737,11 @@ private final class RecentSearchChipCell: UICollectionViewCell {
         }
     }
 
-    func configure(word: String, onRemove: @escaping () -> Void) {
+    /// Without `onRemove` the chip has no ✕.
+    func configure(word: String, onRemove: (() -> Void)?) {
         self.onRemove = onRemove
+        removeButton.isHidden = onRemove == nil
+        removeButtonWidth.constant = onRemove == nil ? 7 : 28
         titleLabel.text = word
     }
 

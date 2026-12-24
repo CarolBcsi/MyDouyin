@@ -15,6 +15,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
@@ -903,6 +904,10 @@ val MediaCard.creatorAuthorId: String
 /** What a plugin's site asks for to open the author's page (小红书's xsec_token); a plugin that sends one has author pages. */
 val MediaCard.authorToken: String
     get() = extra["authorToken"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+/** What to search for more like this short video, the likeliest first: Douyin's words for it, its tags, its author (#1491). */
+val MediaCard.relatedSearches: List<String>
+    get() = (extra["relatedSearches"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
 /** Proxied avatar URL carried by a user card or a video card's extra metadata. */
 val MediaCard.authorAvatarUrl: String

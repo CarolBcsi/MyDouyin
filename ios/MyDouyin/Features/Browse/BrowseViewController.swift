@@ -2471,7 +2471,11 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     @objc private func didTapSearch() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        router.switchToSearchTab()
+        if let card = embeddedSwipeVC?.currentPageCard, !card.relatedSearches.isEmpty {
+            router.openSearch(relatedTo: card)
+        } else {
+            router.switchToSearchTab()
+        }
     }
 
     @objc private func didTapModeQuickAction() {

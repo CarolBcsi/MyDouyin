@@ -373,6 +373,10 @@ internal fun PhoneSearchScreen(vm: AppViewModel) {
         focus.clearFocus()
     }
 
+    // An empty box shows the likeliest word of the video search was opened from, and searches it (#1491).
+    val related = if (aiActive) emptyList() else state.related
+    fun submitTyped() = submit(state.text.ifBlank { related.firstOrNull().orEmpty() })
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -439,16 +443,16 @@ internal fun PhoneSearchScreen(vm: AppViewModel) {
             PhoneSearchBar(
                 value = state.text,
                 onValueChange = vm::setSearchText,
-                placeholder = if (lockedInfo != null) "搜索 ${lockedInfo.label}" else "搜索所有平台",
+                placeholder = related.firstOrNull() ?: if (lockedInfo != null) "搜索 ${lockedInfo.label}" else "搜索所有平台",
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 accent = activeAccent,
-                onSearch = { submit(state.text) },
+                onSearch = ::submitTyped,
                 trailing = {
                     PhonePrimaryButton(
                         label = "搜索",
-                        onClick = { submit(state.text) },
+                        onClick = ::submitTyped,
                         accent = activeAccent,
                         onAccent = activeOnAccent,
                         height = 32.dp,
@@ -607,6 +611,9 @@ internal fun PhoneSearchScreen(vm: AppViewModel) {
                         // 全部 shows each hot-search platform's top five; one platform shows its whole list.
                         val previews = if (locked == null) hotModes.mapNotNull { m -> hotByMode[m]?.takeIf { it.isNotEmpty() }?.let { m to it.take(5) } } else emptyList()
                         val hot = if (locked == null) emptyList() else state.suggest.hot.distinct()
+                        if (related.isNotEmpty()) {
+                            item(key = "idle-related") { RelatedSearchSection(related, onPick = { submit(it) }) }
+                        }
                         previews.forEach { (m, words) ->
                             item(key = "idle-hot:${m.id}") {
                                 HotTrendsSection(
@@ -645,7 +652,7 @@ internal fun PhoneSearchScreen(vm: AppViewModel) {
                                 )
                             }
                         }
-                        if (recent.isEmpty() && hot.isEmpty() && previews.isEmpty()) {
+                        if (related.isEmpty() && recent.isEmpty() && hot.isEmpty() && previews.isEmpty()) {
                             item(key = "idle-empty") {
                                 StatusMessage(
                                     if (lockedInfo != null) "输入关键词搜索 ${lockedInfo.label}" else "输入关键词搜索全平台内容",
@@ -734,6 +741,27 @@ internal fun PhoneSearchScreen(vm: AppViewModel) {
 
 /** Built-in platforms whose core adapter has a hot-search list (`Hot` in internal/core). */
 private val HotSearchModes = listOf(Mode.DOUYIN, Mode.BILI, Mode.HONGGUO, Mode.RENREN, Mode.XIMALAYA)
+
+@Composable
+private fun RelatedSearchSection(words: List<String>, onPick: (String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "当前视频相关",
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = MyDouyinColors.current.textSecondary,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            words.forEach { word -> PhoneChip(word, selected = false, onClick = { onPick(word) }) }
+        }
+    }
+}
 
 @Composable
 private fun RecentSearchSection(

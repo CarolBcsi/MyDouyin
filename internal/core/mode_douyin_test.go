@@ -2021,6 +2021,37 @@ func TestDouyinPicksFeedCategoriesPaginationAndLandscapeCards(t *testing.T) {
 	}
 }
 
+// #1491: captions and words as the feed gave them on 2026-12-24.
+func TestDouyinRelatedSearches(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		v    dy.Video
+		want []string
+	}{
+		{"Douyin's words, then tags and the author", dy.Video{
+			Desc: "最近迷上葱盐口！#葱盐鸡腿 #葱油鸡 #葱烧鸡腿 #真实生活分享计划", Author: "十三月",
+			SearchWords: []string{"葱油鸡腿做法", "葱烧鸡腿", "鸡腿怎么剔骨", "葱油鸡调料", "鸡腿慢煎", "去骨鸡腿肉", "村驴"},
+		}, []string{"葱油鸡腿做法", "葱烧鸡腿", "鸡腿怎么剔骨", "葱油鸡调料", "鸡腿慢煎", "去骨鸡腿肉", "葱盐鸡腿", "葱油鸡", "十三月"}},
+		{"no words: tags run together", dy.Video{Desc: "时间是来不及细算的#南京#颐和路", Author: "车厘子."}, []string{"南京", "颐和路", "车厘子."}},
+		{"campaign tags are no search", dy.Video{Desc: "1-5集，#抖音精选App征稿中 #ai创作浪潮计划 #《缅北赴险》", Author: "猫怪咖"}, []string{"缅北赴险", "猫怪咖"}},
+		{"a tag ends at a mention", dy.Video{Desc: "竹海飞人 #非遗@毛康达 @雷小翼", Author: "江寻千"}, []string{"非遗", "江寻千"}},
+		{"the caption's start without words and tags", dy.Video{Desc: "@小王 坦克300改装，太帅了", Author: "阿强"}, []string{"坦克300改装", "阿强"}},
+		{"a long caption is no search", dy.Video{Desc: "在你心里我真的是一个这么坏的女孩子吗", Author: "她很美味"}, []string{"她很美味"}},
+		{"a live room's streamer first", dy.Video{Desc: "新人主播 #唱歌", Author: "小雅", Live: &dy.Live{WebRID: "1"}}, []string{"小雅", "唱歌"}},
+		{"nothing to go by", dy.Video{}, nil},
+	} {
+		if got := relatedSearches(tc.v); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if card := shortCard(&env{}, ModeDouyin, dy.Video{ID: "v", Author: "行者"}); !slices.Equal(card.Extra["relatedSearches"].([]string), []string{"行者"}) {
+		t.Fatalf("card extra = %+v", card.Extra)
+	}
+	if card := shortCard(&env{}, ModeDouyin, dy.Video{ID: "v"}); card.Extra["relatedSearches"] != nil {
+		t.Fatalf("card extra = %+v", card.Extra)
+	}
+}
+
 func TestDouyinShortMetadataFields(t *testing.T) {
 	t.Parallel()
 	e := &env{}

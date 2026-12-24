@@ -1254,6 +1254,24 @@ func TestVideosLoudness(t *testing.T) {
 	}
 }
 
+// #1491: all the words Douyin suggests beside a video, 大家都在搜 before 相关搜索.
+func TestVideosSearchWords(t *testing.T) {
+	const play = `"video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}}`
+	body := `{"aweme_list":[{"aweme_id":"v",` + play + `,"suggest_words":{"suggest_words":[
+		{"hint_text":"相关搜索","scene":"feed_bottom_rec","words":[{"word":"张婧仪壁纸"},{"word":"公主"}]},
+		{"hint_text":"","scene":"detail_inbox_rex","words":[{"word":"收件箱词"}]},
+		{"hint_text":"大家都在搜：","scene":"comment_top_rec","words":[{"word":" 张婧仪 "},{"word":""},{"word":"公主"}]}]}},
+		{"aweme_id":"w",` + play + `}]}`
+	var list awemeList
+	if err := json.Unmarshal([]byte(body), &list); err != nil {
+		t.Fatal(err)
+	}
+	vs := videos(list.List)
+	if want := []string{"张婧仪", "公主", "张婧仪壁纸"}; len(vs) != 2 || !slices.Equal(vs[0].SearchWords, want) || vs[1].SearchWords != nil {
+		t.Fatalf("got %+v", vs)
+	}
+}
+
 // The suggest_words endpoint answers with no status_code.
 func TestCommentSearchPrompt(t *testing.T) {
 	t.Parallel()
