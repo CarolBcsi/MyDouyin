@@ -988,6 +988,9 @@ type app struct {
 	subtitlesOff         bool
 	subSize              float32 // 字幕大小, a scale of subSizes; 0 for 标准
 	subTranslateOff      bool
+	ytSubtitlesOff       bool // MyYouTube's own, apart from TikTok's above (#758)
+	ytSubTranslateOff    bool
+	ytSubTransOnly       bool         // 仅显示译文: MyYouTube's subtitles without the original under them
 	ttAutoTranslate      bool         // TikTok 标题与评论自动翻译 (#1190)
 	ttAutoTransSet       bool         // whether settings supplied tiktokAutoTranslate
 	ttTrans              ttTransState // TikTok auto-translation cache & batch queue (#1190)

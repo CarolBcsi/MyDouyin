@@ -143,8 +143,8 @@ type settings struct {
 	ProxyURL              string        `json:"proxyUrl,omitempty"`              // TikTok's proxy, http(s):// or socks5://; "" finds the system's
 	TikTokRegion          string        `json:"tiktokRegion,omitempty"`          // e.g. "US", "JP", "GB"
 	TikTokAutoTranslate   *bool         `json:"tiktokAutoTranslate,omitempty"`   // nil or true auto-translates TikTok captions & comments (#1190)
-	Subtitles             *bool         `json:"subtitles,omitempty"`             // nil or true shows WebVTT subtitles on TikTok
-	SubTranslate          *bool         `json:"subTranslate,omitempty"`          // nil or true translates non-Chinese subtitles to Chinese
+	Subtitles             *bool         `json:"subtitles,omitempty"`             // nil or true shows WebVTT subtitles on TikTok, a local video and in plugins
+	SubTranslate          *bool         `json:"subTranslate,omitempty"`          // nil or true translates TikTok's non-Chinese subtitles to Chinese
 	SubtitleSize          float32       `json:"subtitleSize,omitempty"`          // 字幕大小, a scale of subSizes; 0 for 标准
 	SeeThrough            float64       `json:"seeThrough,omitempty"`            // the pinned window's and 小窗's 透明度, 0 to maxSeeThrough
 	PipShape              string        `json:"pipShape,omitempty"`              // 小窗方向: "" follows the picture, "portrait" or "landscape" (#371)
@@ -208,6 +208,9 @@ type settings struct {
 	UIFont                string        `json:"uiFont,omitempty"`                // 界面字体, "" for default, preset value, or custom family list (#498)
 	YTQuality             int           `json:"ytQuality,omitempty"`             // MyYouTube's 固定画质, a height of ytQualities; 0 for 自动 (#128)
 	YTTheater             bool          `json:"ytTheater,omitempty"`             // MyYouTube opens videos in 剧场 (#130)
+	YTSubtitles           *bool         `json:"ytSubtitles,omitempty"`           // Subtitles for MyYouTube; nil, from before it had its own, follows that (#758)
+	YTSubTranslate        *bool         `json:"ytSubTranslate,omitempty"`        // SubTranslate for MyYouTube, nil as YTSubtitles
+	YTSubTransOnly        bool          `json:"ytSubTransOnly,omitempty"`        // MyYouTube's 仅显示译文 (#758)
 	YTAnonymousPlay       bool          `json:"ytAnonymousPlay,omitempty"`       // 播放时携带 YouTube 登录态 is off (#1349)
 	AISub                 *aisub.Config `json:"aiSub,omitempty"`                 // AI 实时字幕接口与本地模型配置
 	AISubAuto             bool          `json:"aiSubAuto,omitempty"`             // 无自带字幕时自动启用 AI 字幕
@@ -449,6 +452,9 @@ func (s settings) equal(other settings) bool {
 		eqBoolPtr(s.TikTokAutoTranslate, other.TikTokAutoTranslate, true) &&
 		eqBoolPtr(s.Subtitles, other.Subtitles, true) &&
 		eqBoolPtr(s.SubTranslate, other.SubTranslate, true) &&
+		eqBoolPtr(s.YTSubtitles, other.YTSubtitles, true) &&
+		eqBoolPtr(s.YTSubTranslate, other.YTSubTranslate, true) &&
+		s.YTSubTransOnly == other.YTSubTransOnly &&
 		s.SubtitleSize == other.SubtitleSize &&
 		s.SeeThrough == other.SeeThrough &&
 		s.PipShape == other.PipShape &&
@@ -1018,6 +1024,14 @@ func (a *app) loadSettings(file string) {
 	a.dmPrefs.normalize()
 	a.subtitlesOff = s.Subtitles != nil && !*s.Subtitles
 	a.subTranslateOff = s.SubTranslate != nil && !*s.SubTranslate
+	a.ytSubtitlesOff, a.ytSubTranslateOff = a.subtitlesOff, a.subTranslateOff
+	if s.YTSubtitles != nil {
+		a.ytSubtitlesOff = !*s.YTSubtitles
+	}
+	if s.YTSubTranslate != nil {
+		a.ytSubTranslateOff = !*s.YTSubTranslate
+	}
+	a.ytSubTransOnly = s.YTSubTransOnly
 	a.ttAutoTranslate = s.TikTokAutoTranslate == nil || *s.TikTokAutoTranslate
 	a.ttAutoTransSet = true
 	a.subSize = s.SubtitleSize
@@ -1330,6 +1344,9 @@ func (a *app) current() settings {
 		TikTokAutoTranslate:   onOff(!a.ttAutoTransSet || a.ttAutoTranslate, (*bool)(nil), new(false)),
 		Subtitles:             subs,
 		SubTranslate:          subTr,
+		YTSubtitles:           new(!a.ytSubtitlesOff),
+		YTSubTranslate:        new(!a.ytSubTranslateOff),
+		YTSubTransOnly:        a.ytSubTransOnly,
 		SubtitleSize:          a.subSize,
 		SeeThrough:            a.seeThrough,
 		PipShape:              a.pipShape,
@@ -2731,7 +2748,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				})
 			}
 			subOn := !a.subtitlesOff
-			s.row("显示外语字幕", "TikTok 与 YouTube 自动加载多语言字幕", func() {
+			s.row("显示外语字幕", "TikTok 自动加载多语言字幕；本地视频与插件的字幕也跟随此开关", func() {
 				if ui.Switch(c.Key("tt-subtitles"), &subOn).Label(tl("显示字幕开关")).Changed() {
 					a.subtitlesOff = !subOn
 				}
@@ -2904,7 +2921,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 	case modeYouTube:
 		a.settingsModeCard(s, modeYouTube, "YouTube（MyYouTube）", isCurrent, collapsible, func() {
 			a.ytAccountRow(c, s.row)
-			s.row("YouTube 默认画质", "视频没有所选画质时，自动选用最接近的较低画质", func() {
+			s.row("YouTube 默认画质", "视频没有所选画质时，优先选用最接近的较低画质，没有更低的则选用最接近的较高画质", func() {
 				labels := make([]string, len(ytQualities))
 				label := ""
 				for i, h := range ytQualities {
@@ -2914,7 +2931,8 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					}
 				}
 				if trSelect(c.Key("ytQuality"), &label, labels).Width(116).Label(tl("YouTube 固定画质")).Changed() {
-					a.ytSetQuality(ytQualities[slices.Index(labels, label)])
+					a.ytQuality = ytQualities[slices.Index(labels, label)]
+					a.ytSetQuality(a.ytQuality) // the video playing follows its new default
 				}
 			})
 			s.row("YouTube 默认剧场模式", "打开视频自动铺满窗口并收起侧栏", func() {
@@ -2937,16 +2955,16 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					a.ytSetPrefs(prefs)
 				}
 			})
-			subOn := !a.subtitlesOff
-			s.row("显示外语字幕", "TikTok 与 YouTube 自动加载多语言字幕", func() {
+			subOn := !a.ytSubtitlesOff
+			s.row("显示外语字幕", "YouTube 自动加载多语言字幕", func() {
 				if ui.Switch(c.Key("yt-subtitles"), &subOn).Label(tl("YouTube 显示字幕开关")).Changed() {
-					a.subtitlesOff = !subOn
+					a.ytSubtitlesOff = !subOn
 				}
 			})
-			trOn := !a.subTranslateOff
+			trOn := !a.ytSubTranslateOff
 			s.row("外语字幕自动译为中文", "外语字幕自动翻译为中文显示", func() {
 				if ui.Switch(c.Key("yt-subTranslate"), &trOn).Label(tl("YouTube 字幕译中开关")).Changed() {
-					a.subTranslateOff = !trOn
+					a.ytSubTranslateOff = !trOn
 				}
 			})
 		})

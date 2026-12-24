@@ -572,7 +572,9 @@ func compareAudioTrackPriority(aOrig, aAuto, aDef, bOrig, bAuto, bDef bool) int 
 
 // PickFormats selects the best compatible video and audio SABR formats.
 // wantHeight == 0 selects the highest compatible resolution (preferring 1080p
-// AVC when preferH264 is true or AV1 is unavailable).
+// AVC when preferH264 is true or AV1 is unavailable). A height the video has
+// no compatible format of goes to the closest below it, or with none below to
+// the closest above.
 func PickFormats(formats []Format, wantHeight int, preferH264, allowAV1 bool) (video *Format, audio *Format) {
 	return PickFormatsWithAudio(formats, wantHeight, "", preferH264, allowAV1)
 }

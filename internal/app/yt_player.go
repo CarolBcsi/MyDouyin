@@ -342,7 +342,6 @@ type ytPlayer struct {
 	subtitles    []yt.SubtitleTrack
 	activeSubIdx int
 	subCues      []yt.SubtitleCue
-	subBilingual bool
 	subLoading   bool
 	subGen       int
 
@@ -769,7 +768,6 @@ func (a *app) ytStartVideo(v yt.Video, resume time.Duration, from *ytPlayer) {
 		wantHeight:   a.ytQuality,
 		drawerTab:    ytDrawerTabRelated,
 		activeSubIdx: -1,
-		subBilingual: true,
 		comments:     newYTCommentFeed(),
 	}
 	if from != nil {
@@ -955,7 +953,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 				yp.comments.token = ws.Detail.CommentsToken
 				a.ytLoadComments(yp, true)
 			}
-			if !a.subtitlesOff && len(ws.Subtitles) > 0 && yp.activeSubIdx < 0 {
+			if !a.ytSubtitlesOff && len(ws.Subtitles) > 0 && yp.activeSubIdx < 0 {
 				idx := pickYTSubtitleTrack(ws.Subtitles)
 				if idx >= 0 {
 					a.ytSelectSubtitle(yp, idx)
@@ -1344,7 +1342,7 @@ func (a *app) ytSelectSubtitle(yp *ytPlayer, idx int) {
 	gen := yp.subGen
 	tr := yp.subtitles[idx]
 	svc := y.svc
-	wantTrans := !a.subTranslateOff && !isChineseSubtitleLang(tr.Lang)
+	wantTrans := !a.ytSubTranslateOff && !isChineseSubtitleLang(tr.Lang)
 	targetLang := a.subtitleTranslateTarget()
 	custom, useCustom := a.customTranslation()
 
@@ -1746,7 +1744,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 		if alpha > 0.05 {
 			bottomOffset = 74
 		}
-		hasNative := !a.subtitlesOff && yp.activeSubIdx >= 0 && (yp.subLoading || len(yp.subCues) > 0)
+		hasNative := !a.ytSubtitlesOff && yp.activeSubIdx >= 0 && (yp.subLoading || len(yp.subCues) > 0)
 		if !a.syncAndDrawAISubtitle(c, "yt", yp.aiSubSource(), at, yp.paused, hasNative, bottomOffset, bounds.H) {
 			if !a.clear && hasNative {
 				if cue, ok := ytActiveCue(yp.subCues, at); ok {
@@ -1757,7 +1755,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 							Background(ui.RGBA(0, 0, 0, 0.72)).PassThrough().Children(func() {
 							if cue.Translated != "" && cue.Translated != cue.Text {
 								ui.Text(c, tl(cue.Translated)).FontSize(size).FontWeight(600).TextColor(white)
-								if yp.subBilingual { // the original, smaller under it
+								if !a.ytSubTransOnly { // the original, smaller under it
 									ui.Text(c, tl(cue.Text)).FontSize(size * 0.78).TextColor(ui.RGBA(255, 255, 255, 0.78))
 								}
 							} else {
@@ -1960,7 +1958,7 @@ func (a *app) ytControlsBar(c *ui.Context, yp *ytPlayer, at, dur time.Duration, 
 
 			// Subtitles button (always shown so AI real-time subtitles are reachable even without CC tracks).
 			subLbl := "字幕"
-			subActive := a.aiSub.on || (yp.activeSubIdx >= 0 && !a.subtitlesOff)
+			subActive := a.aiSub.on || (yp.activeSubIdx >= 0 && !a.ytSubtitlesOff)
 			if a.aiSub.on {
 				subLbl = "AI 字幕"
 			} else if yp.activeSubIdx >= 0 && yp.activeSubIdx < len(yp.subtitles) {
@@ -2536,10 +2534,9 @@ func ytAV1Requirement() string {
 // menu names them.
 var ytQualities = []int{0, 2160, 1440, 1080, 720, 480, 360, 240, 144}
 
-// ytSetQuality makes h the height every video starts at, the one playing
-// switching to it now (#128).
+// ytSetQuality switches the video playing to height h. The next one starts
+// at 设置's 默认画质 again (#758).
 func (a *app) ytSetQuality(h int) {
-	a.ytQuality = h
 	if a.yt == nil || a.yt.player == nil || a.yt.player.wantHeight == h {
 		return
 	}
@@ -2628,8 +2625,8 @@ func (a *app) ytSubtitleItems(c *ui.Context, yp *ytPlayer) {
 		a.ytSelectSubtitle(yp, -1)
 	}
 	if len(yp.subtitles) > 0 {
-		if choice(c.Key("ytsub:bi"), onOff(yp.subBilingual, "✓ 中英双语字幕", "  仅显示译文"), false).Clicked() {
-			yp.subBilingual = !yp.subBilingual
+		if choice(c.Key("ytsub:bi"), onOff(a.ytSubTransOnly, "  仅显示译文", "✓ 中英双语字幕"), false).Clicked() {
+			a.ytSubTransOnly = !a.ytSubTransOnly
 		}
 		ui.Box(c).FillWidth().Height(1).Margin(2, 6).Background(ui.RGBA(255, 255, 255, 0.12))
 		for i, tr := range yp.subtitles[:min(10, len(yp.subtitles))] {

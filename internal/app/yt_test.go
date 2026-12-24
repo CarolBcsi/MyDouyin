@@ -1630,27 +1630,43 @@ func TestYTDownloadListForgetsRecordsKeepsFiles(t *testing.T) {
 	}
 }
 
-// A height picked in the quality menu is where every later video starts,
-// the next launch too, falling back to the best below it where a video has
-// none (#128).
-func TestYTFixedQualityCarriesToNextVideos(t *testing.T) {
+// 默认画质 in 设置 is where every video starts, the next launch too, falling
+// back to the best below it, or with none below to the least above, where a
+// video has none (#128). A height picked in the player is that video's (#758).
+func TestYTDefaultQualityAndOneVideosOwn(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
-	low := []yt.Format{
-		{Itag: 135, IsVideo: true, MimeType: "video/mp4", Codecs: "avc1", Height: 480, Width: 854},
-		{Itag: 134, IsVideo: true, MimeType: "video/mp4", Codecs: "avc1", Height: 360, Width: 640},
+	format := func(itag, h int) yt.Format {
+		return yt.Format{Itag: itag, IsVideo: true, MimeType: "video/mp4", Codecs: "avc1", Height: h, Width: h * 16 / 9}
 	}
-	a, tt, opened := ytPlayerHarness(t, file, map[string][]yt.Format{"low": low}, nil)
+	a, tt, opened := ytPlayerHarness(t, file, map[string][]yt.Format{
+		"low":  {format(135, 480), format(134, 360)},
+		"high": {format(138, 2160), format(137, 1080)},
+	}, nil)
 
 	if yp := ytOpenAndWait(t, a, tt, "first"); yp.curHeight != 1080 {
 		t.Fatalf("自动 should start at the top, got %dp", yp.curHeight)
 	}
-	a.yt.player.qualityOpen = true
+	a.openModeSettings(modeYouTube)
+	tt.Frame()
+	tvClickScrolled(t, a, tt, "YouTube 固定画质")
 	tt.Frame()
 	if err := tt.Click("720P"); err != nil {
 		t.Fatal(err)
 	}
 	waitYTPost(t, a, tt, func() bool { return a.yt.player.curHeight == 720 && !a.yt.player.loading })
+	a.settingsOpen = false
+	tt.Frame()
+
+	a.yt.player.qualityOpen = true
+	tt.Frame()
+	if err := tt.Click("480P"); err != nil {
+		t.Fatal(err)
+	}
+	waitYTPost(t, a, tt, func() bool { return a.yt.player.curHeight == 480 && !a.yt.player.loading })
+	if a.ytQuality != 720 {
+		t.Fatalf("480P picked for one video changed the default to %d", a.ytQuality)
+	}
 
 	if yp := ytOpenAndWait(t, a, tt, "second"); yp.curHeight != 720 || opened.at(opened.len()-1).opts.SABR.Video.Itag != 136 {
 		t.Fatalf("the next video should start at 720p, got %dp", yp.curHeight)
@@ -1661,12 +1677,15 @@ func TestYTFixedQualityCarriesToNextVideos(t *testing.T) {
 	if yp.curHeight != 480 || !tt.HasText("本片没有 720P，已回退到 480P") {
 		t.Fatalf("a video without 720p should play 480p and say so, got %dp, texts %q", yp.curHeight, tt.Texts())
 	}
+	if yp := ytOpenAndWait(t, a, tt, "high"); yp.curHeight != 1080 {
+		t.Fatalf("a video with nothing at or below 720p should play its closest above, got %dp", yp.curHeight)
+	}
 
 	flushTestSettings(t, a)
 	a2 := &app{}
 	a2.loadSettings(file)
 	if a2.ytQuality != 720 {
-		t.Fatalf("固定画质 not kept for the next launch: %d", a2.ytQuality)
+		t.Fatalf("默认画质 not kept for the next launch: %d", a2.ytQuality)
 	}
 }
 
