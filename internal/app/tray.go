@@ -65,6 +65,7 @@ func (a *app) keepInTray() bool {
 // showing, every MyLive room and the split's other side (#1191). Background
 // tabs fall silent while there (trayHushed).
 func (a *app) pauseForTray() {
+	a.stopHoverPreview()
 	a.blurAutoPause, a.blurResume = false, nil
 	if !a.trayKeepsPlaying {
 		a.pausePlayback()

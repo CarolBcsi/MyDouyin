@@ -82,6 +82,9 @@ func init() {
 // windowWheel takes ev if it is a wheel turn the whole window answers, as
 // set: switching tabs or zooming. The comic canvas takes its own zoom first.
 func (a *app) windowWheel(ev ui.InputEvent) bool {
+	if ev.Kind == ui.InputScroll {
+		a.stopHoverPreview()
+	}
 	return a.browserWheelSwitch(ev, false) || a.zoomWheel(ev)
 }
 

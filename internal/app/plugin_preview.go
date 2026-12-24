@@ -26,91 +26,126 @@ const (
 type pluginHoverPreview struct {
 	cover   uint64
 	cardID  string
+	owner   *pluginApp
+	mode    appMode
+	bounds  ui.Rect
 	since   time.Time
 	player  *pluginPlayer
 	sound   bool
 	maxLoop time.Duration
-	img     *images // optional custom-header image loader when PreviewHeaders are set
+	img     *images
+	release func()
 }
 
+const dramaHoverDelay = 600 * time.Millisecond
+
 func (a *app) pluginStopHoverPreview(p *pluginApp) {
-	if p == nil || p.hoverPreview == nil {
+	if p != nil && a.hoverPreview != nil && a.hoverPreview.owner == p {
+		a.stopHoverPreview()
+	}
+}
+
+func (a *app) stopHoverPreview() {
+	pv := a.hoverPreview
+	if pv == nil {
 		return
 	}
-	pv := p.hoverPreview
-	p.hoverPreview = nil
-	if pv.player != nil {
-		pv.player.releasePlayer()
-		pv.player = nil
+	a.hoverPreview = nil
+	pv.player.releasePlayer()
+	if pv.release != nil {
+		pv.release()
 	}
 	if pv.img != nil {
 		pv.img.clear()
-		pv.img = nil
 	}
+}
+
+// Only a settled cover can request a stream. Bounds also change when the
+// scrollbar is dragged or the list coasts under a stationary pointer.
+func (a *app) hoverCover(c *ui.Context, cover ui.Element, owner *pluginApp, id string, drama bool, delay time.Duration) *pluginHoverPreview {
+	pv := a.hoverPreview
+	if !cover.Hovered() || id == "" || a.hoverBlocked || a.hgOneEngine || a.awayMainMin || a.awayMainOff || a.inTray || a.quitting || drama && a.dramaPreviewOff {
+		if pv != nil && pv.cover == cover.ID() {
+			a.stopHoverPreview()
+		}
+		return nil
+	}
+	// Ignore the animated lift of a hovered poster.
+	bounds := cover.LayoutBounds()
+	if pv == nil || pv.cover != cover.ID() || pv.cardID != id || pv.owner != owner || pv.mode != a.mode || pv.bounds != bounds {
+		a.stopHoverPreview()
+		pv = &pluginHoverPreview{cover: cover.ID(), owner: owner, cardID: id, mode: a.mode, bounds: bounds, since: c.Now(), sound: drama && a.dramaPreviewSound, maxLoop: pluginHoverPreviewDefaultLoop}
+		a.hoverPreview = pv
+		cover.OnUnmount(func() {
+			if a.hoverPreview == pv {
+				a.stopHoverPreview()
+			}
+		})
+	}
+	if wait := delay - c.Now().Sub(pv.since); wait > 0 {
+		c.After(wait)
+		return nil
+	}
+	if pv.player != nil {
+		a.drawHoverVideo(c, pv)
+		return nil
+	}
+	return pv
 }
 
 func (a *app) pluginCardHoverPreview(c *ui.Context, p *pluginApp, cover ui.Element, card plugin.CatalogCard) {
 	if a == nil || p == nil {
 		return
 	}
-	pv := p.hoverPreview
-	if a.pluginModalOpen() || a.pluginPlayingFor(p) || !card.HasHoverPreview() || !cover.Hovered() {
-		if pv != nil && pv.cover == cover.ID() {
-			a.pluginStopHoverPreview(p)
-		}
+	drama := p.dramaPosters()
+	declared := card.HasHoverPreview()
+	id := card.ID
+	if !declared && (!drama || p.inst == nil || !p.hasCap(plugin.CapDetail) || card.ContentKind == plugin.ContentKindGallery || card.ContentKind == plugin.ContentKindList || plugin.IsLiveURLKind(card.ContentKind)) {
+		id = ""
+	}
+	pv := a.hoverCover(c, cover, p, id, drama, onOff(declared, pickHoverDelay, dramaHoverDelay))
+	if pv == nil {
 		return
 	}
-	if pv == nil || pv.cover != cover.ID() {
-		a.pluginStopHoverPreview(p)
-		pv = &pluginHoverPreview{
-			cover:  cover.ID(),
-			cardID: card.ID,
-			since:  c.Now(),
-		}
-		p.hoverPreview = pv
-		cover.OnUnmount(func() {
-			if p.hoverPreview == pv {
-				a.pluginStopHoverPreview(p)
-			}
-		})
-	}
-	if wait := pickHoverDelay - c.Now().Sub(pv.since); wait > 0 {
-		c.After(wait)
+	if !declared {
+		a.previewPluginEpisode(p, pv, card)
 		return
 	}
-
-	if spec, ok := card.EffectivePreviewVideo(); ok {
-		a.pluginRenderHoverVideoPreview(c, p, pv, card, spec)
+	spec, ok := card.EffectivePreviewVideo()
+	if !ok {
+		a.pluginRenderHoverFramePreview(c, p, pv, cover, card)
 		return
 	}
-	a.pluginRenderHoverFramePreview(c, p, pv, cover, card)
+	if d := pluginSecDuration(spec.DurationSec); d > 0 {
+		pv.maxLoop = min(d, pluginHoverPreviewMaxLoop)
+	}
+	headers := map[string]string{}
+	if ref := strings.TrimSpace(p.manifest.Network.ImageReferer); ref != "" {
+		headers["Referer"] = ref
+	}
+	maps.Copy(headers, spec.Headers)
+	var client *http.Client
+	if p.inst != nil {
+		client = p.inst.MediaClient()
+	}
+	opts := media.StreamOptions{Headers: headers, Client: client}
+	a.loadHoverVideo(pv, func(ctx context.Context) (players, error) {
+		return a.openPluginResolvedStream(ctx, strings.TrimSpace(spec.URL), strings.TrimSpace(spec.URLKind), false, false, opts, false)
+	})
 }
 
-func (a *app) pluginRenderHoverVideoPreview(c *ui.Context, p *pluginApp, pv *pluginHoverPreview, card plugin.CatalogCard, spec plugin.PreviewVideo) {
-	if pv.player == nil {
-		pv.maxLoop = pluginHoverPreviewDefaultLoop
-		if spec.DurationSec > 0 {
-			if d := pluginSecDuration(spec.DurationSec); d > 0 {
-				pv.maxLoop = min(d, pluginHoverPreviewMaxLoop)
-			}
-		}
-		pv.player = &pluginPlayer{pluginID: p.id, card: card}
-		a.pluginLoadHoverPreview(p, pv, spec)
-	}
+func (a *app) drawHoverVideo(c *ui.Context, pv *pluginHoverPreview) {
 	pl := pv.player
-	if pl == nil || pl.pl.vp == nil {
+	if pl.pl.vp == nil {
 		return
 	}
-	gain, muted := a.sound(p.mode())
+	gain, muted := a.sound(pv.mode)
 	at := pl.currentPos()
-	loopLimit := pv.maxLoop
-	if loopLimit <= 0 {
-		loopLimit = pluginHoverPreviewDefaultLoop
-	}
-	if !pl.paused && (at >= loopLimit || pl.ended(at, pl.duration())) {
+	if !pl.paused && (at >= pv.maxLoop || pl.ended(at, pl.duration())) {
 		pl.seekMedia(0)
 		pl.playMedia(gain, muted || !pv.sound)
 	}
+	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(ui.Hex("#101010")).PassThrough()
 	video(c, pl.pl.vp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).PassThrough()
 	previewControls(c, &pl.paused, &pv.sound, func() {
 		if pl.paused {
@@ -121,53 +156,54 @@ func (a *app) pluginRenderHoverVideoPreview(c *ui.Context, p *pluginApp, pv *plu
 	})
 }
 
-func (a *app) pluginLoadHoverPreview(p *pluginApp, pv *pluginHoverPreview, spec plugin.PreviewVideo) {
-	if p == nil || pv == nil || pv.player == nil || strings.TrimSpace(spec.URL) == "" {
-		return
+// The permit covers even a cancelled opener that hasn't returned yet. Windows
+// of one host share it. The UI thread never waits for a decoder to open.
+func (a *app) loadHoverVideo(pv *pluginHoverPreview, open func(context.Context) (players, error)) {
+	host := a
+	if a.host != nil {
+		host = a.host
 	}
+	if host.hoverSlot == nil {
+		host.hoverSlot = make(chan struct{}, 1)
+	}
+	slot := host.hoverSlot
 	ctx, cancel := context.WithTimeout(context.Background(), pluginRequestTimeout)
-	pv.player.cancel = cancel
-
-	headers := map[string]string{}
-	if ref := strings.TrimSpace(p.manifest.Network.ImageReferer); ref != "" {
-		headers["Referer"] = ref
-	}
-	maps.Copy(headers, spec.Headers)
-	if len(headers) == 0 {
-		headers = nil
-	}
-	var mc *http.Client
-	if p.inst != nil {
-		mc = p.inst.MediaClient()
-	}
-	opts := media.StreamOptions{
-		Headers:   headers,
-		Client:    mc,
-		FilterAds: false,
-	}
-	rawURL := strings.TrimSpace(spec.URL)
-	urlKind := strings.TrimSpace(spec.URLKind)
-
+	pv.player = &pluginPlayer{cancel: cancel}
 	go func() {
-		opened, err := a.openPluginResolvedStream(ctx, rawURL, urlKind, false, false, opts, false)
-		if err != nil {
+		select {
+		case slot <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
+		release := func() { <-slot }
+		if ctx.Err() != nil {
+			release()
+			return
+		}
+		opened, err := open(ctx)
+		if err != nil || opened.vp == nil {
+			opened.close()
+			release()
 			cancel()
 			return
 		}
-		// A closed window may never run the queued callback.
-		drop := context.AfterFunc(ctx, opened.close)
+		discard := func() { opened.close(); release() }
+		drop := context.AfterFunc(ctx, discard)
 		a.post(func() {
 			if !drop() {
 				return
 			}
-			cancel()
-			if !a.pluginAlive(p) || p.hoverPreview != pv || pv.player == nil {
-				opened.close()
+			defer cancel()
+			if ctx.Err() != nil || a.hoverPreview != pv || a.mode != pv.mode || pv.owner != nil && !a.pluginAlive(pv.owner) {
+				discard()
 				return
 			}
+			pv.release = release
 			pv.player.cancel = nil
 			pv.player.pl = opened
-			pv.player.playMedia(0, true)
+			gain, muted := a.sound(pv.mode)
+			pv.player.applyVolume(gain, muted || !pv.sound)
+			pv.player.playMedia(gain, muted || !pv.sound)
 		})
 	}()
 }

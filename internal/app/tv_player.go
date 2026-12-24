@@ -671,6 +671,7 @@ func (a *app) tvOpenVod(v tvbox.Vod) {
 // tvOpenVodAt opens v on siteKey at episode epIdx of route (or the first
 // route) from progress, waiting for the subscription when it is not loaded.
 func (a *app) tvOpenVodAt(siteKey string, v tvbox.Vod, epIdx int, route string, progress time.Duration) {
+	a.stopHoverPreview()
 	t := a.ensureTV()
 	if v.Folder && v.ID != "" {
 		// Posted: the click comes from inside the poster list, whose state
@@ -776,6 +777,7 @@ func (a *app) tvOpenConfigCard(tp *tvPlayer) {
 // before, else the fastest probed site, else the first; the others become
 // the player's 片源.
 func (a *app) tvOpenMergedVod(m tvbox.MergedVod) {
+	a.stopHoverPreview()
 	t := a.ensureTV()
 	if len(m.Hits) == 0 {
 		return

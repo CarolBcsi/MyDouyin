@@ -921,6 +921,7 @@ func (a *app) switchMainMode(next appMode) {
 }
 
 func (a *app) changeMainMode(next appMode, returning bool) {
+	a.stopHoverPreview()
 	a.brandMenuOpen = false
 	if a.browserHandleModeSwitch(next, returning) {
 		return

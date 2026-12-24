@@ -790,6 +790,7 @@ func (a *app) hgApplySpeed(speed float64) {
 // hgOpenPlayer pushes hgPagePlayer, initializes hgPlayer, and starts playback
 // (fetching episodes first when launched directly from a 追剧 card).
 func (a *app) hgOpenPlayer(series hg.Series, episodes []hg.Episode, epIndex int) {
+	a.stopHoverPreview()
 	h := a.ensureHG()
 	a.hgCheckAuth()
 	a.hgReleasePlayer()
@@ -1516,7 +1517,7 @@ func (a *app) hgLoadEpisodeStream(hp *hgPlayer, ep hg.Episode, cachedPB *hg.Play
 
 	gen := hp.loadGen
 	pauseOnOpen := a.pauseOnOpen()
-	open := a.hgOpener(hp, ep)
+	open := a.hgOpener(hp.quality, false)
 	show := func(o hgOpened) { a.hgShowEpisode(h, hp, ep, o, resume, pauseOnOpen) }
 	ahead := start.ahead
 	start.ahead = nil
@@ -1545,7 +1546,7 @@ func (a *app) hgLoadEpisodeStream(hp *hgPlayer, ep hg.Episode, cachedPB *hg.Play
 			}
 		}
 		if ahead == nil || o.err != nil {
-			o = open(ctx, cachedPB, warm, warmURL, start)
+			o = open(ctx, ep, cachedPB, warm, warmURL, start)
 		}
 		a.post(func() {
 			a.hgNoteReader(o)
@@ -1560,12 +1561,12 @@ func (a *app) hgLoadEpisodeStream(hp *hgPlayer, ep hg.Episode, cachedPB *hg.Play
 	}()
 }
 
-// hgOpener returns what opens ep in the quality hp plays, off the UI thread:
+// hgOpener captures playback settings before an episode opens, off the UI thread:
 // cachedPB while it lasts, or start's as it is resolved, else a fresh one.
-func (a *app) hgOpener(hp *hgPlayer, ep hg.Episode) func(ctx context.Context, cachedPB *hg.Playback, warm *media.WarmVideo, warmURL string, start hgPlaybackStart) hgOpened {
+func (a *app) hgOpener(quality string, preview bool) func(ctx context.Context, ep hg.Episode, cachedPB *hg.Playback, warm *media.WarmVideo, warmURL string, start hgPlaybackStart) hgOpened {
 	svc := a.hg.svc
-	quality := hp.quality
-	native := a.win != nil && media.NativeAvailable
+	// A poster is drawn inline, without a native video surface.
+	native := !preview && a.win != nil && media.NativeAvailable
 	readerFirst := a.hgSourceReader
 	customOpen := a.openHGStream != nil
 	openFn := a.openHGStream
@@ -1573,7 +1574,7 @@ func (a *app) hgOpener(hp *hgPlayer, ep hg.Episode) func(ctx context.Context, ca
 		openFn = a.openHGStreamDefault
 	}
 
-	return func(ctx context.Context, cachedPB *hg.Playback, warm *media.WarmVideo, warmURL string, start hgPlaybackStart) hgOpened {
+	return func(ctx context.Context, ep hg.Episode, cachedPB *hg.Playback, warm *media.WarmVideo, warmURL string, start hgPlaybackStart) hgOpened {
 		var nextRendition int
 		var readerRetry *int
 		var playedResolution string
@@ -2167,11 +2168,11 @@ func (a *app) hgOpenEpisodeAhead(hp *hgPlayer, ep hg.Episode) {
 	ahead := &hgAhead{cancel: cancel, done: make(chan struct{})}
 	pb, warm, warmURL := *hp.prefetchPB, hp.prefetchWarm, hp.prefetchURL
 	hp.prefetchAhead, hp.prefetchWarm = ahead, nil
-	open := a.hgOpener(hp, ep)
+	open := a.hgOpener(hp.quality, false)
 	go func() {
 		defer close(ahead.done)
 		defer warm.Close()
-		ahead.opened = open(ctx, &pb, warm, warmURL, hgPlaybackStart{})
+		ahead.opened = open(ctx, ep, &pb, warm, warmURL, hgPlaybackStart{})
 	}()
 }
 

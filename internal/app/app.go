@@ -632,7 +632,12 @@ type app struct {
 
 	// 影视剧集自动换线路 off: a line that fails or shows no picture stays
 	// until the user picks another (#1064).
-	dramaAutoLineOff bool
+	dramaAutoLineOff  bool
+	dramaPreviewOff   bool
+	dramaPreviewSound bool
+	hoverPreview      *pluginHoverPreview
+	hoverSlot         chan struct{}
+	hoverBlocked      bool
 
 	commentFindPrefs commentFindPrefs // 评论区查找's 加载更多 and 自动加载更多评论 (#1048)
 
@@ -6195,6 +6200,9 @@ func (a *app) followWhileMinimized(w *mygo.Window) {
 	setMin := func(on bool) {
 		if isMain {
 			a.awayMainMin = on
+			if on {
+				a.stopHoverPreview()
+			}
 		} else {
 			a.awaySideMin = on
 		}
@@ -6203,6 +6211,9 @@ func (a *app) followWhileMinimized(w *mygo.Window) {
 	setBlur := func(on bool) {
 		if isMain {
 			a.awayMainOff = on
+			if on {
+				a.stopHoverPreview()
+			}
 		} else {
 			a.awaySideOff = on
 		}
@@ -7026,6 +7037,7 @@ func (a *app) shutdown(source string) {
 		return
 	}
 	a.quitting = true
+	a.stopHoverPreview()
 	log.Print("douyin: exit begin source=", source)
 	a.stopDMWatch()
 	a.web.closed, a.ttWeb.closed, a.ytWeb.closed, a.guestSigner.closed = true, true, true, true

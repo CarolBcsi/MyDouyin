@@ -622,7 +622,6 @@ type pluginApp struct {
 	tl            pluginTimeline
 	ui            pluginUIScale
 	noteSegsCache noteSegCache
-	hoverPreview  *pluginHoverPreview
 
 	historyPage   int
 	homeSections  []plugin.FeedSection

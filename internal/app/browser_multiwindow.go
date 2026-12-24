@@ -172,6 +172,7 @@ func (a *app) closeWindow() {
 // letGo stops what the window plays and leaves its tabs with those that
 // 恢复刚关闭的标签页 brings back.
 func (a *app) letGo() {
+	a.stopHoverPreview()
 	h := a.host
 	if h == nil || a.quitting {
 		return

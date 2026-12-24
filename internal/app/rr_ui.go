@@ -1239,6 +1239,7 @@ func (a *app) rrDramaCard(c *ui.Context, r *rrApp, d rr.Drama, onRemove func(rr.
 						}
 					})
 				}
+				a.rrCoverPreview(c, r, cover, d.ID)
 			})
 
 			ui.Box(c).MinHeight(38).Children(func() {

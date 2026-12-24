@@ -166,6 +166,8 @@ type settings struct {
 	LiveHideGifts         bool          `json:"liveHideGifts,omitempty"`         // 屏蔽直播礼物消息: live chats leave out gifts (#1137)
 	TurnToastsOff         bool          `json:"turnToastsOff,omitempty"`         // 点赞 / 收藏操作提示 off (#976)
 	WorksStepOff          bool          `json:"worksStepOff,omitempty"`          // 打开「TA的作品」时优先切换作者作品 off (#1003)
+	DramaPreviewOff       bool          `json:"dramaPreviewOff,omitempty"`
+	DramaPreviewSound     bool          `json:"dramaPreviewSound,omitempty"`
 	DramaAutoLineOff      bool          `json:"dramaAutoLineOff,omitempty"`      // 影视剧集自动换线路 off (#1064); absent, as in older files, it is on
 	KeyHintsOff           bool          `json:"keyHintsOff,omitempty"`           // 界面快捷键提示浮层 off (#1004)
 	KeyHintKey            string        `json:"keyHintKey,omitempty"`            // its trigger: "?" or "/" alone; both when empty
@@ -482,6 +484,8 @@ func (s settings) equal(other settings) bool {
 		s.TurnToastsOff == other.TurnToastsOff &&
 		s.WorksStepOff == other.WorksStepOff &&
 		s.DramaAutoLineOff == other.DramaAutoLineOff &&
+		s.DramaPreviewOff == other.DramaPreviewOff &&
+		s.DramaPreviewSound == other.DramaPreviewSound &&
 		s.CommentFind.normal() == other.CommentFind.normal() &&
 		s.KeyHintsOff == other.KeyHintsOff &&
 		s.KeyHintKey == other.KeyHintKey &&
@@ -1095,6 +1099,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.turnToastsOff = s.TurnToastsOff
 	a.worksStepOff = s.WorksStepOff
 	a.dramaAutoLineOff = s.DramaAutoLineOff
+	a.dramaPreviewOff, a.dramaPreviewSound = s.DramaPreviewOff, s.DramaPreviewSound
 	a.commentFindPrefs = s.CommentFind
 	a.keyHintsOff, a.keyHintTrigger = s.KeyHintsOff, parseKeyHintTrigger(s.KeyHintKey)
 	a.commentsBelow, a.commentsH, a.commentsW = s.CommentsBelow, max(0, s.CommentsHeight), max(0, s.CommentsWidth)
@@ -1407,6 +1412,8 @@ func (a *app) current() settings {
 		TurnToastsOff:         a.turnToastsOff,
 		WorksStepOff:          a.worksStepOff,
 		DramaAutoLineOff:      a.dramaAutoLineOff,
+		DramaPreviewOff:       a.dramaPreviewOff,
+		DramaPreviewSound:     a.dramaPreviewSound,
 		CommentFind:           a.commentFindPrefs,
 		KeyHintsOff:           a.keyHintsOff,
 		KeyHintKey:            keyHintTriggerIDs[a.keyHintTrigger],
@@ -3224,6 +3231,21 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				}
 				ui.Text(c, fmt.Sprintf("%d%%", a.wheelVolumeStep())).FontSize(13).TextColor(pal.muted).Width(36)
 			})
+		})
+		s.row("悬停封面预览", "在红果、影视插件、人人视频和 MyTV 悬停预览，播放片段会使用流量", func() {
+			on := !a.dramaPreviewOff
+			if ui.Switch(c.Key("dramaPreview"), &on).Label(tl("悬停封面预览开关")).Changed() {
+				a.dramaPreviewOff = !on
+				if !on {
+					a.stopHoverPreview()
+				}
+			}
+		})
+		s.row("预览默认静音", "关闭后预览跟随播放音量，也可在封面上单独切换声音", func() {
+			muted := !a.dramaPreviewSound
+			if ui.Switch(c.Key("dramaPreviewMuted"), &muted).Label(tl("预览默认静音开关")).Changed() {
+				a.dramaPreviewSound = !muted
+			}
 		})
 		s.row("调速步进", "按 [ / ] 快捷键增减倍速的幅度", func() {
 			labels := make([]string, len(speedSteps))

@@ -653,6 +653,7 @@ func (a *app) rrOpenDrama(d rr.Drama) {
 // ResolvePlay calls, while loading Intro, Secondary, Recommend, and Comments
 // in parallel.
 func (a *app) rrOpenDramaAt(d rr.Drama, epSID string, epNo int, resume time.Duration) {
+	a.stopHoverPreview()
 	if strings.TrimSpace(d.ID) == "" {
 		return
 	}
