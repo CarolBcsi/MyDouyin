@@ -228,3 +228,44 @@ func TestDanmakuSpriteRecoveryRepaintAfterAtlasGrowth(t *testing.T) {
 		})
 	}
 }
+
+// Canvases of comments that flew off go though the cache is far from its cap,
+// and those on screen, a pause included, are neither dropped nor baked again.
+func TestDanmakuSpritesGoOnceOffScreen(t *testing.T) {
+	t.Parallel()
+	a := &app{dmMergeOff: true}
+	bullet := func(text string) dmFlying {
+		return dmFlying{d: dy.Danmaku{Text: text}, bullet: dmBullet{Text: text}, x: 10, y: dmTop, n: 1}
+	}
+	stay := bullet("还在屏幕上")
+	flying := []dmFlying{stay}
+	for i := range 40 {
+		flying = append(flying, bullet(fmt.Sprintf("已经飞走 %d", i)))
+	}
+	start := time.Unix(1700000000, 0)
+	a.now = func() time.Time { return start }
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Box(c).Fill().Children(func() {
+			a.danmakuLayer(c, "dm", true, func(w, h float32, _ time.Duration, _ dmPointer) ([]dmFlying, time.Duration) {
+				return flying, -1
+			})
+		})
+	}, 800, 400, ui.TesterOptions{Now: start})
+	a.now = tt.Now
+	if len(a.dmSprites.m) != 41 {
+		t.Fatalf("baked %d canvases, want 41", len(a.dmSprites.m))
+	}
+	bakes := a.dmSprites.bakes
+
+	flying = []dmFlying{stay}
+	tt.Advance(10 * time.Minute) // paused: time goes by, frames do not
+	for range 2*dmSpriteIdleFrames + 1 {
+		tt.Advance(time.Second / 60)
+	}
+	if len(a.dmSprites.m) != 1 {
+		t.Fatalf("%d canvases kept, want the one on screen", len(a.dmSprites.m))
+	}
+	if a.dmSprites.bakes != bakes {
+		t.Fatalf("%d canvases baked again", a.dmSprites.bakes-bakes)
+	}
+}

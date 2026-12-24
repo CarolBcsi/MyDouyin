@@ -1575,6 +1575,7 @@ const (
 	dmSpritePad        = 6    // DIPs around text for outline, drop shadow, and glyph overhang
 	dmBadgePad         = 8    // DIPs around a count pill for its drop shadow
 	dmMaxSprites       = 256  // soft cap on retained bullet-comment GPU canvases
+	dmSpriteIdleFrames = 120  // frames a canvas may go undrawn: each holds about 270 KB on the GPU
 	dmMaxBadges        = 64   // upper bound on cached repeat-count badge canvases
 	dmShapeCacheCap    = 1024 // LRU capacity for shaped bullet layouts
 	dmPruneLaneLimit   = 512  // prune expired lane/group entries once map exceeds this size
@@ -1719,6 +1720,11 @@ func (a *app) beginDanmakuFrame(now time.Time, layer string) {
 			c.trim(dmMaxSprites, c.frame)
 		}
 		c.frame++
+		// Counted in frames, not time: a long pause draws none, and what it
+		// holds on screen is still there to fly on.
+		if c.frame > dmSpriteIdleFrames && c.frame%dmSpriteIdleFrames == 0 {
+			c.trim(0, c.frame-dmSpriteIdleFrames)
+		}
 		c.frameNow = now
 		c.framePass = 0
 		c.frameLayers = c.frameLayers[:0]
