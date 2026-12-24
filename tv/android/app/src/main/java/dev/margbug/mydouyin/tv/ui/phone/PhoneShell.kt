@@ -2,21 +2,30 @@ package dev.margbug.mydouyin.tv.ui.phone
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,13 +61,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.margbug.mydouyin.tv.core.MediaCard
@@ -72,6 +86,8 @@ import dev.margbug.mydouyin.tv.ui.LocalCoverUrl
 import dev.margbug.mydouyin.tv.ui.ModeIcon
 import dev.margbug.mydouyin.tv.ui.Page
 import dev.margbug.mydouyin.tv.ui.designsystem.BlackHoleDarkTokens
+import dev.margbug.mydouyin.tv.ui.designsystem.GlassBackdrop
+import dev.margbug.mydouyin.tv.ui.designsystem.LiquidGlass
 import dev.margbug.mydouyin.tv.ui.designsystem.LocalMyDouyinColors
 import dev.margbug.mydouyin.tv.ui.designsystem.MediaArtworkView
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinColors
@@ -83,11 +99,15 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcons
 import dev.margbug.mydouyin.tv.ui.designsystem.PhonePullToRefreshBox
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneTypography
+import dev.margbug.mydouyin.tv.ui.designsystem.glassBackdrop
+import dev.margbug.mydouyin.tv.ui.designsystem.glassDrop
 import dev.margbug.mydouyin.tv.ui.designsystem.modeAccentFor
+import dev.margbug.mydouyin.tv.ui.designsystem.rememberGlassBackdrop
 import dev.margbug.mydouyin.tv.ui.designsystem.rememberPhoneHaptics
 import dev.margbug.mydouyin.tv.ui.modeSupportsSearch
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.valueOrNull
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -128,6 +148,9 @@ internal fun PhoneShell(
     val tokens = MyDouyinColors.current
     val immersive = vm.immersiveBrowseChrome && vm.page == Page.FEED
     var audioMenuOpen by remember { mutableStateOf(false) }
+    val glass = vm.liquidGlassDock
+    // The swipe feed under 红果's bar is a video surface, which a recording could leave black.
+    val backdrop = rememberGlassBackdrop(glass && !immersive)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -136,6 +159,7 @@ internal fun PhoneShell(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .glassBackdrop(backdrop, tokens.canvas)
                 .then(if (immersive) Modifier else Modifier.statusBarsPadding()),
         ) {
             if (vm.page == Page.FEED && !immersive) {
@@ -195,8 +219,8 @@ internal fun PhoneShell(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    tokens.canvas.copy(alpha = 0.72f),
-                                    tokens.canvas.copy(alpha = 0.96f),
+                                    tokens.canvas.copy(alpha = if (glass) 0.20f else 0.72f),
+                                    tokens.canvas.copy(alpha = if (glass) 0.55f else 0.96f),
                                 ),
                             ),
                         )
@@ -205,6 +229,7 @@ internal fun PhoneShell(
                 )
                 PhoneFloatingDock(
                     vm = vm,
+                    backdrop = backdrop,
                     onAudioMenu = { audioMenuOpen = true },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -470,54 +495,32 @@ internal fun PhoneModePill(
 @Composable
 private fun PhoneFloatingDock(
     vm: AppViewModel,
+    backdrop: GlassBackdrop?,
     onAudioMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = MyDouyinColors.current
     val accent = LocalAccent.current
     val haptics = rememberPhoneHaptics()
-    val dockShape = RoundedCornerShape(MyDouyinRadius.dock)
-    val shadowTint = if (tokens.isDark) Color(0xA6000000) else tokens.cardShadow
     val audioSession = vm.backgroundAudio.session
     val active = vm.activeShellTab()
 
-    Box(
+    DockSurface(
+        glass = vm.liquidGlassDock,
+        backdrop = backdrop,
         modifier = modifier
             .fillMaxWidth()
             .height(62.dp)
-            .shadow(
-                elevation = 10.dp,
-                shape = dockShape,
-                ambientColor = shadowTint,
-                spotColor = shadowTint,
-            )
-            .clip(dockShape)
-            .background(tokens.dockSurface)
-            .border(1.dp, tokens.dockBorder, dockShape)
+            .testTag(PHONE_DOCK_TAG)
             .pointerInput(Unit) { detectTapGestures {} },
     ) {
-        // Subtle specular top edge sheen matching frosted iOS glass dock.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(tokens.dockTopSpecular.copy(alpha = if (tokens.isDark) 0.25f else 0.70f)),
-        )
-
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            DockTabs(active, vm.liquidGlassDock, accent, Modifier.weight(1f).fillMaxHeight()) {
                 ShellTab.entries.forEach { tab ->
                     DockTabItem(
                         tab = tab,
@@ -563,6 +566,80 @@ private fun PhoneFloatingDock(
     }
 }
 
+internal const val PHONE_DOCK_TAG = "phone_dock"
+internal const val DOCK_CAPSULE_TAG = "dock_capsule"
+
+/** The bar itself: liquid glass, or the plain frosted capsule with 液态玻璃底栏 off. */
+@Composable
+private fun DockSurface(glass: Boolean, backdrop: GlassBackdrop?, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    if (glass) return LiquidGlass(backdrop, MyDouyinRadius.dock, modifier, content)
+    val tokens = MyDouyinColors.current
+    val shape = RoundedCornerShape(MyDouyinRadius.dock)
+    val shadowTint = if (tokens.isDark) Color(0xA6000000) else tokens.cardShadow
+    Box(
+        modifier.shadow(elevation = 10.dp, shape = shape, ambientColor = shadowTint, spotColor = shadowTint)
+            .clip(shape).background(tokens.dockSurface).border(1.dp, tokens.dockBorder, shape),
+    ) {
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp)
+                .background(tokens.dockTopSpecular.copy(alpha = if (tokens.isDark) 0.25f else 0.70f)),
+        )
+        content()
+    }
+}
+
+private val DockTabGap = 2.dp
+
+/**
+ * The tabs over the capsule that marks the chosen one. A change of tab sends the capsule's leading edge ahead and lets
+ * the other catch up, so it stretches and thins on the way like a drop, then springs back (#1400).
+ */
+@Composable
+private fun DockTabs(active: ShellTab, glass: Boolean, accent: Color, modifier: Modifier, tabs: @Composable RowScope.() -> Unit) {
+    val tokens = MyDouyinColors.current
+    BoxWithConstraints(modifier) {
+        val step = (maxWidth + DockTabGap) / ShellTab.entries.size
+        val rest = step - DockTabGap
+        val travel = remember { DockTravel(active.ordinal) }.also { it.to(active.ordinal) }
+        val ahead = spring<Dp>(dampingRatio = 0.74f, stiffness = 620f)
+        val behind = spring<Dp>(dampingRatio = 0.80f, stiffness = 210f)
+        val left by animateDpAsState(step * active.ordinal, if (travel.rightward) behind else ahead, label = "dockCapsuleLeft")
+        val right by animateDpAsState(step * active.ordinal + rest, if (travel.rightward) ahead else behind, label = "dockCapsuleRight")
+        Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    val width = (right - left).coerceAtLeast(rest / 2).roundToPx()
+                    val height = (constraints.maxHeight * dockCapsuleHeight(width / rest.toPx())).roundToInt()
+                    val capsule = measurable.measure(Constraints.fixed(width, height))
+                    layout(constraints.maxWidth, constraints.maxHeight) { capsule.place(left.roundToPx(), (constraints.maxHeight - height) / 2) }
+                }
+                .testTag(DOCK_CAPSULE_TAG)
+                .then(if (glass) Modifier.glassDrop(accent, tokens.isDark) else Modifier.clip(CircleShape).background(tokens.dockHighlight)),
+        )
+        Row(
+            Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(DockTabGap),
+            verticalAlignment = Alignment.CenterVertically,
+            content = tabs,
+        )
+    }
+}
+
+/** Which way the capsule last set off. Set while composing, before the springs that start from it. */
+private class DockTravel(private var index: Int) {
+    var rightward = true
+        private set
+
+    fun to(next: Int) {
+        if (next == index) return
+        rightward = next > index
+        index = next
+    }
+}
+
+/** How much of its height the capsule keeps while [stretch] times as wide as at rest: it thins as it is pulled out. */
+internal fun dockCapsuleHeight(stretch: Float): Float = 1f - 0.14f * (stretch - 1f).coerceIn(0f, 1f)
+
 @Composable
 private fun DockTabItem(
     tab: ShellTab,
@@ -574,11 +651,9 @@ private fun DockTabItem(
 ) {
     val tokens = MyDouyinColors.current
     val capsuleShape = RoundedCornerShape(26.dp)
-    val bgColor by animateColorAsState(
-        targetValue = if (active) tokens.dockHighlight else Color.Transparent,
-        animationSpec = tween(160),
-        label = "dockTabBg",
-    )
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.90f else 1f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "dockTabPress")
     val contentColor by animateColorAsState(
         targetValue = if (active) accent else tokens.textSecondary,
         animationSpec = tween(160),
@@ -587,11 +662,14 @@ private fun DockTabItem(
     Column(
         modifier = modifier
             .clip(capsuleShape)
-            .background(bgColor)
             .semantics {
                 selected = active
             }
-            .combinedClickable(role = Role.Tab, onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(interactionSource = touch, indication = LocalIndication.current, role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

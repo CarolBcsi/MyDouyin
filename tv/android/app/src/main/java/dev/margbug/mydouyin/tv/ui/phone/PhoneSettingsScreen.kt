@@ -77,6 +77,8 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSegmentedControl
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSwipeBackContainer
 import dev.margbug.mydouyin.tv.ui.designsystem.rememberPhoneHaptics
 import dev.margbug.mydouyin.tv.ui.plainNotes
+import dev.margbug.mydouyin.tv.ui.LocalTouchLayout
+import dev.margbug.mydouyin.tv.ui.TouchLayout
 import dev.margbug.mydouyin.tv.ui.platformSettingsVisibility
 import dev.margbug.mydouyin.tv.ui.release
 import dev.margbug.mydouyin.tv.ui.sleepTimerSettingsSummary
@@ -336,6 +338,14 @@ private fun SettingsMainList(
                         selected = vm.themeMode,
                         label = { it.label },
                         onSelect = vm::chooseThemeMode,
+                    )
+                }
+                if (LocalTouchLayout.current == TouchLayout.Phone) {
+                    PhoneHairlineDivider()
+                    SettingsSwitchRow(
+                        PhoneIcons.Sliders, "液态玻璃底栏", vm.liquidGlassDock,
+                        subtitle = if (vm.liquidGlassDock) "底部导航栏透出后面的内容，滑动卡顿时可以关掉" else "已关闭 · 底部导航栏使用普通样式",
+                        onCheckedChange = vm::chooseLiquidGlassDock,
                     )
                 }
                 PhoneHairlineDivider()

@@ -386,6 +386,7 @@ private const val PREF_HONGGUO_LIST = "hongguoList"
 private const val PREF_YOUTUBE_LIST = "youtubeList"
 private const val PREF_YOUTUBE_HIDE_SHORTS = "youtubeHideShorts"
 private const val PREF_YOUTUBE_SPONSOR_BLOCK = "youtubeSponsorBlock"
+private const val PREF_LIQUID_GLASS_DOCK = "liquidGlassDock"
 private const val PREF_SHORT_COVERS_LARGE = "shortCoversLarge"
 private const val PREF_DOUYIN_RECOMMEND_GRID = "douyinRecommendGrid"
 private const val PREF_DOUYIN_GRID_ASPECT = "douyinGridAspect"
@@ -1278,6 +1279,15 @@ class AppViewModel internal constructor(
     fun setYouTubeSponsorBlock(on: Boolean) {
         youtubeSponsorBlock = on
         modePreferences.edit().putBoolean(PREF_YOUTUBE_SPONSOR_BLOCK, on).apply()
+    }
+
+    /** 液态玻璃底栏 (#1400): the phone's tab bar shows the page through it. */
+    internal var liquidGlassDock by mutableStateOf(modePreferences.getBoolean(PREF_LIQUID_GLASS_DOCK, true))
+        private set
+
+    internal fun chooseLiquidGlassDock(on: Boolean) {
+        liquidGlassDock = on
+        modePreferences.edit().putBoolean(PREF_LIQUID_GLASS_DOCK, on).apply()
     }
 
     /** Saves B站空降助手's server; Core says what is wrong with an address it cannot ask (#1140). */
