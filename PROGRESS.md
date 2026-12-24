@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Windows 关闭时弹「基于堆栈的缓冲区溢出」（#959，2026-12-24）
+
+- **出错的时机**：0.3.35 的「上次退出」一直记到 `process-ending`，前后 50 毫秒，`MFShutdown` 返回成功。报错来自 `MyDouyin.exe` 自己，所以出在这之后：从 main 返回会调 `ExitProcess`，它先停掉所有线程，再逐个运行已加载 DLL 的退出代码，包括显卡驱动和注入的叠加层（报告者有 `nvspcap64.dll`）。
+- **做法**：`process-ending` 之后改用 `TerminateProcess` 结束自己（`exit_windows.go`），不再运行这些退出代码。设置、历史和网页在这之前已经存好、关好。正常退出和启动失败都走这里。
+- **MSI 实测**：加载一个卸载时 `__fastfail` 的 DLL，原来的退出方式照样打印 `process-ending`，然后以 0xC0000409 结束，3 次都是，和报告一致。改后 3 次退出码都是 0。单测用系统 C 运行库的 `abort` 模拟同一种失败。
+- **没有动 `MFShutdown` 的顺序**：它在所有媒体任务排空后才调，日志里也正常返回，没有证据说它有问题。
+- **已知局限**：不知道报告者机器上是哪个 DLL 出错，要等升级后确认。要是还弹，说明在 `process-ending` 之前就有线程出错，得要转储文件。
+
 ## Windows 旧 Intel 核显播红果卡死（#1442，2026-12-24）
 
 - **卡在哪**：HD Graphics 4600（驱动 20.19.15.5171）的主线程停在 `IMFMediaEngine::TransferVideoFrame` 里不返回，界面跟着卡死。
