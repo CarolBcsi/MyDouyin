@@ -234,7 +234,7 @@ var newYTSigningView = func(win *mygo.Window, pageOpts mygo.PageOptions) (*ytSig
 	if win == nil {
 		return nil, errors.New("窗口还没打开")
 	}
-	v, err := win.NewWebView(mygo.WebViewOptions{Page: pageOpts})
+	v, err := newWebView(win, mygo.WebViewOptions{Page: pageOpts})
 	if err != nil {
 		return nil, err
 	}

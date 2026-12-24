@@ -912,3 +912,24 @@ func TestDesignIconsExcludedFromAppResources(t *testing.T) {
 		t.Errorf("resources/%s would ship next to MyDouyin.exe: exclude it in mygo.json, or change this test if the app reads it at run time", e.Name())
 	}
 }
+
+// TestWebViewsAreMadeInOnePlace: a window's first web view leaves the frame
+// before it under the later ones on Windows, which newWebView drops (#1457).
+func TestWebViewsAreMadeInOnePlace(t *testing.T) {
+	files, err := filepath.Glob("internal/app/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if filepath.Base(f) == "webview_under.go" {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), ".NewWebView(") {
+			t.Errorf("%s makes a web view itself; use newWebView", f)
+		}
+	}
+}

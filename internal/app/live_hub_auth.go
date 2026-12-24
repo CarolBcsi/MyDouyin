@@ -616,7 +616,7 @@ func (a *app) liveStartWebLogin(p livepkg.Platform) {
 	if runtime.GOOS == "darwin" {
 		opts.UserAgentSuffix = safariUA
 	}
-	wv, err := a.win.NewWebView(mygo.WebViewOptions{
+	wv, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:  loginURL,
 		Page: opts,
 	})

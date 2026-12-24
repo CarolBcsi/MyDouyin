@@ -1825,7 +1825,7 @@ func (a *app) hgOpenWebLogin() {
 	au.webPhase, au.webStatus = hgWebPreparing, "正在准备官网登录页…"
 	var p *mygo.Page
 	if a.win != nil {
-		v, err := a.win.NewWebView(mygo.WebViewOptions{
+		v, err := newWebView(a.win, mygo.WebViewOptions{
 			URL:             "about:blank",
 			Page:            mygo.PageOptions{UserAgentSuffix: safariUA, PreloadScript: hgWebLoginScrollableDialog},
 			BackgroundColor: onOff(pal.dark, "#1b1c23", "#ffffff"),

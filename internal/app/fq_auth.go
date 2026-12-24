@@ -746,7 +746,7 @@ func (a *app) fqOpenWebLogin() {
 
 	au.webPhase = fqWebPreparing
 	au.webStatus = "正在准备番茄小说官网登录页…"
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:             "about:blank",
 		Page:            mygo.PageOptions{UserAgentSuffix: safariUA, PreloadScript: fqWebLoginLayoutScript},
 		BackgroundColor: onOff(pal.dark, "#1b1c23", "#ffffff"),

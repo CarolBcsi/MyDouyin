@@ -347,7 +347,7 @@ func (a *app) xmOpenWebLogin() {
 	}
 
 	au.webStatus = "正在打开喜马拉雅网页登录…"
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:             "about:blank",
 		Page:            mygo.PageOptions{UserAgentSuffix: safariUA},
 		BackgroundColor: onOff(pal.dark, "#1b1c23", "#ffffff"),

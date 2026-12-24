@@ -246,7 +246,7 @@ func (a *app) pluginCreateWebSign(p *pluginApp, loginURL, domain string, gen int
 			pageOpts.UserAgentSuffix = safariUA
 		}
 		var err error
-		v, err = a.win.NewWebView(mygo.WebViewOptions{
+		v, err = newWebView(a.win, mygo.WebViewOptions{
 			URL:             "about:blank",
 			Page:            pageOpts,
 			BackgroundColor: onOff(pal.dark, "#1b1c23", "#ffffff"),

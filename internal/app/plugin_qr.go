@@ -375,7 +375,7 @@ func (a *app) pluginStartWebQR(p *pluginApp) {
 		p.qr.webStatus = "正在加载网页登录…"
 	}
 	webSess := a.pluginWebQRSession(p)
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL: initialURL,
 		Page: mygo.PageOptions{
 			Session:         webSess,

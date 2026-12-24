@@ -104,7 +104,7 @@ func openCCTVH5EView(a *app) (cctvH5EView, error) {
 	if rules, err := cctvPageRules(); err == nil && rules != nil {
 		opts.ContentRules = []*mygo.ContentRules{rules}
 	}
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:  "https://tv.cctv.com/live/cctv13/",
 		Page: opts,
 	})

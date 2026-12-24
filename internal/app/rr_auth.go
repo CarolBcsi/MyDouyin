@@ -529,7 +529,7 @@ func (a *app) rrOpenCaptcha() {
 	if a.win == nil {
 		return
 	}
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:  "about:blank",
 		Page: rrWebViewPageOptions(),
 	})
@@ -671,7 +671,7 @@ func (a *app) rrOpenWebLogin() {
 	if a.win == nil {
 		return
 	}
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:  rr.WebLoginURL,
 		Page: rrWebViewPageOptions(),
 	})

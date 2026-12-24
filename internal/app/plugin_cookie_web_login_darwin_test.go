@@ -55,7 +55,7 @@ func TestPluginCookieWebKitNativeSafariUAAndSessionCookies(t *testing.T) {
 		})
 		sess = mygo.NewSession("plugin-cookie-login-twitter-test")
 		pageOpts = pluginCookieWebPageOptions(mygo.PageOptions{Session: sess}, runtime.GOOS)
-		wv, openErr = a.win.NewWebView(mygo.WebViewOptions{
+		wv, openErr = newWebView(a.win, mygo.WebViewOptions{
 			URL:  "about:blank",
 			Page: pageOpts,
 		})

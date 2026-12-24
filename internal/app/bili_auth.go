@@ -749,7 +749,7 @@ func (a *app) biliOpenWebLogin() {
 
 	st.webStatus = "正在打开 B 站网页登录…"
 	webSess := mygo.NewEphemeralSession()
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL: biliWebLoginURL,
 		Page: mygo.PageOptions{
 			Session:         webSess,

@@ -458,7 +458,7 @@ func (a *app) ytOpenVerify(yp *ytPlayer) {
 		return
 	}
 	pageOpts = ytVerifyPageOptions(pageOpts, runtime.GOOS)
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:  "https://accounts.google.com/ServiceLogin?service=youtube&hl=zh-CN&continue=" + url.QueryEscape(watch),
 		Page: pageOpts,
 	})

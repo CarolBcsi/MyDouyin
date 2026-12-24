@@ -595,7 +595,7 @@ func (a *app) pluginCreateCookieWebLogin(p *pluginApp, gen int) {
 
 	// Create at about:blank first so WebKit attaches webSess's WKWebsiteDataStore
 	// before any cookie clearing or snapshotting runs.
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL:             "about:blank",
 		Page:            pageOpts,
 		BackgroundColor: bgColor,

@@ -260,7 +260,7 @@ func (a *app) tvOpenPanLogin(providerID string) {
 	t.panErr = ""
 
 	if t.panWV == nil {
-		wv, err := a.win.NewWebView(mygo.WebViewOptions{
+		wv, err := newWebView(a.win, mygo.WebViewOptions{
 			URL:  targetURL,
 			Page: mygo.PageOptions{UserAgentSuffix: safariUA},
 		})
