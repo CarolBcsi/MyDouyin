@@ -263,6 +263,9 @@ func (c *fragCutter) close(next int64) {
 	f := c.cur
 	c.cur = nil
 	c.seq++
+	if c.audio != nil && c.audio.Codec == "aac" {
+		dropAACReferenceLevel(f.a)
+	}
 	c.p.addFrag(flvSeg{seq: c.seq - 1, dur: next - f.start, disc: c.disc, key: f.key, init: c.init,
 		data: muxFMP4Fragment(uint32(c.seq), f.v, f.a)})
 	c.disc = false

@@ -511,6 +511,8 @@ func (c *flvChunk) mux() ([]byte, error) {
 	audio := c.audio
 	if len(c.a) == 0 {
 		audio = nil
+	} else if audio.Codec == "aac" {
+		dropAACReferenceLevel(c.a)
 	}
 	return muxDASHSegmentToTS(c.video, c.v, audio, c.a)
 }
