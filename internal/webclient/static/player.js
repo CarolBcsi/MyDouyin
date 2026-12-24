@@ -1,6 +1,6 @@
 import { api, back, button, el, image, toast } from './ui.js'
 import { openComic } from './comic.js'
-import { danmakuButton, mountMedia } from './media.js'
+import { danmakuButton, leaveFullscreen, mountMedia, unload } from './media.js'
 import { openBook } from './reader.js'
 import { keepPrefs, loadPrefs, nextEpisode, onEnded, savePrefs, speeds } from './playback.js'
 
@@ -47,7 +47,12 @@ export async function openItem(root, item, signal, modeInfo = null) {
     return openBook(root, detail, signal)
   }
 
-  const stage = el('div', { class: 'play-stage' })
+  // One <video> plays every episode and stays in the page: full screen is
+  // the element's own, and the browser leaves it when the element goes (#1483).
+  const video = el('video', { controls: true, playsinline: true })
+  video.hidden = true
+  const overlay = el('div', { class: 'play-overlay' })
+  const stage = el('div', { class: 'play-stage' }, video, overlay)
   const options = el('div', { class: 'row play-options' })
   const choices = el('aside', { class: 'play-choices panel' })
   const actions = el('div', { class: 'row play-actions' })
@@ -58,7 +63,10 @@ export async function openItem(root, item, signal, modeInfo = null) {
   const episode = route?.episodes?.find(ep => ep.index === index)
   let request = { source, id: card.id, extra: card.extra, routeId: route?.id, episodeIndex: index, episodeId: episode?.id }
   let current
-  signal.addEventListener('abort', () => current?.abort(), { once: true })
+  signal.addEventListener('abort', () => {
+    current?.abort()
+    unload(video)
+  }, { once: true })
 
   async function play(patch, resumeAt) {
     current?.abort()
@@ -68,13 +76,15 @@ export async function openItem(root, item, signal, modeInfo = null) {
     options.replaceChildren()
     actions.replaceChildren()
     comments.replaceChildren()
-    stage.replaceChildren(el('p', {}, '正在获取播放地址…'))
+    video.pause()
+    overlay.replaceChildren(el('p', {}, '正在获取播放地址…'))
     let session
     try {
       session = await api('/play', { method: 'POST', body: request, signal })
     } catch (err) {
       if (signal.aborted) return
-      stage.replaceChildren(el('p', { role: 'alert' }, err.message), button('重试', () => play({}, resumeAt)))
+      leaveFullscreen(video)
+      overlay.replaceChildren(el('p', { role: 'alert' }, err.message), button('重试', () => play({}, resumeAt)))
       return
     }
     const release = () => api('/play/' + encodeURIComponent(session.sessionId), { method: 'DELETE', keepalive: true }).catch(() => {})
@@ -85,13 +95,13 @@ export async function openItem(root, item, signal, modeInfo = null) {
     const ep = episodes.find(e => e.index === episodeIndex)
     request = { ...request, routeId: active?.id || request.routeId, episodeIndex, episodeId: ep?.id || request.episodeId }
     title.textContent = session.title || card.title
-    // Read the final position before tearing down the player resets currentTime.
-    const video = el('video', { controls: true, playsinline: true, 'aria-label': session.title || '播放器' })
+    video.hidden = false
+    video.setAttribute('aria-label', session.title || '播放器')
     stage.classList.toggle('vertical', session.isVertical || card.isVertical)
     if (!session.isLive) trackProgress(video, session, card, episodeIndex, ep, signal)
     signal.addEventListener('abort', release, { once: true })
     keepPrefs(video, signal)
-    const media = mountMedia(stage, video, session, resumeAt ?? session.resumePositionSec, signal)
+    const media = mountMedia(overlay, video, session, resumeAt ?? session.resumePositionSec, signal)
     const sameTime = patch => play(patch, video.currentTime)
     for (const [key, name, values] of [
       ['quality', '画质', session.qualities], ['audioQuality', '音质', session.audioQualities], ['audioTrack', '音轨', session.audioTracks],

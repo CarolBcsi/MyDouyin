@@ -11,6 +11,7 @@ async function attach(media, url, hls, signal, fail) {
     media.src = url
     return
   }
+  unload(media) // the last episode's, until hls.js is in
   const { default: Hls } = await import('./hls.min.mjs')
   if (signal.aborted) return
   if (!Hls.isSupported()) {
@@ -99,8 +100,26 @@ function syncAudio(video, audio, resume, signal) {
   }, { signal })
 }
 
-export function mountMedia(stage, video, session, position, signal) {
+export function unload(media) {
+  media.pause()
+  media.removeAttribute('src')
+  media.load()
+}
+
+// leaveFullscreen shows the page again, where a message is: a <video> in
+// full screen covers it.
+export function leaveFullscreen(video) {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen()
+}
+
+// mountMedia plays session in video, which may still hold the episode before,
+// and puts what goes over the picture in overlay. Once signal aborts, video
+// keeps its last frame for the next session or unload.
+export function mountMedia(overlay, video, session, position, signal) {
+  video.replaceChildren() // the last episode's subtitles
   if (session.cover) video.poster = image(session.cover, session.source)
+  else video.removeAttribute('poster')
   const layers = el('div', { class: 'bullets', 'aria-hidden': 'true' })
   const audio = session.audioUrl ? el('audio', { preload: 'auto' }) : null
   const error = el('p', { class: 'media-error', role: 'alert' })
@@ -113,9 +132,9 @@ export function mountMedia(stage, video, session, position, signal) {
     })
   }, 'primary media-start')
   resume.hidden = true
-  stage.replaceChildren(video, layers, resume, error)
+  overlay.replaceChildren(layers, resume, error)
   if (audio) {
-    stage.append(audio)
+    overlay.append(audio)
     syncAudio(video, audio, resume, signal)
   }
   function fail(message) {
@@ -124,6 +143,7 @@ export function mountMedia(stage, video, session, position, signal) {
     audio?.pause()
     resume.hidden = true
     error.textContent = message
+    leaveFullscreen(video)
   }
   video.onplaying = () => { resume.hidden = true }
   video.addEventListener('loadedmetadata', () => {
@@ -146,6 +166,7 @@ export function mountMedia(stage, video, session, position, signal) {
     isHLS = false
     position = 0
   } else if (codec && !canDecode(video, codec)) {
+    unload(video)
     fail(noPicture(codec))
     return { video, layers }
   }
@@ -175,11 +196,8 @@ export function mountMedia(stage, video, session, position, signal) {
     else if (err.name !== 'AbortError') fail(err.message)
   })
   signal.addEventListener('abort', () => {
-    for (const media of tracks) {
-      media.pause()
-      media.removeAttribute('src')
-      media.load()
-    }
+    video.pause()
+    if (audio) unload(audio)
   }, { once: true })
   return { video, layers }
 }

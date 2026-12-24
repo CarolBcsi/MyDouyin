@@ -45,12 +45,18 @@ class Media extends Elem {
   pause() { this.paused = true }
   load() {}
 }
+// As a browser does, full screen ends once its element is out of the page.
+let full = null, exits = 0
+const holds = (node, target) => node === target || (node.children || []).some(c => holds(c, target))
+const inFull = () => { if (full && !holds(root, full)) full = null; return !!full }
 const store = new Map()
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }
 const toastNode = new Elem('div')
 globalThis.document = {
   createElement: tag => tag === 'video' || tag === 'audio' ? new Media(tag) : new Elem(tag),
   querySelector: () => toastNode, addEventListener() {}, hidden: false,
+  get fullscreenElement() { return inFull() ? full : null },
+  exitFullscreen: async () => { full = null; exits++ },
 }
 globalThis.location = { hash: '', href: 'http://nas/' }
 const pushed = []
@@ -61,11 +67,13 @@ globalThis.dispatchEvent = e => popped.push(e.state?.item?.id)
 
 const episodes = [0, 1, 2].map(index => ({ index, id: 'e' + index, title: '第' + (index + 1) + '集' }))
 const plays = []
+let refuse = false
 globalThis.fetch = async (path, { method = 'GET', body } = {}) => {
   let data = {}
   if (path.includes('/detail?')) data = { card: { id: 'drama', title: '剧' }, routes: [{ id: 'r', episodes }], resumeRouteId: 'r', resumeEpisodeIndex: 0 }
   else if (path === '/api/v1/play' && method === 'POST') {
     const req = JSON.parse(body)
+    if (refuse) return { ok: false, status: 502, headers: { get: () => null }, json: async () => ({ error: { message: '没有可用的播放流地址' } }) }
     plays.push(req.episodeIndex + ':' + req.episodeId)
     data = {
       sessionId: 's' + plays.length, source: req.source, id: req.id, title: '剧', episodes, currentEpisodeIndex: req.episodeIndex,
@@ -93,13 +101,15 @@ const speed = () => find(root, c => c.tag === 'select')
 const auto = () => find(root, c => c.tag === 'input' && c.attrs.type === 'checkbox')
 const state = v => ({ src: v.src, rate: v.playbackRate, defaultRate: v.defaultPlaybackRate, volume: v.volume, muted: v.muted })
 const out = { steps: [] }
-const step = name => out.steps.push({ name, ...state(video()), autoNext: !!auto().checked, plays: plays.length })
+const step = name => out.steps.push({ name, ...state(video()), autoNext: !!auto().checked, plays: plays.length, fullscreen: inFull() })
 
 step('first episode with nothing saved')
 speed().value = '1.5'; speed().emit('change')
 const v0 = video()
+full = v0
 v0.readyState = 4; v0.volume = 0.3; v0.emit('volumechange')
 v0.paused = true; v0.emit('ended')
+out.keptWhileLoading = inFull() && v0.src === '/media/ep0.mp4'
 await settle()
 step('ended plays episode 2 at the saved speed and volume')
 const v1 = video()
@@ -118,6 +128,12 @@ step('auto-next off stays put')
 auto().checked = true; auto().emit('change')
 v2.emit('play'); v2.emit('ended')
 await settle()
+refuse = true
+const first = find(root, c => c.tag === 'button' && c.children[0]?.text === '第1集')
+first.emit('click')
+await settle()
+out.exits = exits
+out.alert = find(root, c => c.attrs?.role === 'alert')?.children[0]?.text
 out.pushed = pushed
 out.popped = popped
 out.saved = JSON.parse(localStorage.getItem('player-prefs'))
@@ -140,6 +156,7 @@ type playerStep struct {
 	Muted       bool    `json:"muted"`
 	AutoNext    bool    `json:"autoNext"`
 	Plays       int     `json:"plays"`
+	Fullscreen  bool    `json:"fullscreen"`
 }
 
 type playerPrefs struct {
@@ -150,7 +167,8 @@ type playerPrefs struct {
 }
 
 // #944 and #1079: an episode that ends plays the next, at the speed and
-// volume the viewer last chose, through every rebuilt <video>.
+// volume the viewer last chose. #1483: it does so in full screen, which only an
+// episode that cannot play leaves, to show why.
 func TestPlayerAutoNextKeepsSpeedAndVolume(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -185,22 +203,32 @@ func TestPlayerAutoNextKeepsSpeedAndVolume(t *testing.T) {
 		PlayRequests []string
 		Broken       playerPrefs
 		OutOfRange   playerPrefs
+
+		KeptWhileLoading bool
+		Exits            int
+		Alert            string
 	}
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatalf("%v\n%s", err, raw)
 	}
 	want := []playerStep{
-		{"first episode with nothing saved", "/media/ep0.mp4", 1, 1, 1, false, true, 1},
-		{"ended plays episode 2 at the saved speed and volume", "/media/ep1.mp4", 1.5, 1.5, 0.3, false, true, 2},
-		{"a load resetting the speed is undone", "/media/ep1.mp4", 1.5, 1.5, 0.3, false, true, 2},
-		{"the transcode stalling at its end plays episode 3 muted", "/media/ep2.mp4", 1.5, 1.5, 0.3, true, true, 3},
-		{"auto-next off stays put", "/media/ep2.mp4", 1.5, 1.5, 0.3, true, false, 3},
+		{"first episode with nothing saved", "/media/ep0.mp4", 1, 1, 1, false, true, 1, false},
+		{"ended plays episode 2 at the saved speed and volume", "/media/ep1.mp4", 1.5, 1.5, 0.3, false, true, 2, true},
+		{"a load resetting the speed is undone", "/media/ep1.mp4", 1.5, 1.5, 0.3, false, true, 2, true},
+		{"the transcode stalling at its end plays episode 3 muted", "/media/ep2.mp4", 1.5, 1.5, 0.3, true, true, 3, true},
+		{"auto-next off stays put", "/media/ep2.mp4", 1.5, 1.5, 0.3, true, false, 3, true},
 	}
 	if !reflect.DeepEqual(got.Steps, want) {
 		t.Fatalf("steps:\n got  %+v\n want %+v", got.Steps, want)
 	}
 	if !reflect.DeepEqual(got.PlayRequests, []string{"0:e0", "1:e1", "2:e2"}) {
 		t.Fatalf("play requests = %v", got.PlayRequests)
+	}
+	if !got.KeptWhileLoading {
+		t.Error("the ended episode's last frame did not stay in full screen while the next loaded")
+	}
+	if got.Exits != 1 || got.Alert != "没有可用的播放流地址" {
+		t.Errorf("an episode that cannot play: left full screen %d times, showed %q", got.Exits, got.Alert)
 	}
 	// The last episode ends into core's next card, another drama.
 	if strings.Join(got.Pushed, ",") != "#item?mode=hongguo&id=season2" || strings.Join(got.Popped, ",") != "season2" {

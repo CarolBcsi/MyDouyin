@@ -1,6 +1,6 @@
-// What the player keeps across episodes, rebuilt <video> elements and visits
-// (#944, #1079): the speed, the volume and whether it is muted, and whether
-// an episode that ends plays the next.
+// What the player keeps across episodes and visits (#944, #1079): the speed,
+// the volume and whether it is muted, and whether an episode that ends plays
+// the next.
 const key = 'player-prefs'
 export const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
