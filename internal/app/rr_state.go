@@ -280,6 +280,7 @@ type rrApp struct {
 	historyErr     string
 	historyList    ui.ListState
 	historyGen     int
+	historySaves   int // app.rrSaves when the list was asked for
 	favList        *rrDramaList
 
 	// Active drama player controller (implemented in rr_player.go)
@@ -1140,7 +1141,8 @@ func (a *app) rrEnsureMineLoaded() {
 		}
 		return
 	}
-	if !r.historyLoaded && !r.historyLoading && r.historyErr == "" {
+	// What was watched since the list came is in it only once asked for again (#1506).
+	if r.historySaves != a.rrSaves || !r.historyLoaded && !r.historyLoading && r.historyErr == "" {
 		a.rrLoadHistory(true)
 	}
 }
@@ -1151,7 +1153,12 @@ func (a *app) rrLoadHistory(reset bool) {
 		return
 	}
 	if reset {
-		r.resetHistory()
+		// The rows shown stay until the new ones come.
+		r.historyGen++
+		r.historyPage = 1
+		r.historyHasMore = true
+		r.historyLoading = false
+		r.historySaves = a.rrSaves
 	}
 	if r.historyLoading || (!reset && r.historyLoaded && !r.historyHasMore) {
 		return
@@ -1183,8 +1190,10 @@ func (a *app) rrLoadHistory(reset bool) {
 			}
 			r.historyLoaded = true
 			r.historyErr = ""
-			if r.historySeen == nil {
+			if reqPage == 1 {
+				r.historyItems = nil
 				r.historySeen = map[string]bool{}
+				r.historyList = ui.ListState{}
 			}
 			added := 0
 			for _, it := range pg.Items {

@@ -2198,3 +2198,52 @@ func TestRRHotSearchFailureWaitsForRetry(t *testing.T) {
 		t.Fatalf("hot search calls after a root re-click = %d, want 2", got)
 	}
 }
+
+// #1506: 观看历史 has what was just watched on the way back from the player,
+// with no refresh, once 人人视频 has the progress.
+func TestRRHistoryAfterWatching(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	history := []rr.HistoryItem{{DramaID: "1", EpisodeSID: "11", EpisodeNo: 1, Title: "老友记", Position: time.Minute, Duration: 20 * time.Minute}}
+	saving, saved := make(chan struct{}, 1), make(chan struct{})
+	svc := &stubRRService{
+		loggedIn: true,
+		dramaPageFn: func(_ context.Context, dramaID, _ string, _ bool) (rr.DramaDetail, error) {
+			return rr.DramaDetail{
+				Drama:       rr.Drama{ID: dramaID, Title: "绝命毒师"},
+				Episodes:    []rr.Episode{{SID: "438434", EpisodeNo: 1, Title: "第1集"}},
+				InitialPlay: &rr.Playback{DramaID: dramaID, EpisodeSID: "438434", URL: "https://cdn.example/ep1.mp4", Duration: 45 * time.Minute},
+			}, nil
+		},
+		historyFn: func(context.Context, int, int) (rr.Page[rr.HistoryItem], error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return rr.Page[rr.HistoryItem]{Items: history}, nil
+		},
+		saveHistoryFn: func(_ context.Context, it rr.HistoryItem) error {
+			saving <- struct{}{}
+			<-saved
+			mu.Lock()
+			defer mu.Unlock()
+			history = append([]rr.HistoryItem{it}, history...)
+			return nil
+		},
+	}
+	a, tt, opened := newRRTestApp(t, svc, nil)
+	a.switchMode(modeRenren)
+	tt.Frame()
+	a.rrOpenMineTab(0)
+	waitRRPost(t, a, tt, func() bool { return tt.HasText("老友记") })
+
+	a.rrOpenDrama(rr.Drama{ID: "58458", Title: "绝命毒师"})
+	waitRRPost(t, a, tt, func() bool { return opened.len() == 1 && a.rr.player != nil && a.rr.player.pl.vp != nil })
+	opened.at(0).setPos(140 * time.Second)
+	a.rrPop()
+	<-saving
+	waitRRPost(t, a, tt, func() bool { return a.rr.historyLoaded && !a.rr.historyLoading })
+	if !tt.HasText("老友记") || tt.HasText("绝命毒师") {
+		t.Fatalf("before the progress is saved: %q", tt.Texts())
+	}
+	close(saved)
+	waitRRPost(t, a, tt, func() bool { return tt.HasText("绝命毒师") && tt.HasText("老友记") })
+}

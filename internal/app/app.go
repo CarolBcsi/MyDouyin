@@ -963,6 +963,7 @@ type app struct {
 	yt                    *ytApp
 	ytWeb                 ytWeb
 	rr                    *rrApp
+	rrSaves               int // watch progress 人人视频 has been given, by any tab
 	tv                    *tvApp
 	fq                    *fqApp
 	liveVolumes           map[int]float64

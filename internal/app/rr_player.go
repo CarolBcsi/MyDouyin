@@ -566,8 +566,11 @@ func (a *app) rrCheckpoint(force bool) {
 	svc := r.svc
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		_ = svc.SaveHistory(ctx, item)
+		err := svc.SaveHistory(ctx, item)
 		cancel()
+		if err == nil {
+			a.post(func() { a.rrSaves++ })
+		}
 	}()
 }
 
