@@ -93,4 +93,30 @@ final class CreatorPlayingWork1390Tests: XCTestCase {
         XCTAssertFalse(creator.view.shows("正在看"))
         XCTAssertEqual(grid.contentOffset.y, 0, accuracy: 1, "the page starts at its top")
     }
+
+    /// 抖音 refuses a visitor the works after the first page: the reason shows, and the page is asked for
+    /// again when the reader scrolls, not over and over (#1459).
+    func testARefusedOlderPageWaitsForTheReader() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route(path, 200, page(500...517, next: "older", hero: true))
+        MockURLProtocol.route(path + "?cursor=older", 401, Data(#"{"error":{"code":"need_login","message":"登录抖音后可以看全部","action":"login"}}"#.utf8))
+        let (_, grid) = try await openCreator(harness)
+        func asked() -> Int { requests().filter { $0["cursor"] == "older" }.count }
+        func scroll(to item: Int) {
+            grid.scrollToItem(at: IndexPath(item: item, section: 1), at: .centeredVertically, animated: false)
+            grid.layoutIfNeeded()
+        }
+
+        scroll(to: 17)
+        await waitFor("the refusal", in: window) { asked() > 0 }
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(asked(), 1, "not asked again by itself")
+        scroll(to: 0)
+        await waitFor("the reason", in: window) { grid.shows("登录抖音后可以看全部") }
+
+        MockURLProtocol.route(path + "?cursor=older", 200, page(518...529))
+        grid.delegate?.scrollViewWillBeginDragging?(grid)
+        scroll(to: 17)
+        await waitFor("the older works", in: window) { grid.numberOfItems(inSection: 1) == 30 }
+    }
 }

@@ -970,6 +970,15 @@ func (m *dyMode) authorPostsAt(ctx context.Context, secUID, at string) (cards []
 	return m.cards(ctx, vs, false), next, prev
 }
 
+// postsErr is why an author's posts did not come. A visitor gets the first page
+// alone: Douyin refuses every one after it (#1459).
+func (m *dyMode) postsErr(err error) error {
+	if errors.Is(err, dy.ErrNeedLogin) && !m.signedIn() {
+		return ErrNeedLogin("未登录时，抖音只给看作者前面的一部分作品。登录抖音后可以看全部")
+	}
+	return dyErr(err)
+}
+
 // authorFeed is a creator's page. at opens the posts at that video instead of
 // the newest (#1390); without it, or when it is on no page, they start there.
 func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (FeedPage, error) {
@@ -979,7 +988,7 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (Fee
 	if strings.HasPrefix(cursor, dyNewerPosts) {
 		vs, prev, err := m.pages.page(ctx, dyNewerPosts+secUID, cursor, nil)
 		if err != nil {
-			return FeedPage{}, dyErr(err)
+			return FeedPage{}, m.postsErr(err)
 		}
 		return FeedPage{Items: m.cards(ctx, vs, false), PrevCursor: prev}, nil
 	}
@@ -988,7 +997,7 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (Fee
 	if cursor != "" {
 		cards, next, err := m.collectVideoPages(ctx, key, cursor, start, 1, 2)
 		if err != nil {
-			return FeedPage{}, dyErr(err)
+			return FeedPage{}, m.postsErr(err)
 		}
 		return FeedPage{Items: cards, NextCursor: next, HasMore: next != ""}, nil
 	}
@@ -1041,7 +1050,7 @@ func (m *dyMode) authorFeed(ctx context.Context, secUID, cursor, at string) (Fee
 		hero = &h
 	}
 	if postErr != nil && hero == nil {
-		return FeedPage{}, dyErr(postErr)
+		return FeedPage{}, m.postsErr(postErr)
 	}
 	if cards == nil {
 		cards = []MediaCard{}

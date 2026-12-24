@@ -2485,19 +2485,47 @@ func (c *Client) MyPostsNewer(secUID string, afterMs, ceilMs, hintSpanMs int64) 
 // none (8 against 0 on 2026-11-16).
 func (c *Client) MyPosts(secUID string) Pager[Video] { return c.MyPostsFrom(secUID, 0) }
 
+// postsReply is a page of a user's posts.
+type postsReply struct {
+	status
+	List    postsList `json:"aweme_list"`
+	HasMore *int      `json:"has_more"`
+	Cursor  int64     `json:"max_cursor"`
+}
+
+// postsList is an aweme_list that knows whether the reply had one: an unknown
+// user's is null.
+type postsList struct {
+	given  bool
+	awemes []aweme
+}
+
+func (l *postsList) UnmarshalJSON(b []byte) error {
+	l.given = true
+	return json.Unmarshal(b, &l.awemes)
+}
+
+// code reads a bare {"status_code":0} as the refusal it is. Douyin answers a
+// visitor's every page after the first so, though that one said has_more, and
+// taking it for the end stopped an author's 90 posts at 20 (#1459).
+func (r postsReply) code() int {
+	if r.Code == 0 && !r.List.given && r.HasMore == nil {
+		return statusNeedsLogin
+	}
+	return r.Code
+}
+
+func (r postsReply) more() bool { return r.HasMore != nil && *r.HasMore != 0 }
+
 func (c *Client) posts(secUID, strategy string, cursor int64) Pager[Video] {
 	return pager(func() ([]Video, bool, error) {
-		var r struct {
-			awemeList
-			HasMore int   `json:"has_more"`
-			Cursor  int64 `json:"max_cursor"`
-		}
+		var r postsReply
 		q := fmt.Sprintf("sec_user_id=%s&max_cursor=%d&count=18&locate_query=false&show_live_replay_strategy=1&need_time_list=1&time_list_query=0&whale_cut_token=&cut_version=1%s", url.QueryEscape(secUID), cursor, strategy)
 		if err := c.getJSONOrPage("/aweme/v1/web/aweme/post/", q, &r); err != nil {
 			return nil, false, err
 		}
 		cursor = r.Cursor
-		return videos(r.List), r.HasMore != 0, nil
+		return videos(r.List.awemes), r.more(), nil
 	})
 }
 
@@ -2533,11 +2561,7 @@ func (c *Client) postsNewer(secUID, strategy string, afterMs, ceilMs, hintSpanMs
 	escapedUID := url.QueryEscape(secUID)
 
 	fetchRange := func(minMs, maxMs int64) ([]Video, bool, int64, error) {
-		var r struct {
-			awemeList
-			HasMore int   `json:"has_more"`
-			Cursor  int64 `json:"max_cursor"`
-		}
+		var r postsReply
 		var q string
 		if maxMs == 0 {
 			q = fmt.Sprintf("sec_user_id=%s&max_cursor=0&count=18&locate_query=false&show_live_replay_strategy=1&need_time_list=1&time_list_query=0&whale_cut_token=&cut_version=1%s", escapedUID, strategy)
@@ -2547,7 +2571,7 @@ func (c *Client) postsNewer(secUID, strategy string, afterMs, ceilMs, hintSpanMs
 		if err := c.getJSONOrPage("/aweme/v1/web/aweme/post/", q, &r); err != nil {
 			return nil, false, 0, err
 		}
-		return videos(r.List), r.HasMore != 0, r.Cursor, nil
+		return videos(r.List.awemes), r.more(), r.Cursor, nil
 	}
 
 	prependUnique := func(acc *[]Video, batch []Video) int {

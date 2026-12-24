@@ -39,6 +39,8 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
     private var isLoadingNewer = false
     /// A failed read of newer works waits for the next drag.
     private var newerFailed = false
+    /// The next page failed: it is asked for again once the user drags, not by the cells the failure lays out.
+    private var moreFailed = false
     /// Until the first drag the video stays centered, whatever loads around it.
     private var staysAtPlaying = false
     private var isLoading = false
@@ -470,6 +472,7 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
         }
         guard !isLoading, reset || hasMore else { return }
         isLoading = true
+        moreFailed = false
         loadError = nil
         let cursor = reset ? "" : nextCursor
         let filter = reset && !fromNewest && !playingId.isEmpty ? ["at": playingId] : [:]
@@ -512,7 +515,9 @@ final class CreatorProfileViewController: UIViewController, SystemNavigationBarH
             } catch {
                 self.loadError = error.localizedDescription
                 self.isLoading = false
+                self.moreFailed = !reset
                 self.collectionView.reloadData()
+                if !reset { ToastPresenter.show(error.localizedDescription, in: self) }
             }
         }
         if reset {
@@ -790,7 +795,7 @@ extension CreatorProfileViewController: UICollectionViewDataSource, UICollection
     }
 
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        if indexPath.section == 1, hasMore, !isLoading, !store.usesMockData, indexPath.item >= profile.works.count - 6 {
+        if indexPath.section == 1, hasMore, !isLoading, !moreFailed, !store.usesMockData, indexPath.item >= profile.works.count - 6 {
             loadWorks(reset: false)
         }
     }
@@ -804,6 +809,7 @@ extension CreatorProfileViewController: UICollectionViewDataSource, UICollection
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         staysAtPlaying = false
         newerFailed = false
+        moreFailed = false
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
