@@ -176,6 +176,31 @@ func TestPluginAutoLineMovesOnFromALineWithNoPicture(t *testing.T) {
 	}
 }
 
+// #1441: a server that transcodes takes longer than dramaLineWait to show
+// where it resumes. Moving on would have it start over for the next line.
+func TestPluginAutoLineWaitsForATranscode(t *testing.T) {
+	var opts []media.StreamOptions
+	r := newPluginLineRig(t, false, func(string) string { return "dark" })
+	r.settle("primary opened", func() bool { return r.pl().pl.vp != nil && !r.pl().loading })
+	open := r.a.openPluginStream
+	r.a.openPluginStream = func(ctx context.Context, u string, o media.StreamOptions, native bool) (players, error) {
+		opts = append(opts, o)
+		return open(ctx, u, o, native)
+	}
+	line := r.pl().lines[1]
+	line.Transcoded = true
+	r.a.pluginSelectLine(r.p, r.pl(), line)
+	r.settle("transcode opened", func() bool { return r.playing(dp4K) })
+	r.step(0)
+	r.step(3 * dramaLineWait)
+	if got := r.urls(); len(got) != 2 {
+		t.Fatalf("left the transcode before it could show: %q", got)
+	}
+	if len(opts) != 1 || !opts[0].OneReader {
+		t.Fatalf("opened with %+v, want one reader", opts)
+	}
+}
+
 func TestPluginAutoLineStopsOnceEveryLineFailed(t *testing.T) {
 	r := newPluginLineRig(t, false, func(string) string { return "fail" })
 	r.settle("every line failed", func() bool { return r.pl().errMsg != "" })

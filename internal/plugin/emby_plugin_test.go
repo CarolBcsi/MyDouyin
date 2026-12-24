@@ -543,7 +543,7 @@ func TestEmbyManifestBundleIconAndSeedMarket(t *testing.T) {
 	if err := json.Unmarshal(b.ManifestJSON, &m); err != nil {
 		t.Fatalf("unmarshal emby manifest: %v", err)
 	}
-	if m.ID != "emby" || m.Version != "0.1.2" || m.Name != "MyEmby" || m.Label != "Emby" {
+	if m.ID != "emby" || m.Version != "0.1.3" || m.Name != "MyEmby" || m.Label != "Emby" {
 		t.Fatalf("unexpected emby manifest identity: %+v", m)
 	}
 	if m.Group != GroupVODDrama || m.AccentColor != "#52B54B" {
@@ -761,7 +761,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	embyLog.mu.Lock()
 	hasDeviceAuth := false
 	for _, h := range embyLog.authHeaders {
-		if strings.Contains(h, `Client="MyDouyin"`) && strings.Contains(h, `Device="MyDouyin"`) && strings.Contains(h, `DeviceId="`) && strings.Contains(h, `Version="0.1.2"`) {
+		if strings.Contains(h, `Client="MyDouyin"`) && strings.Contains(h, `Device="MyDouyin"`) && strings.Contains(h, `DeviceId="`) && strings.Contains(h, `Version="0.1.3"`) {
 			hasDeviceAuth = true
 			break
 		}
@@ -1067,6 +1067,20 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if len(stream.Lines) < 4 {
 		t.Fatalf("expected 2 DirectPlay + 2 HLS fallback lines, got %d: %+v", len(stream.Lines), stream.Lines)
 	}
+	// #1441: what the server transcodes is told from what it only sends.
+	if stream.Transcoded {
+		t.Fatal("DirectPlay is marked transcoded")
+	}
+	for _, l := range stream.Lines {
+		if l.Transcoded != (l.URLKind == "hls") {
+			t.Fatalf("line %q kind %q transcoded=%v", l.Label, l.URLKind, l.Transcoded)
+		}
+	}
+	for _, tr := range stream.AudioTracks {
+		if !tr.Transcoded {
+			t.Fatalf("audio track %q is a transcode, not marked", tr.Label)
+		}
+	}
 	// Verify text subtitles only (ASS + SRT, PGS filtered out) and zh-Hans default match.
 	if len(stream.Subtitles) != 2 {
 		t.Fatalf("expected 2 text subtitles (ASS+SRT), got %d: %+v", len(stream.Subtitles), stream.Subtitles)
@@ -1092,7 +1106,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolvePlayable(audio:1): %v", err)
 	}
-	if audioOverrideStream.URLKind != "hls" || !strings.Contains(audioOverrideStream.StreamURL, "AudioStreamIndex=1") {
+	if audioOverrideStream.URLKind != "hls" || !audioOverrideStream.Transcoded || !strings.Contains(audioOverrideStream.StreamURL, "AudioStreamIndex=1") {
 		t.Fatalf("expected HLS with AudioStreamIndex=1, got kind=%q url=%q", audioOverrideStream.URLKind, audioOverrideStream.StreamURL)
 	}
 
@@ -1104,7 +1118,7 @@ func TestEmbyEndToEndWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolvePlayable(transcode_first): %v", err)
 	}
-	if transcodeStream.URLKind != "hls" || !strings.Contains(transcodeStream.StreamURL, "/Videos/mov_dune/master.m3u8") || !strings.Contains(transcodeStream.StreamURL, "MaxStreamingBitrate=8000000") {
+	if transcodeStream.URLKind != "hls" || !transcodeStream.Transcoded || !strings.Contains(transcodeStream.StreamURL, "/Videos/mov_dune/master.m3u8") || !strings.Contains(transcodeStream.StreamURL, "MaxStreamingBitrate=8000000") {
 		t.Fatalf("expected HLS 8Mbps transcode stream first, got kind=%q url=%q", transcodeStream.URLKind, transcodeStream.StreamURL)
 	}
 	if stream.SubtitleLang != "zh-Hans" || transcodeStream.SubtitleLang != "off" {

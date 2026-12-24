@@ -171,6 +171,7 @@ interface AudioTrack {
   codec?: string;
   channels?: number;
   stream_url?: string;
+  transcoded?: boolean;
   default?: boolean;
 }
 
@@ -180,6 +181,7 @@ interface LineOption {
   label: string;
   url: string;
   url_kind: string;
+  transcoded?: boolean;
   preference_weight?: number;
   quality?: string;
   media_source_id?: string;
@@ -1910,6 +1912,7 @@ function extractAudioTracks(
     codec: (s.Codec || "").toUpperCase(),
     channels: s.Channels || 0,
     stream_url: buildHlsUrl(conn, itemId, ms, playSessionId, token, s.Index, bitrate1080, false),
+    transcoded: true,
     default: idx === chosenIdx,
   }));
 
@@ -2077,6 +2080,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
         label: mediaSources.length > 1 && i > 0 ? `服务器转码 · 1080p · ${verLabel}` : "服务器转码 · 1080p",
         url: hls1080Url,
         url_kind: "hls",
+        transcoded: true,
         preference_weight: (directFirst ? 60 : 100) - i * 5,
         quality: "1080p",
         media_source_id: ms.Id,
@@ -2092,6 +2096,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
         label: mediaSources.length > 1 && i > 0 ? `服务器转码 · 720p · ${verLabel}` : "服务器转码 · 720p",
         url: hls720Url,
         url_kind: "hls",
+        transcoded: true,
         preference_weight: (directFirst ? 50 : 90) - i * 5,
         quality: "720p",
         media_source_id: ms.Id,
@@ -2118,6 +2123,7 @@ async function resolvePlaybackInternal(episodeToken: string, preferredProviderID
       label: matchedTrack ? `音轨切换 · ${matchedTrack.label}` : `音轨 #${overrideAudioIdx}`,
       url: hlsForAudio,
       url_kind: "hls",
+      transcoded: true,
       preference_weight: 120,
       quality: "1080p",
       media_source_id: primaryMs.Id,
@@ -2185,6 +2191,7 @@ export async function resolvePlayable(episodeToken: string, preferredProviderID:
   return {
     stream_url: line.url,
     url_kind: line.url_kind,
+    transcoded: Boolean(line.transcoded),
     provider_id: line.provider_id,
     label: line.label,
     headers: res.headers,

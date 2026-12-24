@@ -1,6 +1,6 @@
 {
   "id": "emby",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": "MyEmby",
   "label": "Emby",
   "aliases": ["emby", "myemby"],

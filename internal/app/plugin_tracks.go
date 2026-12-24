@@ -713,7 +713,7 @@ func (a *app) pluginSelectMKVAudioTrack(p *pluginApp, pl *pluginPlayer, trackNum
 	pl.wantMKVAudioNum = trackNum
 	gen := pl.loadGen
 
-	urlKind := pl.stream.URLKind
+	urlKind, transcoded := pl.stream.URLKind, pl.stream.Transcoded
 	isAudioCard := pl.isAudioCard()
 	headers := pl.stream.Headers
 	var mc *http.Client
@@ -728,6 +728,7 @@ func (a *app) pluginSelectMKVAudioTrack(p *pluginApp, pl *pluginPlayer, trackNum
 			Client:     mc,
 			FilterAds:  !isAudioCard,
 			AudioTrack: trackNum,
+			OneReader:  transcoded,
 		}
 		mediaPlayers, err := a.openPluginResolvedStream(ctx, rawURL, urlKind, false, isAudioCard, opts, native)
 		a.post(func() {
@@ -799,7 +800,7 @@ func (a *app) pluginSelectPluginAudioTrack(p *pluginApp, pl *pluginPlayer, tr pl
 
 	go func() {
 		rawURL := strings.TrimSpace(tr.StreamURL)
-		urlKind := pluginAudioURLKind(rawURL, fallbackKind)
+		urlKind, transcoded := pluginAudioURLKind(rawURL, fallbackKind), tr.Transcoded
 		var resolvedStream *plugin.ResolvedStream
 		var err error
 
@@ -814,7 +815,7 @@ func (a *app) pluginSelectPluginAudioTrack(p *pluginApp, pl *pluginPlayer, tr pl
 					err = rerr
 				} else {
 					resolvedStream = &st
-					rawURL = strings.TrimSpace(st.StreamURL)
+					rawURL, transcoded = strings.TrimSpace(st.StreamURL), st.Transcoded
 					urlKind = pluginFirstNonEmpty(st.URLKind, pluginAudioURLKind(rawURL, fallbackKind))
 					if len(st.Headers) > 0 {
 						headers = st.Headers
@@ -832,6 +833,7 @@ func (a *app) pluginSelectPluginAudioTrack(p *pluginApp, pl *pluginPlayer, tr pl
 					Headers:   headers,
 					Client:    mc,
 					FilterAds: !isAudioCard,
+					OneReader: transcoded,
 				}
 				mediaPlayers, err = a.openPluginResolvedStream(ctx, rawURL, urlKind, false, isAudioCard, opts, native)
 			}
@@ -857,7 +859,7 @@ func (a *app) pluginSelectPluginAudioTrack(p *pluginApp, pl *pluginPlayer, tr pl
 			pl.watch = pictureWatch{}
 			pl.errMsg = ""
 			pl.finished = false
-			pl.stream.StreamURL = rawURL
+			pl.stream.StreamURL, pl.stream.Transcoded = rawURL, transcoded
 			if urlKind != "" {
 				pl.stream.URLKind = urlKind
 			}

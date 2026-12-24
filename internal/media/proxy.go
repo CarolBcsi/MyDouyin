@@ -83,6 +83,13 @@ type StreamOptions struct {
 	// plays no faster than 2×.
 	FastRates bool
 
+	// OneReader keeps an HLS stream's sound with its picture whatever
+	// SplitAudio says. A server that transcodes while it is read has one
+	// encoder for the stream: the sound's reader, still at the old place after
+	// a seek, takes it away from the picture, whose segments then answer 404
+	// (#1441).
+	OneReader bool
+
 	// AudioTrack selects a specific MKV audio track number to mux into fMP4;
 	// 0 keeps the default track selection.
 	AudioTrack uint64
@@ -1983,7 +1990,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 
 		segmentAudio: opts.onSegmentAudio,
 	}
-	if opts.SplitAudio && vod && splitAudioSupported && !opts.passthrough && len(opts.DecryptKey) == 0 && opts.DASH == nil && opts.SABR == nil {
+	if opts.SplitAudio && !opts.OneReader && vod && splitAudioSupported && !opts.passthrough && len(opts.DecryptKey) == 0 && opts.DASH == nil && opts.SABR == nil {
 		route.split = &hlsSplit{ctx: routeCtx}
 	}
 

@@ -736,22 +736,27 @@ type SubtitleTrack struct {
 }
 
 type AudioTrack struct {
-	ID        string `json:"id"`
-	Index     int    `json:"index,omitempty"`
-	Label     string `json:"label"`
-	Lang      string `json:"lang,omitempty"`
-	Codec     string `json:"codec,omitempty"`
-	Channels  int    `json:"channels,omitempty"`
-	StreamURL string `json:"stream_url,omitempty"`
-	Default   bool   `json:"default,omitempty"`
+	ID         string `json:"id"`
+	Index      int    `json:"index,omitempty"`
+	Label      string `json:"label"`
+	Lang       string `json:"lang,omitempty"`
+	Codec      string `json:"codec,omitempty"`
+	Channels   int    `json:"channels,omitempty"`
+	StreamURL  string `json:"stream_url,omitempty"`
+	Default    bool   `json:"default,omitempty"`
+	Transcoded bool   `json:"transcoded,omitempty"` // LineOption.Transcoded of StreamURL
 }
 
+// LineOption is one of an episode's lines. Transcoded tells that its server
+// makes the stream while it is read, at one place at a time: read at two, it
+// starts over for each (#1441).
 type LineOption struct {
 	ID               string          `json:"id"`
 	ProviderID       string          `json:"provider_id"`
 	Label            string          `json:"label"`
 	URL              string          `json:"url"`
 	URLKind          string          `json:"url_kind"`
+	Transcoded       bool            `json:"transcoded,omitempty"`
 	BackupURLs       []string        `json:"backup_urls,omitempty"`
 	ResolveRequired  bool            `json:"resolve_required,omitempty"`
 	PreferenceWeight int             `json:"preference_weight,omitempty"`
@@ -779,6 +784,7 @@ type ResolvedStream struct {
 	StreamURL           string            `json:"stream_url"`
 	URLKind             string            `json:"url_kind"`
 	IsLive              bool              `json:"is_live,omitempty"`
+	Transcoded          bool              `json:"transcoded,omitempty"` // LineOption.Transcoded of StreamURL
 	ProviderID          string            `json:"provider_id,omitempty"`
 	Label               string            `json:"label,omitempty"`
 	Headers             map[string]string `json:"headers,omitempty"`

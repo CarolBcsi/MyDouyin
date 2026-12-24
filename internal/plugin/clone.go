@@ -577,14 +577,15 @@ func cloneAudioTracks(in []AudioTrack) []AudioTrack {
 	out := make([]AudioTrack, len(in))
 	for i, at := range in {
 		out[i] = AudioTrack{
-			ID:        strings.Clone(at.ID),
-			Index:     at.Index,
-			Label:     strings.Clone(at.Label),
-			Lang:      strings.Clone(at.Lang),
-			Codec:     strings.Clone(at.Codec),
-			Channels:  at.Channels,
-			StreamURL: strings.Clone(at.StreamURL),
-			Default:   at.Default,
+			ID:         strings.Clone(at.ID),
+			Index:      at.Index,
+			Label:      strings.Clone(at.Label),
+			Lang:       strings.Clone(at.Lang),
+			Codec:      strings.Clone(at.Codec),
+			Channels:   at.Channels,
+			StreamURL:  strings.Clone(at.StreamURL),
+			Default:    at.Default,
+			Transcoded: at.Transcoded,
 		}
 	}
 	return out
@@ -634,6 +635,7 @@ func cloneLineOption(lo LineOption) LineOption {
 		Label:            strings.Clone(lo.Label),
 		URL:              strings.Clone(lo.URL),
 		URLKind:          strings.Clone(lo.URLKind),
+		Transcoded:       lo.Transcoded,
 		BackupURLs:       cloneStringSlice(lo.BackupURLs),
 		ResolveRequired:  lo.ResolveRequired,
 		PreferenceWeight: lo.PreferenceWeight,
@@ -675,6 +677,7 @@ func cloneResolvedStream(rs ResolvedStream) ResolvedStream {
 	return ResolvedStream{
 		StreamURL:           strings.Clone(rs.StreamURL),
 		URLKind:             strings.Clone(rs.URLKind),
+		Transcoded:          rs.Transcoded,
 		IsLive:              rs.IsLive,
 		ProviderID:          strings.Clone(rs.ProviderID),
 		Label:               strings.Clone(rs.Label),

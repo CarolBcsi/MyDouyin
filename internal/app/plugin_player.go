@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net"
 	"net/http"
@@ -341,6 +342,7 @@ func (a *app) openPluginResolvedStream(
 
 // Retry mirrors of this quality before switching to another menu entry.
 func (a *app) openPluginLine(ctx context.Context, line plugin.LineOption, live, audio bool, opts media.StreamOptions, native bool) (players, string, error) {
+	opts.OneReader = line.Transcoded
 	pl, err := a.openPluginResolvedStream(ctx, line.URL, line.URLKind, live, audio, opts, native)
 	if err == nil {
 		return pl, line.URL, nil
@@ -1689,7 +1691,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 					Client:    mc,
 					FilterAds: !stream.IsLiveStream() && !isAudioCard,
 				}
-				primary := plugin.LineOption{URL: stream.StreamURL, URLKind: stream.URLKind}
+				primary := plugin.LineOption{URL: stream.StreamURL, URLKind: stream.URLKind, Transcoded: stream.Transcoded}
 				for _, line := range stream.Lines {
 					if line.URL == primary.URL {
 						primary.BackupURLs = line.BackupURLs
@@ -1745,6 +1747,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 							if resolved.Label == "" {
 								resolved.Label = ln.Label
 							}
+							resolved.Transcoded = resolved.Transcoded || ln.Transcoded
 							cand = resolved
 						} else {
 							if strings.TrimSpace(cand.URL) == triedURL {
@@ -1767,7 +1770,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						if cerr == nil {
 							mediaPlayers = candPl
 							err = nil
-							stream.StreamURL = openedURL
+							stream.StreamURL, stream.Transcoded = openedURL, cand.Transcoded
 							if cand.URLKind != "" {
 								stream.URLKind = cand.URLKind
 							}
@@ -1826,6 +1829,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						Label:      pluginFirstNonEmpty(stream.Label, ln.Label),
 						URL:        stream.StreamURL,
 						URLKind:    stream.URLKind,
+						Transcoded: stream.Transcoded,
 					})
 					break
 				}
@@ -1894,9 +1898,9 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 }
 
 // pluginAutoNextLine plays the next line of the round once the line with key
-// failed or showed no picture. It reports false when 自动换线路 is off or
-// every line was tried (#1064).
-func (a *app) pluginAutoNextLine(p *pluginApp, pl *pluginPlayer, key string) bool {
+// failed or showed no picture; cause says which in app.log. It reports false
+// when 自动换线路 is off or every line was tried (#1064).
+func (a *app) pluginAutoNextLine(p *pluginApp, pl *pluginPlayer, key, cause string) bool {
 	if !a.dramaAutoLine() || len(pl.lines) < 2 {
 		return false
 	}
@@ -1910,6 +1914,11 @@ func (a *app) pluginAutoNextLine(p *pluginApp, pl *pluginPlayer, key string) boo
 		return false
 	}
 	l := pl.lines[next]
+	from := ""
+	if cur >= 0 {
+		from = pluginLineOptionLabel(pl.lines[cur])
+	}
+	log.Printf("%s: line %q gives way to %q: %s", p.id, from, pluginLineOptionLabel(l), cause)
 	a.pluginSwitchLine(p, pl, l, true)
 	pl.status = autoLineStatus(pluginLineOptionLabel(l))
 	return true
@@ -2025,6 +2034,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 						Label:          pluginFirstNonEmpty(stream.Label, lbl),
 						URL:            stream.StreamURL,
 						URLKind:        stream.URLKind,
+						Transcoded:     stream.Transcoded,
 						PreviewSprites: stream.EffectivePreviewSprites(),
 					}
 					newLines = stream.Lines
@@ -2059,6 +2069,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 				if resolved.Label == "" {
 					resolved.Label = lbl
 				}
+				resolved.Transcoded = resolved.Transcoded || line.Transcoded
 				targetLine = resolved
 				cacheTicket = true
 			}
@@ -2075,6 +2086,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 					Label:          pluginFirstNonEmpty(stream.Label, lbl),
 					URL:            stream.StreamURL,
 					URLKind:        stream.URLKind,
+					Transcoded:     stream.Transcoded,
 					PreviewSprites: stream.EffectivePreviewSprites(),
 				}
 				if len(stream.Headers) > 0 {
@@ -2126,7 +2138,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 					pl.extOnly = ext
 				}
 				playing := pl.pl.vp != nil && pl.pl.vp.Err() == nil
-				if (auto || !playing) && a.pluginAutoNextLine(p, pl, lineKey) {
+				if (auto || !playing) && a.pluginAutoNextLine(p, pl, lineKey, err.Error()) {
 					return
 				}
 				switch {
@@ -2166,7 +2178,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			pl.pl = mediaPlayers
 			pl.watch = pictureWatch{}
 
-			pl.stream.StreamURL = rawURL
+			pl.stream.StreamURL, pl.stream.Transcoded = rawURL, targetLine.Transcoded
 			if targetLine.URLKind != "" {
 				pl.stream.URLKind = targetLine.URLKind
 			}
@@ -2413,15 +2425,16 @@ func (a *app) pluginTick(p *pluginApp, pl *pluginPlayer, at, dur time.Duration) 
 		}
 		if !pl.autoRetried {
 			pl.autoRetried = true
-			if a.pluginAutoNextLine(p, pl, pluginActiveLineKey(pl)) {
+			if a.pluginAutoNextLine(p, pl, pluginActiveLineKey(pl), verr.Error()) {
 				return
 			}
 		}
 	}
 	// A 影视 line that plays dramaLineWait with no picture gives way to the
-	// next (#1064).
-	if !pl.loading && !pl.isLive() && a.dramaAutoLine() && pl.watch.stalled(a.clockNow(), pl.pl.vp, pl.paused) {
-		if a.pluginAutoNextLine(p, pl, pluginActiveLineKey(pl)) {
+	// next (#1064). A server that transcodes takes longer than that to start,
+	// and again at the place it is resumed at: noPictureFor is its limit.
+	if !pl.loading && !pl.isLive() && !pl.stream.Transcoded && a.dramaAutoLine() && pl.watch.stalled(a.clockNow(), pl.pl.vp, pl.paused) {
+		if a.pluginAutoNextLine(p, pl, pluginActiveLineKey(pl), "no picture") {
 			return
 		}
 		if len(pl.autoTried) > 1 {
