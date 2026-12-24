@@ -4916,6 +4916,25 @@ func (a *app) refresh(p *page) {
 // 关注 show what is new (#1010).
 const listStaleAfter = 20 * time.Minute
 
+// needsLogin tells whether p's list stopped at Douyin saying the user is not
+// signed in.
+func (p *page) needsLogin() bool { return p.msg == dy.ErrNeedLogin.Error() }
+
+// resumeSignedOutPages has the open pages that stopped for want of the login
+// that just came go on from where they stopped (#1093).
+func (a *app) resumeSignedOutPages() {
+	for _, p := range a.pages {
+		if !p.needsLogin() {
+			continue
+		}
+		p.msg = ""
+		a.loadSearchHeader(p)
+		if p == a.cur() {
+			a.fill()
+		}
+	}
+}
+
 // refreshStale empties p, for it to load anew, where it shows its covers
 // and was loaded listStaleAfter ago or more; a page playing a video, as
 // 推荐 always does, is left as it is.
@@ -4987,6 +5006,7 @@ func (a *app) play(p *page, i int) {
 // loadAccount fetches the account logged in and all it follows, for the dock and 关注.
 // shortcut: loads every account followed at once; page it on scroll if lists of thousands matter.
 func (a *app) loadAccount() {
+	a.resumeSignedOutPages()
 	gen := a.acctGen
 	seenSnap := maps.Clone(a.ensureNoticeSeen())
 	quietLikes := a.quietLikes

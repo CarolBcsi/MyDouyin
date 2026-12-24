@@ -1951,8 +1951,11 @@ func (a *app) grid(c *ui.Context, p *page) {
 			case p.done:
 				text = "没有更多了"
 			}
-			ui.Row(c.Key("grid-foot")).Padding(24, 0, 32, 0).Justify(ui.Center).Children(func() {
+			ui.Column(c.Key("grid-foot")).Padding(24, 0, 32, 0).Gap(12).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, tl(text)).FontSize(12.5).TextColor(pal.faint)
+				if p.needsLogin() && ui.Button(c.Key("grid-login"), tl("登录抖音")).Clicked() {
+					a.openLogin()
+				}
 			})
 			return
 		}

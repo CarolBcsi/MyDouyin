@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -1719,8 +1720,9 @@ func (c *Client) getJSON(path, extra string, v interface{ code() int }) error {
 // is answered empty, refused by Douyin's gateway for a signed-in login lacking
 // page cookies (e.g. Android WebView sign-in without UIFID, #862/#1324), or
 // held back for Douyin's verification while reads go through the page (onPage).
-// A signed-in client told it is not (status 8) has the page confirm it too: the
-// page may still be signed in, on cookies it renewed (#1440).
+// A signed-in client told it is not (status 8, or a search's own way of saying
+// it) has the page confirm it too: the page may still be signed in, on cookies
+// it renewed (#1440, #1093).
 func (c *Client) getJSONOrPage(path, q string, v interface{ code() int }) error {
 	_, err := c.getJSONOrPageTracked(path, q, v)
 	return err
@@ -1756,8 +1758,13 @@ func (c *Client) getJSONOrPageTracked(path, q string, v interface{ code() int })
 	}
 	err = decodeReply(path, b, err, v)
 	if errors.Is(err, ErrNeedLogin) && l.signedIn && !usedPage && c.web != nil {
-		if pb, perr := c.pageGet(path, q); perr == nil {
+		pb, perr := c.pageGet(path, q)
+		if perr == nil {
+			reflect.ValueOf(v).Elem().SetZero() // nothing of the refusal shows through the page's answer
 			return true, decodeReply(path, pb, nil, v)
+		}
+		if v.code() == statusSearchNeedsLogin && errors.Is(perr, ErrVerify) {
+			return true, perr // the page is held back, not signed out: the verification settles it
 		}
 	}
 	return usedPage, err
@@ -1782,7 +1789,7 @@ func decodeReply(path string, b []byte, err error, v interface{ code() int }) er
 	switch s := v.code(); s {
 	case 0:
 		return nil
-	case statusNeedsLogin:
+	case statusNeedsLogin, statusSearchNeedsLogin:
 		return ErrNeedLogin
 	default:
 		return fmt.Errorf("dy: %s: status %d", path, s)
@@ -1865,6 +1872,27 @@ const searchPath = "/aweme/v1/web/search/item/"
 // statusSearchNeedsLogin is the status Search gets with no login's cookies
 // (seen 2026-11-30: the same search with them returns videos).
 const statusSearchNeedsLogin = 2483
+
+// searchStatus is status with why a search found nothing, which Douyin may
+// say under status 0.
+type searchStatus struct {
+	status
+	Nil struct {
+		Type string `json:"search_nil_type"`
+		Item string `json:"search_nil_item"`
+	} `json:"search_nil_info"`
+}
+
+func (s searchStatus) code() int {
+	if s.Code == 0 && s.Nil.Type == "need_login" {
+		return statusSearchNeedsLogin
+	}
+	return s.Code
+}
+
+func (s searchStatus) heldBack() bool {
+	return s.Nil.Type == "verify_check" || s.Nil.Item == "verify_check"
+}
 
 // SearchFilterRow is a row of the search page's 筛选: the query key it sets
 // and its options, each its label and the value Douyin's page sends; the
@@ -2176,33 +2204,23 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 	offset, id, empty := 0, "", 0
 	return pager(func() ([]Video, bool, error) {
 		var r struct {
-			status
+			searchStatus
 			Data    []T
 			HasMore int `json:"has_more"`
 			Cursor  int `json:"cursor"`
 			Extra   struct {
 				LogID string `json:"logid"`
 			}
-			Nil struct {
-				Type string `json:"search_nil_type"`
-				Item string `json:"search_nil_item"`
-			} `json:"search_nil_info"`
 		}
 		q := query(offset)
 		if id != "" {
 			q += "&search_id=" + url.QueryEscape(id)
 		}
 		if err := c.getJSONOrPage(path, q, &r); err != nil {
-			if r.Code == statusSearchNeedsLogin {
-				return nil, false, ErrNeedLogin
-			}
 			return nil, false, err
 		}
-		switch {
-		case r.Nil.Type == "verify_check" || r.Nil.Item == "verify_check":
+		if r.heldBack() {
 			return nil, false, ErrVerify
-		case r.Nil.Type == "need_login":
-			return nil, false, ErrNeedLogin
 		}
 		out := keep(r.Data)
 		if len(out) == 0 {
@@ -2253,28 +2271,18 @@ func (c *Client) SearchMention(name string) (User, error) {
 
 func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 	var r struct {
-		status
+		searchStatus
 		HasMore json.RawMessage `json:"has_more"`
 		List    []struct {
 			U profile `json:"user_info"`
 		} `json:"user_list"`
-		Nil struct {
-			Type string `json:"search_nil_type"`
-			Item string `json:"search_nil_item"`
-		} `json:"search_nil_info"`
 	}
 	q := "search_channel=aweme_user_web&search_source=normal_search&query_correct_type=1&is_filter_search=0&from_group_id=&offset=0&count=10&keyword=" + url.QueryEscape(keyword)
 	if err := c.getJSONOrPage("/aweme/v1/web/discover/search/", q, &r); err != nil {
-		if r.Code == statusSearchNeedsLogin {
-			return nil, false, ErrNeedLogin
-		}
 		return nil, false, err
 	}
-	switch {
-	case r.Nil.Type == "verify_check" || r.Nil.Item == "verify_check":
+	if r.heldBack() {
 		return nil, false, ErrVerify
-	case r.Nil.Type == "need_login":
-		return nil, false, ErrNeedLogin
 	}
 	out := make([]User, len(r.List))
 	for i, x := range r.List {
