@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"image/png"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -37,6 +38,59 @@ func pollTestDMs(t *testing.T, a *app, chats ...dy.Chat) {
 		a.refreshDMs(nil)
 	}
 	drain(t, a, func() bool { return !a.dmFetching })
+}
+
+func TestDMOpenShowsPolledInboxDuringRefresh(t *testing.T) {
+	a, _ := dmTestApp(t)
+	pollTestDMs(t, a, dy.Chat{ID: "c", Peer: dy.User{Name: "同学群"}})
+	gate := make(chan struct{})
+	a.fetchDMs = func() ([]dy.Chat, error) {
+		<-gate
+		return nil, errors.New("offline")
+	}
+	a.openDMs()
+	tt := newTester(a)
+	shown := tt.HasText("同学群")
+	close(gate)
+	drain(t, a, func() bool { return !a.dmFetching })
+	tt.Frame()
+	if !shown || !tt.HasText("同学群") {
+		t.Error("recent inbox missing during or after a failed refresh")
+	}
+	a.closeInbox()
+	a.me.ID = "B"
+	a.openDMs()
+	if len(a.dms.chats) != 0 {
+		t.Fatal("showed the previous account's inbox")
+	}
+	drain(t, a, func() bool { return !a.dmFetching })
+}
+
+func TestDMColdOpenUsesInboxOwner(t *testing.T) {
+	a, _ := dmTestApp(t)
+	a.me.ID = ""
+	var calls atomic.Int32
+	a.c, _ = fakeDouyin(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/aweme/v1/web/user/profile/self/":
+			if calls.Add(1) > 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.Write([]byte(`{"user":{"sec_uid":"A"}}`))
+		case "/v1/message/get_message_by_init":
+			// An empty inbox (response body field 6, command 2043).
+			w.Write([]byte{0x32, 3, 0xda, 0x7f, 0})
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+		}
+	})
+	a.syncDMWatch()
+	a.openDMs()
+	drain(t, a, func() bool { return !a.dmFetching })
+	if calls.Load() != 1 || a.dms.account != "A" || a.dms.msg != "" || a.dms.loading {
+		t.Fatalf("cold open: profile calls=%d owner=%q error=%q", calls.Load(), a.dms.account, a.dms.msg)
+	}
 }
 
 func TestDMNotificationBatch(t *testing.T) {

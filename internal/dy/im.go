@@ -302,10 +302,17 @@ type Share struct {
 // with its recent messages. It marks nothing read.
 // OlderMessages pages back from this initial window in one conversation.
 func (c *Client) Chats() ([]Chat, error) {
+	chats, _, err := c.ChatsWithOwner()
+	return chats, err
+}
+
+// ChatsWithOwner also returns the account used to decode this inbox, even
+// when it is empty and the desktop profile is still loading.
+func (c *Client) ChatsWithOwner() ([]Chat, string, error) {
 	owner := imSession(c.cookies())
 	me, err := c.Self()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var chats []Chat
 	byID := map[string]int{}
@@ -321,11 +328,11 @@ func (c *Client) Chats() ([]Chat, error) {
 		}
 		b, err := c.imCall("/v1/message/get_message_by_init", 2043, body)
 		if err != nil {
-			return nil, err
+			return nil, me.ID, err
 		}
 		fs, err := fields(b)
 		if err != nil {
-			return nil, err
+			return nil, me.ID, err
 		}
 		more := false
 		for _, f := range fs {
@@ -333,7 +340,7 @@ func (c *Client) Chats() ([]Chat, error) {
 			case 1:
 				ch, err := chat(f.raw, me.ID)
 				if err != nil {
-					return nil, err
+					return nil, me.ID, err
 				}
 				if i, ok := byID[ch.ID]; ok {
 					chats[i].ShortID = cmp.Or(chats[i].ShortID, ch.ShortID)
@@ -363,7 +370,7 @@ func (c *Client) Chats() ([]Chat, error) {
 		sort.SliceStable(chats[i].Msgs, func(a, b int) bool { return chats[i].Msgs[a].Time.Before(chats[i].Msgs[b].Time) })
 	}
 	sort.SliceStable(chats, func(a, b int) bool { return last(chats[a]).After(last(chats[b])) })
-	return chats, c.names(chats)
+	return chats, me.ID, c.names(chats)
 }
 
 // OlderMessages reads one page before cursor. A zero next cursor ends paging.

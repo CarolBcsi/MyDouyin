@@ -35,6 +35,8 @@ type dmWatch struct {
 	seen     map[string]dmCursor
 	unread   map[string]int
 	total    int
+	chats    []dy.Chat // latest successful poll, memory only for this login
+	polledAt time.Time
 }
 
 // Chats exposes millisecond timestamps but no message IDs. Keep identities
@@ -82,6 +84,7 @@ func (a *app) bindDMAccount(w *dmWatch, account string) {
 		return
 	}
 	w.account = account
+	w.chats, w.polledAt = nil, time.Time{}
 	s := a.dmSnapshotFor(account)
 	w.baseline, w.seen, w.unread = s.Baseline, s.Seen, s.Unread
 	// Settings and counts are written separately. A stale count must never
@@ -211,6 +214,7 @@ func (a *app) finishDMPoll(w *dmWatch, account string, chats []dy.Chat, err erro
 	} else {
 		w.delay = dmPollInterval
 		a.bindDMAccount(w, account) // Self may have resolved the owner during this fetch.
+		w.chats, w.polledAt = slices.Clone(chats), a.clockNow()
 		a.receiveDMs(w, chats, started)
 	}
 	var timer *time.Timer
@@ -513,6 +517,11 @@ func (a *app) openDMTarget(target string) {
 	d := a.dms
 	if d == nil || d.account != a.me.ID && a.me.ID != "" {
 		d = &dms{open: -1, loading: true, account: a.me.ID}
+		if w := a.dmWatch; w != nil && !a.acctBusy && w.account != "" && (d.account == "" || d.account == w.account) &&
+			a.clockNow().Sub(w.polledAt) < dmPollInterval {
+			d.account, d.chats, d.loading = w.account, slices.Clone(w.chats), false
+			a.unhideNewDMs(d.account, d.chats)
+		}
 		a.dms = d
 	}
 	d.jump = target

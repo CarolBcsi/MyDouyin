@@ -524,6 +524,62 @@ setTimeout(()=>{ready=true},10);
 	}
 }
 
+type slowSharePage struct {
+	imTestWeb
+	started chan struct{}
+}
+
+func (w *slowSharePage) Load(ctx context.Context, url string, layout bool) error {
+	if url == LoginURL {
+		return nil
+	}
+	close(w.started)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(200 * time.Millisecond):
+		return nil
+	}
+}
+
+func TestPrepareDMOnlyWarmsCurrentLogin(t *testing.T) {
+	w := &fakeWeb{}
+	c := &Client{web: w}
+	c.login.Store(&login{cookie: "sessionid=test"})
+	c.PrepareDM(Chat{})
+	if len(w.loads) != 0 {
+		t.Fatal("prepared a different session's chat")
+	}
+	c.PrepareDM(Chat{ownerSession: imSession(c.cookies())})
+	if len(w.loads) != 1 || w.loads[0] != (loadCall{url: LoginURL}) || len(w.scripts) != 0 {
+		t.Fatal("expected only a hidden page navigation")
+	}
+}
+
+func TestDirectMessagePreemptsSharePreload(t *testing.T) {
+	w := &slowSharePage{started: make(chan struct{})}
+	w.cookies = []Cookie{{Name: "sessionid", Value: "test"}}
+	w.send = func([]byte) (imSendReply, error) {
+		return imSendReply{HTTP: 200, Body: pb(nil).bytes(6, pb(nil).bytes(100, pb(nil).uint(1, 42)))}, nil
+	}
+	c := &Client{web: w, configDir: t.TempDir()}
+	c.login.Store(&login{cookie: "sessionid=test"})
+	ch := Chat{ID: "chat", ShortID: 1, ownerSession: imSession(c.cookies())}
+	done := make(chan error, 1)
+	go func() { done <- c.PrepareShare(Video{ID: "1"}) }()
+	select {
+	case <-w.started:
+	case <-done:
+		t.Fatal("share preload did not start")
+	}
+	start := time.Now()
+	_, err := c.SendDirectMessage(ch, "你好")
+	t.Logf("send %v", time.Since(start))
+	if loadErr := <-done; !errors.Is(loadErr, context.Canceled) || err != nil {
+		t.Fatalf("expected preload cancellation and confirmed send: load=%v send=%v", loadErr, err)
+	}
+}
+
 func TestSendDirectMessage(t *testing.T) {
 	config := t.TempDir()
 	t.Setenv("APPDATA", config)
@@ -696,6 +752,30 @@ func TestSendDirectMessage(t *testing.T) {
 	}
 	if _, err := (&Client{}).SendDirectMessage(chat, "hi"); !errors.Is(err, ErrNeedLogin) {
 		t.Fatalf("without a login: %v", err)
+	}
+}
+
+func TestShareFriendsLooksUpGroupsWhileUsersLoad(t *testing.T) {
+	c := fakeIMClient(t, `{"mix_recent_share_users":[{"sec_uid":"u"},{"conv_id":"77"}]}`,
+		map[string]string{"u": "小明"}, map[uint64][]byte{77: groupConv(77, "同学群", "", true, nil)})
+	transport := c.http.Transport
+	group := make(chan struct{})
+	c.http.Transport = funcRT(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Path {
+		case "/aweme/v1/web/im/user/info/":
+			select {
+			case <-group:
+			case <-time.After(time.Second):
+				return nil, errors.New("group lookup blocked behind user lookup")
+			}
+		case "/v2/conversation/get_info_list":
+			close(group)
+		}
+		return transport.RoundTrip(r)
+	})
+	got, err := c.ShareFriends()
+	if err != nil || len(got) != 2 || got[0].Name != "小明" || got[1].Name != "同学群" {
+		t.Fatalf("share list = %v, error type %T", got, err)
 	}
 }
 
