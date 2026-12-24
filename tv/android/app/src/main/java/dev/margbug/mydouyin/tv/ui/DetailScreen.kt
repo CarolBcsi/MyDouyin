@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -272,7 +273,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.detailBody(
     val book = source == Mode.FANQIE || comic
     val audio = source == Mode.XIMALAYA
     val canResume = resumeEp != null && if (book) det.resumeRouteId.isNotEmpty() || det.resumeEpisodeIndex > 0 else det.resumePositionSec > 0
-    item("actions") {
+    if (det.notice.isNotEmpty()) item("notice") {
+        Text(det.notice, Modifier.widthIn(max = 720.dp), style = MaterialTheme.typography.bodyLarge, color = TvColors.textDim)
+    }
+    // With no site open yet there is nothing to play: the remote starts on the sites.
+    val unopened = det.routes.isEmpty() && det.sources.isNotEmpty()
+    if (!unopened) item("actions") {
         val modifier = if (LocalIsTv.current) Modifier.focusRestorer() else Modifier.horizontalScroll(rememberScrollState())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
             PillButton(
@@ -317,7 +323,24 @@ private fun androidx.compose.foundation.lazy.LazyListScope.detailBody(
             }
         }
     }
-            if (det.routes.size > 1) {
+    if (det.sources.size > 1) {
+        item("sources") {
+            Column {
+                SectionTitle("片源 (${det.sources.size})")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(4.dp), modifier = Modifier.focusRestorer()) {
+                    itemsIndexed(det.sources, key = { _, s -> s.id }) { i, s ->
+                        PillButton(
+                            if (s.id == ui.openingSource) "${s.name} · 打开中…" else s.label,
+                            { vm.selectSource(s) },
+                            if (unopened && i == 0) Modifier.focusRequester(play) else Modifier,
+                            selected = s.active,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (det.routes.size > 1) {
         item("routes") {
             Column {
                 SectionTitle(when {

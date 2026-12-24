@@ -400,7 +400,16 @@ data class Detail(
     val canFollow: Boolean = false,
     val followed: Boolean = false,
     val postBody: PostBody? = null,
+    /** The sites that have a title several of MyTV's do, and why none of them opened (#1411). */
+    val sources: List<MediaSource> = emptyList(),
+    val notice: String = "",
 )
+
+/** A title on one of MyTV's sites; [id] is a card id. */
+@Serializable
+data class MediaSource(val id: String, val name: String = "", val note: String = "", val active: Boolean = false) {
+    val label: String get() = listOf(name, note).filter { it.isNotEmpty() }.joinToString(" · ")
+}
 
 @Serializable
 data class PlayRequest(

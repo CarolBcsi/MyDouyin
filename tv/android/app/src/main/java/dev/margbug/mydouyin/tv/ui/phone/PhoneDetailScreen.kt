@@ -679,6 +679,22 @@ internal fun PhoneDetailScreen(
                     DetailInfo(synopsis, tags, synopsisExpanded) { synopsisExpanded = !synopsisExpanded }
                 }
 
+                val sources = baseDet?.sources.orEmpty()
+                if (sources.size > 1) item("sources") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DetailSectionHeader("片源 (${sources.size})")
+                        baseDet?.notice?.takeIf { it.isNotEmpty() }?.let { DetailStatusText(it) }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
+                            itemsIndexed(sources, key = { _, s -> s.id }) { _, s ->
+                                PhoneChip(
+                                    label = if (s.id == ui.openingSource) "${s.name} · 打开中…" else s.label,
+                                    selected = s.active, onClick = { vm.selectSource(s) },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val routes = regularRoutes
                 if (routes.size > 1) item("routes") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

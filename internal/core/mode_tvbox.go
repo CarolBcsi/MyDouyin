@@ -78,6 +78,7 @@ type tvboxMode struct {
 	details  map[string]tvboxDetail
 	liveData map[string]tvboxLiveData
 	disc     map[string]tvboxDisc
+	titles   map[string]tvboxTitle   // by normalized title
 	sessions map[string]tvboxSession // by play session id, for Report
 	lives    []tvboxLive             // live playlists added on the TV
 }
@@ -125,6 +126,7 @@ func newTVBoxMode(e *env) (adapter, error) {
 		details:     map[string]tvboxDetail{},
 		liveData:    map[string]tvboxLiveData{},
 		disc:        map[string]tvboxDisc{},
+		titles:      map[string]tvboxTitle{},
 		sessions:    map[string]tvboxSession{},
 		lives:       readTVBoxLives(filepath.Join(dir, tvboxLivesFile)),
 	}
@@ -168,6 +170,7 @@ func (t *tvboxMode) Trim() {
 	t.cfg, t.cfgKey = nil, ""
 	t.homes = map[string]tvboxHome{}
 	t.details = map[string]tvboxDetail{}
+	t.titles = map[string]tvboxTitle{}
 	t.liveData = map[string]tvboxLiveData{}
 	t.disc = map[string]tvboxDisc{}
 	t.mu.Unlock()
@@ -250,6 +253,7 @@ func (t *tvboxMode) setConfig(key string, cfg *tvbox.LoadedConfig) {
 	t.cfg, t.cfgKey = cfg, key
 	t.homes = map[string]tvboxHome{}
 	t.details = map[string]tvboxDetail{}
+	t.titles = map[string]tvboxTitle{}
 	t.liveData = map[string]tvboxLiveData{}
 	t.mu.Unlock()
 }

@@ -175,6 +175,18 @@ type Detail struct {
 	Collected          bool           `json:"collected"`
 	CanFollow          bool           `json:"canFollow"`
 	Followed           bool           `json:"followed"`
+	// Sources are the sites that have the title, when a card names a title
+	// several of MyTV's sites have (#1411); Notice says why none of them opened.
+	Sources []MediaSource `json:"sources,omitempty"`
+	Notice  string        `json:"notice,omitempty"`
+}
+
+// MediaSource is a title on one site. Its ID is a card id: Detail opens it.
+type MediaSource struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Note   string `json:"note,omitempty"`
+	Active bool   `json:"active"`
 }
 
 type Comment struct {

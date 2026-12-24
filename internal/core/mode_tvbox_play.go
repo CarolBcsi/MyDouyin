@@ -29,27 +29,26 @@ func (t *tvboxMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) {
 		return t.liveDetail(ctx, siteKey, vodID)
 	case strings.HasPrefix(siteKey, tvboxRemotePrefix):
 		return t.diskDetail(strings.TrimPrefix(siteKey, tvboxRemotePrefix), vodID)
-	case strings.HasPrefix(siteKey, tvboxSearchPrefix):
-		v, err := t.find(ctx, vodID)
-		if err != nil {
-			return Detail{}, err
-		}
-		siteKey, vodID = v.SiteKey, v.ID
 	}
-	site, err := t.site(ctx, siteKey)
+	var site tvbox.Site
+	var d *tvbox.VodDetail
+	if strings.HasPrefix(siteKey, tvboxSearchPrefix) {
+		site, vodID, d, err = t.openTitle(ctx, vodID)
+	} else {
+		site, vodID, d, err = t.openVod(ctx, tvboxID(siteKey, vodID))
+	}
 	if err != nil {
-		return Detail{}, err
+		return t.titleDetail(ctx, q.ID, err)
 	}
-	d, err := t.vodDetail(ctx, site, vodID)
-	if err != nil {
-		return Detail{}, err
-	}
+	id := tvboxID(site.Key, vodID)
+	t.openedTitle(id)
+	title, _ := t.titleOf(id)
 	v := d.Vod
 	v.SiteKey, v.SiteName = site.Key, tvFirst(v.SiteName, site.Name)
 	out := Detail{
 		Card: t.vodCard(v), Description: v.Content, Tags: tvboxSplit(v.TypeName), Year: v.Year, Area: v.Area,
 		Actors: tvboxSplit(v.Actor), Routes: tvboxRoutes(d.Routes), Related: []MediaCard{},
-		CanCollect: true, Collected: t.store.IsFavorite(site.Key, vodID),
+		CanCollect: true, Collected: t.store.IsFavorite(site.Key, vodID), Sources: title.sources(id),
 	}
 	ri, ei, pos := tvbox.PickDefaultRoute(d.Routes, ""), 0, 0
 	if h, ok := t.store.LookupHistory(site.Key, vodID); ok {
@@ -104,48 +103,6 @@ func (t *tvboxMode) vodDetail(ctx context.Context, site tvbox.Site, vodID string
 	t.details[key] = tvboxDetail{d: d, at: time.Now()}
 	t.mu.Unlock()
 	return d, nil
-}
-
-// find is the title on the subscription's sites: the first hit named so,
-// else the first hit. Douban's and TMDB's cards open this way.
-func (t *tvboxMode) find(ctx context.Context, title string) (tvbox.Vod, error) {
-	cfg, err := t.vodConfig(ctx)
-	if err != nil {
-		return tvbox.Vod{}, err
-	}
-	if cfg == nil {
-		return tvbox.Vod{}, errTVBoxNoSource()
-	}
-	ctx, cancel := context.WithTimeout(ctx, tvboxSearchTimeout)
-	defer cancel()
-	want := tvboxNorm(title)
-	var best tvbox.Vod
-	exact := false
-	t.svc.SearchSites(ctx, t.searchSites(cfg), title, func(h tvbox.SearchHit) {
-		for _, v := range h.Items {
-			if exact || v.SearchOnly() || v.Action != "" || v.Folder {
-				continue
-			}
-			v.SiteKey = tvFirst(v.SiteKey, h.SiteKey)
-			if tvboxNorm(v.Title) == want {
-				best, exact = v, true
-				cancel() // found: the other sites need not finish
-			} else if best.ID == "" {
-				best = v
-			}
-		}
-	})
-	if best.ID == "" {
-		if _, skipped := t.searchDiagnostics(cfg); len(skipped) > 0 && len(t.searchSites(cfg)) == 0 {
-			return tvbox.Vod{}, t.engineError(cfg.Sites, cfg.Diag.SkippedDex, true)
-		}
-		return tvbox.Vod{}, errNotFound("片源里没有找到「" + title + "」")
-	}
-	return best, nil
-}
-
-func tvboxNorm(s string) string {
-	return strings.ToLower(strings.Join(strings.Fields(s), ""))
 }
 
 func tvboxSplit(s string) []string {
@@ -212,7 +169,12 @@ func (t *tvboxMode) library(id string) (tvbox.RemoteLibrary, bool) {
 // --- play ---
 
 func (t *tvboxMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (PlaySession, error) {
-	siteKey, vodID, err := splitTVBoxID(req.ID, "")
+	started := time.Now()
+	id, line, elsewhere := cutSourceRoute(req.RouteID)
+	if !elsewhere {
+		id = req.ID
+	}
+	siteKey, vodID, err := splitTVBoxID(id, "")
 	if err != nil {
 		return PlaySession{}, err
 	}
@@ -221,28 +183,106 @@ func (t *tvboxMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest)
 		return t.playLive(ctx, scope, req, siteKey, vodID)
 	case strings.HasPrefix(siteKey, tvboxRemotePrefix):
 		return t.playDisk(ctx, scope, strings.TrimPrefix(siteKey, tvboxRemotePrefix), vodID)
-	case strings.HasPrefix(siteKey, tvboxSearchPrefix):
-		v, err := t.find(ctx, vodID)
-		if err != nil {
-			return PlaySession{}, err
-		}
-		siteKey, vodID = v.SiteKey, v.ID
 	}
-	site, err := t.site(ctx, siteKey)
-	if err != nil {
-		return PlaySession{}, err
-	}
-	d, err := t.vodDetail(ctx, site, vodID)
-	if err != nil {
-		return PlaySession{}, err
-	}
-	started := time.Now()
-	hist, seen := t.store.LookupHistory(site.Key, vodID)
-	ri := tvboxRouteIndex(d.Routes, req.RouteID, hist.RouteFlag)
 	ei := req.EpisodeIndex
 	if n, err := strconv.Atoi(req.EpisodeID); err == nil {
 		ei = n
 	}
+	from, _ := t.titleOf(id)
+	picked := elsewhere && line == "" // by hand just now: what it says is the answer
+	var site tvbox.Site
+	var d *tvbox.VodDetail
+	if strings.HasPrefix(siteKey, tvboxSearchPrefix) {
+		site, vodID, d, err = t.openTitle(ctx, vodID)
+	} else {
+		site, vodID, d, err = t.openVod(ctx, id)
+	}
+	var s PlaySession
+	if err == nil {
+		id = tvboxID(site.Key, vodID)
+		if picked && from.active != "" && from.active != id {
+			ei = t.sameTitleEpisode(from.active, d, t.lineOf(id, d, line), ei)
+		}
+		s, err = t.playVod(ctx, scope, site, vodID, d, line, ei, req.Quality, time.Now())
+	}
+	if err != nil {
+		var none *tvboxTitleError
+		if picked || errors.As(err, &none) {
+			return PlaySession{}, err
+		}
+		other, ok := t.playElsewhere(ctx, scope, id, ei, started)
+		if !ok {
+			return PlaySession{}, err
+		}
+		s = other
+	}
+	t.openedTitle(s.ID)
+	t.nameRoutes(&s, req.ID)
+	return s, nil
+}
+
+// lineOf is the line of id's film a play takes: the one named, the one last
+// watched, or the best.
+func (t *tvboxMode) lineOf(id string, d *tvbox.VodDetail, line string) int {
+	siteKey, vodID, _ := splitTVBoxID(id, "")
+	hist, _ := t.store.LookupHistory(siteKey, vodID)
+	return tvboxRouteIndex(d.Routes, line, hist.RouteFlag)
+}
+
+// playElsewhere plays episode ei of the film id, which did not open, on
+// another site its title is on. A netdisk's line is left out, as in nextLine.
+func (t *tvboxMode) playElsewhere(ctx context.Context, scope *PlayScope, id string, ei int, started time.Time) (PlaySession, bool) {
+	title, ok := t.titleOf(id)
+	if !ok || !title.named {
+		return PlaySession{}, false
+	}
+	for _, v := range title.hits {
+		other := vodCardID(v)
+		if other == id {
+			continue
+		}
+		if ctx.Err() != nil || time.Since(started) > tvboxLineBudget {
+			break
+		}
+		site, vod, d, err := t.openVod(ctx, other)
+		if err != nil {
+			continue
+		}
+		ri := t.lineOf(other, d, "")
+		if tvbox.NetdiskLine(d.Routes[ri].Flag) {
+			continue
+		}
+		s, err := t.playVod(ctx, scope, site, vod, d, "", t.sameTitleEpisode(id, d, ri, ei), "", started)
+		if err == nil {
+			t.e.events.Emit(EvToast, map[string]string{"message": "原片源打不开，已换到「" + tvFirst(v.SiteName, site.Name) + "」", "level": "info"})
+			return s, true
+		}
+	}
+	return PlaySession{}, false
+}
+
+// nameRoutes lists the title's other sites after s's lines. A client asks for
+// the next episode under the id it opened, asked, with the active route's: on
+// another site than that, the route's id names the film too.
+func (t *tvboxMode) nameRoutes(s *PlaySession, asked string) {
+	if s.ID != asked {
+		for i := range s.Routes {
+			s.Routes[i].ID = tvboxSourceRoute + s.ID + "#" + s.Routes[i].ID
+		}
+	}
+	title, _ := t.titleOf(s.ID)
+	for _, src := range title.sources(s.ID) {
+		if !src.Active {
+			s.Routes = append(s.Routes, RouteRef{ID: tvboxSourceRoute + src.ID, Name: "片源 · " + src.Name})
+		}
+	}
+}
+
+// playVod plays episode ei of a site's film on line, or on the line last
+// watched.
+func (t *tvboxMode) playVod(ctx context.Context, scope *PlayScope, site tvbox.Site, vodID string, d *tvbox.VodDetail, line string, ei int, quality string, started time.Time) (PlaySession, error) {
+	hist, seen := t.store.LookupHistory(site.Key, vodID)
+	ri := tvboxRouteIndex(d.Routes, line, hist.RouteFlag)
 	if ei < 0 || ei >= len(d.Routes[ri].Episodes) {
 		return PlaySession{}, errBadRequest("这条线路没有第 " + strconv.Itoa(ei+1) + " 集")
 	}
@@ -255,7 +295,7 @@ func (t *tvboxMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest)
 	}
 	route := d.Routes[ri]
 	ep := route.Episodes[min(ei, len(route.Episodes)-1)]
-	u, qualities, err := t.openStream(ctx, scope, res, req.Quality)
+	u, qualities, err := t.openStream(ctx, scope, res, quality)
 	if err != nil {
 		var alt *tvbox.PlayResult
 		alt, ri, ei, u, qualities = t.nextLine(ctx, scope, site, d.Routes, ri, ei, started)

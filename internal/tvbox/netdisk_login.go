@@ -45,6 +45,21 @@ var panAliases = [][]string{
 	{"光鸭", "GUANGYA"},
 }
 
+// NetdiskLine reports whether a line's name is a netdisk's, whose playing may
+// ask for a login. Two-letter and numeric names count only as they stand.
+func NetdiskLine(flag string) bool {
+	name, _, _ := strings.Cut(strings.ToUpper(flag), "#")
+	name = strings.TrimSpace(name)
+	for _, names := range panAliases {
+		for _, alias := range names {
+			if name == alias || len(alias) > 3 && strings.Contains(name, alias) {
+				return true
+			}
+		}
+	}
+	return strings.Contains(name, "网盘") || strings.Contains(name, "云盘")
+}
+
 func MatchesPanApp(text, app string) bool {
 	upperApp := strings.ToUpper(strings.TrimSpace(app))
 	upperTxt := strings.ToUpper(text)

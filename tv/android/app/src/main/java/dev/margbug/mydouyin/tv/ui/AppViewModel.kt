@@ -66,6 +66,7 @@ import dev.margbug.mydouyin.tv.core.PlayActions
 import dev.margbug.mydouyin.tv.core.skipsAd
 import dev.margbug.mydouyin.tv.core.LiveGroup
 import dev.margbug.mydouyin.tv.core.MediaCard
+import dev.margbug.mydouyin.tv.core.MediaSource
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
 import dev.margbug.mydouyin.tv.core.NativeCrash
@@ -299,7 +300,14 @@ internal fun mergeCommentPage(base: CommentPage, next: CommentPage): CommentPage
 
 enum class ShortDrawerTab(val label: String) { EPISODES("选集"), RELATED("相关作品"), COMMENTS("评论") }
 
-data class DetailUi(val card: MediaCard, val load: Load<Detail> = Load.Loading, val routeId: String = "", val group: Int = 0)
+data class DetailUi(
+    val card: MediaCard,
+    val load: Load<Detail> = Load.Loading,
+    val routeId: String = "",
+    val group: Int = 0,
+    /** The 片源 being opened in place of the one shown. */
+    val openingSource: String = "",
+)
 
 data class DynamicPostUi(
     val card: MediaCard,
@@ -3535,6 +3543,35 @@ class AppViewModel internal constructor(
         val ids = s.watchedEpisodeIds
         if (ids.isEmpty()) return
         detail = d.copy(load = Load.Ready(det.copy(routes = det.routes.map { it.copy(episodes = it.episodes.withWatched(ids)) })))
+    }
+
+    private var sourceJob: Job? = null
+
+    /** Opens the title of the detail page on another site. One that fails leaves the page as it was (#1411). */
+    fun selectSource(source: MediaSource) {
+        val c = client ?: return
+        val d = detail ?: return
+        val shown = d.load.valueOrNull ?: return
+        if (source.id == d.openingSource || source.active && shown.routes.isNotEmpty()) return
+        detail = d.copy(openingSource = source.id)
+        sourceJob?.cancel()
+        sourceJob = viewModelScope.launch {
+            val r = runCatching { c.detail(MediaCard(d.card.source, source.id)) }
+            ensureActive()
+            val now = detail?.takeIf { it.card == d.card && it.openingSource == source.id } ?: return@launch
+            r.onSuccess { det ->
+                // The core forgets a title's sites after a while; the page still knows them.
+                val sources = det.sources.ifEmpty { shown.sources.map { it.copy(active = it.id == source.id) } }
+                val routeId = det.resumeRouteId.ifEmpty { det.routes.firstOrNull()?.id.orEmpty() }
+                detail = now.copy(
+                    load = Load.Ready(det.copy(sources = sources)), routeId = routeId,
+                    group = initialDetailGroup(det, routeId), openingSource = "",
+                )
+            }.onFailure {
+                detail = now.copy(openingSource = "")
+                showToast("「${source.name}」打不开：${errorOf(it).message}", ToastLevel.ERROR)
+            }
+        }
     }
 
     fun selectRoute(routeId: String) { detail = detail?.copy(routeId = routeId, group = 0) }
