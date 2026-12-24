@@ -1,0 +1,36 @@
+{
+  "id": "jellyfin",
+  "version": "0.1.0",
+  "name": "MyJellyfin",
+  "label": "Jellyfin",
+  "aliases": ["jellyfin", "myjellyfin", "jf"],
+  "group": "vod_drama",
+  "accentColor": "#00A4DC",
+  "entry": "plugin.ts",
+  "icon": "icon.svg",
+  "iconPng": "icon.png",
+  "searchHint": "搜索 Jellyfin 电影、剧集、合集或演职员…",
+  "network": {
+    "proxyPolicy": "system",
+    "allowConfiguredOrigins": true,
+    "allowedHosts": [
+      "api.dandanplay.net",
+      "api.themoviedb.org",
+      "image.tmdb.org"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "catalog",
+    "detail",
+    "search",
+    "suggest",
+    "danmaku",
+    "interact",
+    "settings",
+    "play_progress"
+  ],
+  "channels": [
+    { "id": "home", "title": "首页", "kind": "shelves" }
+  ]
+}
