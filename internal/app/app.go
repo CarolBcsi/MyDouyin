@@ -567,6 +567,7 @@ type app struct {
 	followFilter   string             // 关注 filter: "" (全部), "live" (直播中), "video" (视频)
 	searchVideos   bool               // 抖音 searches 视频 only, not 综合 (#358)
 	blurKeepLive   bool               // exempt live streams from blurPause (#1448)
+	bookOverlap    bool               // 听书时允许其他平台同时出声 (#1469)
 	blurAction     string             // 切走窗口时, one of blurActions (#220)
 	biliRight      [2]biliRightAction // a right click and a right double click on MyBili's picture (#361)
 	biliRightGen   int                // a right click waiting to see whether a second follows
@@ -5868,6 +5869,10 @@ func (a *app) syncAwake() {
 	}
 	if (!on || !display) && (a.biliAnyWindowPlaying() || a.liveAnyWindowPlaying()) {
 		on, display = true, true
+	}
+	if !on {
+		_, book, ok := a.backgroundBook()
+		on, display = ok && book.playing, false
 	}
 	if on == (a.awake != nil) && (!on || display == a.awakeDisplay) {
 		return

@@ -180,9 +180,8 @@ func (a *app) mediaCommand(cmd mygo.MediaCommand, pos time.Duration) {
 }
 
 // mediaSession is the player the media keys go to, false while none is.
-// A video playing in the main pane comes first, then 番茄听书 read in
-// MyFanqie, then Ximalaya, which plays on from other modes, then a paused
-// video. 老板键 and 隐身 hide the app, from the system's controls too.
+// A video playing in the main pane comes first, then the audiobook, which
+// plays on from other modes, then a paused video. 老板键 and 隐身 hide the app, from the system's controls too.
 func (a *app) mediaSession() (mediaSession, bool) {
 	if a.quitting || a.bossHidden || a.stealth.hidMain {
 		return mediaSession{}, false
@@ -191,10 +190,7 @@ func (a *app) mediaSession() (mediaSession, bool) {
 	if ok && video.playing {
 		return video, true
 	}
-	if s, ok := a.fqTTSMediaSession(); ok {
-		return s, true
-	}
-	if s, ok := a.xmMediaSession(); ok {
+	if _, s, ok := a.bookSession(); ok {
 		return s, true
 	}
 	return video, ok

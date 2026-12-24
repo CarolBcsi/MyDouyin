@@ -475,6 +475,7 @@ func (a *app) view(c *ui.Context) {
 		a.mainVideo.off = true
 	}
 	a.syncClip() // as the slideshow moved on, or the mode changed
+	a.yieldFQTTS()
 	a.syncAwake()
 	a.syncNowPlaying()
 	a.syncVideoMute()

@@ -3032,6 +3032,10 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 	if next == modeTikTok && a.tt == nil && a.ensureTikTokClient() == nil {
 		return true
 	}
+	if a.bookOverlap && (cur.mode == modeXimalaya || cur.mode == modeFanqie) && a.browserTabPlaying(cur) {
+		a.openModeBrowserTab(next, false) // the audiobook plays on in its own tab (#1469)
+		return true
+	}
 
 	if cur.kind == browserTabMode && a.browserTabHasSession(cur) {
 		a.browserCaptureCurrentIntoTab(cur)

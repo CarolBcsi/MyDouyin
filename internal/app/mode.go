@@ -773,11 +773,19 @@ func (a *app) ensureFQ() *fqApp {
 // fqSuspend checkpoints reading progress and releases decoded cover bitmaps
 // when leaving MyFanqie mode, keeping the page stack intact to resume cleanly.
 func (a *app) fqSuspend() {
+	a.fqSuspendKeepTTS(false)
+}
+
+func (a *app) fqSuspendKeepTTS(keep bool) {
 	if a.fqReaderPip() {
 		a.dismissPip()
 	}
 	if a.fq != nil {
-		a.fqTTSStop()
+		if keep {
+			a.fq.tts.toneMenuOpen, a.fq.tts.volumeOpen = false, false
+		} else {
+			a.fqTTSStop()
+		}
 		a.fqCloseDialogs()
 		a.fqReaderCheckpoint()
 		a.fq.img.clear()
@@ -917,7 +925,11 @@ func (a *app) changeMainMode(next appMode, returning bool) {
 		a.volume, a.split.sideVolume, a.split.sideVolumeSet = a.sideVolume(), a.volume, true
 	}
 	if !a.split.on || out != a.split.side {
-		a.suspendMode(out)
+		if out == modeFanqie {
+			a.fqSuspendKeepTTS(a.fqTTSGoing())
+		} else {
+			a.suspendMode(out)
+		}
 	} else if out == modeLive {
 		a.liveDetachCellSurfaces()
 	}
@@ -968,13 +980,16 @@ func (a *app) changeMainMode(next appMode, returning bool) {
 		a.fill()
 	}
 	if a.mode != modeXimalaya && a.xmBgActive() {
-		if modeAutoPlaysOnEnter(a.mode) || a.otherModeAudioPlaying() {
+		if a.bookYields(modeXimalaya) {
 			a.xmSetPaused(true)
 		} else {
 			a.xmSyncBgLoop()
 		}
 	} else if a.mode == modeXimalaya {
 		a.xmSyncBgLoop()
+	}
+	if a.fqTTSBehind() && a.fqTTSGoing() && a.bookYields(modeFanqie) {
+		a.fqTTSPause()
 	}
 	a.applyRate() // a.pages may now be the other short mode's, at its own speed (#217)
 	if a.split.on {
@@ -1684,6 +1699,7 @@ func (a *app) brandSwitcher(c *ui.Context) {
 		if a.split.on && a.split.detached {
 			a.brandSplitWindowBadge(c)
 		}
+		a.backgroundBookBadge(c)
 
 		if showSibs {
 			for _, sib := range sibs {

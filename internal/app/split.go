@@ -390,6 +390,9 @@ func (a *app) splitCloseMain() {
 	if a.mode == modeXimalaya && a.xmBgActive() {
 		a.xmSetPaused(true)
 	}
+	if a.mode == modeFanqie {
+		a.fqTTSStop()
+	}
 	a.switchMode(a.split.side)
 	a.splitClose()
 	if detached {

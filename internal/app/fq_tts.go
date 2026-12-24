@@ -1022,6 +1022,9 @@ func (a *app) fqTTSHandleState(f *fqApp, st tts.State) {
 			f.tts.lastFollowedKey = st.ItemID
 			f.tts.lastFollowedPara = st.ParaIdx
 			rd.jumpToParagraph(st.ParaIdx, true, a.fqIsPagedMode())
+			if a.fqTTSBehind() && a.fqRecordHistoryEnabled() { // no reader lays out to save it
+				a.fqRecordReadProgress(rd.sourceID, rd.bookID, rd.itemID, rd.chapter.Title, rd.order, st.ParaIdx, 0)
+			}
 		}
 	}
 
@@ -1039,6 +1042,7 @@ func (a *app) fqTTSHandleState(f *fqApp, st tts.State) {
 		return
 	}
 
+	a.yieldFQTTS() // with the window minimized no frame comes to
 	a.syncNowPlaying()
 }
 
@@ -1292,11 +1296,12 @@ func fqTTSNeighborSpeakable(paras []string, cur int) (hasPrev, hasNext bool) {
 // --- System media controls (#786): 番茄听书 read in MyFanqie ---
 
 // fqTTSMediaSession is 番茄听书 as the system's media controls show it,
-// while MyFanqie shows: what it reads, or the next chapter it goes on to.
+// while MyFanqie shows or it plays on behind another mode without yielding
+// to it: what it reads, or the next chapter it goes on to.
 // Next and previous go a paragraph on or back, then to the chapter beside.
 func (a *app) fqTTSMediaSession() (mediaSession, bool) {
 	f := a.fq
-	if f == nil || a.mode != modeFanqie {
+	if f == nil || a.mode != modeFanqie && (!a.fqTTSBehind() || a.bookYields(modeFanqie)) {
 		return mediaSession{}, false
 	}
 	st := f.tts.state

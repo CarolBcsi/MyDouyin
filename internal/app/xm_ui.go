@@ -1581,7 +1581,7 @@ func (a *app) xmBgTick() {
 		a.xmSyncBgLoop()
 		return
 	}
-	if a.otherModeAudioPlaying() {
+	if a.bookClashes(modeXimalaya) {
 		a.xmSetPaused(true)
 		return
 	}
@@ -2012,7 +2012,7 @@ func (a *app) xmOpenTrackStream(al xm.Album, tr xm.Track, resume time.Duration, 
 					pl.lastPos = 0
 				}
 			}
-			if startPaused || pl.paused || shouldPauseOnOpen() || (a.mode != modeXimalaya && (modeAutoPlaysOnEnter(a.mode) || a.otherModeAudioPlaying())) {
+			if startPaused || pl.paused || shouldPauseOnOpen() || (a.mode != modeXimalaya && a.bookYields(modeXimalaya)) {
 				pl.paused = true
 				aud.Pause()
 			} else {
@@ -2388,8 +2388,8 @@ func (a *app) xmCheckpoint(forceCloud bool) {
 }
 
 // xmMediaSession is Ximalaya as the system's media controls show it: in
-// modeXimalaya, and from other modes it plays on in, unless their own video
-// or sound plays or they auto-play their own (modeAutoPlaysOnEnter).
+// modeXimalaya, and from other modes it plays on in, unless it yields to
+// them (bookYields).
 func (a *app) xmMediaSession() (mediaSession, bool) {
 	x := a.xm
 	if x == nil {
@@ -2397,7 +2397,7 @@ func (a *app) xmMediaSession() (mediaSession, bool) {
 	}
 	pl := &x.player
 	if !pl.active || pl.track.ID == "" ||
-		(a.mode != modeXimalaya && (modeAutoPlaysOnEnter(a.mode) || a.otherModeAudioPlaying() || (pl.audio == nil && !pl.loading && !pl.advancing))) {
+		(a.mode != modeXimalaya && (a.bookYields(modeXimalaya) || (pl.audio == nil && !pl.loading && !pl.advancing))) {
 		return mediaSession{}, false
 	}
 	playing := !(pl.paused || pl.loading || pl.ended || pl.audio == nil)

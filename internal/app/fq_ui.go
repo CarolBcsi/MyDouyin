@@ -1853,6 +1853,7 @@ func (a *app) fqSettingsSection(
 				a.fqRecordHistoryOff = !on
 			}
 		})
+		a.bookOverlapRow(c, row)
 		a.fqTTSSettingsDisclosure(c, row, disclosure)
 	})
 	a.fqSettingsExtra(c, group, row)
