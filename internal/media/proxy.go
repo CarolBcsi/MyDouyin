@@ -2178,7 +2178,10 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 			// after detecting TS or FLV. A one-byte range prevents both.
 			setRange := func(from int64) {
 				if !candWantManifest {
-					if vod && opts.preloadHead {
+					if vod && opts.preloadHead && from > 0 {
+						// Only validate the cached index. A preload won't keep the body.
+						req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, from))
+					} else if vod && opts.preloadHead {
 						req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, from+vodHeadCacheSize-1))
 					} else if vod {
 						req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
@@ -2242,8 +2245,12 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 			io.Reader
 			io.Closer
 		}{br, resp.Body}
-		peek64, _ := br.Peek(64)
-		if !route.passthrough {
+		// A validated continuation starts inside mdat, not at a file signature.
+		peek64 := kept.data
+		if len(kept.data) == 0 {
+			peek64, _ = br.Peek(64)
+		}
+		if !route.passthrough && len(kept.data) == 0 {
 			// An FLV, live or not, whatever its address says, which only
 			// its first bytes tell.
 			if sig, _ := br.Peek(9); isFLVHeader(sig) {
@@ -2391,11 +2398,17 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 					probeDL.bump()
 					route.noteBytes(n)
 				}}
-				headFrom := time.Now()
-				read, rerr := io.ReadAll(io.LimitReader(headReader, vodHeadCacheSize))
-				headTook := time.Since(headFrom)
-				head := slices.Concat(kept.data, read)
-				if rerr == nil && len(read) > 0 && hasTotal && total > 0 {
+				// The kept head already contains the whole index. Leave the first
+				// uncached byte for headRest instead of blocking on another 256 KiB.
+				head := slices.Clone(kept.data)
+				var headTook time.Duration
+				var rerr error
+				if from == 0 {
+					headFrom := time.Now()
+					head, rerr = io.ReadAll(io.LimitReader(headReader, vodHeadCacheSize))
+					headTook = time.Since(headFrom)
+				}
+				if rerr == nil && len(head) > 0 && hasTotal && total > 0 {
 					if shouldNormalizeMP4MIME(source, ct, ext, head) {
 						ct = "video/mp4"
 						ext = ".mp4"
@@ -2404,7 +2417,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 					// A seek near a block's end waits for its prefix. If that alone can
 					// exhaust splitMute, keep audio and video on the same reader (#522).
 					block := min(int64(mp4SplitBlock), total-int64(len(head)))
-					route.slowMP4 = tryMP4Split && block > 0 && headTook*time.Duration(block) > splitMute*time.Duration(len(read))
+					route.slowMP4 = tryMP4Split && block > 0 && headTook*time.Duration(block) > splitMute*time.Duration(len(head))
 					if route.slowMP4 {
 						tryMP4Split = false
 					}
@@ -2413,15 +2426,15 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 					route.headETag = resp.Header.Get("ETag")
 					route.headMod = resp.Header.Get("Last-Modified")
 					route.headRanges = true
-					if tryMP4Split && opts.preloadHead {
+					if tryMP4Split && from == 0 && opts.preloadHead {
 						// A long video's moov goes on past what a preload reads:
 						// read the rest now, where it comes in soon at the head's
 						// speed, not as the video opens (#1201).
 						tail := &mp4IndexTail{ctx: probeCtx, route: route, from: int64(len(head))}
-						_, head = mp4ProgressiveMoov(head, uint64(total), tail, uint64(len(head))+rateReach(len(read), headTook, preloadMoovTime))
+						_, head = mp4ProgressiveMoov(head, uint64(total), tail, uint64(len(head))+rateReach(len(head), headTook, preloadMoovTime))
 						tail.close()
-					} else if tryMP4Split {
-						_, head = mp4ProgressiveMoov(head, uint64(total), headReader, preflightReach(probeCtx, from, len(read), headTook))
+					} else if tryMP4Split && from == 0 {
+						_, head = mp4ProgressiveMoov(head, uint64(total), headReader, preflightReach(probeCtx, from, len(head), headTook))
 					}
 					route.headData = head
 					// Follow any redirect target so subsequent tail reads hit the final CDN node directly.

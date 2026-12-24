@@ -6,12 +6,32 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/dy"
 )
+
+func TestFeedLiveCandidateTimeoutRecovery(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		v := dy.Video{Live: &dy.Live{Streams: []dy.LiveStream{{FLV: "slow", URL: "backup", H264: true}}}}
+		a := &app{openLive: func(ctx context.Context, url string, native bool) (players, error) {
+			if url == "slow" {
+				<-ctx.Done()
+				return players{}, ctx.Err()
+			}
+			return players{}, ctx.Err()
+		}}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		pl, err := a.build(ctx, v, nil, "", 0, 0, nil)
+		if err != nil || pl.stream != 1 {
+			t.Fatalf("backup did not open within five seconds: stream=%d err=%v", pl.stream, err)
+		}
+	})
+}
 
 // TestFeedLiveRoomOpensWithoutBlockingOnLiveRoomFetch verifies that a live room
 // arriving in the 推荐 feed with fresh stream URLs opens immediately instead of

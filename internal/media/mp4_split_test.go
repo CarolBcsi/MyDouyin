@@ -655,6 +655,53 @@ func TestMP4PreloadReadsLongMoov(t *testing.T) {
 	}
 }
 
+func TestMP4ReopenDoesNotWaitForAnotherHead(t *testing.T) {
+	old := splitAudioSupported
+	splitAudioSupported = true
+	defer func() { splitAudioSupported = old }()
+	data, _ := mp4SplitFixture("mp4a", false, 2<<20)
+	var bodySent atomic.Bool
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == "bytes=0-" {
+			http.ServeContent(w, r, "video.mp4", time.Time{}, bytes.NewReader(data))
+			return
+		}
+		from := vodHeadCacheSize
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, len(data)-1, len(data)))
+		w.Header().Set("Content-Length", fmt.Sprint(len(data)-from))
+		w.WriteHeader(http.StatusPartialContent)
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(200 * time.Millisecond):
+			bodySent.Store(true)
+			w.Write(data[from:])
+		}
+	}))
+	defer cdn.Close()
+	proxy := &streamProxy{routes: make(map[string]*proxyRoute), client: cdn.Client()}
+	open := func() (string, func()) {
+		u, release, err := proxy.registerOptions(t.Context(), cdn.URL+"/video.mp4", StreamOptions{SplitMP4Audio: true}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u, release
+	}
+	_, release := open()
+	release()
+	start := time.Now()
+	u, release := open()
+	defer release()
+	t.Logf("reopen %v", time.Since(start))
+	if bodySent.Load() {
+		t.Error("reopening waited for the next body despite a complete cached index")
+	}
+	if got := readMP4ProxyRange(t, u, 0, 63); !bytes.Equal(got, data[:64]) {
+		t.Fatal("cached prefix changed")
+	}
+}
+
 // Regression for #1201: a video closed and opened again goes on past the
 // head kept of it, its moov not read again, unless the file changed.
 func TestMP4ReopenGoesOnPastKeptHead(t *testing.T) {
@@ -692,6 +739,18 @@ func TestMP4ReopenGoesOnPastKeptHead(t *testing.T) {
 	ranges, _ := cdn.take()
 	if want := fmt.Sprintf("bytes=%d-", moovEnd); len(ranges) == 0 || ranges[0] != want {
 		t.Fatalf("opened again asking %q, want %q first", ranges, want)
+	}
+
+	u, release, err := proxy.registerOptions(t.Context(), source, StreamOptions{SplitMP4Audio: true}.forPreload(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if proxy.routeOf(u).mp4 == nil {
+		t.Error("preloaded continuation lost the index")
+	}
+	release()
+	if ranges, sent := cdn.take(); len(ranges) != 1 || sent != 1 {
+		t.Fatalf("cached preload asked %q, sent %d bytes, want one validation byte", ranges, sent)
 	}
 
 	changed := bytes.Clone(data)

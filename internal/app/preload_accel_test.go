@@ -58,6 +58,50 @@ func TestStallRecheckKeepsRecoveredStream(t *testing.T) {
 	}
 }
 
+func TestDouyinBackSwipeCancelsAdoptedPreload(t *testing.T) {
+	started, stopped := make(chan struct{}), make(chan struct{})
+	var hits atomic.Int32
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/previous" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if hits.Add(1) == 1 {
+			close(started)
+			<-r.Context().Done()
+			close(stopped)
+		}
+	}))
+	defer cdn.Close()
+	defer cdn.CloseClientConnections()
+	previous := &slot{v: dy.Video{ID: "1", PlayURL: cdn.URL + "/previous"}}
+	next := &slot{v: dy.Video{ID: "2", PlayURL: cdn.URL + "/next"}}
+	ready(t, previous)
+	p := &page{list: []*slot{previous, next}, done: true}
+	a := withRoots(&app{win: &mygo.Window{}, mode: modeDouyin, pages: []*page{p}, posted: make(chan func(), 8)})
+	defer a.preload.close()
+	defer a.release(previous)
+	defer a.release(next)
+	a.preloadNextVideo(p)
+	select {
+	case <-started:
+	case <-time.After(giveUp):
+		t.Fatal("no preload")
+	}
+	a.win = nil // dispatch completions to the test queue after scheduling the preload
+	a.stepVideo(p, 1, time.Now())
+	a.stepVideo(p, -1, time.Now())
+	select {
+	case <-stopped:
+	case <-time.After(giveUp):
+		t.Fatal("preload request survived the back swipe")
+	}
+	drain(t, a, func() bool { return !previous.loading })
+	if p.idx != 0 || next.loading || next.err != nil || hits.Load() != 1 {
+		t.Fatalf("after back swipe: idx=%d loading=%v err=%v requests=%d", p.idx, next.loading, next.err, hits.Load())
+	}
+}
+
 func TestDouyinPreloadYieldsToStalledPicture(t *testing.T) {
 	started, stopped := make(chan struct{}), make(chan struct{})
 	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
