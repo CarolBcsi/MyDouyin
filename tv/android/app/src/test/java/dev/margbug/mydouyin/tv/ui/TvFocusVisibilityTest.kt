@@ -163,11 +163,8 @@ class TvFocusVisibilityTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create()
         val activity = controller.get()
         try {
-            val isTvField = MainActivity::class.java.getDeclaredField("detectedTv\$delegate").apply {
-                isAccessible = true
-            }
-            @Suppress("UNCHECKED_CAST")
-            fun readIsTv(): Boolean = (isTvField.get(activity) as androidx.compose.runtime.State<Boolean>).value
+            val model = androidx.lifecycle.ViewModelProvider(activity)[AppViewModel::class.java]
+            fun readIsTv(): Boolean = model.showsTv
 
             assertFalse("AOSP box claiming touchscreen starts with isTv=false on non-api22 build", readIsTv())
 

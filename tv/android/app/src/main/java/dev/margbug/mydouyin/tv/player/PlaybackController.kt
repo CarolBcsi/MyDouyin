@@ -140,6 +140,8 @@ class PlaybackController(
     private val youtubeSponsorBlock: () -> Boolean = { false },
     /** Whether this is a TV, whose old MediaTek decoders garble portrait 1080P without failing (#1030). */
     private val isTv: Boolean = false,
+    /** Whether the TV interface shows, which a box detected as a touch device gets too (#489). */
+    private val showsTv: () -> Boolean = { isTv },
 ) {
     var player: ExoPlayer? by mutableStateOf(null)
         private set
@@ -1106,18 +1108,14 @@ class PlaybackController(
             }
             if (rebuildPlayer(s, "manual_retry", play = true)) return
         }
-        val next = !p.playWhenReady
-        if (next) pausedForSleep = false
-        p.playWhenReady = next
-        if (!next) {
-            isPlaying = false
-            if (!switching && !endedFired) reportProgress(flush = true)
-        }
-        syncAudioService()
+        playWhenReady(!p.playWhenReady || tvAudioFocus?.heldBack == true)
     }
 
     fun playWhenReady(playing: Boolean) {
-        if (playing) pausedForSleep = false
+        if (playing) {
+            pausedForSleep = false
+            tvAudioFocus?.playPressed()
+        }
         player?.playWhenReady = playing
         if (!playing) {
             isPlaying = false
@@ -1322,7 +1320,17 @@ class PlaybackController(
         loudnessProcessor?.targetGain = if (prefs.loudnessNorm && !s.isLive && s.volumeGain > 0f) s.volumeGain else 1f
     }
 
+    private var tvAudioFocus: TvAudioFocus? = null
+    /** This TV's system does not share audio focus (#1490): the players built from here on do not ask for it. */
+    private var focusGivenUp = false
+
+    private fun onFocusGivenUp() {
+        focusGivenUp = true
+        diagnostics.onFocusGivenUp()
+    }
+
     private fun build(): ExoPlayer {
+        val managesFocus = !(focusGivenUp && showsTv())
         val renderers = buildRenderersFactory()
         var selector = MediaCodecSelector.DEFAULT
         if (session.needsLegacyHevcWorkaround) selector = amlogicCodecSelector(selector)
@@ -1338,7 +1346,7 @@ class PlaybackController(
             .build()
         return ExoPlayer.Builder(context, renderers)
             .setLoadControl(load)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), managesFocus)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
@@ -1346,7 +1354,8 @@ class PlaybackController(
             .build()
             .also {
                 it.addListener(listener)
-                diagnostics.attach(it)
+                diagnostics.attach(it, managesFocus)
+                tvAudioFocus = if (managesFocus) TvAudioFocus(it, showsTv, clockMs, ::onFocusGivenUp).also(it::addListener) else null
                 it.addAnalyticsListener(DecoderSizeWatch(isTv, ::onDecoderSizeUnsupported))
                 it.videoScalingMode = videoScaling
                 player = it

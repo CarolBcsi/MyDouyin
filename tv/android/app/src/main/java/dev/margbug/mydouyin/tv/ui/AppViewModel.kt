@@ -1519,6 +1519,10 @@ class AppViewModel internal constructor(
     var interfaceMode by mutableStateOf(InterfaceMode.fromId(modePreferences.getString(PREF_INTERFACE_MODE, null)))
         private set
 
+    /** What the device and its last input say; [showsTv] is what shows once 界面模式 has its say (#898). */
+    internal var detectedTv by mutableStateOf(isTv)
+    internal val showsTv: Boolean get() = interfaceMode.isTv(detectedTv)
+
     fun chooseInterfaceMode(mode: InterfaceMode) {
         // One press of the TV settings' 界面模式 goes from 自动适配 to 触屏模式: say where the remote turns it back (#1029).
         if (mode == InterfaceMode.TOUCH && interfaceMode != mode && detectIsTvDevice(getApplication<Application>())) {
@@ -1579,6 +1583,7 @@ class AppViewModel internal constructor(
         onUndecodable = ::skipUndecodable,
         youtubeSponsorBlock = { youtubeSponsorBlock },
         isTv = isTv,
+        showsTv = { showsTv },
     )
     private val sleepPrefs = app.getSharedPreferences("sleep", Context.MODE_PRIVATE)
     internal var sleepSettings by mutableStateOf(SleepSettings.load(sleepPrefs))
@@ -1602,6 +1607,7 @@ class AppViewModel internal constructor(
         context = app,
         scope = viewModelScope,
         client = { client },
+        showsTv = { showsTv },
         onChapterFinished = ::onReaderAudioChapterFinished,
         onNotice = { msg -> if (msg.isNotBlank()) showToast(msg) },
         onError = { msg -> if (msg.isNotBlank()) showToast(msg, ToastLevel.ERROR) },

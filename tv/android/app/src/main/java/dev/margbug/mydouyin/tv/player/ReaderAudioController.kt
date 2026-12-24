@@ -238,8 +238,10 @@ interface ReaderAudioSink {
 internal class ExoReaderAudioSink(
     private val context: Context,
     private val client: () -> CoreClient?,
+    private val showsTv: () -> Boolean,
 ) : ReaderAudioSink {
     private var player: ExoPlayer? = null
+    private var tvAudioFocus: TvAudioFocus? = null
     private var listener: ReaderAudioSinkListener? = null
 
     private val playerListener = object : Player.Listener {
@@ -273,6 +275,7 @@ internal class ExoReaderAudioSink(
         .build()
         .also {
             it.addListener(playerListener)
+            tvAudioFocus = TvAudioFocus(it, showsTv).also(it::addListener)
             player = it
         }
 
@@ -292,6 +295,7 @@ internal class ExoReaderAudioSink(
     }
 
     override fun play() {
+        tvAudioFocus?.playPressed()
         player?.play()
     }
 
@@ -349,13 +353,14 @@ class ReaderAudioController(
         context: Context,
         scope: CoroutineScope,
         client: () -> CoreClient?,
+        showsTv: () -> Boolean,
         onChapterFinished: () -> Unit = {},
         onNotice: (String) -> Unit = {},
         onError: (String) -> Unit = {},
     ) : this(
         scope = scope,
         api = CoreReaderAudioApi(client),
-        sink = ExoReaderAudioSink(context, client),
+        sink = ExoReaderAudioSink(context, client, showsTv),
         onChapterFinished = onChapterFinished,
         onNotice = onNotice,
         onError = onError,

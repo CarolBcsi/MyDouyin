@@ -58,9 +58,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     private val touchscreen by lazy { hasTouchscreen() }
-    /** What the device and its last input say; [isTv] is what shows once 界面模式 has its say (#898). */
-    private var detectedTv by mutableStateOf(false)
-    private val isTv: Boolean get() = vm.interfaceMode.isTv(detectedTv)
+    private val isTv: Boolean get() = vm.showsTv
     private var orientation by mutableIntStateOf(Configuration.ORIENTATION_UNDEFINED)
     private var inMultiWindow by mutableStateOf(false)
 
@@ -88,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        detectedTv = detectIsTvDevice(this)
+        vm.detectedTv = detectIsTvDevice(this)
         orientation = resources.configuration.orientation
         syncMultiWindow()
         if (savedInstanceState == null) openDeepLink(intent)
@@ -251,7 +249,7 @@ class MainActivity : ComponentActivity() {
         if (isTv && vm.interfaceMode == InterfaceMode.AUTO &&
             shouldRestoreTouchMode(touchscreen, ev.actionMasked, ev.source, ev.getToolType(0))
         ) {
-            detectedTv = false
+            vm.detectedTv = false
             enterTouchWindow()
             requestedOrientation = vm.touchOrientation.baseActivityOrientation()
         }
@@ -271,7 +269,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (!isTv && event.action == KeyEvent.ACTION_DOWN && isTvPromotionKey(code)) {
-            detectedTv = true
+            vm.detectedTv = true
         }
         if (!isTv && code == KeyEvent.KEYCODE_BACK || typesIntoSearch(isTv, vm.page == Page.SEARCH, vm.searchFieldFocused, event.isPrintingKey)) {
             return super.dispatchKeyEvent(event)
