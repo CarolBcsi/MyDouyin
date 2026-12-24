@@ -754,7 +754,7 @@ func (a *app) hgOpenPlayer(series hg.Series, episodes []hg.Episode, epIndex int)
 	h := a.ensureHG()
 	a.hgCheckAuth()
 	a.hgReleasePlayer()
-	h.seenTrackUpdate(series.ID, series.EpisodeCount)
+	h.seenTrackUpdate(series.ID)
 	hgSettleRelease(h, &series)
 
 	var seasons []hg.Season
@@ -844,7 +844,7 @@ func (a *app) hgOpenPlayer(series hg.Series, episodes []hg.Episode, epIndex int)
 		a.hgFetchPlayerEpisodes(hp)
 		return
 	}
-	hp.listLoaded = true
+	h.setPlayerEpisodes(hp, hp.episodes)
 	a.hgPlayEpisode(epIndex)
 }
 
@@ -981,11 +981,10 @@ func (h *hgApp) setPlayerEpisodes(hp *hgPlayer, eps []hg.Episode) {
 	hp.listLoading, hp.listLoaded = false, true
 	hp.listErr = hg.ErrorInfo{}
 	hp.episodes = eps
-	h.seenTrackUpdate(hp.series.ID, len(eps))
+	h.listedEpisodes(hp.series.ID, hg.EpisodeTotal(eps))
+	h.seenTrackUpdate(hp.series.ID)
 	if len(eps) > 0 {
-		if hp.series.EpisodeCount == 0 {
-			hp.series.EpisodeCount = len(eps)
-		}
+		hp.series.EpisodeCount = hg.EpisodeTotal(eps)
 		if hp.series.IsUpcoming() || hp.series.ReleaseStatus == hg.ReleaseUnknown {
 			hp.series.ReleaseStatus = hg.ReleaseReleased
 		}
@@ -1239,7 +1238,7 @@ func (a *app) hgPlayerSwitchSeason(sn hg.Season, fromStart bool, eps []hg.Episod
 	hp.reservation = nil
 	hp.clearPreview()
 	hp.releasePlayer()
-	h.seenTrackUpdate(sn.SeriesID, sn.EpisodeCount)
+	h.seenTrackUpdate(sn.SeriesID)
 	hp.series = hgSeasonSeries(sn, hp.series)
 	for i := range hp.seasons {
 		hp.seasons[i].Current = hp.seasons[i].SeriesID == sn.SeriesID
@@ -1319,7 +1318,7 @@ func (a *app) hgPlayerSwitchSeries(target hg.Series) {
 	hp.clearPreview()
 	hp.releasePlayer()
 	hp.series = target
-	h.seenTrackUpdate(target.ID, target.EpisodeCount)
+	h.seenTrackUpdate(target.ID)
 	if hp.feed && h.feedIdx >= 0 && h.feedIdx < len(h.feed) {
 		h.feed[h.feedIdx] = target
 		if h.feedSeen != nil {
@@ -1759,6 +1758,7 @@ func (a *app) hgShowEpisode(h *hgApp, hp *hgPlayer, ep hg.Episode, o hgOpened, r
 			hp.savedAt = time.Now()
 		} else {
 			_ = h.hist.RecordProgressAsync(hp.series, ep, startPos)
+			h.hist.SetListedEpisodes(hp.series.ID, hg.EpisodeTotal(hp.episodes)) // the record may be new
 			h.trackRev++
 			hp.savedAt = time.Now()
 			a.hgRecordWatch(hp.series, ep, startPos, dur)

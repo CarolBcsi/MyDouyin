@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -50,7 +51,11 @@ func TestHGShareDetailAndPlayer(t *testing.T) {
 	}
 	var sent string
 	a.sendDM = func(ch dy.Chat, text string) (dy.Message, error) { sent = ch.ID + " " + text; return dy.Message{}, nil }
-	a.hgOpenPlayer(s, []hg.Episode{{ID: "one", Index: 5}}, 0)
+	eps := make([]hg.Episode, 80)
+	for i := range eps {
+		eps[i] = hg.Episode{ID: fmt.Sprint(i + 1), Index: i + 1}
+	}
+	a.hgOpenPlayer(s, eps, 4)
 	tt.Frame()
 	a.hg.player.drawerOpen = false
 	tt.Move(360, 420)

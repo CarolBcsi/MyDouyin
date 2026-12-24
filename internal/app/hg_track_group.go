@@ -950,8 +950,9 @@ func hgGroupSourceBadge(g hgSeasonGroup[hgTrackEntry], showHongguo bool) (string
 }
 
 // hgDramaTotals is the size of g's drama: its seasons here, or Hongguo's
-// season list as the update check last read it once that has more, or as
-// many with more episodes, as when a new season is out (#1167).
+// season list as the update check last read it once that has more, as when a
+// new season is out (#1167). Of as many seasons, theirs here are the counts to
+// add up: the season list has some too high (#1472).
 func hgDramaTotals(g hgSeasonGroup[hgTrackEntry]) hgDramaSize {
 	d := hgDramaSize{Seasons: len(g.All)}
 	known := true
@@ -963,7 +964,7 @@ func hgDramaTotals(g hgSeasonGroup[hgTrackEntry]) hgDramaSize {
 		d.Episodes = 0
 	}
 	for _, m := range g.All {
-		if s := m.Item.drama; s.Seasons > d.Seasons || s.Seasons == d.Seasons && s.Episodes > d.Episodes {
+		if s := m.Item.drama; s.Seasons > d.Seasons || s.Seasons == d.Seasons && d.Episodes == 0 {
 			d = s
 		}
 	}

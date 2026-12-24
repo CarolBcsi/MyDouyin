@@ -1073,6 +1073,7 @@ func (h *hongguoMode) listEpisodes(ctx context.Context, id string) ([]hg.Episode
 		return nil, hgError(err)
 	}
 	h.episodes.put(id, eps)
+	h.hist.SetListedEpisodes(id, hg.EpisodeTotal(eps))
 	return eps, nil
 }
 
@@ -2041,7 +2042,7 @@ func (h *hongguoMode) report(ctx context.Context, r ProgressReport, asyncUpload 
 	if s.CoverURL == "" {
 		s.CoverURL = rawCover(r.Card.Cover)
 	}
-	if s.EpisodeCount <= 0 {
+	if s.EpisodeCount <= 0 || len(eps) > 0 {
 		s.EpisodeCount = count
 	}
 	if ep.Index <= 0 {
@@ -2057,6 +2058,7 @@ func (h *hongguoMode) report(ctx context.Context, r ProgressReport, asyncUpload 
 	if err := h.hist.RecordProgress(s, ep, uploadPos); err != nil {
 		return err
 	}
+	h.hist.SetListedEpisodes(s.ID, hg.EpisodeTotal(eps))
 	if r.Finished {
 		if r.EpisodeIndex == count-1 {
 			h.hist.FinishSeriesAsync(s.ID, ep)

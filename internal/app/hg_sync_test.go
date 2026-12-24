@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"sync/atomic"
@@ -652,7 +653,11 @@ func TestHGMultiSeasonTrackAndOrbitRefreshFrom281To319(t *testing.T) {
 
 	// Reopen s4 at unchanged ep 281 @ 37s and close immediately (at time.Now()
 	// > phoneAt): must neither bump local UpdatedAt nor upload stale ep 281.
-	a.hgOpenPlayer(s4, []hg.Episode{ep281}, 0)
+	eps := make([]hg.Episode, s4.EpisodeCount)
+	for i := range eps {
+		eps[i] = hg.Episode{ID: fmt.Sprintf("ep-%d", i+1), Index: i + 1, Duration: 90 * time.Second}
+	}
+	a.hgOpenPlayer(s4, eps, 280)
 	tt.Frame()
 	waitUntil(t, a, tt, "ep 281 opened", func() bool {
 		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
