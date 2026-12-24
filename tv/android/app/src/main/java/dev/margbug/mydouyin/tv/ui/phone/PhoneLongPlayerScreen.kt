@@ -370,6 +370,8 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
         hudTick++
     }
 
+    LaunchedEffect(pb.switchingTo) { if (pb.switchingTo != null) pokeHud() }
+
     // Several live rooms at once (iOS LiveGridLayout).
     val gridSupported = state.live && !pb.biliAudioOnly && remember(context) { MultiLivePlayerPool.isSupported(context, isTv = false) }
     val pool = remember {
@@ -588,7 +590,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                             radioStageInfo(session, card, cover, pb.isPlaying, pb.buffering),
                             LocalAccent.current, vm.settings.oledPureBlack, Modifier.matchParentSize(),
                         )
-                    } else StageCover(vm, session, card)
+                    } else pb.switchingTo.let { next -> StageCover(vm, session.takeIf { next == null }, next ?: card) }
                     if (!pb.biliAudioOnly) {
                         DanmakuLayer(
                             pb, vm.settings, state.live,
@@ -857,11 +859,19 @@ private fun StageStatus(vm: AppViewModel, pb: PlaybackController, live: Boolean,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PhoneText(error, style = PhoneTypography.caption, color = Color(0xFFFF6B6B))
-            if (live) PhoneText(
-                "重新连接", style = PhoneTypography.label, color = Color.White,
-                modifier = Modifier.clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = vm::reconnectLive).padding(horizontal = 14.dp, vertical = 6.dp),
-            )
+            val again = when {
+                pb.switchingTo != null -> "重试" to vm::retrySwitch
+                live -> "重新连接" to vm::reconnectLive
+                else -> null
+            }
+            again?.let { (label, onClick) ->
+                PhoneText(
+                    label, style = PhoneTypography.label, color = Color.White,
+                    modifier = Modifier.clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
         }
+        pb.switchingTo != null -> StagePill("正在切换视频…", modifier)
         pb.buffering -> StagePill("缓冲中…", modifier)
         pb.biliAudioOnly -> StagePill("只听声音 · 恢复画面", modifier.clip(CircleShape).clickable(onClick = pb::toggleBiliAudioOnly))
     }
@@ -1112,7 +1122,7 @@ private fun StageTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StageIconButton(PhoneIcons.ArrowLeft, if (fullscreen) "退出全屏" else "返回", onBack)
-        val title = session?.title ?: card?.title.orEmpty()
+        val title = vm.playback.switchingTo?.title ?: session?.title ?: card?.title.orEmpty()
         PhoneText(
             title, Modifier.weight(1f).padding(horizontal = 4.dp),
             style = PhoneTypography.label.copy(fontWeight = FontWeight.SemiBold, fontSize = if (fullscreen) 15.sp else 13.sp),

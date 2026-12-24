@@ -69,6 +69,13 @@ type historyRemover interface {
 	RemoveHistory(id string) error
 }
 
+// historyOwner is an optional adapter capability for modes with several saved
+// accounts, each with its own watch history on the site.
+type historyOwner interface {
+	// HistoryAccount is the ID of the account in use, "" for none.
+	HistoryAccount() string
+}
+
 // commentReplier is an optional adapter capability for modes that page through
 // replies under a single comment thread (GET /modes/{mode}/comments?replyId=...).
 type commentReplier interface {

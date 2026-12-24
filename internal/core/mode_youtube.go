@@ -58,13 +58,35 @@ type ytMode struct {
 
 	mu       sync.Mutex
 	devCodes map[string]string // QR session → device code
-	comments map[string]string // video → its comments' first token
-	replies  map[string]string // comment ID → its replies' first token
+	comments tokenCache        // video → its comments' first token
+	replies  tokenCache        // comment ID → its replies' first token
 	channels []yt.SubChannel   // the subscribed channels, 订阅's channel filter
-	tokens   map[string]string // video → its card's feedback token (yt.Video.FeedbackToken)
+	tokens   tokenCache        // video → its card's feedback token (yt.Video.FeedbackToken)
 	removed  map[string]bool   // videos taken out of 观看记录 here
 
 	frames *adaptCache[*SeekPreview] // a played video's seek preview, by ID
+}
+
+// tokenCache holds the tokens last put, by ID. Past a limit the ones put
+// longest ago go, so those of the page on screen stay. Its owner locks it.
+type tokenCache struct {
+	m     map[string]string
+	order []string // m's keys, the one put longest ago first
+}
+
+func (c *tokenCache) put(id, token string, limit int) {
+	if c.m == nil {
+		c.m = map[string]string{}
+	}
+	if _, ok := c.m[id]; ok {
+		c.order = slices.DeleteFunc(c.order, func(k string) bool { return k == id })
+	}
+	c.m[id] = token
+	c.order = append(c.order, id)
+	for len(c.order) > limit {
+		delete(c.m, c.order[0])
+		c.order = c.order[1:]
+	}
 }
 
 func newYTMode(e *env) (adapter, error) {
@@ -81,8 +103,8 @@ func newYTMode(e *env) (adapter, error) {
 	return &ytMode{
 		e: e, svc: svc, sign: newYTSigner(e, svc), stream: (*PlayScope).Stream,
 		allowAV1: av1, preferH264: !av1,
-		devCodes: map[string]string{}, comments: map[string]string{}, replies: map[string]string{},
-		frames: newAdaptCache[*SeekPreview](8), tokens: map[string]string{}, removed: map[string]bool{},
+		devCodes: map[string]string{}, removed: map[string]bool{},
+		frames: newAdaptCache[*SeekPreview](8),
 	}, nil
 }
 
@@ -194,12 +216,9 @@ func (m *ytMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 func (m *ytMode) noteTokens(vs []yt.Video) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.tokens) > 2000 {
-		clear(m.tokens)
-	}
 	for _, v := range vs {
 		if v.FeedbackToken != "" {
-			m.tokens[v.ID] = v.FeedbackToken
+			m.tokens.put(v.ID, v.FeedbackToken, 2000)
 		}
 	}
 }
@@ -227,7 +246,7 @@ type ytHiding interface {
 func (m *ytMode) RemoveHistory(id string) error {
 	m.mu.Lock()
 	m.removed[id] = true
-	token := m.tokens[id]
+	token := m.tokens.m[id]
 	m.mu.Unlock()
 	h, ok := m.svc.(ytHiding)
 	if !ok || token == "" || !m.svc.HasSession() {
@@ -236,6 +255,14 @@ func (m *ytMode) RemoveHistory(id string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), ytTimeout)
 	defer cancel()
 	return m.err(h.RemoveFromHistory(ctx, token))
+}
+
+func (m *ytMode) HistoryAccount() string {
+	acc, ok := m.svc.(ytAccounts)
+	if !ok {
+		return ""
+	}
+	return activeYTAccount(acc)
 }
 
 // subscriptions is 订阅: the newest uploads of every channel subscribed,
@@ -553,13 +580,7 @@ func (m *ytMode) noteComments(id, token string) {
 		return
 	}
 	m.mu.Lock()
-	if m.comments == nil {
-		m.comments = map[string]string{}
-	}
-	if len(m.comments) > 200 {
-		clear(m.comments)
-	}
-	m.comments[id] = token
+	m.comments.put(id, token, 200)
 	m.mu.Unlock()
 }
 
@@ -568,13 +589,7 @@ func (m *ytMode) noteReplyToken(commentID, token string) {
 		return
 	}
 	m.mu.Lock()
-	if m.replies == nil {
-		m.replies = map[string]string{}
-	}
-	if len(m.replies) > 500 {
-		clear(m.replies)
-	}
-	m.replies[commentID] = token
+	m.replies.put(commentID, token, 500)
 	m.mu.Unlock()
 }
 
@@ -584,7 +599,7 @@ func (m *ytMode) Comments(ctx context.Context, id, cursor string) (CommentPage, 
 	token := cursor
 	if token == "" {
 		m.mu.Lock()
-		token = m.comments[id]
+		token = m.comments.m[id]
 		m.mu.Unlock()
 		if token == "" {
 			d, err := m.svc.WatchDetail(ctx, id, "", true)
@@ -627,7 +642,7 @@ func (m *ytMode) CommentReplies(ctx context.Context, _, replyID, cursor string) 
 	token := strings.TrimSpace(cursor)
 	if token == "" {
 		m.mu.Lock()
-		token = m.replies[replyID]
+		token = m.replies.m[replyID]
 		m.mu.Unlock()
 		if token == "" {
 			return CommentPage{Items: []Comment{}}, nil
@@ -1178,7 +1193,7 @@ func (m *ytMode) hide(ctx context.Context, in Interaction) (PlayActions, error) 
 		err = h.BlockChannel(in.AuthorID, "", in.On)
 	} else {
 		m.mu.Lock()
-		token := m.tokens[in.ID]
+		token := m.tokens.m[in.ID]
 		m.mu.Unlock()
 		err = h.NotInterested(ctx, yt.Video{ID: in.ID, FeedbackToken: token}, in.On)
 	}
@@ -1267,7 +1282,32 @@ func (m *ytMode) changeAccount(id string, change func(ytAccounts, string) error)
 	if !slices.ContainsFunc(acc.Accounts(), func(a yt.SavedAccount) bool { return a.ID == id }) {
 		return errNotFound("没有这个已保存的 YouTube 账号")
 	}
-	return change(acc, id)
+	was := m.HistoryAccount()
+	err := change(acc, id)
+	// Removing an account not in use leaves the one in use, and what is known of it, alone.
+	if m.HistoryAccount() != was {
+		m.forgetAccount()
+	}
+	return err
+}
+
+func activeYTAccount(acc ytAccounts) string {
+	for _, a := range acc.Accounts() {
+		if a.Active {
+			return a.ID
+		}
+	}
+	return ""
+}
+
+// forgetAccount drops what belongs to the account signed out of: its
+// subscriptions, its cards' tokens and what it took out of 观看记录.
+func (m *ytMode) forgetAccount() {
+	m.mu.Lock()
+	m.channels = nil
+	m.tokens = tokenCache{}
+	clear(m.removed)
+	m.mu.Unlock()
 }
 
 func (m *ytMode) QRStart(ctx context.Context) (QRStart, error) {
@@ -1306,6 +1346,7 @@ func (m *ytMode) QRPoll(ctx context.Context, sid string) (QRPoll, error) {
 		m.mu.Lock()
 		delete(m.devCodes, sid)
 		m.mu.Unlock()
+		m.forgetAccount() // a login takes over from the account in use
 		return QRPoll{Status: QRConfirmed, Account: r.Account.Name, Message: r.Message}, nil
 	case yt.DeviceAuthSlowDown:
 		return QRPoll{Status: QRWaiting, Message: r.Message, SlowDown: true}, nil
@@ -1317,7 +1358,10 @@ func (m *ytMode) QRPoll(ctx context.Context, sid string) (QRPoll, error) {
 	return QRPoll{Status: QRWaiting, Message: r.Message}, nil
 }
 
-func (m *ytMode) Logout(context.Context) error { return m.svc.Logout() }
+func (m *ytMode) Logout(context.Context) error {
+	m.forgetAccount()
+	return m.svc.Logout()
+}
 
 func (m *ytMode) Recent(ctx context.Context) ([]hub.Item, error) {
 	if !m.svc.HasSession() {
@@ -1343,7 +1387,7 @@ func (m *ytMode) SetProxy(raw string) error { return m.svc.SetProxy(strings.Trim
 
 func (m *ytMode) Trim() {
 	m.mu.Lock()
-	clear(m.comments)
+	m.comments = tokenCache{}
 	m.mu.Unlock()
 	m.frames.clear()
 }

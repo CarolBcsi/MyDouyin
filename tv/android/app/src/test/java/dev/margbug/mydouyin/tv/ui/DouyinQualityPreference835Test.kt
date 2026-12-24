@@ -183,6 +183,20 @@ class DouyinQualityPreference835Test {
         assertEquals("540P", activeQuality)
     }
 
+    /** #758: the other sites' defaults too, or the next video still plays as they were. */
+    @Test fun everyDefaultQualityDropsTheVideoAlreadyPrefetched() {
+        feed("dy-1", "dy-2")
+        waitFor { plays.any { it.id == "dy-2" } }
+        for (change in listOf<(TvSettings) -> TvSettings>(
+            { it.copy(youtubeQuality = 1080) }, { it.copy(hongguoResolution = 720) }, { it.copy(biliAudioQuality = "30280") },
+        )) {
+            val prefetched = plays.count { it.id == "dy-2" }
+            val dropped = closed.size
+            vm.updateSettings(change)
+            waitFor { closed.size > dropped && plays.count { it.id == "dy-2" } == prefetched + 1 }
+        }
+    }
+
     @Test fun aLiveQualityPickIsSavedButAnAutomaticDowngradeIsNot() {
         vm.play(PlayRequest(Mode.DOUYIN, "live:room1"), live = true)
         waitFor { vm.playback.session?.isLive == true }

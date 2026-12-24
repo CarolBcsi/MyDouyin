@@ -2805,6 +2805,7 @@ class AppViewModel internal constructor(
             PhoneCardRoute.DETAIL -> openDetail(card)
             PhoneCardRoute.READER -> openReader(card)
             PhoneCardRoute.LIVE_PLAYER -> {
+                if (!leaveForCard(card)) return
                 liveList = liveListFor(card, list)
                 playOrigin = card
                 play(requestFor(card), live = true)
@@ -2818,12 +2819,32 @@ class AppViewModel internal constructor(
                 playQueuedCard()
             }
             PhoneCardRoute.LONG_PLAYER -> {
+                if (!leaveForCard(card)) return
                 val cards = list.filter { phoneCardRouteFor(it, modeInfo(it.source)) == PhoneCardRoute.LONG_PLAYER }.ifEmpty { listOf(card) }
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
                 playOrigin = card
                 if (opensAtSeriesResume(card)) playSeriesAtResume(card) else play(requestFor(card), live = false)
             }
         }
+    }
+
+    /**
+     * A card tapped under the long player (相关视频, 选季): the stage leaves its video for [card] at once
+     * (#758). False when [card] is already on its way, so a second tap does not start it over.
+     */
+    private fun leaveForCard(card: MediaCard): Boolean {
+        if (remote !is RemoteState.LongPlayer || playback.session == null) return true
+        val next = playback.switchingTo
+        if (playback.switching && next?.source == card.source && next.id == card.id) return false
+        playback.prepareSwitchTo(card)
+        return true
+    }
+
+    /** 重试 on a video the long player left its last one for and could not open. */
+    internal fun retrySwitch() {
+        val card = playback.switchingTo ?: return
+        val queue = playbackQueue?.takeIf { card in it.cards }
+        openCardForPhone(card, queue?.cards ?: listOf(card), queue?.feedKey)
     }
 
     /**
@@ -2838,8 +2859,10 @@ class AppViewModel internal constructor(
         audioPlayerMinimized = false
         if (remote !is RemoteState.LongPlayer) intent(UiIntent.PlayLong(live = false))
         val c = client ?: return
-        viewModelScope.launch {
+        resolveJob?.cancel()
+        resolveJob = viewModelScope.launch {
             val det = runCatching { c.detail(card) }.getOrNull()
+            ensureActive()
             if (remote !is RemoteState.LongPlayer || playOrigin != card) return@launch
             if (det == null) return@launch play(requestFor(card), live = false)
             val route = det.routes.firstOrNull { it.id == det.resumeRouteId } ?: det.routes.firstOrNull()
@@ -4024,7 +4047,7 @@ class AppViewModel internal constructor(
             return
         }
         playOrigin = next
-        playback.prepareSwitch(next)
+        playback.prepareSwitchTo(next)
         play(queuedRequestFor(next), live = next.isLive, startAtSec = 0)
     }
 
@@ -5576,8 +5599,11 @@ class AppViewModel internal constructor(
             refreshHongguoHistory()
             reloadHistoryFeeds()
         }
-        // The next video was resolved at the quality the core preferred then (#835).
-        if (prev.preferredQuality != saved.preferredQuality || prev.douyinLiveQuality != saved.douyinLiveQuality) {
+        // The next video was resolved at the quality the core preferred then (#835, #758).
+        if (prev.preferredQuality != saved.preferredQuality || prev.douyinLiveQuality != saved.douyinLiveQuality ||
+            prev.youtubeQuality != saved.youtubeQuality || prev.hongguoResolution != saved.hongguoResolution ||
+            prev.biliAudioQuality != saved.biliAudioQuality
+        ) {
             clearPrefetched()
             if (inShortFeed && !playback.switching) prefetchNext()
         }

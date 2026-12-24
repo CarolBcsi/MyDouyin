@@ -342,8 +342,12 @@ func (c *Core) feed(r *http.Request) (any, error) {
 		return FeedPage{Items: []MediaCard{}}, nil
 	}
 	p, err := a.Feed(r.Context(), fq)
+	account := ""
+	if ho, ok := a.(historyOwner); ok {
+		account = ho.HistoryAccount()
+	}
 	if isHistory {
-		p.Items = c.hidden.visibleCards(p.Items, c.env.hub)
+		p.Items = c.hidden.visibleCards(p.Items, c.env.hub, account)
 	}
 	if len(p.Shelves) > 0 {
 		var shown []Shelf
@@ -352,7 +356,7 @@ func (c *Core) feed(r *http.Request) (any, error) {
 				if incognito {
 					continue
 				}
-				sh.Items = c.hidden.visibleCards(sh.Items, c.env.hub)
+				sh.Items = c.hidden.visibleCards(sh.Items, c.env.hub, account)
 			}
 			shown = append(shown, sh)
 		}
@@ -1201,7 +1205,8 @@ func (c *Core) deleteHistory(r *http.Request) (any, error) {
 		}
 		c.env.hub.Clear(hubSource(m))
 	default:
-		c.hidden.hide(hub.Item{Source: hub.Source(src), ID: id}.Key())
+		key := hub.Item{Source: hub.Source(src), ID: id}.Key()
+		c.hidden.hide(key)
 		if m, ok := c.parseMode(src); ok {
 			var a adapter
 			if l := c.lazyModeOf(m); l != nil {
@@ -1209,6 +1214,11 @@ func (c *Core) deleteHistory(r *http.Request) (any, error) {
 			}
 			if a == nil && m == ModeHongguo {
 				a, _ = c.modeLocked(m)
+			}
+			if ho, ok := a.(historyOwner); ok {
+				if account := ho.HistoryAccount(); account != "" {
+					c.hidden.hide(accountKey(key, account))
+				}
 			}
 			if hr, ok := a.(historyRemover); ok {
 				_ = hr.RemoveHistory(id)

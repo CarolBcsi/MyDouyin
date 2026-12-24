@@ -161,6 +161,9 @@ class PlaybackController(
     /** True between starting a video/episode switch and [open] receiving the resolved session (#265). */
     var switching by mutableStateOf(false)
         private set
+    /** The other video [session] is being left for, until it opens; it stays when resolving it fails (#758). */
+    var switchingTo: MediaCard? by mutableStateOf(null)
+        private set
     /** True once the active session has rendered its first video frame, or playback has advanced past it (#265). */
     var renderedFirstFrame by mutableStateOf(false)
         private set
@@ -359,6 +362,7 @@ class PlaybackController(
         loadedSegments.clear()
         embeddedAudioTracks = emptyList()
         switching = true
+        switchingTo = null
         pausedForSleep = false
         renderedFirstFrame = false
         vodStreamReady = false
@@ -381,6 +385,12 @@ class PlaybackController(
         queuedSessionId = null
         isPlaying = false
         if (!keepAudioService) stopAudioService()
+    }
+
+    /** [prepareSwitch] to another video, which the stage shows from now on instead of the one it leaves (#758). */
+    fun prepareSwitchTo(card: MediaCard) {
+        prepareSwitch(card)
+        switchingTo = card
     }
 
     /** True when switching episodes within the currently visible multi-episode video series (#492). */
@@ -409,6 +419,7 @@ class PlaybackController(
         loadedSegments.clear()
         embeddedAudioTracks = emptyList()
         switching = true
+        switchingTo = null
         preserveSeriesFrame = true
         pausedForSleep = false
         renderedFirstFrame = false
@@ -508,6 +519,7 @@ class PlaybackController(
         if (origin != null && origin.source == session.source && origin.id == session.id) this.origin = origin
         else if (this.origin?.id != session.id) this.origin = null
         switching = false
+        switchingTo = null
         pausedForSleep = false
         renderedFirstFrame = keepRendered
         vodStreamReady = keepRendered
@@ -557,6 +569,7 @@ class PlaybackController(
         request = null
         origin = null
         switching = false
+        switchingTo = null
         pausedForSleep = false
         suspendedInBackground = false
         biliAudioOnly = false
