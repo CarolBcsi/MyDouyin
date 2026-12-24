@@ -17,7 +17,7 @@ internal fun resolveRunningAbi(nativeLibraryDir: String?, is64Bit: Boolean?, sup
         "arm64", "arm64-v8a" -> "arm64-v8a"
         "x86" -> "x86"
         "x86_64" -> "x86_64"
-        else -> supportedAbis.firstOrNull { is64Bit == null || it.contains("64") == is64Bit }
-            ?: supportedAbis.firstOrNull()
+        // A 64-bit APK only for a process known to be 64-bit: a 64-bit box runs the 32-bit one too (#1200).
+        else -> supportedAbis.firstOrNull { it.contains("64") == (is64Bit == true) }
     }
 }

@@ -332,6 +332,8 @@ class UpdatePaneRobolectricTest {
         }
         // Dummy bytes fail archive parsing inside ApkInstall.start, proving installUpdate bypassed the false permission block.
         assertTrue("expected ApkInstall.start to run, got ${vm.update}", vm.update is UpdateUi.Failed)
+        val failure = (vm.update as UpdateUi.Failed).message
+        assertTrue("诊断信息 keeps the failure: $failure", failure in vm.playback.diagnostics.report(app))
     }
 
     /** #945: the check failed and succeeded by turns; the re-check before a download turned 发现新版本 into 检查失败. */

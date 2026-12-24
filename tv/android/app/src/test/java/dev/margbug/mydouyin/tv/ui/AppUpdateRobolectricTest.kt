@@ -335,10 +335,49 @@ class AppUpdateRobolectricTest {
             assertEquals("系统安装程序没有响应，备用安装方式也失败：这台设备没有系统安装器，打不开安装包", failed.message)
             val release = TvUpdate(latest = "0.4.2", newer = true, asset = apk.name)
             val (ui, _) = applyInstallEvent(UpdateUi.Ready(release, apk.absolutePath, installing = true), failed)
-            assertEquals(UpdateUi.Failed(failed.message, release), ui)
+            assertEquals(UpdateUi.Failed("${apk.name}：${failed.message}", release), ui)
         } finally {
             job.cancel()
         }
+    }
+
+    /** #1200: 「安装包与当前设备不兼容」 alone told neither which APK was refused nor why. */
+    @Test
+    @Config(sdk = [23])
+    fun aRefusedInstallNamesTheApkTheStatusAndTheSystemsReason() {
+        val (ctx, apk) = installerBox { throw android.content.ActivityNotFoundException("no installer") }
+        val release = TvUpdate(latest = "0.4.2", newer = true, asset = apk.name)
+        fun shownAfter(sessionId: Int, status: Int, reason: String?): String {
+            val (events, job) = collectInstallEvents()
+            try {
+                ApkInstallReceiver().onReceive(
+                    ctx,
+                    Intent(ApkInstall.ACTION_INSTALL_RESULT)
+                        .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
+                        .putExtra(PackageInstaller.EXTRA_STATUS, status)
+                        .putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, reason)
+                        .putExtra(ApkInstall.EXTRA_APK_PATH, apk.absolutePath),
+                )
+                val ready = UpdateUi.Ready(release, apk.absolutePath, installing = true)
+                return (applyInstallEvent(ready, events.single()).first as UpdateUi.Failed).message
+            } finally {
+                job.cancel()
+            }
+        }
+
+        assertEquals(
+            "${apk.name}：安装包与当前设备不兼容（STATUS=7 · INSTALL_FAILED_NO_MATCHING_ABIS: res=-113）",
+            shownAfter(1200, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_NO_MATCHING_ABIS: res=-113"),
+        )
+        assertEquals(
+            "${apk.name}：存储空间不足，无法安装更新（STATUS=6）",
+            shownAfter(1201, PackageInstaller.STATUS_FAILURE_STORAGE, null),
+        )
+        // The other installer failing too must not hide why the session was refused.
+        assertEquals(
+            "${apk.name}：这台设备没有系统安装器，打不开安装包（STATUS=2 · blocked by ROM）",
+            shownAfter(1202, PackageInstaller.STATUS_FAILURE_BLOCKED, "blocked by ROM"),
+        )
     }
 
     /**

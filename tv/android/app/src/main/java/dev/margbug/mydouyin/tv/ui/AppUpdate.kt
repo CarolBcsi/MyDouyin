@@ -113,17 +113,24 @@ internal fun validateApkArchive(
     else -> null
 }
 
-internal fun installEventFromStatus(status: Int, statusMessage: String?): ApkInstallEvent = when (status) {
-    PackageInstaller.STATUS_PENDING_USER_ACTION -> ApkInstallEvent.PendingUserAction
-    PackageInstaller.STATUS_SUCCESS -> ApkInstallEvent.Succeeded
-    PackageInstaller.STATUS_FAILURE_ABORTED -> ApkInstallEvent.Aborted
-    PackageInstaller.STATUS_FAILURE_STORAGE -> ApkInstallEvent.Failed("存储空间不足，无法安装更新")
-    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> ApkInstallEvent.Failed("安装包与当前设备不兼容")
-    PackageInstaller.STATUS_FAILURE_CONFLICT -> ApkInstallEvent.Failed("与已安装应用签名冲突，请卸载后手动安装")
-    PackageInstaller.STATUS_FAILURE_INVALID -> ApkInstallEvent.Failed(withDetail("安装包无效或解析失败", statusMessage))
-    PackageInstaller.STATUS_FAILURE_BLOCKED -> ApkInstallEvent.Failed(withDetail("系统禁止安装此更新", statusMessage))
-    else -> ApkInstallEvent.Failed(withDetail("安装失败", statusMessage))
+internal fun installEventFromStatus(status: Int, statusMessage: String?): ApkInstallEvent {
+    val reason = when (status) {
+        PackageInstaller.STATUS_PENDING_USER_ACTION -> return ApkInstallEvent.PendingUserAction
+        PackageInstaller.STATUS_SUCCESS -> return ApkInstallEvent.Succeeded
+        PackageInstaller.STATUS_FAILURE_ABORTED -> return ApkInstallEvent.Aborted
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "存储空间不足，无法安装更新"
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "安装包与当前设备不兼容"
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "与已安装应用签名冲突，请卸载后手动安装"
+        PackageInstaller.STATUS_FAILURE_INVALID -> "安装包无效或解析失败"
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "系统禁止安装此更新"
+        else -> "安装失败"
+    }
+    return ApkInstallEvent.Failed(withDetail(reason, statusDetail(status, statusMessage)))
 }
+
+/** What the system answered, as in STATUS=7 · INSTALL_FAILED_NO_MATCHING_ABIS (#1200). */
+private fun statusDetail(status: Int, statusMessage: String?): String =
+    listOfNotNull("STATUS=$status", statusMessage?.trim()?.ifEmpty { null }).joinToString(" · ")
 
 internal fun isUnpromptedSessionRejection(status: Int, sessionConfirmed: Boolean): Boolean =
     !sessionConfirmed && (
@@ -139,9 +146,12 @@ internal fun applyInstallEvent(current: UpdateUi, event: ApkInstallEvent): Pair<
         ApkInstallEvent.PendingUserAction -> current.copy(installing = false) to null
         ApkInstallEvent.Succeeded -> current.copy(installing = false) to "更新安装完成"
         ApkInstallEvent.Aborted -> current.copy(installing = false) to "已取消安装"
-        is ApkInstallEvent.Failed -> UpdateUi.Failed(event.message, current.update) to null
+        is ApkInstallEvent.Failed -> installFailed(current.update, event.message) to null
     }
 }
+
+/** Every failed install names its APK: a report has to tell which one the system refused (#1200). */
+internal fun installFailed(update: TvUpdate, message: String) = UpdateUi.Failed("${update.asset}：$message", update)
 
 private fun withDetail(prefix: String, detail: String?): String {
     val clean = detail?.trim().orEmpty()
@@ -172,7 +182,7 @@ internal fun readableByOthers(cacheDir: File, apk: File) {
  * creation or commit throws, or if the committed session never answers (#975).
  */
 object ApkInstall {
-    private const val TAG = "ApkInstall"
+    internal const val TAG = "ApkInstall"
     internal const val APK_MIME_TYPE = "application/vnd.android.package-archive"
     internal const val ACTION_INSTALL_RESULT = "dev.margbug.mydouyin.tv.action.INSTALL_RESULT"
     internal const val EXTRA_APK_PATH = "apk_path"
@@ -652,23 +662,29 @@ class ApkInstallReceiver : BroadcastReceiver() {
             ApkInstall.emitEvent(ApkInstallEvent.Failed(err))
             return
         }
+        val detail = statusDetail(status, message)
+        if (status != PackageInstaller.STATUS_SUCCESS) {
+            val asset = intent.getStringExtra(ApkInstall.EXTRA_APK_PATH)?.substringAfterLast('/')
+            Log.w(ApkInstall.TAG, "session $sessionId did not install $asset: $detail")
+        }
         if (isUnpromptedSessionRejection(status, ApkInstall.wasSessionConfirmed(sessionId)) &&
             apk != null &&
-            fallbackToActionView(context, apk)
+            fallbackToActionView(context, apk, detail)
         ) {
             return
         }
         ApkInstall.emitEvent(installEventFromStatus(status, message))
     }
 
-    private fun fallbackToActionView(context: Context, apk: File): Boolean =
+    /** [refusal]: why the session was refused, shown when this installer fails too. */
+    private fun fallbackToActionView(context: Context, apk: File, refusal: String? = null): Boolean =
         when (val fb = ApkInstall.startViaActionView(context, apk)) {
             ApkInstallResult.StartedFallback -> {
                 ApkInstall.emitEvent(ApkInstallEvent.PendingUserAction)
                 true
             }
             is ApkInstallResult.Failed -> {
-                ApkInstall.emitEvent(ApkInstallEvent.Failed(fb.message))
+                ApkInstall.emitEvent(ApkInstallEvent.Failed(withDetail(fb.message, refusal)))
                 true
             }
             ApkInstallResult.SessionCommitted -> false

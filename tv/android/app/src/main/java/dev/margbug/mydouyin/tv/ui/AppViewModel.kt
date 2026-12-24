@@ -5734,16 +5734,20 @@ class AppViewModel internal constructor(
             update = when (result) {
                 ApkInstallResult.SessionCommitted -> cur
                 ApkInstallResult.StartedFallback -> cur.copy(installing = false)
-                is ApkInstallResult.Failed -> UpdateUi.Failed(result.message, cur.update)
+                is ApkInstallResult.Failed -> installFailed(cur.update, result.message).also(::recordInstallFailure)
             }
         }
     }
 
     private fun onInstallEvent(event: ApkInstallEvent) {
         val (next, notice) = applyInstallEvent(update, event)
+        if (next is UpdateUi.Failed && next !== update) recordInstallFailure(next)
         update = next
         if (notice != null) showToast(notice)
     }
+
+    /** 诊断信息 keeps it once the update card has moved on (#1200). */
+    private fun recordInstallFailure(failed: UpdateUi.Failed) = playback.diagnostics.record("update_install ${failed.message}")
 
     fun allowInstalls() {
         val ready = update as? UpdateUi.Ready

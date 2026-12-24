@@ -69,7 +69,7 @@ class AppUpdateTest {
         val ready = UpdateUi.Ready(found, "/cache/core/update/1/a.apk", installing = true)
         assertEquals(ready.copy(installing = false) to null, applyInstallEvent(ready, ApkInstallEvent.PendingUserAction))
         assertEquals(ready.copy(installing = false) to "已取消安装", applyInstallEvent(ready, ApkInstallEvent.Aborted))
-        assertEquals(UpdateUi.Failed(storage.message, found) to null, applyInstallEvent(ready, storage))
+        assertEquals(UpdateUi.Failed("${found.asset}：${storage.message}", found) to null, applyInstallEvent(ready, storage))
         assertEquals(UpdateUi.Idle to null, applyInstallEvent(UpdateUi.Idle, ApkInstallEvent.Aborted))
     }
 
