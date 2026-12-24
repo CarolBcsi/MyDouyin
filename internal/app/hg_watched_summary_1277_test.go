@@ -2,11 +2,63 @@ package app
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"douyin/internal/hg"
 )
+
+// Six locally removed records still exist on the account. A newer watch
+// restores one of them without changing which shows the user follows.
+func TestHGWatchedSummaryHiddenCloud1277(t *testing.T) {
+	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
+	a.switchMode(modeHongguo)
+	tt.Frame()
+	h := a.hg
+	h.auth.signedIn = true
+	var history []hg.CloudProgress
+	for i := range 59 {
+		n := 139
+		switch {
+		case i == 52:
+			n = 124
+		case i == 58:
+			n = 105
+		case i > 52:
+			n = 104
+		}
+		id := fmt.Sprint(9000 + i)
+		s := hg.Series{ID: id, Title: "剧" + id, EpisodeCount: n}
+		h.auth.favs = append(h.auth.favs, hg.CloudFavorite{Series: s})
+		history = append(history, hg.CloudProgress{Series: s, EpisodeID: id + "e", EpisodeIndex: n, EpisodeCount: n, UpdatedAt: time.Now().Add(-time.Hour)})
+		if i > 52 {
+			if err := h.hist.RemoveHistory(id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	h.auth.setCloudHistory(history)
+	a.hgSelectRoot(hgRootTrack)
+	tt.Frame()
+	for _, tab := range []string{"我的追剧 (59)", "最近观看 (53)"} {
+		hgClick(t, tt, tab)
+		if !tt.HasText("已看完：53 部，共 7352 集") || !tt.HasText("已看完 (53)") {
+			t.Errorf("%s expected 53 completed seasons and 7352 episodes", tab)
+		}
+		for _, label := range tt.Texts() {
+			if strings.HasPrefix(label, "已看完：") {
+				t.Log(tab, label)
+			}
+		}
+	}
+	history[58].UpdatedAt = time.Now().Add(time.Minute)
+	h.auth.setCloudHistory(history)
+	tt.Frame()
+	hgShows(t, tt, []string{"已看完 (54)", "已看完：54 部，共 7457 集"}, nil)
+	hgClick(t, tt, "我的追剧 (59)")
+	hgShows(t, tt, []string{"已看完 (54)", "已看完：54 部，共 7457 集"}, nil)
+}
 
 // #1277: When cloud watch history omits episode_cnt (EpisodeCount == 0) while
 // 我的追剧 / update snapshots / detailCache know EpisodeCount, 最近观看 must
@@ -50,8 +102,8 @@ func TestHGWatchedSummaryReconcilesMissingEpisodeCount1277(t *testing.T) {
 	a.hgSelectRoot(hgRootTrack)
 	tt.Frame()
 
-	// 我的追剧 has sFav completed: 1 drama, 80 episodes.
-	hgShows(t, tt, []string{"我的追剧 (1)", "已看完 (1)", "已看完：1 部，共 80 集"}, nil)
+	// Only one completed favorite, but the same history total on both tabs.
+	hgShows(t, tt, []string{"我的追剧 (1)", "已看完 (1)", "观看记录", "已看完：3 部，共 185 集"}, nil)
 
 	// 最近观看 has all 3 completed (80 + 60 + 45 = 185 episodes) instead of dropping
 	// them into 未看完 due to EpisodeCount == 0.
