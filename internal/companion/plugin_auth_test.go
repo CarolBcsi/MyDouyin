@@ -14,6 +14,9 @@ func TestPluginAuthPathClassification(t *testing.T) {
 		"Douyin/emby-secrets.json",
 		"Douyin/emby-origins.json",
 		"Douyin/emby-kv.json",
+		"Douyin/jellyfin-secrets.json",
+		"Douyin/jellyfin-origins.json",
+		"Douyin/jellyfin-kv.json",
 		"Douyin/twitter-history.json",
 	} {
 		if !IsPluginAuthOrStatePath(wantPlugin) {
@@ -44,6 +47,9 @@ func TestPluginAuthPathClassification(t *testing.T) {
 	}
 	if id, ok := PluginSecretsIDFromPath("Douyin/emby-secrets.json"); !ok || id != "emby" {
 		t.Fatalf("PluginSecretsIDFromPath(emby) = (%q, %v)", id, ok)
+	}
+	if id, ok := PluginSecretsIDFromPath("Douyin/jellyfin-secrets.json"); !ok || id != "jellyfin" {
+		t.Fatalf("PluginSecretsIDFromPath(jellyfin) = (%q, %v)", id, ok)
 	}
 }
 

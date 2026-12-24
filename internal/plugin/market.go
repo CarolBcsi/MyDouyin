@@ -181,6 +181,18 @@ func SeedMarketItems() []MarketItem {
 			}
 		}
 	}
+	var jfPNG []byte
+	var jfCaps []string
+	jfVer := "0.1.0"
+	if sub, err := fs.Sub(builtinFS, "builtin/jellyfin"); err == nil {
+		if m, merr := readManifestFromFS(sub, true, ""); merr == nil {
+			jfPNG = m.PNGBytes
+			jfCaps = slices.Clone(m.Capabilities)
+			if strings.TrimSpace(m.Version) != "" {
+				jfVer = strings.TrimSpace(m.Version)
+			}
+		}
+	}
 	return []MarketItem{
 		{
 			ID:            "dongpian",
@@ -361,6 +373,24 @@ func SeedMarketItems() []MarketItem {
 			DownloadURL:   "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/dist/emby-" + embyVer + ".mdp",
 			Official:      true,
 			IconPNG:       embyPNG,
+		},
+		{
+			ID:            "jellyfin",
+			Name:          "MyJellyfin",
+			Label:         "Jellyfin",
+			LabelEn:       "Jellyfin",
+			Version:       jfVer,
+			Author:        "MyDouyin Official",
+			Description:   "纯原生 Jellyfin 媒体库客户端：支持账号密码与 API 密钥及 Quick Connect 直连（兼容 10.8 至 10.11+）、继续观看/接下来播放与动态媒体库频道、多版本 4K 原片直连与 HLS 转码回退、外挂多语言字幕、多音轨切换、弹弹play 弹幕匹配、TMDB 元数据补全与播放进度双向同步",
+			DescriptionEn: "Native Jellyfin client (10.8–10.11+) with password, API key & Quick Connect auth, Continue Watching, Next Up, dynamic library channels, multi-version 4K DirectPlay & HLS transcode fallback, external multi-format subtitles, multi-audio tracks, Dandanplay danmaku, TMDB enrichment, and playback progress sync",
+			Group:         GroupVODDrama,
+			AccentColor:   "#00A4DC",
+			Capabilities:  jfCaps,
+			Tags:          []string{"官方精选", "Jellyfin", "NAS 媒体库", "Quick Connect", "原片直连", "弹幕", "进度同步"},
+			TagsEn:        []string{"Official", "Jellyfin", "NAS Media", "Quick Connect", "DirectPlay", "Danmaku", "Progress Sync"},
+			DownloadURL:   "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/dist/jellyfin-" + jfVer + ".mdp",
+			Official:      true,
+			IconPNG:       jfPNG,
 		},
 	}
 }

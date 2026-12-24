@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="64 64 896 896" width="1024" height="1024">
+  <defs>
+    <clipPath id="sqClip">
+      <rect x="64" y="64" width="896" height="896" rx="206" />
+    </clipPath>
+
+    <linearGradient id="bgGrad" x1="0.12" y1="0" x2="0.88" y2="1">
+      <stop offset="0%" stop-color="#F4ECFA" />
+      <stop offset="50%" stop-color="#E4F0FB" />
+      <stop offset="100%" stop-color="#CCEAF8" />
+    </linearGradient>
+
+    <linearGradient id="sqRim" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#00A4DC" stop-opacity="0.40" />
+    </linearGradient>
+
+    <linearGradient id="cushion" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="76%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#EEF7FC" />
+    </linearGradient>
+
+    <linearGradient id="jfMain" x1="0.12" y1="0.06" x2="0.88" y2="0.94">
+      <stop offset="0%" stop-color="#AA5CC3" />
+      <stop offset="50%" stop-color="#5882D0" />
+      <stop offset="100%" stop-color="#00A4DC" />
+    </linearGradient>
+
+    <filter id="cushionShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#1E355E" flood-opacity="0.16" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#1E355E" flood-opacity="0.08" />
+    </filter>
+
+    <filter id="emblemShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#4A4E9E" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#sqClip)">
+    <rect x="64" y="64" width="896" height="896" fill="url(#bgGrad)" />
+
+    <g filter="url(#cushionShadow)">
+      <rect x="198" y="198" width="628" height="628" rx="154" fill="url(#cushion)" stroke="#FFFFFF" stroke-width="3" />
+    </g>
+
+    <g filter="url(#emblemShadow)">
+      <path
+        d="M 512 272 C 452 272, 274 592, 304 658 C 334 724, 690 724, 720 658 C 750 592, 572 272, 512 272 Z"
+        fill="url(#jfMain)"
+      />
+      <path
+        d="M 512 374 C 474 374, 362 574, 382 616 C 402 658, 622 658, 642 616 C 662 574, 550 374, 512 374 Z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M 512 454 C 491 454, 430 564, 441 588 C 452 612, 572 612, 583 588 C 594 564, 533 454, 512 454 Z"
+        fill="url(#jfMain)"
+      />
+    </g>
+  </g>
+
+  <rect x="66.5" y="66.5" width="891" height="891" rx="203.5" fill="none" stroke="url(#sqRim)" stroke-width="5" />
+</svg>

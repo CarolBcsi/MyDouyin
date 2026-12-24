@@ -163,39 +163,30 @@ func (e *subtitleEnv) reopen(t *testing.T, url string) {
 	e.settled(t)
 }
 
-// MyEmby plays the track its 默认字幕语言 marks, the embedded one of that
-// language where the server's is empty, and none where it marks none.
-func TestPluginEmbySubtitleFollowsItsDefaultLanguage(t *testing.T) {
-	e := newSubtitleEnv(t, "emby", "en")
+func assertSubtitleFollowsPluginDefault(t *testing.T, id string) {
+	t.Helper()
+	e := newSubtitleEnv(t, id, "ext")
+	e.a.subtitleLang = "en"
+	e.open(t)
+	e.shows(t, "默认字幕语言 外挂", "外挂字幕")
+
+	e = newSubtitleEnv(t, id, "en")
 	e.open(t)
 	e.shows(t, "默认字幕语言 英语", "English here")
 
-	e = newSubtitleEnv(t, "emby", "")
+	e = newSubtitleEnv(t, id, "")
 	e.open(t)
 	e.shows(t, "默认字幕语言 关闭", "")
 
-	e = newSubtitleEnv(t, "emby", "broken")
+	e = newSubtitleEnv(t, id, "broken")
 	e.open(t)
 	e.shows(t, "a track that failed to load", "")
 }
 
-// Every other plugin's subtitle is picked as before: the app's language over
-// the plugin's default, and an empty one stays empty.
-func TestPluginSubtitlePickOfOtherPluginsIsUnchanged(t *testing.T) {
-	e := newSubtitleEnv(t, "other", "en")
-	e.a.subtitleLang = "zh-Hans"
-	e.open(t)
-	if pl := e.p.player; pl.subIdx != 2 || pl.embedSubNum != 0 {
-		t.Fatalf("picked track %d, embedded %d; want the Chinese one", pl.subIdx, pl.embedSubNum)
-	}
-}
-
-// What the user picked, or 关闭字幕, stays through the same episode opened
-// again, and a server track with text can still be picked beside an embedded
-// one of its language.
-func TestPluginEmbySubtitleKeepsWhatTheUserPicked(t *testing.T) {
+func assertSubtitleKeepsUserPick(t *testing.T, id string) {
+	t.Helper()
 	const mkv, hls = "http://emby.local/again.mkv", "http://emby.local/master.m3u8"
-	e := newSubtitleEnv(t, "emby", "en")
+	e := newSubtitleEnv(t, id, "en")
 	e.open(t)
 	e.pick(t, "简中外挂")
 	e.shows(t, "picked the server's", "外挂字幕")
@@ -216,6 +207,39 @@ func TestPluginEmbySubtitleKeepsWhatTheUserPicked(t *testing.T) {
 	e.pick(t, "关闭字幕")
 	e.reopen(t, mkv)
 	e.shows(t, "关闭字幕, opened again", "")
+}
+
+// MyEmby plays the track its 默认字幕语言 marks, the embedded one of that
+// language where the server's is empty, and none where it marks none.
+func TestPluginEmbySubtitleFollowsItsDefaultLanguage(t *testing.T) {
+	assertSubtitleFollowsPluginDefault(t, "emby")
+}
+
+// MyJellyfin follows its own 默认字幕语言 identically to MyEmby.
+func TestPluginJellyfinSubtitleFollowsItsDefaultLanguage(t *testing.T) {
+	assertSubtitleFollowsPluginDefault(t, "jellyfin")
+}
+
+// Every other plugin's subtitle is picked as before: the app's language over
+// the plugin's default, and an empty one stays empty.
+func TestPluginSubtitlePickOfOtherPluginsIsUnchanged(t *testing.T) {
+	e := newSubtitleEnv(t, "other", "en")
+	e.a.subtitleLang = "zh-Hans"
+	e.open(t)
+	if pl := e.p.player; pl.subIdx != 2 || pl.embedSubNum != 0 {
+		t.Fatalf("picked track %d, embedded %d; want the Chinese one", pl.subIdx, pl.embedSubNum)
+	}
+}
+
+// What the user picked, or 关闭字幕, stays through the same episode opened
+// again, and a server track with text can still be picked beside an embedded
+// one of its language.
+func TestPluginEmbySubtitleKeepsWhatTheUserPicked(t *testing.T) {
+	assertSubtitleKeepsUserPick(t, "emby")
+}
+
+func TestPluginJellyfinSubtitleKeepsWhatTheUserPicked(t *testing.T) {
+	assertSubtitleKeepsUserPick(t, "jellyfin")
 }
 
 // An answer that comes after the user turned subtitles off, or after the next

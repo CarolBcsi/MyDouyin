@@ -76,6 +76,7 @@ export interface CatalogCard {
   author_verified?: string;
   author_avatar_square?: boolean;
   reposted_by?: string;
+  reply_to?: string;
   pinned?: boolean;
   link_card?: LinkCard;
   time_text?: string;
@@ -243,6 +244,7 @@ export interface CommentItem {
   at_users?: NoteUser[];
   translation?: PostTranslation;
   translatable?: boolean;
+  card?: CatalogCard;
   replies?: CommentReplyItem[];
   reply_cursor?: string;
   reply_has_more?: boolean;
@@ -454,6 +456,12 @@ function quotedToContract(q?: NormalizedQuotedTweet): QuotedPost | undefined {
   };
 }
 
+// 回复的是谁；接着自己的帖子往下写的不算。
+function replyTo(t: NormalizedTweet): string | undefined {
+  const to = t.inReplyToScreenName;
+  return to && to.toLowerCase() !== t.author.screenName.toLowerCase() ? `@${to}` : undefined;
+}
+
 function tweetToCard(t: NormalizedTweet): CatalogCard {
   const actorName = authorDisplayName(t.author);
   let remarks = "";
@@ -490,6 +498,7 @@ function tweetToCard(t: NormalizedTweet): CatalogCard {
     author_verified: t.author.verified || undefined,
     author_avatar_square: t.author.avatarSquare || undefined,
     reposted_by: t.repostedBy || undefined,
+    reply_to: replyTo(t),
     pinned: t.pinned || undefined,
     link_card: linkCardToContract(t.linkCard),
     time_text: fmtTime(t.createdAtMs) || undefined,
@@ -525,6 +534,7 @@ function tweetToComment(t: NormalizedTweet, focalAuthorRestId?: string): Comment
       : undefined,
     translation: translationToContract(t.translation),
     translatable: t.translatable || undefined,
+    card: tweetToCard(t),
   };
 }
 
@@ -533,7 +543,7 @@ function threadToComment(th: ReplyThread, focalAuthorRestId?: string): CommentIt
   if (th.replies.length > 0) {
     root.replies = th.replies.map((r) => ({
       ...tweetToComment(r, focalAuthorRestId),
-      reply_to: r.inReplyToScreenName ? `@${r.inReplyToScreenName}` : undefined,
+      reply_to: replyTo(r),
     }));
   }
   if (th.replyCursor) {
@@ -1018,7 +1028,7 @@ export async function comments(
       for (const item of items) {
         replies.push({
           ...tweetToComment(item, focalAuthor),
-          reply_to: item.inReplyToScreenName ? `@${item.inReplyToScreenName}` : undefined,
+          reply_to: replyTo(item),
         });
       }
     }

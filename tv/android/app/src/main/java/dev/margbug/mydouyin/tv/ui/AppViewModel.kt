@@ -442,7 +442,7 @@ internal const val YOUTUBE_HISTORY = "FEhistory"
 
 /** The feeds ([AppViewModel.feedKey]) with a list of what was watched, which the core hides in 无痕模式 (#1151). */
 private val HISTORY_FEEDS = setOf(
-    "tvbox/discover", "bili/mine", "renren/mine", "ximalaya/mine", "youtube/library", "douyin/history", "fanqie/recent", "emby/home", "radio/mine",
+    "tvbox/discover", "bili/mine", "renren/mine", "ximalaya/mine", "youtube/library", "douyin/history", "fanqie/recent", "emby/home", "jellyfin/home", "radio/mine",
 )
 
 /** The modes [TvSettings.refreshOnEnter] loads anew each time one is switched to (#1154). */
