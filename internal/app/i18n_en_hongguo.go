@@ -251,6 +251,8 @@ var enTextHongguo = map[string]string{
 	"关闭后预览跟随播放音量，也可在封面上单独切换声音": "Turn off to use playback volume. You can also toggle sound on each poster.",
 	"在红果、影视插件、人人视频和 MyTV 悬停预览，播放片段会使用流量": "Hover over a poster in Hongguo, video plugins, Renren or MyTV to play a clip. Previews use data.",
 	"全集 %d 集": "All %d episodes",
+	"重温":        "Rewatching",
+	"重温第 %d 集": "Rewatching Ep. %d",
 	"已看到第 %d 集": "Reached Ep. %d",
 	"按最近观看统计，包含未追剧的作品，每季单独计数": "Based on recent history, including shows you don’t follow. Seasons count separately.",
 	"同步失败：%s":            "Sync failed: %s",

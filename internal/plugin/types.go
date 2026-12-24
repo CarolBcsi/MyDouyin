@@ -923,6 +923,16 @@ type HistoryEntry struct {
 	// Watched is the work's episodes played through, by EpisodeItem.HistoryKey.
 	// HistoryStore.Put adds to it and never takes away; read only.
 	Watched map[string]bool `json:"watched,omitempty"`
+	// FinishedEpisodes is how many episodes the work had when all were watched,
+	// and Rewatching tells it was played again since. HistoryStore keeps both.
+	FinishedEpisodes int  `json:"finished_episodes,omitempty"`
+	Rewatching       bool `json:"rewatching,omitempty"`
+}
+
+// Finished reports whether every episode of the work was watched. Watching
+// it again keeps it finished; new episodes do not.
+func (e HistoryEntry) Finished() bool {
+	return e.FinishedEpisodes > 0 && e.Counts.Total <= e.FinishedEpisodes
 }
 
 // HistoryKey names the episode in its work's history: its ID, or its token

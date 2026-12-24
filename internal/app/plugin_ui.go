@@ -938,6 +938,24 @@ func (p *pluginApp) dramaPosters() bool {
 }
 
 func pluginWatchCaption(e plugin.HistoryEntry) (release, progress string) {
+	if e.Finished() {
+		release = tl("已看完")
+		if e.ContentKind != "movie" {
+			progress = fmt.Sprintf(tl("全集 %d 集"), e.Counts.Total)
+		}
+		if !e.Rewatching {
+			return release, progress
+		}
+		again := tl("重温")
+		if e.ContentKind != "movie" && e.EpisodeNum > 0 {
+			again = fmt.Sprintf(tl("重温第 %d 集"), e.EpisodeNum)
+		}
+		at := ""
+		if e.PositionSec > 0 {
+			at = clock(pluginSecDuration(e.PositionSec))
+		}
+		return release + " · " + again, strings.Join(rrNonEmpty(progress, at), " · ")
+	}
 	if e.ContentKind != "movie" {
 		switch {
 		case e.Counts.Complete():

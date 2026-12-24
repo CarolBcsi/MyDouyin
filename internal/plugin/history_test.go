@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -63,6 +64,56 @@ func TestCompletedHistory1486(t *testing.T) {
 	s.Put(HistoryEntry{VariantID: "done", Counts: EpisodeCounts{3, 4}})
 	if n, _ := s.WatchedSummary(); n != 0 {
 		t.Fatal("new episodes did not reopen title")
+	}
+}
+
+func TestRewatchKeepsTitleFinished1486(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.json")
+	// Written before finished works were marked.
+	old := `[{"variant_id":"done","episode_num":3,"position_sec":590,"duration_sec":600,"episode_counts":{"current":3,"total":3},"watched":{"1":true,"2":true,"3":true}}]`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewHistoryStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, finished, rewatching bool) {
+		t.Helper()
+		e, _ := s.Get("done")
+		n, eps := s.WatchedSummary()
+		if e.Finished() != finished || e.Rewatching != rewatching || (n == 1 && eps == e.Counts.Total) != finished {
+			t.Errorf("%s: finished %v, rewatching %v, summary %d/%d; want %v, %v", what, e.Finished(), e.Rewatching, n, eps, finished, rewatching)
+		}
+	}
+	put := func(ep int, pos float64, watched ...string) {
+		e := HistoryEntry{VariantID: "done", EpisodeNum: ep, PositionSec: pos, DurationSec: 600}
+		for _, id := range watched {
+			e.Watched = map[string]bool{id: true}
+		}
+		s.Put(e)
+	}
+	check("read back", true, false)
+	put(3, 600, "3")
+	check("credits of the finale", true, false)
+	put(1, 0)
+	check("first episode opened again", true, true)
+	put(1, 598, "1-from-another-source")
+	check("first episode watched again", true, true)
+	if s, err = NewHistoryStore(path); err != nil {
+		t.Fatal(err)
+	}
+	check("after a restart", true, true)
+	s.Put(HistoryEntry{VariantID: "done", EpisodeNum: 4, Counts: EpisodeCounts{4, 6}})
+	check("new season's episodes", false, false)
+}
+
+func TestFinaleSeenAgain1486(t *testing.T) {
+	s, _ := NewHistoryStore("")
+	s.Put(HistoryEntry{VariantID: "x", EpisodeNum: 1, PositionSec: 600, DurationSec: 600, Counts: EpisodeCounts{1, 1}, Watched: map[string]bool{"1": true}})
+	s.Put(HistoryEntry{VariantID: "x", EpisodeNum: 1, PositionSec: 30, DurationSec: 600})
+	if e, _ := s.Get("x"); !e.Finished() || !e.Rewatching {
+		t.Errorf("last episode from the start again = %+v", e)
 	}
 }
 

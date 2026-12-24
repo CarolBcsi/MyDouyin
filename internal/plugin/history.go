@@ -127,6 +127,8 @@ func (s *HistoryStore) Put(e HistoryEntry) {
 		if e.Counts.Current == 0 {
 			e.Counts.Current = prev.Counts.Current
 		}
+		e.FinishedEpisodes = max(e.FinishedEpisodes, prev.FinishedEpisodes)
+		e.Rewatching = prev.Finished() && e.Finished() && (e.Rewatching || prev.Rewatching || e.playedAgain(prev))
 		s.entries[i] = e
 	} else {
 		s.entries = append(s.entries, e)
@@ -236,10 +238,22 @@ func (s *HistoryStore) reindex() {
 		}
 		s.index[e.VariantID] = i
 		if e.watchedAll() {
+			e.FinishedEpisodes = e.Counts.Total
+		}
+		if e.Finished() {
 			s.completed++
 			s.episodes += e.Counts.Total
 		}
 	}
+}
+
+// playedAgain reports whether e, following prev in a finished work, is
+// another episode or the same one from before its end.
+func (e *HistoryEntry) playedAgain(prev HistoryEntry) bool {
+	if e.EpisodeNum != prev.EpisodeNum || e.EpisodeNum == 0 && e.EpisodeID != prev.EpisodeID {
+		return true
+	}
+	return PlayedThrough(prev.PositionSec, prev.DurationSec) && !PlayedThrough(e.PositionSec, e.DurationSec)
 }
 
 func (e *HistoryEntry) watchedAll() bool {
