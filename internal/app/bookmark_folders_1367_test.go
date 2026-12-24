@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -253,5 +254,58 @@ func TestDouyinCollectPopoverLocalFolder1367(t *testing.T) {
 	clickAll(t, tt, "加入本地收藏夹…")
 	if !a.bookmarkPick.open || a.bookmarkPick.item.ID != "dy-42" {
 		t.Fatalf("picker = %+v", a.bookmarkPick)
+	}
+}
+
+// 清屏 hides the rail with its 收藏 and 更多, so the bar has the local
+// folders too: signed out, for a video, a 图文 post and TikTok, wide or
+// narrow (#1367).
+func TestShortVideoBarLocalFolder1367(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		mode  appMode
+		album bool
+		src   hub.Source
+	}{
+		{"douyin", modeDouyin, false, hub.Douyin},
+		{"douyin-album", modeDouyin, true, hub.Douyin},
+		{"tiktok", modeTikTok, false, hub.TikTok},
+	} {
+		for _, w := range []int{520, 1500} {
+			for _, clear := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s-%d-clear-%t", tc.name, w, clear), func(t *testing.T) {
+					p := stub("推荐", 1)
+					p.list[0].v.ID = "42"
+					if tc.album {
+						p.list[0].v = albumVideo("42", 3, "")
+					}
+					a := withRoots(&app{mode: tc.mode, pages: []*page{p}, paused: true, clear: clear, theater: true})
+					a.hub, _ = hub.OpenLog("")
+					tt := newTesterSized(a, w, 760)
+					for range 3 {
+						tt.Frame()
+					}
+					if _, rail := tt.Find("收藏"); rail == clear {
+						t.Fatalf("the rail shows = %v", rail)
+					}
+					b, ok := tt.Find("选择本地收藏夹")
+					if !ok || b.X < 0 || b.X+b.W > float32(w) {
+						t.Fatalf("local folder button = %+v, %v", b, ok)
+					}
+					if dir := os.Getenv("DY_HUB_SHOT"); dir != "" {
+						shoot(t, tt, filepath.Join(dir, fmt.Sprintf("1367-bar-%s-%d-%t.png", tc.name, w, clear)))
+					}
+					clickAll(t, tt, "选择本地收藏夹")
+					if it := a.bookmarkPick.item; !a.bookmarkPick.open || it.ID != "42" || it.Source != tc.src {
+						t.Fatalf("picker = %+v", a.bookmarkPick)
+					}
+					if dir := os.Getenv("DY_HUB_SHOT"); dir != "" && clear && w == 1500 {
+						tt.Advance(300 * time.Millisecond)
+						shoot(t, tt, filepath.Join(dir, fmt.Sprintf("1367-bar-%s-picker.png", tc.name)))
+					}
+				})
+			}
+		}
 	}
 }

@@ -843,7 +843,7 @@ func (a *app) albumProgress(c *ui.Context, s *slot) {
 // comments or captions.
 func (a *app) albumControls(c *ui.Context, s *slot, w, alpha float32, active bool) {
 	ph, _ := s.photoAt()
-	const base = 20 + 32 + 120 + 33 + 32 + 32 + 4*6 + 24
+	const base = 20 + 32 + 120 + 33 + 32 + 32 + 4*6 + 24 + barFolderNeed
 	fit := a.fitSize(c, ph.W, ph.H, w, base, a.commentsPanel(c))
 	room := w - base - fit.width()
 	fits := func(need float32) bool {
@@ -885,6 +885,7 @@ func (a *app) albumControls(c *ui.Context, s *slot, w, alpha float32, active boo
 			if fits(39) && iconButton(c.Key("pip"), iconPip, 17, onOff(a.pipOn, vid.accent, white), onOff(a.pipOn, "关闭小窗", "小窗")).Clicked() {
 				a.setPip(!a.pipOn)
 			}
+			a.barFolderButton(c, s)
 			a.volumeButton(c)
 			a.fitButton(c, "fit", fit)
 			if iconButton(c.Key("theater"), onOff(a.theater && !a.fullScreen(), iconUnfill, iconFillWindow), 16, white, onOff(a.theater && !a.fullScreen(), "退出网页全屏", "网页全屏")).Clicked() {

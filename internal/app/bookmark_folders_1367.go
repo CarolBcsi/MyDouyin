@@ -180,6 +180,22 @@ func (a *app) bookmarkFolderButton(c *ui.Context, key string, it hub.Item, heigh
 	}
 }
 
+// barFolderNeed is what barFolderButton takes of a bar, with its gap.
+const barFolderNeed = 39
+
+// barFolderButton opens the picker for s from 抖音 and TikTok's bar, which
+// 清屏 keeps while it hides the rail, its 收藏 and its 更多 (#1367).
+func (a *app) barFolderButton(c *ui.Context, s *slot) {
+	it, ok := a.shortVideoBookmarkItem(s)
+	if !ok {
+		return
+	}
+	ink := onOff(a.hub.InFolder(it), starColor, white)
+	if iconButton(c.Key("local-folder"), iconFolder, 17, ink, "选择本地收藏夹").Tooltip(tl("加入本地收藏夹…")).Clicked() {
+		a.openBookmarkPicker(it, nil)
+	}
+}
+
 // bookmarkKind is the 视频/图文 filter of 本地收藏.
 type bookmarkKind uint8
 

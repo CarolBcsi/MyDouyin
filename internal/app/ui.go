@@ -3319,6 +3319,9 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 			space -= width
 			return space >= 0
 		}
+		if single {
+			space -= barFolderNeed
+		}
 		showClock := reserve(110)
 		rotate := reserve(50)
 		picture := reserve(155)
@@ -3475,6 +3478,7 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 				if !live {
 					a.speedMenu(c)
 				}
+				a.barFolderButton(c, s)
 				place(extras, func() {
 					if !live && !a.isTikTok() && !local { // 稍后再看 is Douyin's own
 						on := a.later[s.v.ID]
