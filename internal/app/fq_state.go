@@ -557,6 +557,9 @@ type fqDetailState struct {
 	collapsed    map[int]bool
 	reverse      bool
 	abstractOpen bool
+	section      int    // which fqTOCSectionSize chapters tocRows holds
+	sectionMoved bool   // the section strip has yet to scroll to section
+	sectionFor   string // the last-read chapter the detail page last moved section to
 	tocRows      []fqTOCRow
 	tocList      ui.ListState
 	loading      bool
@@ -677,13 +680,46 @@ func (d *fqDetailState) applyVolumes(vols []fq.Volume, chapters []fq.ChapterMeta
 	d.rebuildTOCRows()
 }
 
-// rebuildTOCRows projects d.volumes into a flat slice of volume headers and
-// expanded chapter rows so ui.List virtualizes 1,500+ chapter books in O(1).
-func (d *fqDetailState) rebuildTOCRows() {
-	if len(d.volumes) == 0 {
-		d.tocRows = nil
-		return
+// fqTOCSectionSize is how many chapters the directory shows at a time.
+const fqTOCSectionSize = 100
+
+func (d *fqDetailState) sectionCount() int {
+	return (len(d.chapters) + fqTOCSectionSize - 1) / fqTOCSectionSize
+}
+
+func (d *fqDetailState) sectionLabel(section int) string {
+	start := section * fqTOCSectionSize
+	return fmt.Sprintf("%d-%d", start+1, min(len(d.chapters), start+fqTOCSectionSize))
+}
+
+func (d *fqDetailState) setSection(section int) {
+	d.section = section
+	d.sectionMoved = true
+	d.rebuildTOCRows()
+}
+
+// nextSection is the section read after this one in the order shown.
+func (d *fqDetailState) nextSection() (int, bool) {
+	next := d.section + onOff(d.reverse, -1, 1)
+	return next, next >= 0 && next < d.sectionCount()
+}
+
+// showSectionOf moves to the section holding a chapter, if the book has it.
+func (d *fqDetailState) showSectionOf(itemID string) bool {
+	i := slices.IndexFunc(d.chapters, func(ch fq.ChapterMeta) bool { return ch.ItemID == itemID })
+	if i < 0 {
+		return false
 	}
+	d.setSection(i / fqTOCSectionSize)
+	return true
+}
+
+// rebuildTOCRows projects the section's part of d.volumes into a flat slice of
+// volume headers and expanded chapter rows for ui.List.
+func (d *fqDetailState) rebuildTOCRows() {
+	d.section = max(0, min(d.section, d.sectionCount()-1))
+	lo := d.section * fqTOCSectionSize
+	hi := min(len(d.chapters), lo+fqTOCSectionSize)
 	// Precompute starting flat index of each volume.
 	starts := make([]int, len(d.volumes))
 	total := 0
@@ -691,57 +727,36 @@ func (d *fqDetailState) rebuildTOCRows() {
 		starts[i] = total
 		total += len(v.Chapters)
 	}
-	rows := make([]fqTOCRow, 0, len(d.volumes)+total)
-	if !d.reverse {
-		for vi, v := range d.volumes {
-			expanded := !d.collapsed[vi]
-			rows = append(rows, fqTOCRow{
-				isVolume:    true,
-				volIdx:      vi,
-				volName:     v.Name,
-				volCount:    len(v.Chapters),
-				volExpanded: expanded,
-			})
-			if !expanded {
-				continue
-			}
-			base := starts[vi]
-			for ci, ch := range v.Chapters {
-				rows = append(rows, fqTOCRow{
-					volIdx:    vi,
-					chapter:   ch,
-					order:     fqChapterOrder(ch.Order, ch.RealOrder, base+ci+1),
-					flatIndex: base + ci,
-				})
-			}
+	d.tocRows = nil
+	for n := range d.volumes {
+		vi := onOff(d.reverse, len(d.volumes)-1-n, n)
+		v, base := d.volumes[vi], starts[vi]
+		from, to := max(lo, base), min(hi, base+len(v.Chapters))
+		if from >= to {
+			continue
 		}
-	} else {
-		for vi := len(d.volumes) - 1; vi >= 0; vi-- {
-			v := d.volumes[vi]
-			expanded := !d.collapsed[vi]
-			rows = append(rows, fqTOCRow{
-				isVolume:    true,
-				volIdx:      vi,
-				volName:     v.Name,
-				volCount:    len(v.Chapters),
-				volExpanded: expanded,
+		expanded := !d.collapsed[vi]
+		d.tocRows = append(d.tocRows, fqTOCRow{
+			isVolume:    true,
+			volIdx:      vi,
+			volName:     v.Name,
+			volCount:    len(v.Chapters),
+			volExpanded: expanded,
+		})
+		if !expanded {
+			continue
+		}
+		for k := range to - from {
+			at := onOff(d.reverse, to-1-k, from+k)
+			ch := v.Chapters[at-base]
+			d.tocRows = append(d.tocRows, fqTOCRow{
+				volIdx:    vi,
+				chapter:   ch,
+				order:     fqChapterOrder(ch.Order, ch.RealOrder, at+1),
+				flatIndex: at,
 			})
-			if !expanded {
-				continue
-			}
-			base := starts[vi]
-			for ci := len(v.Chapters) - 1; ci >= 0; ci-- {
-				ch := v.Chapters[ci]
-				rows = append(rows, fqTOCRow{
-					volIdx:    vi,
-					chapter:   ch,
-					order:     fqChapterOrder(ch.Order, ch.RealOrder, base+ci+1),
-					flatIndex: base + ci,
-				})
-			}
 		}
 	}
-	d.tocRows = rows
 }
 
 func (d *fqDetailState) toggleVolume(volIdx int) {

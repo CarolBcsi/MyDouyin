@@ -324,33 +324,33 @@ func TestFanqieVirtualizedCollapsibleTOC1600Chapters(t *testing.T) {
 	if len(d.chapters) != numVols*perVol {
 		t.Fatalf("chapters = %d, want %d", len(d.chapters), numVols*perVol)
 	}
-	if len(d.tocRows) != numVols+numVols*perVol {
-		t.Fatalf("expanded tocRows = %d, want %d", len(d.tocRows), numVols+numVols*perVol)
+	if len(d.tocRows) != 1+fqTOCSectionSize {
+		t.Fatalf("section tocRows = %d, want a volume header and %d chapters", len(d.tocRows), fqTOCSectionSize)
 	}
 	if !d.tocRows[0].isVolume || d.tocRows[0].volName != "第1卷" || d.tocRows[1].chapter.ItemID != "item-1" {
 		t.Fatalf("unexpected ascending TOC head: %+v %+v", d.tocRows[0], d.tocRows[1])
 	}
 
-	// Collapse volume 0 -> hides its 400 chapters immediately.
+	// Collapse volume 0 -> hides its chapters immediately, and only its own.
 	d.toggleVolume(0)
-	if len(d.tocRows) != numVols+(numVols-1)*perVol {
-		t.Fatalf("after collapse vol 0 tocRows = %d, want %d", len(d.tocRows), numVols+(numVols-1)*perVol)
+	if len(d.tocRows) != 1 {
+		t.Fatalf("after collapse vol 0 tocRows = %d, want its header alone", len(d.tocRows))
 	}
-	if !d.tocRows[1].isVolume || d.tocRows[1].volName != "第2卷" {
-		t.Fatalf("expected vol 2 right after collapsed vol 1, got %+v", d.tocRows[1])
+	d.setSection(4)
+	if len(d.tocRows) != 1+fqTOCSectionSize || d.tocRows[0].volName != "第2卷" || d.tocRows[1].chapter.ItemID != "item-401" {
+		t.Fatalf("unexpected fifth section: %d rows, %+v", len(d.tocRows), d.tocRows[0])
 	}
 
-	// Re-expand and reverse order.
-	d.toggleVolume(0)
+	// Reverse order keeps the section and lists it from its last chapter.
 	d.toggleReverse()
-	if !d.tocRows[0].isVolume || d.tocRows[0].volName != "第4卷" || d.tocRows[1].chapter.ItemID != "item-1600" {
-		t.Fatalf("unexpected reverse TOC head: %+v %+v", d.tocRows[0], d.tocRows[1])
+	if d.tocRows[1].chapter.ItemID != "item-500" || d.tocRows[1].order != 500 || d.tocRows[100].chapter.ItemID != "item-401" {
+		t.Fatalf("unexpected reverse section: %+v %+v", d.tocRows[1], d.tocRows[100])
 	}
 
 	// Collapse all leaves only volume headers.
 	d.setAllCollapsed(true)
-	if len(d.tocRows) != numVols {
-		t.Fatalf("collapsed-all tocRows = %d, want %d", len(d.tocRows), numVols)
+	if len(d.tocRows) != 1 {
+		t.Fatalf("collapsed-all tocRows = %d, want 1", len(d.tocRows))
 	}
 }
 

@@ -875,6 +875,7 @@ func (a *app) fqReaderEnsureTOC(refresh bool) {
 	if !refresh && len(toc.chapters) == 0 {
 		if d := f.detailFor(rd.sourceID, rd.bookID); d != nil && (len(d.volumes) > 0 || len(d.chapters) > 0) {
 			toc.applyVolumes(d.volumes, d.chapters)
+			rd.locateCurrentInTOC(toc)
 			return
 		}
 	}
@@ -901,7 +902,11 @@ func (a *app) fqReaderEnsureTOC(refresh bool) {
 				return
 			}
 			toc.dir = dir
+			first := len(toc.chapters) == 0
 			toc.applyVolumes(dir.Volumes, dir.Chapters)
+			if first {
+				f.reader.locateCurrentInTOC(toc)
+			}
 			if f.reader.order <= 0 {
 				if ord := fqLookupChapterOrder(f, &f.reader, f.reader.itemID); ord > 0 {
 					f.reader.order = ord
@@ -1815,14 +1820,12 @@ func (rd *fqReaderState) locateCurrentInTOC(toc *fqDetailState) {
 	for vi, v := range toc.volumes {
 		for _, ch := range v.Chapters {
 			if ch.ItemID == rd.itemID {
-				if toc.collapsed[vi] {
-					toc.collapsed[vi] = false
-					toc.rebuildTOCRows()
-				}
+				toc.collapsed[vi] = false // showSectionOf rebuilds the rows
 				break
 			}
 		}
 	}
+	toc.showSectionOf(rd.itemID)
 	for i, r := range toc.tocRows {
 		if !r.isVolume && r.chapter.ItemID == rd.itemID {
 			toc.tocList.ScrollTo(i, ui.Center)
@@ -3310,6 +3313,15 @@ func (a *app) fqReaderTOCDrawer(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 				a.fqReaderEnsureTOC(true)
 			}
 		})
+		if toc != nil && toc.sectionCount() > 1 {
+			ui.Box(c).Padding(0, 14, 2, 14).Children(func() {
+				if fqTOCSections(c, toc, func(key, label string, on bool) ui.Element {
+					return fqReaderSmallBtn(c.Key(key), rp, label, on)
+				}) {
+					toc.tocList.ScrollTo(0, ui.Start)
+				}
+			})
+		}
 		ui.Box(c).Height(1).Background(rp.hairline)
 
 		switch {

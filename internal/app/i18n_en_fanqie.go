@@ -56,6 +56,7 @@ var enTextFanqie = map[string]string{
 	"目录加载中，请稍候":        "Loading contents, please wait",
 	"暂无可阅读的章节":         "No readable chapters",
 	"共 %d 章":           "%d chapters",
+	"下一段 %s":           "Next: %s",
 	"%d 卷 · %d 章":      "%d volumes · %d chapters",
 	"%d 章":             "%d ch.",
 	"展开全部":             "Expand all",
