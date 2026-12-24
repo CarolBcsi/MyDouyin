@@ -6,14 +6,17 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.Aspect
@@ -205,6 +208,54 @@ class DouyinBlockAuthor1373Test {
         toggle(R.string.dy_skip_ads)
         core.await { !saved.get().skipAds }
         assertEquals("back at once", cards.map { it.id }, shown(vm, "recommend"))
+    }
+
+    /** #1479: words typed in 设置 leave 推荐, App 推荐 and 精选 at once, by caption and by author, and come back when removed. */
+    @Test fun keywordsFilterWhatIsLoadedUntilTheyAreRemoved() {
+        cards = listOf(card("k1", "路人").copy(title = "聊聊 Bitcoin 行情"), card("k2", "某某带货王"), card("k3", "路人").copy(title = "猫咪 #探店"), card("k4", "路人"))
+        val vm = core.readyVm(Mode.DOUYIN).also { vms += it }
+        core.await { vm.feeds["douyin/recommend"]?.load is Load.Ready }
+        compose.runMain {
+            for (channel in listOf("app", "picks", "follow")) vm.feeds["douyin/$channel"] = FeedState(Load.Ready(FeedPage(items = cards)))
+            vm.setTouchRouting(true)
+        }
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { PhoneAccountsProxyPage(vm, {}, {}) } }
+        toggle(R.string.dy_keywords)
+        fun type(words: String) {
+            compose.onNode(hasSetTextAction()).performScrollTo().performTextInput(words)
+            compose.onNodeWithText("添加").performScrollTo().performClick()
+        }
+        type("bitcoin")
+        core.await { saved.get().douyinFilter.keywords == listOf("bitcoin") }
+        type("带货王")
+        type("#探店")
+        core.await { saved.get().douyinFilter.keywords.size == 3 }
+        compose.saveUiCapture("1479-android-settings")
+        for (channel in listOf("recommend", "app", "picks")) assertEquals(listOf("k4"), shown(vm, channel))
+        assertEquals("关注 is what the viewer chose", cards.map { it.id }, shown(vm, "follow"))
+
+        compose.onNodeWithContentDescription("移除屏蔽词 带货王").performScrollTo().performClick()
+        core.await { saved.get().douyinFilter.keywords.size == 2 }
+        assertEquals(listOf("k2", "k4"), shown(vm, "recommend"))
+    }
+
+    @Config(sdk = [35], qualifiers = "zh-rCN-w960dp-h540dp-land-mdpi")
+    @Test fun theTvAddsAndRemovesAKeyword() {
+        val vm = core.readyVm(Mode.DOUYIN).also { vms += it }
+        compose.runMain { vm.openSettingsCategory(SettingsCategory.PLATFORM_ACCOUNTS) }
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides true) { SettingsPane(vm) } }
+        compose.idleMain()
+        val rows = compose.onAllNodes(hasScrollToNodeAction())[1]
+        rows.performScrollToNode(hasText(text(R.string.dy_keywords)))
+        compose.onNodeWithText(text(R.string.dy_keywords)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.dy_keywords)).performTextInput("广告")
+        compose.saveUiCapture("1479-tv-typing")
+        compose.onNodeWithContentDescription(text(R.string.dy_keywords)).performImeAction()
+        core.await { saved.get().douyinFilter.keywords == listOf("广告") }
+        val row = compose.activity.getString(R.string.dy_keyword, "广告")
+        rows.performScrollToNode(hasText(row))
+        compose.onNodeWithText(row).performClick()
+        core.await { saved.get().douyinFilter.keywords.isEmpty() }
     }
 
     /** A backup restored on a TV can turn it on: its settings show and turn it off, and 推荐 is read again. */

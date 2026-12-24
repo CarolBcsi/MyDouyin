@@ -117,6 +117,29 @@ final class DouyinBlockAuthor1373Tests: XCTestCase {
         XCTAssertEqual(works.numberOfItems(inSection: 0), 4, "turned off, they are back")
     }
 
+    /// 屏蔽关键词 (#1479) leave out by caption and author, in 精选 too, while 跳过广告带货 is off; saving keeps them.
+    func testKeywordsLeaveVideosOutOfTheRecommendations() async throws {
+        let harness = try DouyinHarness()
+        func card(_ title: String, _ author: String) -> MediaCard {
+            harness.repository.card(CoreMediaCard(source: .douyin, id: title, title: title, author: author, authorId: "sec-u1", aspect: "9:16", durationSec: 15, isVertical: true))
+        }
+        var rules = DouyinAdRules()
+        rules.addKeywords(" Bitcoin，带货王,bitcoin、")
+        XCTAssertEqual(rules.keywords, ["Bitcoin", "带货王"])
+        for channel in ["recommend", "app", "picks"] {
+            XCTAssertTrue(rules.leavesOut(card("聊聊 bitcoin", "路人"), of: channel))
+            XCTAssertTrue(rules.leavesOut(card("新视频", "某某带货王"), of: channel))
+            XCTAssertFalse(rules.leavesOut(card("猫咪", "路人"), of: channel))
+        }
+        XCTAssertFalse(rules.leavesOut(card("聊聊 bitcoin", "路人"), of: "follow"))
+
+        let core = try CoreJSON.decoder().decode(CoreSettings.self, from: Data(#"{"douyinFilter":{"keywords":["广告"]}}"#.utf8))
+        var app = CoreMediaRepository.appSettings(from: core, local: AppSettings())
+        XCTAssertEqual(CoreMediaRepository.coreSettings(from: app, base: core).douyinFilter.keywords, ["广告"])
+        app.douyinAds.keywords = []
+        XCTAssertEqual(CoreMediaRepository.coreSettings(from: app, base: core).douyinFilter.keywords, [])
+    }
+
     /// How far it goes shows in 设置 only while it is on.
     func testSettingsOfferTheAdSwitches() async throws {
         let harness = try DouyinHarness()

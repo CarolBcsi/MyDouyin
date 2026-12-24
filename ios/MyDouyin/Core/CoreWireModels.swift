@@ -1112,6 +1112,8 @@ struct CoreDouyinFilter: Codable, Sendable, Hashable, WireDefaultable {
     @Lenient var skipCommerce: Bool = false
     /// `skipAds` applies to 精选 as well.
     @Lenient var adsInPicks: Bool = false
+    /// 屏蔽关键词 (#1479), in 精选 as well.
+    @Lenient var keywords: [String] = []
 }
 
 struct CoreBlockedAuthor: Codable, Sendable, Hashable {

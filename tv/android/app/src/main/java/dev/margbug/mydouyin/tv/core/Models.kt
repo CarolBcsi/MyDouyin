@@ -1251,7 +1251,7 @@ enum class TapToPause(val label: String) {
 
 /**
  * What Douyin 推荐 and App 推荐 leave out, as the desktop's rules of the same names do (#1373): 已屏蔽作者's videos,
- * and how far [TvSettings.skipAds] goes.
+ * those with one of [keywords], and how far [TvSettings.skipAds] goes.
  */
 @Serializable
 data class DouyinFilter(
@@ -1260,9 +1260,15 @@ data class DouyinFilter(
     val skipCommerce: Boolean = false,
     /** 精选 as well. */
     val adsInPicks: Boolean = false,
+    /** 屏蔽关键词 (#1479), in 精选 as well. The core splits what was typed at its commas. */
+    val keywords: List<String> = emptyList(),
 ) {
-    fun rejects(card: MediaCard) =
+    fun rejects(card: MediaCard) = hasKeyword(card) ||
         card.source == Mode.DOUYIN && card.authorId.isNotEmpty() && blockedAuthors.any { it.secUid == card.authorId }
+
+    /** One of [keywords] is in the caption, its #话题 included, or in the author's name. */
+    fun hasKeyword(card: MediaCard) = card.source == Mode.DOUYIN &&
+        keywords.any { it.isNotBlank() && (card.title.contains(it, ignoreCase = true) || card.author.contains(it, ignoreCase = true)) }
 }
 
 @Serializable

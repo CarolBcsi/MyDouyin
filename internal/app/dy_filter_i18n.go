@@ -36,7 +36,7 @@ func init() {
 		"跳过长于此长度的视频":        "Skip videos longer than this",
 		"最长时长选择":            "Longest length choice",
 		"屏蔽关键词":             "Blocked keywords",
-		"标题或 #话题 含这些词的视频不出现，不区分大小写": "Hide videos whose caption or #hashtags contain these words, ignoring case",
+		"标题、作者名或 #话题 含这些词的视频不出现，精选也生效；不区分大小写，可用逗号隔开一次加多个": "Hide videos whose caption, creator name or #hashtags contain these words, in Picks too. Ignores case; separate several with commas",
 		"添加推荐屏蔽词":    "Add blocked keyword",
 		"已屏蔽作者 (%d)": "Blocked creators (%d)",
 		"在视频的「更多」里屏蔽作者，点名字移除": "Block a creator from a video's More menu. Click a name to remove it",

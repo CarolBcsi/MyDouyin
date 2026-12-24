@@ -1038,7 +1038,7 @@ final class AccountAndProxyViewController: UIViewController {
     }
 
     private func adRow(at indexPath: IndexPath) -> (title: String, rule: WritableKeyPath<DouyinAdRules, Bool>)? {
-        let i = indexPath.row - store.douyinChannelCatalog.count - 1
+        let i = indexPath.row - store.douyinChannelCatalog.count - 2
         return adRows.indices.contains(i) ? adRows[i] : nil
     }
 
@@ -1063,6 +1063,38 @@ final class AccountAndProxyViewController: UIViewController {
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
         anchorPopover(sheet, to: indexPath)
         present(sheet, animated: true)
+    }
+
+    /// 屏蔽关键词 (#1479); picking one takes it off.
+    private func presentKeywords(from indexPath: IndexPath) {
+        let sheet = UIAlertController(
+            title: bilingual("屏蔽关键词", en: "Blocked keywords"),
+            message: bilingual("「推荐」「App 推荐」和「精选」不出现标题、作者名或话题里有这些词的视频，点词移除", en: "推荐, App 推荐 and 精选 leave out videos with these words. Tap one to remove it"),
+            preferredStyle: .actionSheet
+        )
+        sheet.addAction(UIAlertAction(title: bilingual("添加关键词…", en: "Add keywords…"), style: .default) { [weak self] _ in self?.presentKeywordEditor() })
+        for word in store.settings.douyinAds.keywords {
+            sheet.addAction(UIAlertAction(title: word, style: .destructive) { [weak self] _ in
+                self?.store.settings.douyinAds.keywords.removeAll { $0 == word }
+            })
+        }
+        sheet.addAction(UIAlertAction(title: bilingual("取消", en: "Cancel"), style: .cancel))
+        anchorPopover(sheet, to: indexPath)
+        present(sheet, animated: true)
+    }
+
+    private func presentKeywordEditor() {
+        let alert = UIAlertController(
+            title: bilingual("添加屏蔽关键词", en: "Add blocked keywords"),
+            message: bilingual("可用逗号隔开一次加多个，不区分大小写", en: "Separate several with commas. Case is ignored"),
+            preferredStyle: .alert
+        )
+        alert.addTextField()
+        alert.addAction(UIAlertAction(title: bilingual("取消", en: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: bilingual("添加", en: "Add"), style: .default) { [weak self, weak alert] _ in
+            self?.store.settings.douyinAds.addKeywords(alert?.textFields?.first?.text ?? "")
+        })
+        present(alert, animated: true)
     }
 
     private func anchorPopover(_ alert: UIAlertController, to indexPath: IndexPath) {
@@ -1108,7 +1140,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
         guard let sec = Section(rawValue: section) else { return 0 }
         switch sec {
         case .network: return NetworkRow.allCases.count
-        case .douyin: return store.douyinChannelCatalog.count + 1 + adRows.count // 已屏蔽作者 between them
+        case .douyin: return store.douyinChannelCatalog.count + 2 + adRows.count // 已屏蔽作者 and 屏蔽关键词 between them
         case .accounts: return accountModes.count
         }
     }
@@ -1226,13 +1258,13 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                 return cell
             }
             guard store.douyinChannelCatalog.indices.contains(indexPath.row) else {
-                let blocked = store.settings.douyinBlockedAuthors
+                let authors = indexPath.row == store.douyinChannelCatalog.count
                 let cell = tableView.dequeueReusableCell(withIdentifier: SettingsValueCell.reuseId, for: indexPath) as! SettingsValueCell
                 cell.configure(
-                    symbol: "person.crop.circle.badge.xmark",
+                    symbol: authors ? "person.crop.circle.badge.xmark" : "text.badge.xmark",
                     badgeColor: Theme.accent(for: .douyin),
-                    title: "已屏蔽作者",
-                    value: "\(blocked.count)",
+                    title: authors ? "已屏蔽作者" : bilingual("屏蔽关键词", en: "Blocked keywords"),
+                    value: "\(authors ? store.settings.douyinBlockedAuthors.count : store.settings.douyinAds.keywords.count)",
                     showsDisclosure: true
                 )
                 return cell
@@ -1289,6 +1321,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
 
         case .douyin:
             if indexPath.row == store.douyinChannelCatalog.count { presentBlockedAuthors(from: indexPath) }
+            if indexPath.row == store.douyinChannelCatalog.count + 1 { presentKeywords(from: indexPath) }
 
         case .accounts:
             AuthLoginFlow.presentAccountActions(

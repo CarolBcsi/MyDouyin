@@ -287,7 +287,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     /// The filter rows past the first are open; reset with `selectedFilter`.
     private var filtersExpanded = false
     private var lastFiltersByChannel: [ChannelFilterScope: [FilterGroupItem]] = [:]
-    /// 跳过广告带货 as the lists here have it applied.
+    /// 跳过广告带货 and 屏蔽关键词 as the lists here have them applied.
     private var adRules = DouyinAdRules()
     private var feedStates: [FeedKey: FeedState] = [:]
     private var displayedGridKey: FeedKey?
@@ -2773,14 +2773,14 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         shownItems(feedStates[key]?.items ?? [], of: key)
     }
 
-    /// What a feed shows of the cards it loaded: 推荐, App 推荐 and 精选 without the ads 跳过广告带货 leaves out,
+    /// What a feed shows of the cards it loaded: 推荐, App 推荐 and 精选 without the ads and keywords the rules leave out,
     /// 推特's 刷视频 without the posts that have no video.
     private func shownItems(_ items: [MediaCard], of key: FeedKey) -> [MediaCard] {
         if key.mode == .douyin { return items.filter { !adRules.leavesOut($0, of: key.channelId) } }
         return isTweetVideoFeed(key) ? items.filter(\.isTweetVideo) : items
     }
 
-    /// Applies 跳过广告带货 as just changed to what is loaded, and to the first pages kept for a cold start. The
+    /// Applies 跳过广告带货 and 屏蔽关键词 as just changed to what is loaded, and to the first pages kept for a cold start. The
     /// video on screen stays, or gives way to the next one left.
     private func applyAdRules() {
         guard store.settings.douyinAds != adRules else { return }

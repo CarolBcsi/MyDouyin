@@ -91,7 +91,7 @@ type dyFilter struct {
 	MinSeconds     int               `json:"minSeconds,omitempty"`
 	MaxSeconds     int               `json:"maxSeconds,omitempty"`
 	SkipCap        int               `json:"skipCap,omitempty"`  // 连续过滤暂停上限, 0 for dyDefaultSkipCap (#1006)
-	Keywords       []string          `json:"keywords,omitempty"` // matched in the caption, its #话题 included, ignoring case
+	Keywords       []string          `json:"keywords,omitempty"` // dy.Video.HasKeyword, in 精选 as well (#1479)
 	BlockedAuthors []dyBlockedAuthor `json:"blockedAuthors,omitempty"`
 	FeedOrient     dyOrient          `json:"feedOrient,omitempty"`  // 推荐, its stream and its grid (#1037)
 	PicksOrient    dyOrient          `json:"picksOrient,omitempty"` // 精选 and its tabs (#1037)
@@ -168,8 +168,7 @@ func (f dyFilter) reject(v dy.Video) string {
 	if slices.ContainsFunc(f.BlockedAuthors, func(b dyBlockedAuthor) bool { return b.Matches(v) }) {
 		return dySkipAuthor
 	}
-	desc := strings.ToLower(v.Desc)
-	if slices.ContainsFunc(f.Keywords, func(k string) bool { return strings.Contains(desc, strings.ToLower(k)) }) {
+	if v.HasKeyword(f.Keywords) {
 		return dySkipKeyword
 	}
 	if v.Live != nil {
@@ -217,7 +216,8 @@ func (a *app) orientIn(p *page) dyOrient {
 
 // shouldFilterDouyinVideo is the one rule of what p's list leaves out, and
 // why: live rooms where 跳过直播 applies, ads where 跳过广告带货 does, the
-// shape 推荐 or 精选 leaves out, and in 推荐 the rules of 推荐流过滤与屏蔽.
+// shape 推荐 or 精选 leaves out, 屏蔽关键词 in both, and in 推荐 the other
+// rules of 推荐流过滤与屏蔽.
 // A grid over 推荐 or 精选 asks the same; an author's works, a search, 喜欢,
 // 收藏, history and shares keep theirs.
 func (a *app) shouldFilterDouyinVideo(p *page, v dy.Video) (skip bool, reason string) {
@@ -234,6 +234,9 @@ func (a *app) shouldFilterDouyinVideo(p *page, v dy.Video) (skip bool, reason st
 		}
 		return false, ""
 	case !a.inFeed(p):
+		if a.inPicks(p) && v.HasKeyword(a.dyf.rules.Keywords) {
+			return true, dySkipKeyword
+		}
 		return false, ""
 	}
 	reason = a.dyf.rules.reject(v)
@@ -294,13 +297,16 @@ func dyAuthorLabel(b dyBlockedAuthor) string {
 }
 
 func (a *app) dyAddKeyword(k string) {
-	k = strings.TrimSpace(k)
 	f := a.dyf.rules
-	if k == "" || slices.ContainsFunc(f.Keywords, func(o string) bool { return strings.EqualFold(o, k) }) {
-		return
+	n := len(f.Keywords)
+	for _, w := range dy.CleanKeywords([]string{k}) {
+		if !slices.ContainsFunc(f.Keywords, func(o string) bool { return strings.EqualFold(o, w) }) {
+			f.Keywords = append(slices.Clone(f.Keywords), w)
+		}
 	}
-	f.Keywords = append(slices.Clone(f.Keywords), k)
-	a.setDyFilter(f)
+	if len(f.Keywords) > n {
+		a.setDyFilter(f)
+	}
 }
 
 // dyPreset is one choice of a segmented control over a number.
@@ -374,7 +380,7 @@ func (a *app) dyFilterSettings(s *settingsUI) {
 		s.row("连续过滤暂停上限", "连续过滤这么多条后暂停自动续拉，可设 10–100 条，默认 30", func() {
 			dyNumInput(c, "dySkipCapN", "连续过滤暂停上限条数", "30", "条", &a.dyf.skipCap, f.skipCap(), a.setDySkipCap)
 		})
-		s.row("屏蔽关键词", "标题或 #话题 含这些词的视频不出现，不区分大小写", func() {
+		s.row("屏蔽关键词", "标题、作者名或 #话题 含这些词的视频不出现，精选也生效；不区分大小写，可用逗号隔开一次加多个", func() {
 			ui.Row(c.Key("dyKeyword-wrap")).Width(210).Height(32).PaddingX(10).Radius(8).AlignItems(ui.Center).
 				Background(pal.searchTint).Border(1, onOff(c.Focused(a.dyf.box), pal.focusBorder, pal.searchBorder)).Children(func() {
 				in := ui.TextInputBase(c.Key("dyKeyword"), &a.dyf.draft).Bind(&a.dyf.box).Grow(1).Placeholder(tl("输入词，回车添加")).FontSize(12.5).Label(tl("添加推荐屏蔽词"))

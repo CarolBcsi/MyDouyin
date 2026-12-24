@@ -680,50 +680,65 @@ internal fun PhoneDanmakuSettingsPage(vm: AppViewModel, onBack: () -> Unit, open
             }
         }
         item(key = "block") {
-            var draft by rememberSaveable { mutableStateOf("") }
-            fun add() {
-                val word = draft.trim().take(30)
-                if (word.isNotEmpty() && word !in s.danmakuBlock) set { it.copy(danmakuBlock = it.danmakuBlock + word) }
-                draft = ""
-            }
             Column {
                 PhoneSectionGroup(title = "弹幕屏蔽词") {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SettingsTextField(
-                                value = draft,
-                                onValueChange = { draft = it },
-                                placeholder = "输入要屏蔽的关键词",
-                                onDone = ::add,
-                                modifier = Modifier.weight(1f),
-                            )
-                            PhonePrimaryButton(label = "添加", onClick = ::add, height = 40.dp)
-                        }
-                        if (s.danmakuBlock.isEmpty()) {
-                            PhoneText("还没有屏蔽词", style = PhoneTypography.meta, color = tokens.textTertiary)
-                        } else {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                s.danmakuBlock.forEach { word ->
-                                    Row(
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(tokens.surfaceElevated)
-                                            .border(1.dp, tokens.hairline, CircleShape)
-                                            .semantics { contentDescription = "移除屏蔽词 $word" }
-                                            .clickable(role = Role.Button) { set { it.copy(danmakuBlock = it.danmakuBlock - word) } }
-                                            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        PhoneText(word, style = PhoneTypography.label.copy(fontSize = 13.sp))
-                                        PhoneIcon(PhoneIcons.Close, null, Modifier.size(12.dp), tint = tokens.textSecondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    BlockedWordsEditor(
+                        s.danmakuBlock,
+                        onAdd = { typed ->
+                            val word = typed.take(30)
+                            if (word !in s.danmakuBlock) set { it.copy(danmakuBlock = it.danmakuBlock + word) }
+                        },
+                        onRemove = { word -> set { it.copy(danmakuBlock = it.danmakuBlock - word) } },
+                        modifier = Modifier.padding(14.dp),
+                    )
                 }
                 SectionFooter("包含屏蔽词的弹幕不再显示，点关键词即可移除。")
+            }
+        }
+    }
+}
+
+/** A box to add a blocked word, and those there are, each gone at a tap: danmaku's, or 抖音's (#1479). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BlockedWordsEditor(words: List<String>, onAdd: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier) {
+    val tokens = MyDouyinColors.current
+    var draft by rememberSaveable { mutableStateOf("") }
+    fun add() {
+        draft.trim().takeIf { it.isNotEmpty() }?.let(onAdd)
+        draft = ""
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = "输入要屏蔽的关键词",
+                onDone = ::add,
+                modifier = Modifier.weight(1f),
+            )
+            PhonePrimaryButton(label = "添加", onClick = ::add, height = 40.dp)
+        }
+        if (words.isEmpty()) {
+            PhoneText("还没有屏蔽词", style = PhoneTypography.meta, color = tokens.textTertiary)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                words.forEach { word ->
+                    Row(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(tokens.surfaceElevated)
+                            .border(1.dp, tokens.hairline, CircleShape)
+                            .semantics { contentDescription = "移除屏蔽词 $word" }
+                            .clickable(role = Role.Button) { onRemove(word) }
+                            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        PhoneText(word, style = PhoneTypography.label.copy(fontSize = 13.sp))
+                        PhoneIcon(PhoneIcons.Close, null, Modifier.size(12.dp), tint = tokens.textSecondary)
+                    }
+                }
             }
         }
     }
@@ -1056,6 +1071,23 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                             SettingsSwitchRow(PhoneIcons.SkipForward, stringResource(R.string.dy_ads_in_picks), s.douyinFilter.adsInPicks) { on ->
                                 set { it.copy(douyinFilter = it.douyinFilter.copy(adsInPicks = on)) }
                             }
+                        }
+                    }
+                    add {
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        val keywords = s.douyinFilter.keywords
+                        Column {
+                            SettingsValueRow(
+                                PhoneIcons.EyeOff,
+                                stringResource(R.string.dy_keywords),
+                                keywords.size.toString(),
+                                subtitle = stringResource(R.string.dy_keywords_hint),
+                                showChevron = false,
+                            ) { expanded = !expanded }
+                            if (expanded) BlockedWordsEditor(
+                                keywords, vm::addDouyinKeywords, vm::removeDouyinKeyword,
+                                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                            )
                         }
                     }
                     add {

@@ -147,10 +147,11 @@ type DouyinFilter struct {
 	Commerce       bool               `json:"skipCommerce"` // 增强过滤: SkipAds leaves out 挂车带货 and 商单 too
 	AdsInPicks     bool               `json:"adsInPicks"`   // SkipAds applies to 精选 as well
 	BlockedAuthors []dy.BlockedAuthor `json:"blockedAuthors"`
+	Keywords       []string           `json:"keywords"` // 屏蔽关键词 (#1479), in 精选 as well
 }
 
 func (f DouyinFilter) rejects(v dy.Video) bool {
-	return slices.ContainsFunc(f.BlockedAuthors, func(b dy.BlockedAuthor) bool { return b.Matches(v) })
+	return v.HasKeyword(f.Keywords) || slices.ContainsFunc(f.BlockedAuthors, func(b dy.BlockedAuthor) bool { return b.Matches(v) })
 }
 
 var defaultSettings = Settings{
@@ -297,6 +298,7 @@ func cloneSettings(s Settings) Settings {
 	s.HiddenDouyinChannels = append([]string(nil), s.HiddenDouyinChannels...)
 	s.HiddenDouyinPickTabs = slices.Clone(s.HiddenDouyinPickTabs)
 	s.DouyinFilter.BlockedAuthors = append([]dy.BlockedAuthor{}, s.DouyinFilter.BlockedAuthors...)
+	s.DouyinFilter.Keywords = append([]string{}, s.DouyinFilter.Keywords...)
 	return s
 }
 
@@ -328,6 +330,7 @@ func (st *settingsStore) Patch(patch []byte) (old, cur Settings, err error) {
 	}
 	if json.Unmarshal(patch, &whole) == nil && whole.DouyinFilter != nil {
 		next.DouyinFilter = *whole.DouyinFilter
+		next.DouyinFilter.Keywords = dy.CleanKeywords(next.DouyinFilter.Keywords)
 	}
 	if next.DefaultMode != "" {
 		if _, ok := parseModeIn(string(next.DefaultMode), all); !ok {

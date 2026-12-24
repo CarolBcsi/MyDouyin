@@ -1166,7 +1166,10 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.skipLiveInShortFeed = core.skipLive
         app.hiddenDouyinChannels = core.hiddenDouyinChannels
         app.douyinBlockedAuthors = core.douyinFilter.blockedAuthors
-        app.douyinAds = DouyinAdRules(skips: core.skipAds, enhanced: core.douyinFilter.skipCommerce, inPicks: core.douyinFilter.adsInPicks)
+        app.douyinAds = DouyinAdRules(
+            skips: core.skipAds, enhanced: core.douyinFilter.skipCommerce, inPicks: core.douyinFilter.adsInPicks,
+            keywords: core.douyinFilter.keywords
+        )
         app.tiktokRegion = core.tiktokRegion
         app.overseasProxyURL = core.proxyUrl
         app.tvboxUseProxy = core.tvboxUseProxy
@@ -1210,6 +1213,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         core.skipAds = app.douyinAds.skips
         core.douyinFilter.skipCommerce = app.douyinAds.enhanced
         core.douyinFilter.adsInPicks = app.douyinAds.inPicks
+        core.douyinFilter.keywords = app.douyinAds.keywords
         core.tiktokRegion = app.tiktokRegion
         core.proxyUrl = app.overseasProxyURL
         core.tvboxUseProxy = app.tvboxUseProxy

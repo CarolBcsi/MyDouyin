@@ -429,7 +429,8 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 // feedCards is vs as channel's cards. 推荐, App 推荐 and 精选 leave out 不感兴趣's
 // videos, one by one, and live rooms where 跳过直播 is on. As on the desktop
 // (#908, #909), the first two also leave out 已屏蔽作者's and, where 跳过广告带货
-// is on, ads, which 精选 does only when asked to (#1373).
+// is on, ads, which 精选 does only when asked to (#1373). 屏蔽关键词 work in all
+// three (#1479); what the viewer asked for (搜索, 作者主页, 历史...) keeps them.
 func (m *dyMode) feedCards(ctx context.Context, channel string, vs []dy.Video) []MediaCard {
 	feed := channel == "" || channel == "recommend" || channel == "app"
 	if !feed && channel != "picks" {
@@ -441,7 +442,7 @@ func (m *dyMode) feedCards(ctx context.Context, channel string, vs []dy.Video) [
 	disliked := m.disliked
 	m.mu.Unlock()
 	vs = slices.DeleteFunc(slices.Clone(vs), func(v dy.Video) bool {
-		return feed && set.DouyinFilter.rejects(v) || skipAds && v.SkippedAsAd(set.DouyinFilter.Commerce) ||
+		return feed && set.DouyinFilter.rejects(v) || v.HasKeyword(set.DouyinFilter.Keywords) || skipAds && v.SkippedAsAd(set.DouyinFilter.Commerce) ||
 			slices.Contains(disliked, cardID(v))
 	})
 	return m.cards(ctx, vs, set.SkipLive)

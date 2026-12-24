@@ -836,15 +836,28 @@ enum LiveGridLayout: String, CaseIterable, Sendable {
 }
 
 /// 跳过广告带货 (#1373), as the desktop has it: whether 推荐 and App 推荐 leave out ads, shopping and sponsored
-/// videos too, and whether 精选 does as well.
+/// videos too, and whether 精选 does as well. 屏蔽关键词 (#1479) go for all three, whatever the rest says.
 struct DouyinAdRules: Hashable, Sendable {
     var skips = false
     var enhanced = false
     var inPicks = false
+    var keywords: [String] = []
 
-    /// Whether the 抖音 list `channelId` leaves `card` out, by the marks the core put on it.
+    /// Adds what was typed, one word or several with commas between them, as the core's CleanKeywords does.
+    mutating func addKeywords(_ typed: String) {
+        for word in typed.components(separatedBy: CharacterSet(charactersIn: ",，、;；\r\n")).map({ $0.trimmingCharacters(in: .whitespaces) })
+        where !word.isEmpty && !keywords.contains(where: { $0.caseInsensitiveCompare(word) == .orderedSame }) {
+            keywords.append(word)
+        }
+    }
+
+    /// Whether the 抖音 list `channelId` leaves `card` out, by its words and the marks the core put on it.
     func leavesOut(_ card: MediaCard, of channelId: String) -> Bool {
-        guard skips, card.source == .douyin, ["recommend", "app"].contains(channelId) || inPicks && channelId == "picks" else { return false }
+        guard card.source == .douyin, ["recommend", "app", "picks"].contains(channelId) else { return false }
+        if keywords.contains(where: { card.title.range(of: $0, options: .caseInsensitive) != nil || card.author.range(of: $0, options: .caseInsensitive) != nil }) {
+            return true
+        }
+        guard skips, inPicks || channelId != "picks" else { return false }
         return card.extra["ad"]?.boolValue == true || enhanced && card.extra["commerce"]?.boolValue == true
     }
 }

@@ -1415,11 +1415,13 @@ class AppViewModel internal constructor(
     /**
      * What feed [key] shows of [cards]: Douyin 推荐 and App 推荐 without its live rooms while 推荐过滤直播 is on (#989),
      * without the videos of the shape 推荐画幅 leaves out (#1101), those of 已屏蔽作者, and ads while 跳过广告带货 is on
-     * (#1373). 精选 leaves out ads alone, when asked to.
+     * (#1373). 精选 leaves out ads, when asked to. 屏蔽关键词 go for all three (#1479).
      */
     internal fun shownCards(key: String?, cards: List<MediaCard>): List<MediaCard> {
         val s = settings
-        if (key == feedKey(Mode.DOUYIN, "picks")) return if (s.douyinFilter.adsInPicks) cards.filterNot(s::skipsAd) else cards
+        if (key == feedKey(Mode.DOUYIN, "picks")) {
+            return cards.filterNot { s.douyinFilter.hasKeyword(it) || s.douyinFilter.adsInPicks && s.skipsAd(it) }
+        }
         if (DOUYIN_RECOMMEND_CHANNELS.none { key == feedKey(Mode.DOUYIN, it) }) return cards
         val orient = douyinRecommendOrient
         return cards.filterNot {
@@ -1435,7 +1437,11 @@ class AppViewModel internal constructor(
      * next one is fetched (#989, #1101), until [DOUYIN_FILTERED_RUN_CAP] cards in a row were left out.
      */
     private fun fetchPastFilteredPage(key: String, page: List<MediaCard>) {
-        if (page.isEmpty()) return
+        if (page.isEmpty()) {
+            // The core read several pages on and its filters emptied each (#1479): say so, or 推荐 only seems stuck.
+            if (feeds[key]?.load?.valueOrNull?.hasMore == true) showToast("接连几页都被过滤，已暂停自动加载，可减少屏蔽关键词后再试")
+            return
+        }
         if (shownCards(key, page).isNotEmpty()) {
             filteredRun.remove(key)
             return
@@ -4783,6 +4789,15 @@ class AppViewModel internal constructor(
 
     internal fun unblockDouyinAuthor(author: BlockedAuthor) =
         updateSettings { it.copy(douyinFilter = it.douyinFilter.copy(blockedAuthors = it.douyinFilter.blockedAuthors - author)) }
+
+    /** 屏蔽关键词 (#1479), one or several with commas between them, which the core takes apart. */
+    internal fun addDouyinKeywords(typed: String) {
+        if (typed.isBlank()) return
+        updateSettings { it.copy(douyinFilter = it.douyinFilter.copy(keywords = it.douyinFilter.keywords + typed.trim())) }
+    }
+
+    internal fun removeDouyinKeyword(word: String) =
+        updateSettings { it.copy(douyinFilter = it.douyinFilter.copy(keywords = it.douyinFilter.keywords - word)) }
 
     fun interact(action: InteractAction) {
         val s = playback.session ?: return

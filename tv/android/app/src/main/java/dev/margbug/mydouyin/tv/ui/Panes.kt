@@ -1442,6 +1442,10 @@ private fun LazyListScope.platformAccountSettingsItems(
                     vm.toggleDouyinChannel(tab.id)
                 }
             }
+            item(key = "douyin-keyword-add") { TvKeywordAdder(vm::addDouyinKeywords) }
+            items(s.douyinFilter.keywords, key = { "douyin-keyword:$it" }) { word ->
+                SettingRow(stringResource(R.string.dy_keyword, word), stringResource(R.string.dy_keyword_remove)) { vm.removeDouyinKeyword(word) }
+            }
             item {
                 SettingRow(stringResource(R.string.dy_skip_ads), onOff(s.skipAds)) { set { it.copy(skipAds = !it.skipAds) } }
             }
@@ -1735,6 +1739,39 @@ internal fun accountSettingsModes(
 @Composable
 private fun SettingsHeader(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = LocalAccent.current, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+}
+
+/** Adds to 屏蔽关键词 (#1479): OK opens the box and the input method with it, so moving past raises neither. */
+@Composable
+private fun TvKeywordAdder(onAdd: (String) -> Unit) {
+    var typing by remember { mutableStateOf(false) }
+    if (!typing) return SettingRow(stringResource(R.string.dy_keywords), stringResource(R.string.dy_keyword_add)) { typing = true }
+    var draft by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val label = stringResource(R.string.dy_keywords)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun close() {
+        onAdd(draft)
+        typing = false
+    }
+    BackHandler { typing = false }
+    Box(
+        Modifier.fillMaxWidth().height(52.dp).background(TvColors.surfaceHigh, RoundedCornerShape(12.dp))
+            .border(TvDims.focusBorder, TvColors.focusRing, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (draft.isEmpty()) Text(stringResource(R.string.dy_keywords_hint), style = MaterialTheme.typography.bodyMedium, color = TvColors.textFaint, maxLines = 1)
+        BasicTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = TvColors.text),
+            cursorBrush = SolidColor(LocalAccent.current),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { close() }),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label },
+        )
+    }
 }
 
 @Composable
