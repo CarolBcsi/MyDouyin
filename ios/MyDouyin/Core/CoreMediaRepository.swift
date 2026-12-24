@@ -1157,6 +1157,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.subtitleFontScale = Float(core.subtitleSize)
         app.preferredQuality = core.preferredQuality.isEmpty ? automaticQuality : core.preferredQuality
         app.biliAudioTier = biliAudioTiers.first { $0.wire == core.biliAudioQuality }?.label ?? biliAudioTiers[0].label
+        app.youtubeSignedPlay = core.youtubeSignedPlay
         app.skipLiveInShortFeed = core.skipLive
         app.hiddenDouyinChannels = core.hiddenDouyinChannels
         app.douyinBlockedAuthors = core.douyinFilter.blockedAuthors
@@ -1197,6 +1198,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         if let tier = biliAudioTiers.first(where: { $0.label == app.biliAudioTier }) {
             core.biliAudioQuality = tier.wire
         }
+        core.youtubeSignedPlay = app.youtubeSignedPlay
         core.skipLive = app.skipLiveInShortFeed
         core.hiddenDouyinChannels = app.hiddenDouyinChannels
         core.douyinFilter.blockedAuthors = app.douyinBlockedAuthors

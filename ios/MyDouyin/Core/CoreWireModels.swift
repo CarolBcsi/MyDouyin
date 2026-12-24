@@ -49,6 +49,32 @@ extension KeyedDecodingContainer {
     }
 }
 
+/// A switch that is on until turned off: `null` or a missing key decodes as true, where `Lenient` would turn it off.
+@propertyWrapper
+struct LenientOn: Codable, Sendable, Hashable {
+    var wrappedValue: Bool
+
+    init(wrappedValue: Bool) {
+        self.wrappedValue = wrappedValue
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        wrappedValue = container.decodeNil() ? true : try container.decode(Bool.self)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(wrappedValue)
+    }
+}
+
+extension KeyedDecodingContainer {
+    func decode(_ type: LenientOn.Type, forKey key: Key) throws -> LenientOn {
+        try decodeIfPresent(type, forKey: key) ?? LenientOn(wrappedValue: true)
+    }
+}
+
 // MARK: - JSON values
 
 /// Any JSON value: `extra` maps, event payloads and bridge params.
@@ -1123,6 +1149,8 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var defaultMode: ModeID = "tvbox"
     /// A quality name, or "" for automatic.
     @Lenient var preferredQuality: String = ""
+    /// YouTube videos play as the account where that spares them an ad's wait (#1349); off, only when YouTube wants a sign-in.
+    @LenientOn var youtubeSignedPlay: Bool = true
     /// "" (Dolby first), flac, 192k, 132k or 64k.
     @Lenient var biliAudioQuality: String = ""
     /// B站空降助手 (#1140): Core asks `biliSponsorServer`, a SponsorBlock-compatible server, for segments to skip.

@@ -543,6 +543,7 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(app.biliAudioTier, "Hi-Res 无损")
         XCTAssertEqual(app.shortVideoScale, .fitCenter)
         XCTAssertTrue(app.hideTVBoxDisk)
+        XCTAssertFalse(app.youtubeSignedPlay)
         XCTAssertEqual(CoreMediaRepository.coreSettings(from: app, base: core), core, "core → app → core keeps every field")
 
         var edited = AppSettings()
@@ -559,8 +560,47 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(written.hiddenModes, ["youtube", "renren"])
         XCTAssertEqual(written.shortVideoScale, "crop_zoom")
         XCTAssertFalse(written.hideTvboxDisk, "网盘 shows again (#1152)")
+        XCTAssertTrue(written.youtubeSignedPlay)
         XCTAssertEqual(written.danmakuBlock, ["剧透"], "fields the app does not show survive")
         XCTAssertEqual(CoreMediaRepository.appSettings(from: written, local: edited), edited, "app → core → app keeps every field")
+    }
+
+    /// 播放时携带 YouTube 登录态 is on for a core that says nothing of it, and turning it off in 设置 reaches the core (#1349).
+    @MainActor
+    func testYouTubeSignedPlayIsOnUntilTurnedOffInSettings() async throws {
+        for json in ["{}", #"{"youtubeSignedPlay":null}"#] {
+            XCTAssertTrue(try CoreJSON.decoder().decode(CoreSettings.self, from: Data(json.utf8)).youtubeSignedPlay, json)
+        }
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/settings", 200, Data("{}".utf8))
+        await harness.store.refreshAll()
+        XCTAssertTrue(harness.store.settings.youtubeSignedPlay)
+
+        let page = AccountAndProxyViewController(store: harness.store)
+        let window = harness.show(UINavigationController(rootViewController: page))
+        defer { window.isHidden = true }
+        let table = try XCTUnwrap(page.view.shown(UITableView.self).first)
+        func row() -> UITableViewCell? {
+            let at = IndexPath(row: table.numberOfRows(inSection: 0) - 1, section: 0)
+            table.scrollToRow(at: at, at: .middle, animated: false)
+            table.layoutIfNeeded()
+            return table.cellForRow(at: at)
+        }
+        await waitFor("the row", in: window) { row()?.shows("播放时携带 YouTube 登录态") == true }
+        XCTAssertEqual(row()?.shows("取流失败时自动改用匿名播放"), true)
+
+        MockURLProtocol.route("/api/v1/settings", 200, Data(#"{"youtubeSignedPlay":false}"#.utf8))
+        // Taken only now: the page reloads once its 抖音 tabs arrive, and its cells change rows.
+        let toggle = try XCTUnwrap(row()?.shown(UISwitch.self).first)
+        XCTAssertTrue(toggle.isOn)
+        toggle.isOn = false
+        toggle.sendActions(for: .valueChanged)
+        try await harness.store.saveSettingsToCore()
+        let put = try XCTUnwrap(MockURLProtocol.captured(path: "/api/v1/settings").last { $0.request.httpMethod == "PUT" })
+        let sent = try JSONSerialization.jsonObject(with: put.body) as? [String: Any]
+        XCTAssertEqual(sent?["youtubeSignedPlay"] as? Bool, false)
+        XCTAssertFalse(harness.store.settings.youtubeSignedPlay)
+        XCTAssertEqual(row()?.shows("只在 YouTube 要求验证时使用登录态"), true)
     }
 
     /// 设置 hides 抖音's top tabs one by one through the core's hiddenDouyinChannels (#1342).

@@ -841,6 +841,7 @@ final class AccountAndProxyViewController: UIViewController {
         case tiktokRegion
         case preferredQuality
         case biliAudioTier
+        case youtubeSignedPlay
     }
 
     /// A mode whose login methods open as soon as the page shows (a feed's “去登录”).
@@ -1195,6 +1196,19 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                     showsDisclosure: true
                 )
                 return cell
+
+            case .youtubeSignedPlay:
+                let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
+                cell.configure(
+                    symbol: "person.crop.circle.badge.checkmark",
+                    badgeColor: Theme.accent(for: .youtube),
+                    title: "播放时携带 YouTube 登录态",
+                    subtitle: s.youtubeSignedPlay ? "Premium 会员免前贴片广告等待，取流失败时自动改用匿名播放" : "只在 YouTube 要求验证时使用登录态",
+                    isOn: s.youtubeSignedPlay
+                ) { [weak self] isOn in
+                    self?.store.settings.youtubeSignedPlay = isOn
+                }
+                return cell
             }
 
         case .douyin:
@@ -1269,7 +1283,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                 presentQualityPicker(from: indexPath)
             case .biliAudioTier:
                 presentBiliAudioTierPicker(from: indexPath)
-            case .tvboxProxy, .tvboxDisk:
+            case .tvboxProxy, .tvboxDisk, .youtubeSignedPlay:
                 break
             }
 
