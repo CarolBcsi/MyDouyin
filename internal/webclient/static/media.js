@@ -106,6 +106,11 @@ export function unload(media) {
   media.load()
 }
 
+// Safari had full screen under a webkit prefix alone until 16.4, and answers
+// a prefixed request with no promise.
+const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement
+const exitFullscreen = async () => (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+
 // fullscreenButton puts the whole stage in full screen, with the messages and
 // bullet comments over the picture. A phone browser can hand a <video> in full
 // screen to a player of its own, out of reach when it closes at the end of an
@@ -113,19 +118,28 @@ export function unload(media) {
 // the browser's too: without it, Chrome no longer pauses at a click. An iPhone
 // has only its own.
 export function fullscreenButton(stage, video) {
-  if (!stage.requestFullscreen) return null
+  const request = stage.requestFullscreen || stage.webkitRequestFullscreen
+  const allowed = [document.fullscreenEnabled, document.webkitFullscreenEnabled].filter(flag => flag != null)
+  if (!request || allowed.length && !allowed.includes(true)) return null
   if (matchMedia('(pointer: coarse)').matches) video.setAttribute('controlslist', 'nofullscreen')
-  const on = () => document.fullscreenElement === stage
+  const on = () => fullscreenElement() === stage
   // The browser turns the screen for a <video> only.
   const turn = () => {
     if (!on() || !video.videoWidth) return
     screen.orientation?.lock?.(video.videoWidth > video.videoHeight ? 'landscape' : 'portrait').catch(() => {})
   }
   const control = button('全屏', () => {
-    if (on()) return document.exitFullscreen()
-    stage.requestFullscreen().then(turn).catch(() => toast('浏览器不允许全屏'))
+    if (on()) return exitFullscreen()
+    const refused = () => toast('浏览器不允许全屏')
+    try { request.call(stage)?.catch(refused) } catch { refused() }
   }, 'stage-full')
-  stage.addEventListener('fullscreenchange', () => { control.textContent = on() ? '退出全屏' : '全屏' })
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange']) {
+    stage.addEventListener(type, () => {
+      control.textContent = on() ? '退出全屏' : '全屏'
+      stage.classList.toggle('full', on())
+      turn()
+    })
+  }
   video.addEventListener('loadedmetadata', turn)
   let idle
   for (const type of ['pointermove', 'pointerdown']) {
@@ -133,7 +147,7 @@ export function fullscreenButton(stage, video) {
       stage.classList.remove('idle')
       clearTimeout(idle)
       idle = setTimeout(() => stage.classList.add('idle'), 3000)
-    })
+    }, { capture: true }) // before the browser's own controls can keep it
   }
   return control
 }
@@ -141,14 +155,15 @@ export function fullscreenButton(stage, video) {
 // leaveFullscreen shows the page again, where a message is: a <video> in
 // full screen covers it. The stage in full screen shows it itself.
 export function leaveFullscreen(video) {
-  if (document.fullscreenElement === video) document.exitFullscreen().catch(() => {})
+  if (fullscreenElement() === video) exitFullscreen().catch(() => {})
   else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen()
 }
 
 // mountMedia plays session in video, which may still hold the episode before,
 // and puts what goes over the picture in overlay. Once signal aborts, video
-// keeps its last frame for the next session or unload.
-export function mountMedia(overlay, video, session, position, signal) {
+// keeps its last frame for the next session or unload. retry, if given, is
+// called in place of the message when session fails before it plays.
+export function mountMedia(overlay, video, session, position, signal, retry) {
   video.replaceChildren() // the last episode's subtitles
   if (session.cover) video.poster = image(session.cover, session.source)
   else video.removeAttribute('poster')
@@ -171,13 +186,21 @@ export function mountMedia(overlay, video, session, position, signal) {
   }
   function fail(message) {
     if (signal.aborted) return
+    if (retry) {
+      queueMicrotask(retry) // once the caller is done with this session
+      retry = () => {}
+      return
+    }
     video.pause()
     audio?.pause()
     resume.hidden = true
     error.textContent = message
     leaveFullscreen(video)
   }
-  video.onplaying = () => { resume.hidden = true }
+  video.onplaying = () => {
+    resume.hidden = true
+    retry = null
+  }
   video.addEventListener('loadedmetadata', () => {
     if (position > 0 && !session.isLive && position < video.duration - 1) video.currentTime = position
   }, { once: true, signal })
@@ -199,6 +222,7 @@ export function mountMedia(overlay, video, session, position, signal) {
     position = 0
   } else if (codec && !canDecode(video, codec)) {
     unload(video)
+    retry = null // no other address helps
     fail(noPicture(codec))
     return { video, layers }
   }
