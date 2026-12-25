@@ -145,6 +145,7 @@ export interface NormalizedUserCommentCard {
   subreddit: string;
   author: string;
   body: string;
+  photos: NormalizedPhoto[];
   score: number;
   liked: boolean;
   saved: boolean;
@@ -163,6 +164,7 @@ export interface NormalizedReply {
   createdUtcSec: number;
   replyTo?: string;
   authorFullname: string; // "t2_<id>"，已注销的作者没有
+  images: string[];
 }
 
 export interface NormalizedCommentThread {
@@ -178,6 +180,7 @@ export interface NormalizedCommentThread {
   moreChildIds: string[];
   moreCount: number;
   authorFullname: string;
+  images: string[];
 }
 
 export interface ListingResult {
@@ -318,12 +321,24 @@ function isUsableImageUrl(u: string): boolean {
   return true;
 }
 
+// 「\_」是字面的「_」：先换成私用区字符，免得被当成格式，最后再还原。
+const ESCAPABLE = "\\`*_{}[]()#+-.!>~|^<";
+
+function sameLink(label: string, url: string): boolean {
+  const bare = (u: string) => u.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/\/$/, "");
+  return bare(label) === bare(url);
+}
+
 function cleanInlineMarkdown(line: string): string {
+  const unescape = (t: string) => t.replace(/[\uE000-\uE01F]/g, (c) => ESCAPABLE[c.charCodeAt(0) - 0xe000] || "");
+  const escaped = line.replace(/\\([\\`*_{}\[\]()#+\-.!>~|^<])/g, (_m, c) =>
+    String.fromCharCode(0xe000 + ESCAPABLE.indexOf(c)),
+  );
   // Markdown links: [label](url)
-  let s = line.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g, (_m, label, url) => {
+  let s = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g, (_m, label, url) => {
     const lbl = trimStr(label);
     const cleanUrl = trimStr(url);
-    if (!lbl || lbl === cleanUrl) return cleanUrl;
+    if (!lbl || sameLink(unescape(lbl), unescape(cleanUrl))) return cleanUrl;
     // Subreddit / user mention links like [r/golang](https://reddit.com/r/golang)
     if (/^\/?[ru]\/[A-Za-z0-9_-]+$/i.test(lbl)) return lbl.replace(/^\//, "");
     return `${lbl} (${cleanUrl})`;
@@ -337,7 +352,47 @@ function cleanInlineMarkdown(line: string): string {
   s = s.replace(/(^|[\s(（\[【,;，。！？:：])\*([^*\n]+)\*(?=$|[\s)）\]】,;，。！？:：.])/g, "$1$2");
   // Superscript ^word or ^(words)
   s = s.replace(/\^\(([^)]+)\)/g, "$1");
-  return s;
+  return unescape(s);
+}
+
+// 标题、列表与普通行；引用里面也会有这些。
+function cleanBlockLine(line: string): string {
+  const trimmed = line.trim();
+  const heading = /^#{1,6}\s+(.*)$/.exec(trimmed);
+  if (heading) return cleanInlineMarkdown(heading[1]);
+  const item = /^[-*+]\s+(.*)$/.exec(trimmed);
+  if (item) return `• ${cleanInlineMarkdown(item[1])}`;
+  const ord = /^(\d+\.)\s+(.*)$/.exec(trimmed);
+  if (ord) return `${ord[1]} ${cleanInlineMarkdown(ord[2])}`;
+  return cleanInlineMarkdown(line);
+}
+
+// 正文里的图片是网址或 ![](id)，取出来单独显示，说明文字留在正文。
+function takeInlineImages(raw: unknown, metadata: any): { text: string; photos: NormalizedPhoto[] } {
+  const photos: NormalizedPhoto[] = [];
+  const take = (target: string): boolean => {
+    const giphy = /^giphy\|([A-Za-z0-9]+)/.exec(target);
+    if (giphy) {
+      photos.push({ url: `https://i.giphy.com/media/${giphy[1]}/480w_s.jpg`, width: 0, height: 0 });
+      return true;
+    }
+    const file = /^https:\/\/(?:preview|i)\.redd\.it\/([A-Za-z0-9]+)\.(?:jpe?g|png|gif|webp)(?:\?|$)/i.exec(target);
+    const meta = metadata?.[target] || (file && metadata?.[file[1]]);
+    const still = meta?.e === "AnimatedImage" ? meta.p?.[meta.p.length - 1] : null;
+    const src = still?.u ? still : meta?.s;
+    const url = decodeUrl(src?.u || src?.gif) || (file ? decodeUrl(target) : "");
+    if (!url) return false;
+    photos.push({ url, width: parseNum(src?.x), height: parseNum(src?.y) });
+    return true;
+  };
+  const text = trimStr(raw).replace(
+    /(!?)\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)|https:\/\/(?:preview|i)\.redd\.it\/[^\s)\]]+/g,
+    (all, bang, label, target) => {
+      if (!take(target || all)) return bang && !/^https?:/i.test(target) ? "[表情]" : all;
+      return !label || bang || /^https?:/i.test(label) ? "" : label;
+    },
+  );
+  return { text, photos };
 }
 
 export function cleanRedditMarkdown(raw: unknown): string {
@@ -373,29 +428,13 @@ export function cleanRedditMarkdown(raw: unknown): string {
     if (/^(?:[-*_]\s*){3,}$/.test(trimmed)) {
       continue;
     }
-    // Headings
-    if (/^#{1,6}\s+/.test(trimmed)) {
-      out.push(cleanInlineMarkdown(trimmed.replace(/^#{1,6}\s+/, "")));
+    // Blockquotes (preserve quote marker cleanly); a line that starts with >! is a spoiler
+    if (/^>(?!!)/.test(trimmed)) {
+      const quoted = cleanBlockLine(trimmed.replace(/^(?:>(?!!)\s?)+/, ""));
+      out.push(quoted && `> ${quoted}`);
       continue;
     }
-    // Blockquotes (preserve quote marker cleanly)
-    if (/^>\s?/.test(trimmed)) {
-      const qBody = trimmed.replace(/^(?:>\s?)+/, "");
-      out.push(`> ${cleanInlineMarkdown(qBody)}`);
-      continue;
-    }
-    // Unordered list items
-    if (/^[-*+]\s+/.test(trimmed)) {
-      out.push(`• ${cleanInlineMarkdown(trimmed.replace(/^[-*+]\s+/, ""))}`);
-      continue;
-    }
-    // Ordered list items
-    const ord = /^(\d+\.)\s+(.*)$/.exec(trimmed);
-    if (ord) {
-      out.push(`${ord[1]} ${cleanInlineMarkdown(ord[2])}`);
-      continue;
-    }
-    out.push(cleanInlineMarkdown(rawLine));
+    out.push(cleanBlockLine(rawLine));
   }
 
   return out
@@ -1391,7 +1430,8 @@ export function normalizePost(thing: any): NormalizedPost | null {
   const subreddit = trimStr(d.subreddit);
   const author = trimStr(d.author) || "[deleted]";
   const title = decodeEntities(trimStr(d.title));
-  const selftext = cleanRedditMarkdown(d.selftext);
+  const inline = d.is_gallery ? { text: d.selftext, photos: [] } : takeInlineImages(d.selftext, d.media_metadata);
+  const selftext = cleanRedditMarkdown(inline.text);
   const over18 = Boolean(d.over_18);
   const spoiler = Boolean(d.spoiler);
   const isOC = Boolean(d.is_original_content);
@@ -1469,6 +1509,10 @@ export function normalizePost(thing: any): NormalizedPost | null {
       posterUrl = imgUrl;
       if (w > 0 && h > 0) posterAspect = w / h;
     }
+  } else if (inline.photos.length > 0) {
+    photos = inline.photos;
+    posterUrl = photos[0].url;
+    if (photos[0].width > 0 && photos[0].height > 0) posterAspect = photos[0].width / photos[0].height;
   } else if (!d.is_self && destUrl && /^https?:\/\//i.test(destUrl) && !isRedditPostSelfUrl(destUrl)) {
     const domain = trimStr(d.domain) || extractHostname(destUrl);
     const imgUrl = preview?.url || "";
@@ -1525,13 +1569,15 @@ function normalizeUserCommentCard(thing: any): NormalizedUserCommentCard | null 
   const bareId = trimStr(d.id);
   if (!bareId) return null;
   const linkId = trimStr(d.link_id);
+  const inline = takeInlineImages(d.body, d.media_metadata);
   return {
     id: `t1_${bareId}`,
     workId: linkId || `t1_${bareId}`,
     linkTitle: decodeEntities(trimStr(d.link_title)),
     subreddit: trimStr(d.subreddit),
     author: trimStr(d.author) || "[deleted]",
-    body: cleanRedditMarkdown(d.body),
+    body: cleanRedditMarkdown(inline.text),
+    photos: inline.photos,
     score: parseNum(d.score),
     liked: d.likes === true,
     saved: Boolean(d.saved),
@@ -1568,6 +1614,11 @@ function parseListing(json: any): ListingResult {
 
 // ---------- 评论树归一化 ----------
 
+function commentBody(d: any): { text: string; images: string[] } {
+  const { text, photos } = takeInlineImages(d.body, d.media_metadata);
+  return { text: cleanRedditMarkdown(text), images: photos.map((p) => p.url) };
+}
+
 function flattenNestedReplies(
   repliesNode: any,
   parentAuthor: string,
@@ -1603,7 +1654,7 @@ function flattenNestedReplies(
       author,
       isAuthor: Boolean(d.is_submitter),
       pinned: Boolean(d.stickied),
-      text: cleanRedditMarkdown(d.body),
+      ...commentBody(d),
       score: parseNum(d.score),
       liked: d.likes === true,
       createdUtcSec: parseNum(d.created_utc),
@@ -1635,7 +1686,7 @@ export function parseCommentThingToThread(child: any): NormalizedCommentThread |
     author,
     isAuthor: Boolean(d.is_submitter),
     pinned: Boolean(d.stickied),
-    text: cleanRedditMarkdown(d.body),
+    ...commentBody(d),
     score: parseNum(d.score),
     liked: d.likes === true,
     createdUtcSec: parseNum(d.created_utc),
@@ -1887,7 +1938,7 @@ export async function fetchMoreChildren(
         author,
         isAuthor: Boolean(d.is_submitter),
         pinned: Boolean(d.stickied),
-        text: cleanRedditMarkdown(d.body),
+        ...commentBody(d),
         score: parseNum(d.score),
         liked: d.likes === true,
         createdUtcSec: parseNum(d.created_utc),

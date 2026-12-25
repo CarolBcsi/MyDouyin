@@ -1602,3 +1602,89 @@ func TestRedditHomeRecommends(t *testing.T) {
 		t.Errorf("page 2 = %+v", p2)
 	}
 }
+
+// Pictures in a comment or a post's text come as their addresses, and
+// Markdown escapes and quotes as they were typed.
+func TestRedditTextPicturesAndEscapes(t *testing.T) {
+	t.Parallel()
+	const (
+		pic  = "https://preview.redd.it/dfl6k4.jpeg?width=320&format=pjpg&s=61716a"
+		pic2 = "https://preview.redd.it/jzpz.png?width=1080&s=b783"
+	)
+	image := func(u string) map[string]any {
+		return map[string]any{"e": "Image", "status": "valid", "s": map[string]any{"u": u, "x": 320, "y": 207}}
+	}
+	comment := func(id, body string, meta map[string]any, replies ...map[string]any) map[string]any {
+		d := map[string]any{"id": id, "author": "bob", "body": body, "media_metadata": meta}
+		if len(replies) > 0 {
+			d["replies"] = redditListing("", replies...)
+		}
+		return map[string]any{"kind": "t1", "data": d}
+	}
+	posts := map[string]string{
+		"esc00":   `Source: [https://x.com/gramnel\_/status/21?2A=l&s=20](https://x.com/gramnel_/status/21?2A=l&s=20) by \*me\*, [Docs](https://go.dev)`,
+		"quote00": "> # Why not?\n> \n> Because **no**\n> - one\n\n>!Snape!< did it",
+		"pics00":  "Look:\n\n" + pic2 + "\n\nNice",
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSuffix(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:], ".json")
+		if _, ok := posts[id]; !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode([]any{
+			redditListing("", redditPostThing(map[string]any{"id": id, "title": "T", "subreddit": "golang", "is_self": true, "selftext": posts[id],
+				"media_metadata": map[string]any{"jzpz": image(pic2)}})),
+			redditListing("",
+				comment("c1", pic, map[string]any{"dfl6k4": image(pic)},
+					comment("r1", "He can fix her.\n\n"+pic2+"\n\n  \n", map[string]any{"jzpz": image(pic2)})),
+				comment("c2", "![gif](giphy|EGZf)", map[string]any{"giphy|EGZf": map[string]any{"status": "invalid"}}),
+				comment("c3", "[my cat]("+pic+") and [a site](https://example.com/x)", map[string]any{"dfl6k4": image(pic)}),
+			),
+		})
+	}))
+	defer srv.Close()
+	inst := openRedditTestInstance(t, srv.URL)
+	ctx := context.Background()
+	if err := inst.ImportCookie("reddit_session=s1; token_v2=tok"); err != nil {
+		t.Fatal(err)
+	}
+	text := func(id string) WorkDetail {
+		t.Helper()
+		d, err := inst.Detail(ctx, "t3_"+id+"00")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	if got, want := text("esc").Description, "Source: https://x.com/gramnel_/status/21?2A=l&s=20 by *me*, Docs (https://go.dev)"; got != want {
+		t.Errorf("escapes\n got %q\nwant %q", got, want)
+	}
+	if got, want := text("quote").Description, "> Why not?\n\n> Because no\n> • one\n\nSnape did it"; got != want {
+		t.Errorf("quote\n got %q\nwant %q", got, want)
+	}
+	d := text("pics")
+	if d.Description != "Look:\n\nNice" || len(d.Card.Media) != 1 || d.Card.Media[0].URL != pic2 {
+		t.Errorf("post with a picture in its text = %q, media %+v", d.Description, d.Card.Media)
+	}
+
+	page, err := inst.Comments(ctx, "t3_esc00", "", "", "")
+	if err != nil || len(page.Comments) != 3 || len(page.Comments[0].Replies) != 1 {
+		t.Fatalf("comments = %+v, err %v", page.Comments, err)
+	}
+	for _, c := range []struct {
+		it     CommentItem
+		text   string
+		images []string
+	}{
+		{page.Comments[0], "", []string{pic}},
+		{page.Comments[0].Replies[0].CommentItem, "He can fix her.", []string{pic2}},
+		{page.Comments[1], "", []string{"https://i.giphy.com/media/EGZf/480w_s.jpg"}},
+		{page.Comments[2], "my cat and a site (https://example.com/x)", []string{pic}},
+	} {
+		if c.it.Text != c.text || !slices.Equal(c.it.Images, c.images) {
+			t.Errorf("comment %s = %q with %v, want %q with %v", c.it.ID, c.it.Text, c.it.Images, c.text, c.images)
+		}
+	}
+}

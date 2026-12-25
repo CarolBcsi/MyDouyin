@@ -240,6 +240,7 @@ export interface CommentItem {
   author_handle?: string;
   author_fullname?: string; // 只供插件自己查头像
   avatar?: string;
+  images?: string[];
   text: string;
   time_text?: string;
   like_count?: number;
@@ -493,7 +494,8 @@ function userCommentToCard(c: NormalizedUserCommentCard): CatalogCard {
     content_kind: "gallery",
     area: c.subreddit ? `r/${c.subreddit}` : undefined,
     actors: [c.author],
-    poster_url: "",
+    poster_url: c.photos[0]?.url || "",
+    media: c.photos.length ? c.photos : undefined,
     description: c.body,
     playable: false,
     poster_aspect: 1.0,
@@ -520,6 +522,7 @@ function replyToContract(r: NormalizedReply): CommentReplyItem {
     author_id: r.author,
     author_handle: `u/${r.author}`,
     author_fullname: r.authorFullname || undefined,
+    images: r.images.length ? r.images : undefined,
     is_author: r.isAuthor || undefined,
     pinned: r.pinned || undefined,
     text: r.text,
@@ -559,6 +562,7 @@ function threadToComment(barePostId: string, th: NormalizedCommentThread): Comme
     author_id: th.author,
     author_handle: `u/${th.author}`,
     author_fullname: th.authorFullname || undefined,
+    images: th.images.length ? th.images : undefined,
     is_author: th.isAuthor || undefined,
     pinned: th.pinned || undefined,
     text: th.text,
