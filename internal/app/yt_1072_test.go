@@ -137,3 +137,17 @@ func TestYTAV1FailureAfterPictureIsAnError(t *testing.T) {
 		t.Fatalf("err %q after %d opens, AllowAV1 %v", yp.errMsg, opened.len(), a.yt.cfg.AllowAV1)
 	}
 }
+
+// A server that gives no stream says nothing of the decoder: AV1 stays on.
+func TestYTServerErrorKeepsAV1(t *testing.T) {
+	t.Parallel()
+	a, opened := ytAV1App(t, true, func(*fakeHGVideoPlayer) (players, error) {
+		return players{}, &media.SourceError{Err: errors.New("media: SABR error (type=sabr.no_audio_selected code=3)")}
+	})
+	tt := newTester(a)
+	a.ytOpenVideo(yt.Video{ID: "aqz-KE-bpKQ", Title: "4K"})
+	waitYTPost(t, a, tt, func() bool { return !a.yt.player.loading })
+	if yp := a.yt.player; yp.errMsg == "" || opened.len() != 1 || !a.yt.cfg.AllowAV1 {
+		t.Fatalf("err %q after %d opens, AllowAV1 %v", yp.errMsg, opened.len(), a.yt.cfg.AllowAV1)
+	}
+}

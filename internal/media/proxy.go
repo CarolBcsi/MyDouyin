@@ -2089,7 +2089,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 		sp, serr := newSABRPlan(ctx, routeCtx, client, opts.SABR, hdrs)
 		if serr != nil {
 			routeCancel()
-			return "", nil, serr
+			return "", nil, &SourceError{serr}
 		}
 		route.sabr = sp
 		if opts.SABR.Live {

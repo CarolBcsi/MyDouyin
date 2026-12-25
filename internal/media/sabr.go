@@ -44,6 +44,12 @@ const (
 // remuxes a broadcast segment by segment (serveLiveTSSegment).
 var ErrSABRLiveUnsupported = errors.New("media: SABR live streams need the fMP4 or MPEG-TS bridge")
 
+// SourceError is a stream its server did not give, before any decoder saw it.
+type SourceError struct{ Err error }
+
+func (e *SourceError) Error() string { return e.Err.Error() }
+func (e *SourceError) Unwrap() error { return e.Err }
+
 // SABRTrack describes one elementary YouTube SABR stream (video or audio).
 type SABRTrack struct {
 	Itag          int

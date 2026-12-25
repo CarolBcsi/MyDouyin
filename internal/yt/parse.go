@@ -1,6 +1,7 @@
 package yt
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/base64"
 	"encoding/json"
@@ -736,7 +737,7 @@ func parseFormats(streamingData map[string]any) []Format {
 			tc := asString(getPath(m, "colorInfo", "transferCharacteristics"))
 			isHDR := strings.Contains(tc, "SMPTEST2084") || strings.Contains(tc, "ARIB_STD_B67")
 			xtags := asString(m["xtags"])
-			isDRC := m["isDrc"] == true || strings.Contains(xtags, "drc")
+			isDRC := m["isDrc"] == true || hasXtag(xtags, "drc")
 			audioTrackID := asString(getPath(m, "audioTrack", "id"))
 			audioTrackName := asString(getPath(m, "audioTrack", "displayName"))
 			audioIsDefault := getPath(m, "audioTrack", "audioIsDefault") == true
@@ -768,6 +769,7 @@ func parseFormats(streamingData map[string]any) []Format {
 				AudioIsAutoDubbed: audioIsAutoDubbed,
 				IsHDR:             isHDR,
 				IsDRC:             isDRC,
+				IsVoiceBoost:      hasXtag(xtags, "vb"),
 				IsVideo:           isVideo,
 				IsAudio:           isAudio,
 				URL:               asString(m["url"]),
@@ -779,6 +781,13 @@ func parseFormats(streamingData map[string]any) []Format {
 	}
 	addList(asSlice(streamingData["adaptiveFormats"]))
 	return out
+}
+
+// hasXtag reports whether xtags, a base64 protobuf of key and value pairs,
+// has key at "1".
+func hasXtag(xtags, key string) bool {
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(strings.NewReplacer("+", "-", "/", "_").Replace(xtags), "="))
+	return err == nil && bytes.Contains(b, []byte("\x0a"+string(rune(len(key)))+key+"\x12\x011"))
 }
 
 func hasOriginalAudioLabel(name string) bool {

@@ -125,6 +125,7 @@ type Format struct {
 	AudioIsAutoDubbed bool
 	IsHDR             bool
 	IsDRC             bool
+	IsVoiceBoost      bool // its voices made louder, as xtags vb=1 says
 	IsVideo           bool
 	IsAudio           bool
 	URL               string
@@ -464,13 +465,14 @@ func isCompatibleVideo(f Format, allowAV1 bool) bool {
 	return false
 }
 
-// isCompatibleAudio checks whether f is MP4 AAC audio (mp4a).
+// isCompatibleAudio checks whether f is MP4 AAC audio (mp4a), of two channels
+// at most: SABR answers 5.1 AAC (256, 258) with sabr.no_audio_selected.
 func isCompatibleAudio(f Format) bool {
 	if !f.IsAudio || f.Itag <= 0 {
 		return false
 	}
 	low := strings.ToLower(f.Codecs + " " + f.MimeType)
-	return strings.Contains(low, "mp4a")
+	return strings.Contains(low, "mp4a") && f.AudioChannels <= 2
 }
 
 // AvailableHeights returns sorted descending playable video heights.
@@ -650,9 +652,10 @@ func PickFormatsWithAudio(formats []Format, wantHeight int, wantAudioTrackID str
 			); cmp != 0 {
 				return cmp < 0
 			}
-			// Prefer non-DRC standard stereo track with highest bitrate (itag 140/141).
-			if auds[i].IsDRC != auds[j].IsDRC {
-				return !auds[i].IsDRC
+			// Prefer the sound as uploaded, neither DRC nor voice boost, with
+			// the highest bitrate (itag 140/141).
+			if pi, pj := auds[i].IsDRC || auds[i].IsVoiceBoost, auds[j].IsDRC || auds[j].IsVoiceBoost; pi != pj {
+				return !pi
 			}
 			return auds[i].Bitrate > auds[j].Bitrate
 		})

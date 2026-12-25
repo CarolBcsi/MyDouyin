@@ -1117,7 +1117,8 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 						}
 						stream = extStream{opts: opts, live: ws.IsLive}
 						pl, err = openFn(ctx, "", opts, native)
-						av1Failed = err != nil && selAV1
+						_, noStream := errors.AsType[*media.SourceError](err)
+						av1Failed = err != nil && selAV1 && !noStream
 						if errors.Is(err, media.ErrSABRLiveUnsupported) {
 							err = errors.New("Windows 版暂不支持播放 YouTube 直播，可点击「浏览器打开」观看")
 						}
