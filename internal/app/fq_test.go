@@ -532,7 +532,7 @@ func TestFanqieBrowseSearchDetailShelfAndFallbackReader(t *testing.T) {
 	a.fqSearch("终焉")
 	waitFQ(t, a, tt, func() bool {
 		top := a.fq.top()
-		return top != nil && top.search != nil && top.search.list.loaded
+		return top != nil && top.search != nil && !top.search.list.loading
 	}, "merged search")
 	if !tt.HasText("十日终焉") || !tt.HasText("自定义书源小说") {
 		t.Fatalf("merged search missing items: %q", tt.Texts())

@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,7 +15,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -800,6 +800,8 @@ type fqSearchState struct {
 	sourceFilter  string // "" = all enabled sources, "fanqie" = built-in only, else custom source ID
 	list          *fqBookList
 	perSourceErrs []string
+	more          []string           // the sources with a page after the last one read
+	stop          context.CancelFunc // ends the requests of the page last asked for
 }
 
 // fqRankState holds leaderboards from Ranks and optional openhongguo RankGroups/RankRows.
@@ -1881,6 +1883,9 @@ func (a *app) fqSetSearchSource(st *fqSearchState, sourceID string) {
 	a.fqLoadSearch(st, true)
 }
 
+// fqLoadSearch reads a page of st's search, the first one on reset. Under 全部
+// each source's books show as it answers: a slow or failing site holds none of
+// the others' back (#1524).
 func (a *app) fqLoadSearch(st *fqSearchState, reset bool) {
 	f := a.ensureFQ()
 	if st == nil {
@@ -1893,9 +1898,12 @@ func (a *app) fqLoadSearch(st *fqSearchState, reset bool) {
 	}
 	if reset {
 		l.reset()
-		st.perSourceErrs = nil
+		st.perSourceErrs, st.more = nil, nil
 	} else if l.loading || !l.hasMore {
 		return
+	}
+	if st.stop != nil {
+		st.stop() // an earlier search's requests use up what a site may be asked
 	}
 	l.loading, l.err = true, ""
 	gen := l.gen
@@ -1913,90 +1921,53 @@ func (a *app) fqLoadSearch(st *fqSearchState, reset bool) {
 	} else {
 		targets = append(targets, struct{ id, name string }{filter, f.sourceLabel(filter)})
 	}
+	if page > 1 {
+		targets = slices.DeleteFunc(targets, func(t struct{ id, name string }) bool { return !slices.Contains(st.more, t.id) })
+	}
+	if len(targets) == 0 { // the sources with more were turned off since
+		l.loading, l.hasMore = false, false
+		return
+	}
 
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fqRequestTimeout)
-		defer cancel()
-		if len(targets) == 1 {
-			res, err := svc.SearchSource(ctx, targets[0].id, q, page)
+	ctx, stop := context.WithTimeout(context.Background(), fqRequestTimeout)
+	st.stop = stop
+	left, anyOK := len(targets), false
+	before := slices.Clip(st.perSourceErrs)
+	var errs, more []string
+	for _, tgt := range targets {
+		go func() {
+			res, err := svc.SearchSource(ctx, tgt.id, q, page)
 			a.post(func() {
 				if a.fq != f || l.gen != gen {
 					return
 				}
-				l.loading = false
+				left--
 				if err != nil {
-					l.err = err.Error()
+					errs = append(errs, onOff(filter == "", tgt.name+": ", "")+err.Error())
+				} else {
+					for i := range res.Items {
+						res.Items[i].SourceID = cmp.Or(res.Items[i].SourceID, tgt.id)
+					}
+					l.appendUnique(res.Items)
+					anyOK, l.loaded = true, true
+					if res.HasMore && len(res.Items) > 0 {
+						more = append(more, tgt.id)
+					}
+				}
+				st.perSourceErrs = append(before, errs...)
+				if left > 0 {
 					return
 				}
-				for i := range res.Items {
-					if res.Items[i].SourceID == "" {
-						res.Items[i].SourceID = targets[0].id
-					}
+				stop()
+				l.loading = false
+				if !anyOK {
+					st.perSourceErrs, l.err = before, strings.Join(errs, "；")
+					return
 				}
-				added := l.appendUnique(res.Items)
-				l.loaded = true
-				l.page = page
-				l.hasMore = res.HasMore && (added > 0 || len(res.Items) > 0)
+				l.page, l.hasMore, st.more = page, len(more) > 0, more
 			})
-			return
-		}
-
-		type part struct {
-			name string
-			res  *fq.SearchResult
-			err  error
-		}
-		parts := make([]part, len(targets))
-		var wg sync.WaitGroup
-		for i, tgt := range targets {
-			wg.Add(1)
-			go func(idx int, id, name string) {
-				defer wg.Done()
-				res, err := svc.SearchSource(ctx, id, q, page)
-				if res != nil {
-					for j := range res.Items {
-						if res.Items[j].SourceID == "" {
-							res.Items[j].SourceID = id
-						}
-					}
-				}
-				parts[idx] = part{name: name, res: res, err: err}
-			}(i, tgt.id, tgt.name)
-		}
-		wg.Wait()
-
-		a.post(func() {
-			if a.fq != f || l.gen != gen {
-				return
-			}
-			l.loading = false
-			var merged []fq.BookSummary
-			var errs []string
-			anyOK, anyMore := false, false
-			for _, pt := range parts {
-				if pt.err != nil {
-					errs = append(errs, pt.name+": "+pt.err.Error())
-					continue
-				}
-				anyOK = true
-				if pt.res != nil {
-					merged = append(merged, pt.res.Items...)
-					if pt.res.HasMore {
-						anyMore = true
-					}
-				}
-			}
-			if !anyOK && len(errs) > 0 {
-				l.err = strings.Join(errs, "；")
-				return
-			}
-			st.perSourceErrs = errs
-			added := l.appendUnique(merged)
-			l.loaded = true
-			l.page = page
-			l.hasMore = anyMore && (added > 0 || len(merged) > 0)
-		})
-	}()
+		}()
+	}
 }
 
 // --- Book detail & directory (详情与分卷目录) ---
