@@ -49,7 +49,9 @@ type fakeTVService struct {
 	// CineService
 	disc        map[string][]tvbox.DiscoverItem // shelf id, or "mood:"+label
 	probeMs     map[string]int                  // site key -> latency; missing fails
-	remote      map[string][]tvbox.RemoteEntry  // folder -> entries
+	probeFail   tvbox.ProbeFailure
+	probeErr    string
+	remote      map[string][]tvbox.RemoteEntry // folder -> entries
 	remoteFound []tvbox.RemoteEntry
 	remotePlay  *tvbox.RemotePlayResult
 	cineCalls   []string
@@ -207,7 +209,7 @@ func (f *fakeTVService) ProbeSites(_ context.Context, sites []tvbox.Site, onDone
 		ms, ok := f.probeMs[s.Key]
 		p := tvbox.SiteProbe{SiteKey: s.Key, SiteName: s.Name, OK: ok, LatencyMs: ms}
 		if !ok {
-			p.Err = "timeout"
+			p.Failure, p.Err = f.probeFail, f.probeErr
 		}
 		onDone(p)
 		out = append(out, p)
@@ -1516,7 +1518,7 @@ func TestTVRemoteLibraryBrowseAndPlay(t *testing.T) {
 func TestTVSiteProbeAndFilterAds(t *testing.T) {
 	t.Parallel()
 	svc := newFakeTVService()
-	svc.probeMs = map[string]int{"alist": 72}
+	svc.probeMs, svc.probeFail = map[string]int{"alist": 72}, tvbox.ProbeTimeout
 	a, tt, opened := newTVTestApp(t, svc)
 	a.switchMode(modeTVBox)
 	a.tvAddSubscription("", "http://nas/t4/tok")
@@ -1532,6 +1534,15 @@ func TestTVSiteProbeAndFilterAds(t *testing.T) {
 		t.Fatalf("probes = %+v", tv.probes)
 	}
 	for _, s := range []string{"72 ms", "超时"} {
+		if _, ok := tt.Find(s); !ok {
+			t.Fatalf("site menu does not show %q", s)
+		}
+	}
+	// No site opens: the menu says why rather than 超时 (#1168).
+	svc.probeMs, svc.probeFail, svc.probeErr = nil, tvbox.ProbeError, "引擎还不支持这个源"
+	a.tvProbeSites()
+	waitTV(t, a, tt, "probed again", func() bool { return !tv.probing && len(tv.probes) == 2 })
+	for _, s := range []string{"失败", "2 个站点因为同一个原因打不开：", "引擎还不支持这个源"} {
 		if _, ok := tt.Find(s); !ok {
 			t.Fatalf("site menu does not show %q", s)
 		}

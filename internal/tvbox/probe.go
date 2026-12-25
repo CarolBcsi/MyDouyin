@@ -2,6 +2,8 @@ package tvbox
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"sync"
 	"time"
 )
@@ -12,7 +14,8 @@ const (
 )
 
 // ProbeSites loads each supported site's home page concurrently (at most 6 at
-// a time, 5s each), calling onDone as each finishes. The returned probes
+// a time, 5s each), calling onDone as each finishes. Type-3 sites first wait
+// for their JAR, which they share, to load. The returned probes
 // follow the order of sites; unsupported sites (type 3 while the T3 engine is
 // not ready) are left out.
 func (c *Client) ProbeSites(ctx context.Context, sites []Site, onDone func(SiteProbe)) []SiteProbe {
@@ -27,14 +30,29 @@ func (c *Client) ProbeSites(ctx context.Context, sites []Site, onDone func(SiteP
 	sem := make(chan struct{}, probeWorkers)
 	var wg sync.WaitGroup
 	var cbMu sync.Mutex
+	loaded := map[string]chan struct{}{} // by JAR, closed once it is
+	for _, s := range targets {
+		if s.Type != SiteSpider || s.Jar == "" || loaded[s.Jar] != nil {
+			continue
+		}
+		ready := make(chan struct{})
+		loaded[s.Jar] = ready
+		go func() {
+			defer close(ready)
+			c.loadSpider(ctx, s)
+		}()
+	}
 	for i, s := range targets {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			p := SiteProbe{SiteKey: s.Key, SiteName: s.Name}
 			if s.Type == SiteSpider {
-				// JVM startup is not the site's latency.
+				// Neither JVM startup nor loading the JAR is the site's latency.
 				_, _ = c.StartCompanion(ctx)
+				if ready := loaded[s.Jar]; ready != nil {
+					<-ready
+				}
 			}
 			select {
 			case sem <- struct{}{}:
@@ -45,12 +63,15 @@ func (c *Client) ProbeSites(ctx context.Context, sites []Site, onDone func(SiteP
 				cancel()
 				<-sem
 				if err != nil {
-					p.Err = err.Error()
+					p.Err = strings.TrimPrefix(err.Error(), spiderFailed(s, "homeContent", ""))
+					if errors.Is(err, context.DeadlineExceeded) {
+						p.Failure = ProbeTimeout
+					}
 				} else {
 					p.OK, p.CategoryCount = true, len(res.Categories)
 				}
 			case <-ctx.Done():
-				p.Err = ctx.Err().Error()
+				p.Failure, p.Err = ProbeNotRun, ctx.Err().Error()
 			}
 			out[i] = p
 			if onDone != nil {

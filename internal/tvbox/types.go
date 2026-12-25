@@ -480,6 +480,15 @@ type MergedVod struct {
 	Hits     []Vod
 }
 
+// ProbeFailure is why a SiteProbe is not OK.
+type ProbeFailure uint8
+
+const (
+	ProbeError   ProbeFailure = iota // the site or its spider answered with SiteProbe.Err
+	ProbeTimeout                     // no answer in time
+	ProbeNotRun                      // the whole test ended before this site's turn
+)
+
 // SiteProbe records reachability and latency for one TVBox site.
 type SiteProbe struct {
 	SiteKey       string
@@ -487,6 +496,7 @@ type SiteProbe struct {
 	OK            bool
 	LatencyMs     int
 	CategoryCount int
+	Failure       ProbeFailure // when not OK
 	Err           string
 }
 
