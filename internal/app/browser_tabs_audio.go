@@ -366,6 +366,9 @@ func (a *app) browserTickBackgroundBili(t *browserTab) {
 				a.bili = t.bili
 				func() {
 					defer func() { a.bili = orig }()
+					if v, ok := a.biliWatchedLater(bp, at, dur); ok {
+						defer a.biliTakeOffWatchLater(bp, v, false)
+					}
 					a.biliReportProgress(bp, donePos, true)
 					if !a.biliAutoNext {
 						bp.paused = true

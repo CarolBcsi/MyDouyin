@@ -684,6 +684,24 @@ func (a *app) biliAddWatchLaterFor(bp *biliPlayer, bvid string) {
 // is the player whose 播放列表 asked, nil for 稍后再看's page: playing v, it
 // goes on to the next one, where there is one (#1530).
 func (a *app) biliRemoveWatchLater(bp *biliPlayer, v bili.Video) {
+	a.biliTakeOffWatchLater(bp, v, true)
+}
+
+// biliWatchedLater is the video of 稍后再看 that bp, at its end, has played
+// through, when 播完移出 takes those off the list (#1567): its last part, whole,
+// played from the list.
+func (a *app) biliWatchedLater(bp *biliPlayer, at, dur time.Duration) (bili.Video, bool) {
+	if !a.settingsSave.biliWatchLaterDrop || !bp.hasPlaylist() || bp.playlist.source != biliPlaylistWatchLater || bp.playlist.gone ||
+		!bp.detailLoaded || bp.partIdx+1 < len(bp.detail.Pages) || biliPreviewCut(bp, at, dur) {
+		return bili.Video{}, false
+	}
+	v, ok := bp.playlist.current()
+	return v, ok && v.BVID == bp.video.BVID
+}
+
+// biliTakeOffWatchLater is biliRemoveWatchLater, which with next has bp go on
+// to the next video when v is the one it plays.
+func (a *app) biliTakeOffWatchLater(bp *biliPlayer, v bili.Video, next bool) {
 	b, aid := a.bili, v.AID
 	if b == nil || b.svc == nil || !b.signedIn || aid <= 0 || b.watchLaterBusy[aid] {
 		return
@@ -699,7 +717,7 @@ func (a *app) biliRemoveWatchLater(bp *biliPlayer, v bili.Video) {
 		cancel()
 		a.post(func() {
 			delete(b.watchLaterBusy, aid)
-			if a.bili != b {
+			if !a.ownsBili(b) { // a tab in the background is still there
 				return
 			}
 			if err != nil {
@@ -721,7 +739,7 @@ func (a *app) biliRemoveWatchLater(bp *biliPlayer, v bili.Video) {
 				}
 			}
 			a.biliNotify(bp, "已从稍后再看移除")
-			if b.ownsPlayer(bp) && bp.video.BVID == v.BVID && bp.playlist != nil && bp.playlist.gone && bp.playlist.hasNext() {
+			if next && a.bili == b && b.ownsPlayer(bp) && bp.video.BVID == v.BVID && bp.playlist != nil && bp.playlist.gone && bp.playlist.hasNext() {
 				a.biliPlayPlaylistAtFor(bp, bp.playlist, bp.playlist.nextPos())
 			}
 		})
@@ -975,6 +993,8 @@ func (a *app) biliMineFavoritesBody(c *ui.Context, b *biliApp, m *biliMineState)
 	}
 }
 
+const biliWatchLaterDropNote = "从稍后再看播放的视频，完整播完后自动移出列表；多 P 视频播完最后一 P 才移出"
+
 func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState) {
 	winW, _ := a.roomSize(c)
 	inset := biliFeedMargin(winW - a.pageLeft())
@@ -1000,6 +1020,11 @@ func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState
 			if biliFavPillButton(c, "bwl-reverse", "倒序显示", on, false).AccessSelected(on).Clicked() {
 				a.settingsSave.biliWatchLaterReverse = !on
 				m.watchLaterList = ui.ListState{}
+				a.redraw()
+			}
+			drop := a.settingsSave.biliWatchLaterDrop
+			if biliFavPillButton(c, "bwl-drop", "播完移出", drop, false).AccessSelected(drop).Tooltip(tl(biliWatchLaterDropNote)).Clicked() {
+				a.settingsSave.biliWatchLaterDrop = !drop
 				a.redraw()
 			}
 		})

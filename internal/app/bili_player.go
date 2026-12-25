@@ -1943,6 +1943,9 @@ func (a *app) biliTick(bp *biliPlayer, at, dur time.Duration) {
 func (a *app) biliFinish(bp *biliPlayer, at, dur time.Duration) {
 	b := a.bili
 	bp.finished = true
+	if v, ok := a.biliWatchedLater(bp, at, dur); ok {
+		defer a.biliTakeOffWatchLater(bp, v, false) // after the next one is asked for
+	}
 	if biliPreviewCut(bp, at, dur) {
 		a.biliNotify(bp, "试看结束："+biliPaywallNotice(bp.detail))
 	}
