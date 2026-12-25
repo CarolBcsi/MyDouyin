@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"douyin/internal/hg"
 )
 
 // Offline downloads: a job plays its item the way the TV would, with split
@@ -117,6 +119,10 @@ func (d *downloads) saveLocked() {
 func (d *downloads) viewLocked(j *dlJob) DownloadItem {
 	it := j.Item
 	it.FilePath, it.FileURL, it.DanmakuEndpoint = "", "", ""
+	if it.Title == "" { // some MyTV sites leave the name out of a film's detail
+		h, _ := d.c.env.hub.Get(hubSource(it.Source), it.ID)
+		it.Title = h.Title
+	}
 	if it.Status == DownloadCompleted && j.File != "" {
 		it.FilePath = filepath.Join(d.dir, filepath.FromSlash(j.File))
 		q := "?token=" + url.QueryEscape(d.c.env.token)
@@ -159,6 +165,46 @@ func (d *downloads) changedLocked(j *dlJob) DownloadItem {
 	it := d.viewLocked(j)
 	d.c.env.events.Emit(EvDownloadUpdated, it)
 	return it
+}
+
+// watched keeps how far p's episode was played on its finished download, which
+// then plays on from there (#1542). One played through starts over.
+func (d *downloads) watched(p ProgressReport) {
+	if p.PositionSec <= 0 && !p.Finished {
+		return
+	}
+	pos, dur := time.Duration(p.PositionSec)*time.Second, time.Duration(p.DurationSec)*time.Second
+	through := p.Finished || hg.PlayedThrough(pos, dur)
+	d.update(p.Source, p.ID, func(it *DownloadItem) bool {
+		if it.EpisodeIndex != p.EpisodeIndex || it.Status != DownloadCompleted {
+			return false
+		}
+		it.PositionSec, it.DurationSec = p.PositionSec, p.DurationSec
+		if through {
+			it.PositionSec, it.Watched = 0, true
+		}
+		return true
+	})
+}
+
+// update applies change to the downloads of a title, saves those it reports
+// changed and tells the screens. UpdatedAt stays: it is the download's.
+func (d *downloads) update(source Mode, id string, change func(*DownloadItem) bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var changed []*dlJob
+	for _, j := range d.jobs {
+		if j.Item.Source == source && j.Item.ID == id && change(&j.Item) {
+			changed = append(changed, j)
+		}
+	}
+	if len(changed) == 0 {
+		return
+	}
+	d.saveLocked()
+	for _, j := range changed {
+		d.c.env.events.Emit(EvDownloadUpdated, d.viewLocked(j))
+	}
 }
 
 func (d *downloads) add(req DownloadRequest) (DownloadItem, error) {
@@ -380,6 +426,9 @@ func (d *downloads) run(ctx context.Context, j *dlJob) (dlResult, error) {
 	if s.StreamURL == "" {
 		return dlResult{}, ErrUpstream(errors.New("没有可下载的地址"))
 	}
+	d.mu.Lock()
+	j.Item.TotalEpisodes, j.Item.SkipIntroSec, j.Item.SkipOutroSec = len(s.Episodes), s.SkipIntroSec, s.SkipOutroSec
+	d.mu.Unlock()
 	dl := &dlRun{d: d, j: j, ctx: ctx, headers: s.Headers}
 	resp, err := dl.get(s.StreamURL, 0, 0)
 	if err != nil {

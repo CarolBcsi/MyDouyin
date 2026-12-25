@@ -115,6 +115,7 @@ func (c *Core) routes() http.Handler {
 	mode("POST /api/v1/tvbox/sources/import", c.tvImportSources)
 	mode("DELETE /api/v1/tvbox/sources/{id}", c.tvRemoveSource)
 	mode("POST /api/v1/tvbox/sources/{id}/activate", c.tvActivate)
+	mode("POST /api/v1/tvbox/skip", c.tvSetSkip)
 	mode("GET /api/v1/tvbox/disk/list", c.tvDiskList)
 	mode("GET /api/v1/tvbox/live/groups", c.tvLiveGroups)
 	mode("GET /api/v1/fanqie/chapter", c.fqChapter)
@@ -861,6 +862,7 @@ func (c *Core) progress(r *http.Request) (any, error) {
 	if c.env.hub.Paused() { // 无痕模式: neither the hub nor the site hears of the play (#1151)
 		return map[string]bool{"ok": true}, nil
 	}
+	c.downloads.watched(p)
 	it := hub.Item{
 		Source: hubSource(p.Source), ID: p.ID, Episode: p.EpisodeIndex + 1, Ref: p.Ref,
 		Title: p.Card.Title, Author: p.Card.Author, UID: p.Card.AuthorID, Cover: rawCover(p.Card.Cover),

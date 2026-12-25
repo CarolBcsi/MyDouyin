@@ -511,8 +511,11 @@ class PlaybackController(
             sponsorDone.clear()
             sponsorSkip = null
         }
-        val sameHongguoDrama = sameItem && session.source == Mode.HONGGUO
-        if (!sameEpisode && !sameHongguoDrama && !landscapeLocked) manualLandscape = null
+        // A series keeps the way it was turned from episode to episode (#673, #1542). MyTV may open the next one
+        // on another site, under that site's id. B 站's parts are videos of their own.
+        val sameSeries = previous?.source == session.source && session.source != Mode.BILI &&
+            (sameItem || this.request?.id == request.id)
+        if (!sameEpisode && !sameSeries && !landscapeLocked) manualLandscape = null
         measuredAspect = null
         embeddedAudioTracks = emptyList()
         if (session.source != Mode.BILI || session.isLive != previous?.isLive) biliAudioOnly = false
@@ -543,7 +546,9 @@ class PlaybackController(
         } else {
             clearPendingTailSeek()
             var start = if (session.isLive) 0 else (startAtSec ?: session.resumePositionSec)
-            if (!session.isLive && settings().skipIntroOutro && session.skipIntroSec > 0 && start < session.skipIntroSec) start = session.skipIntroSec
+            // As on the desktop, a rule longer than the episode is left alone.
+            val hasIntro = session.durationSec == 0 || session.durationSec > session.skipIntroSec + 15
+            if (!session.isLive && settings().skipIntroOutro && hasIntro && start < session.skipIntroSec) start = session.skipIntroSec
             resumeAtMs = start * 1000L
         }
         firstFrameAnchorMs = resumeAtMs
@@ -1597,13 +1602,17 @@ class PlaybackController(
                 sponsorTick(p.currentPosition)
                 // Skip the outro: treat reaching it like the end.
                 val dur = durationMs()
-                if (!s.isLive && settings().skipIntroOutro && s.skipOutroSec > 0 && dur > 0 &&
-                    p.currentPosition >= dur - s.skipOutroSec * 1000L
-                ) fireEnded()
+                if (!s.isLive && settings().skipIntroOutro && inOutro(p.currentPosition, dur, s.skipOutroSec)) fireEnded()
                 if (!s.isLive && dur > 0 && p.currentPosition >= dur - EPISODE_TAIL_MS) markEpisodeWatched()
                 if (++ticks % 15 == 0 && p.isPlaying) reportProgress()
             }
         }
+    }
+
+    /** The title playing skips [introSec] and [outroSec] from now on (#1542). */
+    internal fun setSkip(id: String, introSec: Int, outroSec: Int) {
+        val s = session?.takeIf { it.id == id } ?: return
+        session = s.copy(skipIntroSec = introSec, skipOutroSec = outroSec)
     }
 
     /** The skip just made by 空降助手, offering 撤销 for [SPONSOR_UNDO_MS]; null when none is. */
@@ -1680,7 +1689,8 @@ class PlaybackController(
             durationSec = dur,
             progressSec = pos,
             episode = if (s.episodes.isNotEmpty()) s.currentEpisodeIndex + 1 else base.episode,
-            totalEpisodes = s.episodes.size.takeIf { it > 0 } ?: base.totalEpisodes,
+            // A download's session lists only the episodes downloaded.
+            totalEpisodes = s.episodes.size.takeIf { it > 0 && s.sessionId.isNotEmpty() } ?: base.totalEpisodes,
         )
         val episode = s.episodes.firstOrNull { it.index == s.currentEpisodeIndex }
         val report = ProgressReport(
@@ -1688,7 +1698,7 @@ class PlaybackController(
             source = s.source,
             id = s.id,
             episodeIndex = r.episodeIndex.takeIf { s.episodes.isEmpty() } ?: s.currentEpisodeIndex,
-            episodeId = if (s.source == Mode.HONGGUO) episode?.id.orEmpty() else "",
+            episodeId = if (s.source == Mode.HONGGUO) episode?.id ?: r.episodeId else "",
             ref = episode?.ref ?: 0,
             positionSec = pos,
             durationSec = dur,
@@ -1723,6 +1733,12 @@ class PlaybackController(
         const val BACKGROUND_HOLD_MS = 90_000L
         private const val TAIL_SEEK_TOLERANCE_MS = 1_000L
         private const val MAX_LIVE_ECHOES = 8
+
+        /** Whether [positionMs] is in the last [outroSec] of an episode long enough to have them, as on the desktop. */
+        internal fun inOutro(positionMs: Long, durationMs: Long, outroSec: Int): Boolean {
+            val outroMs = outroSec * 1000L
+            return outroMs > 0 && durationMs > outroMs + 30_000 && positionMs >= durationMs - outroMs
+        }
 
         internal fun targetBufferBytes(isLowRamDevice: Boolean): Int =
             if (isLowRamDevice) LOW_RAM_TARGET_BUFFER_BYTES else DEFAULT_TARGET_BUFFER_BYTES

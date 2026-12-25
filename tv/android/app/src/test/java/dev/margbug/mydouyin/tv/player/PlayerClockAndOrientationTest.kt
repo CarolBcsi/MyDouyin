@@ -171,6 +171,26 @@ class PlayerClockAndOrientationTest {
         checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
     }
 
+    /** #1542: a MyTV drama in full screen dropped back to portrait at every next episode. */
+    @Test fun aDramaInFullScreenStaysLandscapeForItsNextEpisodes() {
+        fun open(asked: String, opened: String, index: Int) {
+            val session = PlaySession("$opened-$index", Mode.TVBOX, opened, streamUrl = "", episodes = List(3) { Episode(it, "$it") }, currentEpisodeIndex = index)
+            vm.playback.applyOpenedState(session, PlayRequest(Mode.TVBOX, asked, episodeIndex = index))
+        }
+        vm.intent(UiIntent.PlayLong(live = false))
+        open("a::1", "a::1", 0)
+        renderPlayer(tv = false)
+        compose.runMain { vm.playback.manualLandscape = true }
+        checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        compose.runMain { open("a::1", "a::1", 1) }
+        checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        // The site failed and the core opened the episode on another one.
+        compose.runMain { open("a::1", "b::9", 2) }
+        checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        compose.runMain { open("c::3", "c::3", 0) }
+        assertEquals("another title starts as titles do", null, vm.playback.manualLandscape)
+    }
+
     @Test @Config(sdk = [23, 28])
     fun tvPlayersShowClockInTopRightWithRoomForTheTitle() {
         play(Mode.BILI, "1")

@@ -811,10 +811,22 @@ data class DownloadItem(
     val fileUrl: String = "",
     /** The danmaku saved with the file, as [DanmakuInfo.endpoint]; empty when there are none (#1536). */
     val danmakuEndpoint: String = "",
+    /** The title's episodes, downloaded or not; 0 when unknown. */
+    val totalEpisodes: Int = 0,
+    /** Where the episode was left; 0 at its start, or once [watched] through (#1542). */
+    val positionSec: Int = 0,
+    val durationSec: Int = 0,
+    val watched: Boolean = false,
+    val skipIntroSec: Int = 0,
+    val skipOutroSec: Int = 0,
     val error: String = "",
     val createdAt: String = "",
     val updatedAt: String = "",
 )
+
+/** The seconds left out at either end of each episode of the MyTV title [id] (#1542). */
+@Serializable
+data class TvSkipRule(val id: String, val introSec: Int = 0, val outroSec: Int = 0)
 
 @Serializable
 data class DownloadsResponse(val items: List<DownloadItem> = emptyList())

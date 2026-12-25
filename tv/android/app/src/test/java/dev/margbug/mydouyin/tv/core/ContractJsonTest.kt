@@ -359,6 +359,10 @@ class ContractJsonTest {
         assertEquals(52428800L, item.bytesTotal)
         assertTrue(item.fileUrl.endsWith("/api/v1/downloads/dl-1/file?token=abc"))
         assertEquals("/api/v1/downloads/dl-1/danmaku", item.danmakuEndpoint)
+        assertEquals(listOf(12, 145, 620, 90, 60), listOf(item.totalEpisodes, item.positionSec, item.durationSec, item.skipIntroSec, item.skipOutroSec))
+        assertTrue(item.watched)
+        val skip = fixture("tvSkipRule", TvSkipRule.serializer())
+        assertEquals(fixtures["tvSkipRule"], CoreJson.parseToJsonElement(CoreJson.encodeToString(TvSkipRule.serializer(), skip)))
 
         val event = CoreEvent.parse(raw("eventDownloadUpdated"))
         val updated = (event as CoreEvent.DownloadUpdated).download

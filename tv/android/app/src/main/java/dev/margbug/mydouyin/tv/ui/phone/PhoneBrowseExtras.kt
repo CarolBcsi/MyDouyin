@@ -83,7 +83,7 @@ internal fun PhoneContinueResumeStrip(
             .fillMaxWidth()
             .height(58.dp),
         shape = RoundedCornerShape(MyDouyinRadius.card),
-        onClick = { vm.openCard(card) },
+        onClick = { vm.openHistoryCard(card) },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Row(

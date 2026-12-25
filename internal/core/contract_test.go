@@ -492,6 +492,7 @@ func contractFixtures() map[string]any {
 			"engineUrl":     "http://192.168.1.10:43221",
 			"filterAds":     true,
 		},
+		"tvSkipRule":       TVSkipRule{ID: "site::42", IntroSec: 90, OutroSec: 60},
 		"addSourceRequest": TVSourceInput{Kind: "disk", Name: "家里 NAS", URL: "http://192.168.1.20:5005", Type: "webdav", Username: "admin", Password: "secret", Token: ""},
 		"importSourcesRequest": TVImportInput{
 			Text: `{"urls":[{"name":"主源","url":"https://example.com/a.json"}]}`,
@@ -515,7 +516,8 @@ func contractFixtures() map[string]any {
 			FilePath:        "/data/user/0/dev.margbug.mydouyin.tv/files/core/downloads/dl-1.mp4",
 			FileURL:         "http://127.0.0.1:43210/api/v1/downloads/dl-1/file?token=abc",
 			DanmakuEndpoint: "/api/v1/downloads/dl-1/danmaku",
-			CreatedAt:       "2026-12-03T18:00:00Z", UpdatedAt: "2026-12-03T18:05:00Z",
+			TotalEpisodes:   12, PositionSec: 145, DurationSec: 620, Watched: true, SkipIntroSec: 90, SkipOutroSec: 60,
+			CreatedAt: "2026-12-03T18:00:00Z", UpdatedAt: "2026-12-03T18:05:00Z",
 		}}},
 		"eventDownloadUpdated": Event{
 			Type: EvDownloadUpdated,

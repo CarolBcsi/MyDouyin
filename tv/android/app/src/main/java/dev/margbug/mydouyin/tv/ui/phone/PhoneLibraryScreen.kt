@@ -456,7 +456,7 @@ private fun LazyListScope.historyRows(vm: AppViewModel, cards: List<MediaCard>, 
                 style = PhoneTypography.sectionTitle,
             )
             LibraryHistoryRow(vm, card,
-                onClick = { if (picked != null) vm.toggleHistoryPick(card) else vm.openCard(card) },
+                onClick = { if (picked != null) vm.toggleHistoryPick(card) else vm.openHistoryCard(card) },
                 onLongClick = { if (picked != null) vm.toggleHistoryPick(card) else onLong(card, cards) },
             )
         }

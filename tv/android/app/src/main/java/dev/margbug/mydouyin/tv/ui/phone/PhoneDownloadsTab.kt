@@ -46,6 +46,7 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSegmentedControl
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneTypography
 import dev.margbug.mydouyin.tv.ui.designsystem.modeAccentFor
+import dev.margbug.mydouyin.tv.ui.formatTime
 
 private enum class DownloadSort(val label: String) { RECENT("最近更新"), SIZE("占用空间"), TITLE("剧名") }
 
@@ -56,8 +57,16 @@ internal val DownloadItem.diskBytes: Long
         DownloadPhase.FAILED -> 0L // The core removes partial files but retains the transfer counters.
     }
 
+/** How far a finished download was watched, or null when it was not. */
+internal val DownloadItem.watchLabel: String?
+    get() = when {
+        positionSec > 0 -> "看至 ${formatTime(positionSec.toLong())}"
+        watched -> "已看完"
+        else -> null
+    }
+
 internal data class DownloadGroup(val key: String, val items: List<DownloadItem>, val drama: Boolean) {
-    val title = items.first().title.ifBlank { "短剧" }
+    val title = items.firstOrNull { it.title.isNotBlank() }?.title ?: if (items.first().source == Mode.HONGGUO) "短剧" else "未命名剧集"
     val bytes = items.sumOf { it.diskBytes }
     val subtitle: String get() = "已下载 ${items.count { it.phase == DownloadPhase.COMPLETED }} 集 · 共 ${formatBytes(bytes)}"
     val pending: String get() = buildList {
@@ -253,7 +262,7 @@ internal fun DownloadRow(
             modifier = Modifier.size(width = 96.dp, height = 54.dp),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PhoneText(if (episodeTitle) "第 ${item.episodeIndex + 1} 集" else item.title, style = PhoneTypography.cardTitleCompact, maxLines = 2)
+            PhoneText(if (episodeTitle) "第 ${item.episodeIndex + 1} 集" else item.title.ifBlank { "未命名视频" }, style = PhoneTypography.cardTitleCompact, maxLines = 2)
             if (meta.isNotEmpty()) PhoneText(meta, style = PhoneTypography.meta, color = tokens.textTertiary, maxLines = 1)
             when (phase) {
                 DownloadPhase.ACTIVE -> {
@@ -272,7 +281,10 @@ internal fun DownloadRow(
                     color = tokens.danger,
                     maxLines = 2,
                 )
-                DownloadPhase.COMPLETED -> PhoneText("已下载 · ${formatBytes(item.diskBytes)}", style = PhoneTypography.meta, color = tokens.textSecondary)
+                DownloadPhase.COMPLETED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PhoneText("已下载 · ${formatBytes(item.diskBytes)}", style = PhoneTypography.meta, color = tokens.textSecondary)
+                    item.watchLabel?.let { PhoneText(it, style = PhoneTypography.meta, color = accent) }
+                }
             }
         }
         if (ids == null) when (phase) {

@@ -93,6 +93,7 @@ import dev.margbug.mydouyin.tv.core.Shelf
 import dev.margbug.mydouyin.tv.core.SuggestResponse
 import dev.margbug.mydouyin.tv.core.ToastLevel
 import dev.margbug.mydouyin.tv.core.TvSettings
+import dev.margbug.mydouyin.tv.core.TvSkipRule
 import dev.margbug.mydouyin.tv.core.TvboxSources
 import dev.margbug.mydouyin.tv.core.VerifyChallenge
 import dev.margbug.mydouyin.tv.core.WATCH_LATER_FOLDER
@@ -157,10 +158,13 @@ import dev.margbug.mydouyin.tv.remote.openActionFor
 import dev.margbug.mydouyin.tv.remote.saveTvUpDownKeyBehavior
 import dev.margbug.mydouyin.tv.DeepLink
 import dev.margbug.mydouyin.tv.ui.phone.DouyinGridAspect
+import dev.margbug.mydouyin.tv.ui.phone.DownloadPhase
 import dev.margbug.mydouyin.tv.ui.phone.DownloadsStore
 import dev.margbug.mydouyin.tv.ui.phone.EpisodeSwitchCue
 import dev.margbug.mydouyin.tv.ui.phone.PhoneOverlayPrefs
 import dev.margbug.mydouyin.tv.ui.phone.offlineEpisodes
+import dev.margbug.mydouyin.tv.ui.phone.phase
+import dev.margbug.mydouyin.tv.ui.phone.skipSummary
 import dev.margbug.mydouyin.tv.ui.phone.pendingEpisode
 import dev.margbug.mydouyin.tv.ui.phone.PhoneNavStack
 import dev.margbug.mydouyin.tv.ui.phone.PhoneRoute
@@ -1880,6 +1884,7 @@ class AppViewModel internal constructor(
                     refreshBookmarks()
                     launch { c.events(onConnected = { viewModelScope.launch { refreshCompanion() } }).collect(::onEvent) }
                     refreshHistory()
+                    downloads.refresh() // 继续观看 plays what is downloaded from disk
                     syncHongguoCloud(force = true)
                     launch { refreshCompanion() }
                     refreshRemoteUrl()
@@ -3060,12 +3065,20 @@ class AppViewModel internal constructor(
 
     /** A drama's finished downloads while one of them plays, so its next episode plays from disk too (#1068). */
     private var offlineDrama: List<DownloadItem>? = null
+    /** Offline play that began in 继续观看 streams on after the last downloaded episode, as it did before (#1542). */
+    private var offlineStreamsOn = false
 
     /**
      * Plays a finished download from the core's loopback file server, without asking the platform again. A drama's
-     * other finished episodes come along as its episodes, so auto-play and the picker go on offline (#1068).
+     * other finished episodes come along as its episodes, so auto-play and the picker go on offline (#1068). It
+     * goes on from [startAtSec], by default where the episode was left (#1542).
      */
-    internal fun openDownload(item: DownloadItem, seekFromEndMs: Long? = null) {
+    internal fun openDownload(
+        item: DownloadItem,
+        seekFromEndMs: Long? = null,
+        startAtSec: Int = item.positionSec,
+        streamsOn: Boolean = false,
+    ) {
         val c = client ?: return
         val drama = offlineEpisodes(downloads.items, item).takeIf { eps -> eps.size > 1 && eps.any { it.jobId == item.jobId } }
         val card = MediaCard(
@@ -3077,7 +3090,9 @@ class AppViewModel internal constructor(
             cover = item.cover,
             isVertical = item.aspect == "9:16",
             episode = item.episodeIndex + 1,
+            totalEpisodes = item.totalEpisodes,
         )
+        val last = drama == null || drama.last().jobId == item.jobId
         val session = PlaySession(
             sessionId = "",
             source = item.source,
@@ -3091,10 +3106,15 @@ class AppViewModel internal constructor(
             streamType = item.streamType,
             episodes = drama?.map { Episode(index = it.episodeIndex, id = it.episodeId, title = "第 ${it.episodeIndex + 1} 集") }.orEmpty(),
             currentEpisodeIndex = item.episodeIndex,
+            resumePositionSec = startAtSec,
+            skipIntroSec = item.skipIntroSec,
+            skipOutroSec = item.skipOutroSec,
+            nextCard = if (streamsOn && last && card.episode < item.totalEpisodes) card.copy(subtitle = "", episode = card.episode + 1) else null,
             danmaku = if (item.danmakuEndpoint.isEmpty()) DanmakuInfo() else DanmakuInfo(true, DanmakuMode.VOD, item.danmakuEndpoint),
         )
         resolveJob?.cancel()
         offlineDrama = drama
+        offlineStreamsOn = streamsOn
         playbackQueue = null
         liveList = null
         playOrigin = card
@@ -3106,6 +3126,39 @@ class AppViewModel internal constructor(
             origin = card,
             seekFromEndMs = seekFromEndMs,
         )
+    }
+
+    /** Opens [card] of 继续观看, from its file when the episode it was left at is downloaded (#1542). */
+    internal fun openHistoryCard(card: MediaCard) {
+        val saved = downloads.items.firstOrNull {
+            it.phase == DownloadPhase.COMPLETED && it.source == card.source && it.id == card.id && it.episodeIndex == card.episodeIndex
+        } ?: return openCard(card)
+        if (unlockFirst(card.source) { openHistoryCard(card) }) return
+        parkBackgroundAudio(card.source)
+        // Downloaded after it was watched online: only the record knows where it was left.
+        val recorded = card.progressSec.takeIf { !saved.watched && (card.durationSec == 0 || it < card.durationSec - 15) } ?: 0
+        openDownload(saved, startAtSec = saved.positionSec.takeIf { it > 0 } ?: recorded, streamsOn = true)
+    }
+
+    /** Keeps how much of the MyTV title playing is skipped at either end of every episode (#1542). */
+    internal fun setSkip(introSec: Int, outroSec: Int) {
+        val c = client ?: return
+        val s = playback.session ?: return
+        viewModelScope.launch {
+            try {
+                val rule = c.setTvboxSkip(TvSkipRule(s.id, introSec, outroSec))
+                playback.setSkip(rule.id, rule.introSec, rule.outroSec)
+                // An episode already resolved carries the rule before this one.
+                clearPrefetched()
+                val on = rule.introSec > 0 || rule.outroSec > 0
+                if (on && !settings.skipIntroOutro) updateSettings { it.copy(skipIntroOutro = true) }
+                showToast(if (on) "${skipSummary(rule.introSec, rule.outroSec)}，整部剧生效" else "已关闭这部剧的片头片尾跳过")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e)
+            }
+        }
     }
 
     /** The latest 「AI 找片」 question on the phone search page and the plugin's answer. */
@@ -4082,7 +4135,7 @@ class AppViewModel internal constructor(
     fun playEpisode(index: Int, seekFromEndMs: Long? = null) {
         val s = playback.session ?: return
         offlineDrama?.takeIf { s.sessionId.isEmpty() && it.first().id == s.id }?.let { drama ->
-            drama.firstOrNull { it.episodeIndex == index }?.let { openDownload(it, seekFromEndMs = seekFromEndMs) }
+            drama.firstOrNull { it.episodeIndex == index }?.let { openDownload(it, seekFromEndMs = seekFromEndMs, streamsOn = offlineStreamsOn) }
             return
         }
         val r = playback.request ?: return
