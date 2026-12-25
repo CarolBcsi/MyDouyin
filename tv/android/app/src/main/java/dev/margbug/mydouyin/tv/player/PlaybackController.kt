@@ -724,8 +724,8 @@ class PlaybackController(
 
     /**
      * Software decoding of [s] failed, fell behind or is not there (#1030): back to hardware at the finest
-     * lower quality, which later titles from the source start at. With nothing lower, software stays, the
-     * best this device does, and false says nothing changed.
+     * lower quality, for this title alone. With nothing lower, software stays, the best this device
+     * does, and false says nothing changed.
      */
     private fun softwareDecodeFailed(s: PlaySession, reason: String, failed: Format?): Boolean {
         diagnostics.record("software_decode_failed $reason")

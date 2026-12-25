@@ -1732,8 +1732,10 @@ class AppViewModel internal constructor(
     var liveList by mutableStateOf<LiveList?>(null)
         private set
     private val livePreferredQualityBySource = HashMap<Mode, String>()
-    /** The on-demand quality a source plays at, this run, after a finer one failed to decode (#763). */
-    private val decodableQualityBySource = HashMap<Mode, String>()
+    /** A title's step down after a quality failed to decode (#763): what it plays at, and what was asked before. */
+    private class StepDown(val asked: String, val plays: String)
+    /** By [stepDownKey], for this run: other titles start at the quality asked for (#1546). */
+    private val stepDowns = HashMap<String, StepDown>()
     private var liveRecoveryRoomKey = ""
     private var liveAutoDowngradeCount = 0
     private var liveFreshReconnectAttempted = false
@@ -3895,18 +3897,27 @@ class AppViewModel internal constructor(
         return copy(routeId = opened, episodeIndex = s.currentEpisodeIndex, episodeId = "")
     }
 
-    private fun PlayRequest.withDecodableQuality(): PlayRequest =
-        if (quality.isNotEmpty()) this else copy(quality = decodableQualityBySource[source].orEmpty())
+    private fun stepDownKey(r: PlayRequest) = "${r.source.id}|${r.id}"
+
+    /** A title that stepped down starts there when played again, unless another quality is asked for. */
+    private fun PlayRequest.withDecodableQuality(): PlayRequest {
+        val down = stepDowns[stepDownKey(this)] ?: return this
+        return if (quality.isEmpty() || quality == down.asked) copy(quality = down.plays) else this
+    }
+
+    /** The quality [r] was asked for in, before any step down of its title. */
+    private fun askedQuality(r: PlayRequest): String =
+        stepDowns[stepDownKey(r)]?.takeIf { it.plays == r.quality }?.asked ?: r.quality
 
     /**
      * Plays the title on at a lower resolution after its stream failed to decode twice (#763), or
-     * once when it is beyond every decoder (#930). Later titles from the source start at that quality.
+     * once when it is beyond every decoder (#930). Only this title: the next may well decode (#1546).
      */
     internal fun onVodDecodeFailure(failedLines: Int? = null): Boolean {
         val s = playback.session ?: return false
         val r = playback.request ?: return false
         val next = lowerResolutionQuality(s.qualities, failedLines) ?: return false
-        decodableQualityBySource[s.source] = next.id
+        stepDowns[stepDownKey(r)] = StepDown(asked = askedQuality(r), plays = next.id)
         val resumeSec = (playback.positionMs() / 1000).toInt()
         showToast("当前画质无法解码，已切换至${next.label}")
         playback.prepareSwitch(playOrigin)
@@ -4044,8 +4055,8 @@ class AppViewModel internal constructor(
         }
         if (r.source == Mode.DOUYIN) rememberDouyinQuality(id, isLive)
         if (r.source == Mode.HONGGUO && !isLive) rememberHongguoQuality(id)
-        // Later titles follow the pick, not the step down before it (#1278).
-        if (!isLive) decodableQualityBySource.remove(r.source)
+        // The title follows the pick, not the step down before it (#1278).
+        if (!isLive) stepDowns.remove(stepDownKey(r))
         val resumeSec = if (isLive) null else (playback.positionMs() / 1000).toInt()
         val name = playback.session?.qualities?.firstOrNull { it.id == id }?.label?.ifEmpty { id } ?: id
         switchStream(r.copy(quality = id), resumeSec, name) { s -> s.qualities.any { it.active && it.id == id } }
@@ -4471,13 +4482,13 @@ class AppViewModel internal constructor(
     }
 
     /**
-     * A quality picked while playing a queue carries to the next card from the same source. Douyin's
-     * picks are its saved preferences, which the core applies to a request naming none (#835), so a
-     * change in 设置 reaches the next video too.
+     * A quality picked while playing a queue carries to the next card from the same source, but not one
+     * the title stepped down to (#1546). Douyin's picks are its saved preferences, which the core applies
+     * to a request naming none (#835), so a change in 设置 reaches the next video too.
      */
     private fun queuedRequestFor(card: MediaCard): PlayRequest {
         val now = playback.request
-        val carried = now?.quality?.takeIf { now.source == card.source && card.source != Mode.DOUYIN }.orEmpty()
+        val carried = now?.takeIf { it.source == card.source && card.source != Mode.DOUYIN }?.let(::askedQuality).orEmpty()
         val request = requestFor(card).copy(quality = carried)
         return if (card.isLive) request else request.withDecodableQuality()
     }

@@ -223,8 +223,8 @@ class DouyinQualityPreference835Test {
         assertEquals("720P", activeQuality)
     }
 
-    /** #1030: the decoder's step-down is kept for the run without overwriting 最高画质 or going back to the split 1080P. */
-    @Test fun aDecoderStepDownNeitherOverwritesBestQualityNorLoopsBackTo1080p() {
+    /** #1546: the decoder's step-down is the video's alone: 最高画质 stays, for the next one too, and the split 1080P (#1030) does not come back. */
+    @Test fun aDecoderStepDownKeepsBestQualityForTheNextVideoAndDoesNotLoopBackTo1080p() {
         val format = MediaFormat.createVideoFormat(MimeTypes.VIDEO_H264, 64, 64).apply {
             setInteger("max-width", 1920)
             setInteger("max-height", 1920)
@@ -256,8 +256,12 @@ class DouyinQualityPreference835Test {
         repeat(2) { step ->
             vm.onKey(KeyInput(RemoteKey.DOWN))
             waitFor { vm.playback.session?.id == "dy-${step + 2}" }
-            assertEquals("720P", activeQuality)
+            assertEquals("1080P", activeQuality)
+            assertEquals("", plays.last { it.id == "dy-${step + 2}" }.quality)
         }
+        repeat(2) { vm.onKey(KeyInput(RemoteKey.UP)) }
+        waitFor { vm.playback.session?.id == "dy-1" }
+        assertEquals("720P", activeQuality)
         assertEquals("最高画质", vm.settings.preferredQuality)
         assertTrue(saved.none { it.preferredQuality == "720P" })
     }

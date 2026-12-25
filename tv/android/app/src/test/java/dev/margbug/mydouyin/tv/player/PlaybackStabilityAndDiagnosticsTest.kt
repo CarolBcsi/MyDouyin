@@ -92,6 +92,8 @@ import org.robolectric.shadows.ShadowToast
 class PlaybackStabilityAndDiagnosticsTest {
     @get:Rule val compose = createComposeRule()
     private val server = MockWebServer()
+    /** Taken once: MockWebServer.url inside dispatch deadlocks against shutdown. */
+    private lateinit var videoUrl: String
     private val plays = CopyOnWriteArrayList<String>()
     private val closed = CopyOnWriteArrayList<String>()
     private val requestedQualities = CopyOnWriteArrayList<String>()
@@ -122,7 +124,7 @@ class PlaybackStabilityAndDiagnosticsTest {
                 requestedQualities += req.quality
                 if (req.id == "B") releaseB.await(5, TimeUnit.SECONDS)
                 // Douyin plays its unnamed 智能 pick unless a definition is asked for.
-                val douyinLadder = req.source == Mode.DOUYIN && req.id.startsWith("dy-")
+                val douyinLadder = (req.source == Mode.DOUYIN || req.source == Mode.TIKTOK) && req.id.startsWith("dy-")
                 // A video Douyin serves in 1080P only, next to its 智能 pick.
                 val douyinOnly1080 = req.source == Mode.DOUYIN && req.id.startsWith("dy1080-")
                 val live = req.id.startsWith("live:")
@@ -136,11 +138,12 @@ class PlaybackStabilityAndDiagnosticsTest {
                     else -> emptyList()
                 }
                 val sid = if (req.source == Mode.BILI || douyinLadder || douyinOnly1080 || live) "sid-${req.id}-$active" else "sid-${req.id}"
-                val session = PlaySession(sid, req.source, req.id, streamUrl = server.url("/video").toString(), qualities = qualities, isLive = live)
+                val session = PlaySession(sid, req.source, req.id, streamUrl = videoUrl, qualities = qualities, isLive = live)
                 return MockResponse().addHeader("Connection", "close").setBody(CoreJson.encodeToString(session))
             }
         }
         server.start()
+        videoUrl = server.url("/video").toString()
         val http = CoreClient.defaultHttp().newBuilder().eventListener(object : EventListener() {
             override fun responseBodyEnd(call: Call, byteCount: Long) {
                 if (call.request().url.encodedPath == "/api/v1/play" && plays.last() == "B") receivedB.countDown()
@@ -371,7 +374,7 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertEquals(request, vm.playback.request)
     }
 
-    @Test fun decoderFailureAfterRebuildStepsDownAndKeepsTheQualityForTheSource() {
+    @Test fun decoderFailureAfterRebuildStepsDownThatTitleAlone() {
         vm.play(PlayRequest(Mode.BILI, "BV1"), live = false)
         waitFor { vm.playback.session?.sessionId == "sid-BV1-80" }
         val pb = vm.playback
@@ -386,9 +389,18 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertTrue("quality_fallback ERROR_CODE_DECODER_INIT_FAILED" in report)
         vm.play(PlayRequest(Mode.BILI, "BV2"), live = false)
         waitFor { pb.session?.id == "BV2" }
-        vm.play(PlayRequest(Mode.DOUYIN, "dy"), live = false)
-        waitFor { pb.session?.id == "dy" }
-        assertEquals(listOf("", "64", "64", ""), requestedQualities.toList())
+        // The title that failed starts where it stepped down to, without failing again.
+        vm.play(PlayRequest(Mode.BILI, "BV1"), live = false)
+        waitFor { pb.session?.id == "BV1" }
+        assertEquals(listOf("", "64", "", "64"), requestedQualities.toList())
+        // Picked by hand, the failed quality is tried once more, and steps down again rather than looping.
+        vm.switchQuality("80")
+        waitFor { pb.session?.sessionId == "sid-BV1-80" }
+        pb.handlePlayerError(failure)
+        ShadowLooper.idleMainLooper()
+        pb.handlePlayerError(failure)
+        waitFor { pb.session?.sessionId == "sid-BV1-64" }
+        assertEquals(listOf("", "64", "", "64", "80", "64"), requestedQualities.toList())
     }
 
     @Test fun stepDownPicksTheFinestLowerResolutionInAnySourceOrder() {
@@ -406,7 +418,7 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertEquals("720P", lowerResolutionQuality(q("智能", "1080P", "720P", active = "1080P"), playingLines = 2160)?.id)
     }
 
-    @Test fun douyinFeedBeyondEveryDecoderStepsDownAtOnceAndLaterCardsKeepTheQuality() {
+    @Test fun douyinFeedBeyondEveryDecoderStepsDownAtOnceAndLaterCardsStartAtThePreference() {
         val cards = listOf("dy-1", "dy-2").map { MediaCard(Mode.DOUYIN, it) }
         vm.openCard(cards.first(), cards)
         waitFor { vm.playback.session?.sessionId == "sid-dy-1-智能" }
@@ -427,9 +439,35 @@ class PlaybackStabilityAndDiagnosticsTest {
         val report = pb.diagnostics.report(RuntimeEnvironment.getApplication())
         assertTrue("quality_fallback ERROR_CODE_DECODER_INIT_FAILED" in report)
         assertFalse("codec_recovery" in report)
+        // #1546: the next video asks for the preferred quality again (none named: the core applies it).
         vm.onKey(KeyInput(RemoteKey.DOWN))
         waitFor { pb.session?.id == "dy-2" }
-        assertEquals("sid-dy-2-720P", pb.session?.sessionId)
+        assertEquals("sid-dy-2-智能", pb.session?.sessionId)
+        // Back on the one that failed, it starts at the quality that played.
+        vm.onKey(KeyInput(RemoteKey.UP))
+        waitFor { pb.session?.id == "dy-1" }
+        assertEquals("sid-dy-1-720P", pb.session?.sessionId)
+    }
+
+    /** #1546: a quality picked by hand goes on to the next video of the queue; the step down from it does not. */
+    @Test fun aPickedQualityCarriesPastAVideoThatSteppedDownFromIt() {
+        val cards = listOf("dy-1", "dy-2").map { MediaCard(Mode.TIKTOK, it) }
+        vm.openCard(cards.first(), cards)
+        waitFor { vm.playback.session?.sessionId == "sid-dy-1-智能" }
+        val pb = vm.playback
+        vm.switchQuality("1080P")
+        waitFor { pb.session?.sessionId == "sid-dy-1-1080P" }
+        val beyond = ExoPlaybackException.createForRenderer(
+            IllegalStateException(), "MediaCodecVideoRenderer", 0, avc(1922, 1080),
+            C.FORMAT_EXCEEDS_CAPABILITIES, false, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        )
+        pb.handlePlayerError(beyond)
+        waitFor { pb.session?.sessionId == "sid-dy-1-720P" }
+        pb.handlePlayerError(beyond)
+        waitFor { pb.session?.sessionId == "sid-dy-1-540P" }
+        vm.onKey(KeyInput(RemoteKey.DOWN))
+        waitFor { pb.session?.id == "dy-2" }
+        assertEquals("sid-dy-2-1080P", pb.session?.sessionId)
     }
 
     /**
@@ -509,10 +547,10 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertTrue("decoder_size_unsupported OMX.MTK.VIDEO.DECODER.AVC 1080×1920" in report)
         assertTrue(report, "decoder_software_fallback OMX.MTK.VIDEO.DECODER.AVC 1080×1920" in report)
         assertTrue(report, "quality_fallback SOFTWARE_DECODER_UNAVAILABLE" in report)
-        // Later videos start at the quality the decoder takes.
+        // The next video is not held to it (#1546).
         vm.onKey(KeyInput(RemoteKey.DOWN))
         waitFor { pb.session?.id == "dy-2" }
-        assertEquals("sid-dy-2-720P", pb.session?.sessionId)
+        assertEquals("sid-dy-2-智能", pb.session?.sessionId)
     }
 
     @Test fun douyinSmartPickBeyondTheDecodersHeightDecodesInSoftwareThenStepsDownTo720p() {
@@ -595,10 +633,10 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertTrue(report, "quality_fallback SOFTWARE_DECODER_UNAVAILABLE" in report)
         decodeOn("OMX.MTK.VIDEO.DECODER.AVC", avc(720, 1280))
         assertEquals("sid-dy-1-720P", pb.session?.sessionId)
-        // The TV short feed's next video starts at 720P too.
+        // The TV short feed's next video is not held to 720P (#1546).
         vm.onKey(KeyInput(RemoteKey.DOWN))
         waitFor { pb.session?.id == "dy-2" }
-        assertEquals("sid-dy-2-720P", pb.session?.sessionId)
+        assertEquals("sid-dy-2-智能", pb.session?.sessionId)
     }
 
     @Test fun portrait3by4AtFull1080WidthOnAMtkTvDecoderDecodesInSoftwareThenStepsDown() {
