@@ -13,19 +13,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import java.io.ByteArrayOutputStream
 
-internal fun ContentResolver.readBackup(uri: Uri, maxMiB: Int): String {
-    val input = openInputStream(uri) ?: error("无法读取备份文件")
+internal fun ContentResolver.readBackup(uri: Uri, maxMiB: Int): String =
+    readDocument(uri, maxMiB, "备份文件").decodeToString(throwOnInvalidSequence = true)
+
+/** The bytes of the document picked; [what] names it in errors. */
+internal fun ContentResolver.readDocument(uri: Uri, maxMiB: Int, what: String): ByteArray {
+    val input = openInputStream(uri) ?: error("无法读取$what")
     val bytes = ByteArrayOutputStream()
     input.use {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         while (true) {
             val n = it.read(buffer)
             if (n < 0) break
-            require(bytes.size() + n <= maxMiB * 1024 * 1024) { "备份文件超过 $maxMiB MB" }
+            require(bytes.size() + n <= maxMiB * 1024 * 1024) { "${what}超过 $maxMiB MB" }
             bytes.write(buffer, 0, n)
         }
     }
-    return bytes.toByteArray().decodeToString(throwOnInvalidSequence = true)
+    return bytes.toByteArray()
 }
 
 @OptIn(ExperimentalLayoutApi::class)

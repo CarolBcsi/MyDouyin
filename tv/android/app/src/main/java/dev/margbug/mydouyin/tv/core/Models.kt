@@ -1025,6 +1025,21 @@ data class AddSourceResult(
     val name: String = "",
 )
 
+/** `POST /api/v1/tvbox/sources/import`: pasted text, or a file's, naming any number of subscriptions (#1514). */
+@Serializable
+data class ImportSourcesRequest(val text: String, val name: String = "")
+
+@Serializable
+data class ImportSourcesResult(
+    val added: List<AddSourceResult> = emptyList(),
+    /** Subscriptions there already, or named twice. */
+    val duplicates: Int = 0,
+    val failed: List<ImportSourceFailure> = emptyList(),
+)
+
+@Serializable
+data class ImportSourceFailure(val name: String = "", val message: String = "")
+
 @Serializable
 data class TvboxSources(
     val subscriptions: List<SourceEntry> = emptyList(),

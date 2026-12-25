@@ -26,12 +26,35 @@ type TVSourceAdded struct {
 	Name string `json:"name"`
 }
 
+// TVImportInput is POST /api/v1/tvbox/sources/import: pasted text, or a
+// file's, naming any number of subscriptions, or being a configuration itself
+// (Name is what that one is called).
+type TVImportInput struct {
+	Text string `json:"text"`
+	Name string `json:"name,omitempty"`
+}
+
+// TVImportResult says what became of each subscription of an import.
+type TVImportResult struct {
+	Added      []TVSourceAdded   `json:"added"`
+	Duplicates int               `json:"duplicates"` // already there, or named twice
+	Failed     []TVImportFailure `json:"failed"`
+}
+
+// TVImportFailure names a subscription that does not load by its name or
+// host, never its whole address, which may carry a token.
+type TVImportFailure struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
+}
+
 // tvboxAPI is what MyTV answers beyond the shared adapter: its sources,
 // disks and live channels (contract §6, /api/v1/tvbox/*).
 type tvboxAPI interface {
 	// Sources is {subscriptions, disks, lives, activeSubId, tmdbKey}.
 	Sources(ctx context.Context) (any, error)
 	AddSource(ctx context.Context, in TVSourceInput) (TVSourceAdded, error)
+	ImportSources(ctx context.Context, in TVImportInput) (TVImportResult, error)
 	RemoveSource(ctx context.Context, id, kind string) error
 	ActivateSource(ctx context.Context, id string) error
 	// DiskList is {entries:[{name,path,isDir,size,isVideo,url}]}.
@@ -89,6 +112,18 @@ func (c *Core) addTVSource(ctx context.Context, in TVSourceInput) (TVSourceAdded
 	}
 	c.env.events.Emit(EvRemoteSourceAdded, map[string]string{"kind": added.Kind, "name": added.Name})
 	return added, nil
+}
+
+func (c *Core) tvImportSources(r *http.Request) (any, error) {
+	var in TVImportInput
+	if err := decodeBody(r, &in); err != nil {
+		return nil, err
+	}
+	t, err := c.tvbox()
+	if err != nil {
+		return nil, err
+	}
+	return t.ImportSources(r.Context(), in)
 }
 
 func (c *Core) tvRemoveSource(r *http.Request) (any, error) {

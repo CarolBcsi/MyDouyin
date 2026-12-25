@@ -61,6 +61,7 @@ import dev.margbug.mydouyin.tv.core.ErrorDetail
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.FilterGroup
 import dev.margbug.mydouyin.tv.core.HistoryFailure
+import dev.margbug.mydouyin.tv.core.ImportSourcesRequest
 import dev.margbug.mydouyin.tv.core.InteractAction
 import dev.margbug.mydouyin.tv.core.InteractRequest
 import dev.margbug.mydouyin.tv.core.BlockedAuthor
@@ -7548,6 +7549,7 @@ class AppViewModel internal constructor(
             onError("请填写片源地址")
             return
         }
+        if (kind == "sub" && !isOneSourceAddress(cleanUrl)) return importSources(cleanUrl, name, onError, onDone)
         viewModelScope.launch {
             runCatching {
                 c.addSource(
@@ -7578,6 +7580,46 @@ class AppViewModel internal constructor(
                     else -> message
                 })
             }
+        }
+    }
+
+    /**
+     * Adds every subscription [text] names, or [text] itself where it is one configuration (#1514). Some that
+     * failed go to [onError], with those added already in the list.
+     */
+    fun importSources(text: String, name: String = "", onError: (String) -> Unit = ::showErrorMessage, onDone: () -> Unit = {}) {
+        val c = client ?: return onError("内核未就绪，请稍后重试")
+        viewModelScope.launch {
+            runCatching { c.importSources(ImportSourcesRequest(text, name.trim())) }.onSuccess { res ->
+                if (res.added.isNotEmpty()) {
+                    refreshSources()
+                    invalidateMode(Mode.TVBOX)
+                    loadChannels(Mode.TVBOX)
+                }
+                if (res.failed.isNotEmpty()) {
+                    onError(importReport(res))
+                } else {
+                    showToast(importSummary(res))
+                    onDone()
+                }
+            }.onFailure { onError(errorOf(it).message.ifEmpty { "导入失败，请稍后重试" }) }
+        }
+    }
+
+    /** [importSources] with the text of the .json or .txt file picked. */
+    fun importSourceFile(uri: Uri, name: String = "", onError: (String) -> Unit = ::showErrorMessage, onDone: () -> Unit = {}) {
+        val resolver = getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            val text = try {
+                withContext(Dispatchers.IO) { sourceFileText(resolver.readDocument(uri, 2, "文件")) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                return@launch onError(e.message ?: "无法读取文件")
+            } catch (_: Exception) {
+                return@launch onError("无法读取文件")
+            }
+            if (text.isBlank()) onError("这个文件是空的") else importSources(text, name, onError, onDone)
         }
     }
 

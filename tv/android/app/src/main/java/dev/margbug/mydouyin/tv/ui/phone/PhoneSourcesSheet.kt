@@ -1,5 +1,8 @@
 package dev.margbug.mydouyin.tv.ui.phone
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,7 +64,7 @@ import dev.margbug.mydouyin.tv.ui.valueOrNull
 
 /** The four things 「添加订阅/网盘」 adds (iOS `didTapAddSource`): wire kind, drive type, and which fields it asks for. */
 internal enum class SourceFormKind(val label: String, val kind: String, val type: String, val hint: String) {
-    SUBSCRIPTION("TVBox 订阅", "sub", "", "TVBox / 影视仓订阅 JSON 地址"),
+    SUBSCRIPTION("TVBox 订阅", "sub", "", "订阅链接、多仓 JSON，或导入 .json 文件"),
     WEBDAV("WebDAV 网盘", "disk", "webdav", "WebDAV 地址，如 https://dav.example.com/"),
     OPENLIST("OpenList 网盘", "disk", "openlist", "OpenList / Alist 地址"),
     LIVE("M3U / TXT 直播源", "live", "", "M3U 或 TXT 直播源地址"),
@@ -244,6 +247,16 @@ internal fun AddSourceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
             } else {
                 val focus = LocalFocusManager.current
                 val scroll = rememberScrollState()
+                val subs = form == SourceFormKind.SUBSCRIPTION
+                val failed: (String) -> Unit = { error = it; submitting = false }
+                val done = { submitting = false; sheet.dismiss() }
+                val file = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+                    if (uri != null) {
+                        submitting = true
+                        error = ""
+                        vm.importSourceFile(uri, name, onError = failed, onDone = done)
+                    }
+                }
                 LaunchedEffect(error) { if (error.isNotEmpty()) scroll.scrollTo(0) }
                 Column(
                     Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
@@ -251,7 +264,25 @@ internal fun AddSourceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 ) {
                     if (error.isNotEmpty()) PhoneText(error, style = PhoneTypography.caption, color = tokens.danger)
                     SheetField(name, { name = it }, "名称（可留空）")
-                    SheetField(url, { url = it }, form.hint, keyboard = KeyboardType.Uri)
+                    if (subs) {
+                        SheetField(url, { url = it }, "粘贴订阅链接，多个就一行一个（可写成「名称,链接」），也可以粘贴整段配置", singleLine = false)
+                        PhoneSecondaryButton(
+                            label = "导入文件（.json / .txt）",
+                            onClick = {
+                                if (submitting) return@PhoneSecondaryButton
+                                focus.clearFocus()
+                                try {
+                                    // Not only application/json: many file managers call a .json octet-stream.
+                                    file.launch(arrayOf("*/*"))
+                                } catch (_: ActivityNotFoundException) {
+                                    error = "未找到系统文件选择器，可以把文件内容粘贴到上面"
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        SheetField(url, { url = it }, form.hint, keyboard = KeyboardType.Uri)
+                    }
                     if (form.asksCredentials) {
                         SheetField(username, { username = it }, "用户名")
                         SheetField(password, { password = it }, "密码", keyboard = KeyboardType.Password, secret = true)
@@ -265,7 +296,11 @@ internal fun AddSourceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                         onClick = {
                             if (submitting) return@PhonePrimaryButton
                             focus.clearFocus()
-                            if (!url.trim().startsWith("http://") && !url.trim().startsWith("https://")) {
+                            if (subs && url.isBlank()) {
+                                error = "请粘贴订阅链接或配置，或者导入文件"
+                                return@PhonePrimaryButton
+                            }
+                            if (!subs && !url.trim().startsWith("http://") && !url.trim().startsWith("https://")) {
                                 error = "请输入 http:// 或 https:// 开头的地址"
                                 return@PhonePrimaryButton
                             }
@@ -279,8 +314,8 @@ internal fun AddSourceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                                 username = username,
                                 password = password,
                                 token = token,
-                                onError = { error = it; submitting = false },
-                                onDone = { submitting = false; sheet.dismiss() },
+                                onError = failed,
+                                onDone = done,
                             )
                         },
                         modifier = Modifier.weight(1f),

@@ -2,17 +2,14 @@ package app
 
 import (
 	"context"
-	"crypto/sha1"
 	"crypto/tls"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
-	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -914,7 +911,7 @@ func (a *app) tvAddSubscriptionOrTextWithUA(name, rawInput, userAgent string) {
 			err = tvbox.ErrEmptySubscription
 		}
 		if err == nil {
-			file, err = tvWriteInlineConfig(dir, raw, cfg)
+			file, err = tvbox.SaveInlineConfig(dir, raw, cfg)
 		}
 		a.post(func() {
 			if a.tv != t {
@@ -932,38 +929,6 @@ func (a *app) tvAddSubscriptionOrTextWithUA(name, rawInput, userAgent string) {
 			a.tvAddSubscriptionWithUA(tvFirst(name, defName), file, userAgent)
 		})
 	}()
-}
-
-// tvWriteInlineConfig saves pasted config text under a content-addressed name
-// so pasting the same text again finds the same subscription. Pasted M3U/TXT
-// playlists and full TVBox JSON objects are stored verbatim to avoid losing
-// channel groups, logos, headers, or parse rules; site lists become TVBox JSON.
-func tvWriteInlineConfig(dir, raw string, cfg *tvbox.LoadedConfig) (string, error) {
-	sum := sha1.Sum([]byte(raw))
-	stem := "inline-" + hex.EncodeToString(sum[:6])
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	if len(cfg.Sites) == 0 && len(cfg.Lives) > 0 {
-		file := filepath.Join(dir, stem+".m3u")
-		return file, os.WriteFile(file, []byte(raw), 0o644)
-	}
-	if strings.HasPrefix(raw, "{") {
-		file := filepath.Join(dir, stem+".json")
-		return file, os.WriteFile(file, []byte(raw), 0o644)
-	}
-	doc := struct {
-		Sites  []tvbox.Site       `json:"sites"`
-		Lives  []tvbox.LiveSource `json:"lives,omitempty"`
-		Parses []tvbox.ParseRule  `json:"parses,omitempty"`
-		Flags  []string           `json:"flags,omitempty"`
-	}{cfg.Sites, cfg.Lives, cfg.Parses, cfg.Flags}
-	data, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	file := filepath.Join(dir, stem+".json")
-	return file, os.WriteFile(file, data, 0o644)
 }
 
 func (a *app) tvRemoveSubscription(id string) {
