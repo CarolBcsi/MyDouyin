@@ -142,6 +142,7 @@ const (
 	actFQComments
 	actFQParaBubbles
 	actStealth
+	actPipThrough
 	actGlobalPlay
 	actFocusSearch
 	actPrev
@@ -373,8 +374,10 @@ var keyActions = [actCount]keyAction{
 	actSplit:       {"split", scopeWindow, "分屏：打开；主栏在播长视频时固定到分屏，否则退出分屏", key1(ui.KeyT), nil},
 
 	// None by default: a key taken system wide is taken from every app.
+	// 小窗鼠标穿透 has one, taken only while 小窗 is open (#1523).
 	actBoss:       {"boss", scopeGlobal, "老板键", nil, nil},
-	actStealth:    {"stealth", scopeGlobal, "隐身模式", nil, nil},           // #370
+	actStealth:    {"stealth", scopeGlobal, "隐身模式", nil, nil}, // #370
+	actPipThrough: {"pipThrough", scopeGlobal, "小窗鼠标穿透", []keyCombo{{ui.Ctrl | ui.Alt, ui.KeyX}}, nil},
 	actGlobalPlay: {"globalPlay", scopeGlobal, "全局播放 / 暂停", nil, nil},   // #531
 	actGlobalMute: {"globalMute", scopeGlobal, "全局静音 / 取消静音", nil, nil}, // #981
 	// #981: the window's, wherever it is; none by default, so that it takes
@@ -485,7 +488,7 @@ var keyGroups = []struct {
 	{"窗口", nil, []keyActionID{
 		actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5, actModeGroup6,
 		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset,
-		actCycleMode, actFocusSearch, actSplit, actNavBack, actNavForward, actPanelTabNext, actPanelTabPrev, actAppMute, actBoss, actStealth, actGlobalPlay, actGlobalMute,
+		actCycleMode, actFocusSearch, actSplit, actNavBack, actNavForward, actPanelTabNext, actPanelTabPrev, actAppMute, actBoss, actStealth, actPipThrough, actGlobalPlay, actGlobalMute,
 	}},
 	// ⌘1–9 are nine keys of one rule, and ⌘[ ⌘] are B 站's 返回 on macOS too:
 	// 页面后退 / 前进 take other keys for the same history.
@@ -709,7 +712,7 @@ func resolveKeys(overrides map[string]string) keyBindings {
 		actBrowserMode, actBrowserNewTab, actBrowserCloseTab, actBrowserReopenTab, actBrowserOmnibox,
 		actBrowserSwitcher, actBrowserSidebar, actBrowserNextTab, actBrowserPrevTab, actBrowserReload,
 		actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5, actModeGroup6,
-		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset,
+		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset, actPipThrough,
 	} {
 		act := keyActions[id]
 		if _, configured := overrides[act.id]; !configured {
@@ -763,8 +766,10 @@ func (a *app) setKeyBindings(b keyBindings) {
 		overrides = nil
 	}
 	a.keys, a.keyOverrides = b, overrides
+	a.releasePipThroughKey() // first, for a key 交换 gives another of them
 	a.applyBossKey()
 	a.applyStealthKey()
+	a.applyPipThroughKey()
 }
 
 // keyOwners returns every action other than id (and skip) that k triggers
@@ -886,6 +891,8 @@ func (a *app) recordKey(ev ui.InputEvent) {
 		switch r.id {
 		case actStealth:
 			r.note = "隐身模式在别的程序里也生效，要带 " + modNames[0].label + "、" + modNames[1].label + " 或 " + modNames[3].label + "，或者用 F1～F24"
+		case actPipThrough:
+			r.note = "小窗鼠标穿透在别的程序里也生效，要带 " + modNames[0].label + "、" + modNames[1].label + " 或 " + modNames[3].label + "，或者用 F1～F24"
 		case actGlobalPlay:
 			r.note = "全局播放 / 暂停在别的程序里也生效，要带 " + modNames[0].label + "、" + modNames[1].label + " 或 " + modNames[3].label + "，或者用 F1～F24"
 		case actGlobalMute:

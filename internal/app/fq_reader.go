@@ -3033,6 +3033,10 @@ func (a *app) fqReaderStatusStrip(c *ui.Context, f *fqApp, rd *fqReaderState, rp
 			if fqReaderIconBtn(c.Key("fq-stealth"), rp, iconEyeOff, 16, a.stealth.on, onOff(a.stealth.on, "关闭隐身模式", "隐身模式")).Clicked() {
 				a.toggleStealth()
 			}
+			if a.pipOn && fqReaderIconBtn(c.Key("fq-pip-through"), rp, iconMouseThrough, 16, a.pipThrough.on, a.pipThroughLabel()).Clicked() {
+				a.togglePipThrough()
+				a.redraw()
+			}
 			if fqReaderIconBtn(c.Key("fq-pip"), rp, onOff(a.pipOn, iconPipBack, iconPip), 16, a.pipOn, onOff(a.pipOn, "回到主窗口", "小窗")).Clicked() {
 				if a.pipOn {
 					a.leavePip()

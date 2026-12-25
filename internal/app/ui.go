@@ -3577,7 +3577,23 @@ func (a *app) inPip(c *ui.Context, cover *ui.Bitmap) {
 		if ui.Button(c.Key("pip-back"), tl("回到这里播放")).Clicked() {
 			a.setPip(false)
 		}
+		if a.pipThrough.on && ui.Button(c.Key("pip-through-off"), tl(a.pipThroughLabel())).Clicked() {
+			a.togglePipThrough()
+			a.redraw()
+		}
 	})
+}
+
+// pipIndicator is where 小窗 says a value just set: what it plays may keep
+// its own.
+func (a *app) pipIndicator() *indicator {
+	if _, lcell := a.livePipCell(); lcell != nil {
+		return &lcell.indicator
+	}
+	if a.biliPlaying() && a.bili.player != nil && a.bili.player.owner != nil {
+		return &a.bili.player.owner.indicator
+	}
+	return &a.indicator
 }
 
 // pipView is 小窗: the current video alone, 红果's episode (#150) or B 站's
@@ -3591,6 +3607,7 @@ func (a *app) pipView(c *ui.Context) {
 	if a.fqReaderPip() {
 		c.OnWindowShortcut(0, ui.KeyEscape, a.leavePip)
 		a.fqReaderView(c)
+		a.indicator.draw(c, 12)
 		return
 	}
 	a.beginMenus(&a.pipMenus)
@@ -3694,14 +3711,7 @@ func (a *app) pipView(c *ui.Context) {
 		// Over the background, which takes the wheel: it comes up to box
 		// whatever shows, as the next video loads too.
 		ui.Box(c.Key("pip-wheel")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
-		in := &a.indicator
-		switch {
-		case lcell != nil:
-			in = &lcell.indicator
-		case bp != nil && bp.owner != nil:
-			in = &bp.owner.indicator
-		}
-		in.draw(c, 12)
+		a.pipIndicator().draw(c, 12)
 		paused, title, remark := a.paused, "", ""
 		// What the bar has for what plays: the progress, the step to the
 		// previous (-1) or next (+1) one, and the comments flying at w×h.
@@ -3876,7 +3886,7 @@ func (a *app) pipView(c *ui.Context) {
 		ui.Box(c.Key("pip-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
 			return a.pipPictureInput(ev, toggle, startPipSystemDrag)
 		})
-		if !box.Hovered() && !paused && !*speedOpen {
+		if a.pipThrough.on || !box.Hovered() && !paused && !*speedOpen {
 			return
 		}
 		ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.6), 180).Children(func() {
@@ -3913,6 +3923,11 @@ func (a *app) pipView(c *ui.Context) {
 					if iconButton(c.Key("pip-pin"), onOff(a.pipPinned(), iconPinFilled, iconPin), 16, onOff(a.pipPinned(), vid.accent, white), pipPinLabel).
 						Tooltip(tl(pipPinLabel)).Clicked() {
 						a.togglePipAlwaysOnTop()
+					}
+					through := a.pipThroughLabel()
+					if iconButton(c.Key("pip-through"), iconMouseThrough, 16, white, through).Tooltip(tl(through)).Clicked() {
+						a.togglePipThrough()
+						a.redraw()
 					}
 					if iconButton(c.Key("pip-stealth"), iconEyeOff, 16, onOff(a.stealth.on, vid.accent, white), onOff(a.stealth.on, "关闭隐身模式", "隐身模式")).Clicked() {
 						a.toggleStealth()
@@ -7855,6 +7870,7 @@ var (
 	iconPip            = strokeIcon(`<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1"/>`)
 	iconSwap           = strokeIcon(`<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>`)
 	iconPipBack        = strokeIcon(`<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m15 15-6-6"/><path d="M9 13V9h4"/>`)
+	iconMouseThrough   = strokeIcon(`<path d="m9 9 5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1"/><path d="m5.1 8-2.9-.8"/><path d="M14 4.1 12 6"/><path d="m6 12-1.9 2"/>`)
 	iconVolume         = strokeIcon(`<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>`)
 	iconMuted          = strokeIcon(`<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>`)
 	iconFillWindow     = strokeIcon(`<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 10V8h2"/><path d="M16 14v2h-2"/>`)

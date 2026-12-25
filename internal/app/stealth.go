@@ -158,6 +158,7 @@ func (a *app) stealthApply(w stealthWindow, main stealthMain, p mygo.Point, hold
 			main.Hide()
 		}
 	case wasHid != nil && nowHid == nil:
+		a.syncPipThrough() // shown again, it took the mouse
 		if a.stealth.hidMain && main != nil && !a.inTray && !a.bossHidden && !a.quitting && !main.IsVisible() {
 			if main.IsMinimized() {
 				main.Minimize()

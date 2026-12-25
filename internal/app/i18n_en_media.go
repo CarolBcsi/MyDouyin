@@ -413,6 +413,16 @@ var enTextMedia = map[string]string{
 	"隐身模式已开启：鼠标移出窗口就隐藏并暂停，移回来就恢复":            "Stealth mode is on: the window vanishes and pauses as the pointer leaves it, and resumes as the pointer returns",
 	"开关隐身模式，在别的程序里也能按；隐身时鼠标移回窗口原来的位置也会出现":    "Turns stealth mode on or off, from other apps too. A hidden window also comes back as the pointer returns to where it was",
 	"隐身模式在别的程序里也生效，要带 %s、%s 或 %s，或者用 F1～F24": "Stealth mode's key works in other apps too, so it needs %s, %s or %s, or use F1–F24",
+	// 小窗鼠标穿透 (#1523)
+	"小窗鼠标穿透":            "Mini player click-through",
+	"鼠标穿透（%s）":          "Click-through (%s)",
+	"关闭鼠标穿透":            "Turn off click-through",
+	"鼠标穿透已开启，按 %s 恢复":   "Click-through is on, press %s to turn it off",
+	"鼠标穿透已关闭":           "Click-through is off",
+	"先给「小窗鼠标穿透」设快捷键":    "Set a key for Mini player click-through first",
+	"穿透快捷键被别的程序占用，先换一个": "Another app has the click-through key, pick another first",
+	"小窗照常播放，但不再挡鼠标，点击直达下面的程序；再按一次恢复。小窗打开时在别的程序里也能按": "The mini player plays on but no longer takes the mouse: clicks go to the app under it. Press again to turn it off. Works from other apps while the mini player is open",
+	"小窗鼠标穿透在别的程序里也生效，要带 %s、%s 或 %s，或者用 F1～F24":      "Mini player click-through works in other apps too, so its key needs %s, %s or %s, or use F1–F24",
 	// 全局播放 / 暂停 (#531)
 	"全局播放 / 暂停": "Global play / pause",
 	"暂停或继续当前播放，不隐藏窗口；在别的程序里也能按":                   "Pauses or resumes current playback without hiding the window, from other apps too",

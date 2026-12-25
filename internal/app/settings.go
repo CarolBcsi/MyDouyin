@@ -1903,6 +1903,8 @@ func (a *app) keyNote(id keyActionID) string {
 		return onOff(a.bossErr != "", a.bossErr, "暂停并藏起窗口，再按一次回来；在别的程序里也能按")
 	case actStealth:
 		return onOff(a.stealth.keyErr != "", a.stealth.keyErr, stealthKeyNote)
+	case actPipThrough:
+		return onOff(a.pipThrough.keyErr != "", a.pipThrough.keyErr, pipThroughKeyNote)
 	case actGlobalPlay:
 		return onOff(a.globalPlayErr != "", a.globalPlayErr, globalPlayKeyNote)
 	case actGlobalMute:

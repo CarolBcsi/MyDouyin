@@ -691,13 +691,14 @@ type app struct {
 	pipWins        []pipWindow      // every 小窗 window opened that has not reported closed (#977)
 	newPip         func() pipWindow // a test's 小窗 window; nil opens a real one
 	pipPress       pipPress
-	pipUnpinned    bool      // false keeps 小窗 pinned over other windows by default (#531)
-	pipRatio       float64   // the width/height 小窗 was last shaped to (fitPip), 0 for none yet
-	pipShape       string    // 小窗方向, a pipShapes value: "" follows the picture (#371)
-	pipNavAt       time.Time // 小窗's last wheel or ↑/↓ step (pipStep)
-	stealth        stealth   // 隐身模式 (#370)
-	alwaysOnTop    bool      // 窗口置顶: session-only, resets to false on restart
-	seeThrough     float64   // how see-through the pinned window and 小窗 are, 0 (opaque) to maxSeeThrough (#15)
+	pipUnpinned    bool       // false keeps 小窗 pinned over other windows by default (#531)
+	pipRatio       float64    // the width/height 小窗 was last shaped to (fitPip), 0 for none yet
+	pipShape       string     // 小窗方向, a pipShapes value: "" follows the picture (#371)
+	pipNavAt       time.Time  // 小窗's last wheel or ↑/↓ step (pipStep)
+	stealth        stealth    // 隐身模式 (#370)
+	pipThrough     pipThrough // 小窗鼠标穿透 (#1523)
+	alwaysOnTop    bool       // 窗口置顶: session-only, resets to false on restart
+	seeThrough     float64    // how see-through the pinned window and 小窗 are, 0 (opaque) to maxSeeThrough (#15)
 	// minimizeToTray hides the window in the tray as it is minimized, and
 	// trayKeepsPlaying keeps what plays playing there (#362).
 	// alwaysShowTray keeps the system tray icon resident from launch (#503).
@@ -2585,6 +2586,7 @@ func (a *app) setPip(on bool) {
 	a.pipOn = true
 	a.pipGen++
 	a.pipPress = pipPress{}
+	a.applyPipThroughKey()
 	a.pipRatio = 0 // shaped to the picture as it first shows
 	open := a.newPip
 	if open == nil {
@@ -2604,6 +2606,7 @@ func (a *app) setPip(on bool) {
 			a.pipVideo.hide()
 			a.pip, a.pipOn = nil, false
 			a.pipPress = pipPress{}
+			a.endPipThrough()
 			a.showMain()
 			a.redraw()
 		}
@@ -2628,6 +2631,7 @@ func (a *app) dismissPip() {
 	a.pipPress = pipPress{}
 	a.pipVideo.hide()
 	a.pip = nil
+	a.endPipThrough()
 	a.closePips()
 	a.redraw()
 }
