@@ -30,6 +30,7 @@ import {
   fetchHotSearch,
   fetchLensVideo,
   fetchMe,
+  fetchMemberActivities,
   fetchMemberProfile,
   fetchMemberWorks,
   fetchPinDetail,
@@ -47,7 +48,7 @@ import {
   postCommentV5,
   zhihuRequest,
 } from "./api";
-import type { CommentResourceType } from "./api";
+import type { CommentResourceType, ZhihuMe } from "./api";
 import { ZHIHU_DEFAULT_EMOJIS } from "./emojis";
 import { htmlToChapter, stripHtml } from "./html";
 import type { ChapterImage } from "./html";
@@ -226,6 +227,11 @@ function isLiveGuest(): boolean {
 
 function throwNeedLogin(): never {
   throw new ZhihuApiError(401, 40352, AUTH_REQUIRED_MSG, true);
+}
+
+async function requireMe(): Promise<ZhihuMe> {
+  const me = isLiveGuest() ? null : await fetchMe();
+  return me || throwNeedLogin();
 }
 
 // ---------- Helpers ----------
@@ -965,6 +971,34 @@ async function fetchFilteredFollowPage(
   return { cards, next, isEnd };
 }
 
+const VOTED_MIN_CARDS = 5;
+const VOTED_MAX_READS = 8;
+
+// isVoteUp: the verb is ANSWER_VOTE_UP or MEMBER_VOTEUP_ARTICLE, by the kind.
+function isVoteUp(activity: any): boolean {
+  return /VOTE_?UP/i.test(str(activity?.verb)) || str(activity?.action_text).includes("赞同了");
+}
+
+// fetchVotedPage reads the user's timeline on from cursor until it has a few
+// things they voted up: pages of it can go by without one.
+async function fetchVotedPage(
+  me: ZhihuMe,
+  cursor: string,
+): Promise<{ cards: CatalogCard[]; next: string }> {
+  let cards: CatalogCard[] = [];
+  let next = cursor;
+  for (let read = 0; read < VOTED_MAX_READS && cards.length < VOTED_MIN_CARDS; read++) {
+    const at = next;
+    const res = await fetchMemberActivities(me.url_token || me.id, at);
+    // Not through the ad filter: these are the user's own choices.
+    const voted = res.data.filter(isVoteUp).map((activity) => ({ ...activity, actors: [me] }));
+    cards = mergeUniqueCards(cards, mapRawFeedItems(voted, true));
+    next = res.isEnd || res.next === at ? "" : res.next;
+    if (!next) break;
+  }
+  return { cards, next };
+}
+
 function filterHotRawItems(items: any[]): any[] {
   const kept: any[] = [];
   let blocked = 0;
@@ -1016,6 +1050,23 @@ function loadReadRecord(bookId: string): SavedProgress | null {
 
 // ---------- Channels & Home Feed ----------
 
+const ME_CHANNEL = {
+  id: "me",
+  title: "主页",
+  kind: "grid",
+  filters: [
+    {
+      key: "tab",
+      label: "栏目",
+      options: [
+        { value: "liked", label: "赞同" },
+        { value: "saved", label: "收藏" },
+        { value: "posts", label: "回答" },
+      ],
+    },
+  ],
+};
+
 export function channels(): any[] {
   return [
     { id: "follow", title: "关注", kind: "grid" },
@@ -1024,6 +1075,7 @@ export function channels(): any[] {
     { id: "column", title: "专栏", kind: "grid" },
     { id: "pin", title: "圈子", kind: "grid" },
     { id: "zvideo", title: "视频", kind: "grid" },
+    ME_CHANNEL,
   ];
 }
 
@@ -1223,6 +1275,13 @@ function feedCursorKey(listName: string, page: number): string {
   return "zh_cur_" + listName + "_" + page;
 }
 
+async function collectionPage(colId: string, page: number, limit: number): Promise<any> {
+  const size = Math.min(20, limit);
+  const res = await fetchCollectionItems(colId, (page - 1) * size, size);
+  const cards = mapFeedArray(res.data.map((it: any) => it?.content || it));
+  return { cards, page, has_more: !res.isEnd && cards.length > 0 };
+}
+
 export async function browseCatalog(q: {
   query?: string;
   kind?: string;
@@ -1369,11 +1428,7 @@ export async function browseCatalog(q: {
   // 3. Specific collection items ("favlist:<collectionId>")
   if (list.startsWith("favlist:")) {
     if (isLiveGuest()) throwNeedLogin();
-    const colId = list.slice(8).trim();
-    const offset = (page - 1) * limit;
-    const res = await fetchCollectionItems(colId, offset, Math.min(20, limit));
-    const cards = mapFeedArray(res.data.map((it: any) => it?.content || it));
-    return { cards, page, has_more: !res.isEnd && cards.length > 0 };
+    return collectionPage(list.slice(8).trim(), page, limit);
   }
 
   // 3b. Specific column items ("column:<token>" or "list:column:<token>")
@@ -1435,6 +1490,22 @@ export async function browseCatalog(q: {
 
   // 5. Channel / list dispatch
   const channel = list || str(q?.kind || filters.kind) || "hot";
+
+  if (channel === "me") {
+    const tab = str(filters.tab) || "liked";
+    if (tab === "saved") return browseCatalog({ page, limit, filters: { list: "favlist" } });
+    const me = await requireMe();
+    if (tab === "posts") {
+      const size = Math.min(10, limit);
+      const res = await fetchMemberWorks(me.url_token || me.id, "answers", (page - 1) * size, size);
+      return { cards: mapRawFeedItems(res.data), page, has_more: !res.isEnd && res.data.length > 0 };
+    }
+    const cursor = page > 1 ? host.kvGet(feedCursorKey("me_liked", page)) || "" : "";
+    if (page > 1 && !cursor) return { cards: [], page, has_more: false };
+    const res = await fetchVotedPage(me, cursor);
+    host.kvSet(feedCursorKey("me_liked", page + 1), res.next || null);
+    return { cards: res.cards, page, has_more: Boolean(res.next) };
+  }
 
   if (channel === "hot") {
     const cards = await loadHotCards(50);
@@ -1507,9 +1578,7 @@ export async function browseCatalog(q: {
   }
 
   if (channel === "favlist") {
-    if (isLiveGuest()) throwNeedLogin();
-    const me = await fetchMe();
-    if (!me) throw new Error(AUTH_REQUIRED_MSG);
+    const me = await requireMe();
     const offset = (page - 1) * Math.min(20, limit);
     const res = await fetchMemberWorks(me.url_token || me.id, "favlists", offset, Math.min(20, limit));
     const cards: CatalogCard[] = res.data.map((col: any) => ({
@@ -1520,6 +1589,7 @@ export async function browseCatalog(q: {
       remarks: num(col.item_count) > 0 ? num(col.item_count) + " 条内容" : "我的收藏夹",
       description: str(col.description),
     }));
+    for (const card of cards) cacheSet("zh_" + card.id, JSON.stringify(card), true);
     return { cards, page, has_more: !res.isEnd };
   }
 
@@ -1780,6 +1850,13 @@ export async function detail(variantId: string): Promise<WorkDetail> {
       return buildGuestQuestionDetail(p.id);
     }
     throwNeedLogin();
+  }
+  if (variantId.startsWith("favlist:")) {
+    const kept = cacheGet("zh_" + variantId);
+    const card: CatalogCard = kept
+      ? JSON.parse(kept)
+      : { id: variantId, work_id: variantId, title: "收藏夹", content_kind: "list" };
+    return { card, description: card.description };
   }
   const p = await resolveParsedId(variantId);
 
@@ -2116,6 +2193,22 @@ export async function detail(variantId: string): Promise<WorkDetail> {
 
 // ---------- Episodes / Reader TOC ----------
 
+// favlistEpisodes is a 收藏夹 as something to read, its first 60 items the
+// chapters: phones and TV open every card as a work, and have no page for a
+// list (the desktop has one, browseCatalog's "favlist:<id>").
+async function favlistEpisodes(favlist: string): Promise<EpisodeItem[]> {
+  const out: EpisodeItem[] = [];
+  for (let page = 1; page <= 3; page++) {
+    const res = await collectionPage(favlist.slice(8), page, 20);
+    for (const c of res.cards) {
+      out.push({ id: c.id, number: out.length + 1, title: c.title, token: c.id });
+    }
+    if (!res.has_more) break;
+  }
+  cacheSet("zh_eps_" + favlist, JSON.stringify(out));
+  return out;
+}
+
 async function buildEpisodesList(variantId: string): Promise<EpisodeItem[]> {
   if (isLiveGuest()) {
     const p = resolveParsedIdLocal(variantId);
@@ -2131,6 +2224,7 @@ async function buildEpisodesList(variantId: string): Promise<EpisodeItem[]> {
     }
     throwNeedLogin();
   }
+  if (variantId.startsWith("favlist:")) return favlistEpisodes(variantId);
   const p = await resolveParsedId(variantId);
 
   if (p.kind === "question") {
@@ -2253,6 +2347,21 @@ function buildAnswerChapter(ans: CachedAnswer): {
 }
 
 export async function readChapter(bookId: string, itemId: string): Promise<any> {
+  if (bookId.startsWith("favlist:") && !isLiveGuest()) {
+    const kept = cacheGet("zh_eps_" + bookId);
+    const eps: EpisodeItem[] = kept ? JSON.parse(kept) : await favlistEpisodes(bookId);
+    if (!eps.length) throw new Error("这个收藏夹里还没有内容");
+    const index = Math.max(0, eps.findIndex((e) => e.id === itemId));
+    return {
+      ...(await readChapter(eps[index].id, "")),
+      book_id: bookId,
+      item_id: eps[index].id,
+      index,
+      total: eps.length,
+      prev_id: eps[index - 1]?.id,
+      next_id: eps[index + 1]?.id,
+    };
+  }
   const p = isLiveGuest() ? resolveParsedIdLocal(bookId) : await resolveParsedId(bookId);
   if (isLiveGuest() && p.kind !== "question") {
     throwNeedLogin();

@@ -1,6 +1,6 @@
 {
   "id": "zhihu",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "name": "MyZhihu",
   "label": "知乎",
   "aliases": ["zhihu", "myzhihu", "zh", "知乎", "zhuanlan"],
@@ -59,7 +59,23 @@
     { "id": "hot", "title": "热榜", "kind": "grid" },
     { "id": "column", "title": "专栏", "kind": "grid" },
     { "id": "pin", "title": "圈子", "kind": "grid" },
-    { "id": "zvideo", "title": "视频", "kind": "grid" }
+    { "id": "zvideo", "title": "视频", "kind": "grid" },
+    {
+      "id": "me",
+      "title": "主页",
+      "kind": "grid",
+      "filters": [
+        {
+          "key": "tab",
+          "label": "栏目",
+          "options": [
+            { "value": "liked", "label": "赞同" },
+            { "value": "saved", "label": "收藏" },
+            { "value": "posts", "label": "回答" }
+          ]
+        }
+      ]
+    }
   ],
   "catalogFilters": [
     {

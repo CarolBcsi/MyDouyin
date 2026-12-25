@@ -788,12 +788,12 @@ func TestZhihuFeedLayoutHotSearchGuestRecommendAndNoAvatarFallback(t *testing.T)
 	inst, _ := compileZhihu(t, mux)
 	ctx := context.Background()
 
-	// 1. Manifest layout & channel order match zhihu.com Web.
+	// 1. Manifest layout & channel order match zhihu.com Web, 主页 after them.
 	m := inst.Manifest()
 	if m.Layout != LayoutFeed {
 		t.Fatalf("zhihu manifest Layout = %q, want %q", m.Layout, LayoutFeed)
 	}
-	wantChans := []string{"follow", "recommend", "hot", "column", "pin", "zvideo"}
+	wantChans := []string{"follow", "recommend", "hot", "column", "pin", "zvideo", "me"}
 	chans, err := inst.Channels(ctx)
 	if err != nil {
 		t.Fatalf("Channels: %v", err)
@@ -1116,6 +1116,7 @@ func TestZhihuLiveGuestNeverHitsAnticrawlEndpoints(t *testing.T) {
 		{"browse pin", func() error { _, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "pin"}); return err }},
 		{"browse zvideo", func() error { _, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "zvideo"}); return err }},
 		{"browse favlist", func() error { _, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "favlist"}); return err }},
+		{"browse 主页", func() error { _, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "me"}); return err }},
 		{"browse query", func() error { _, err := inst.BrowseCatalog(ctx, BrowseQuery{Query: "ai"}); return err }},
 		{"browse user list", func() error {
 			_, err := inst.BrowseCatalog(ctx, BrowseQuery{Filters: map[string]string{"list": "user:u1:alice"}})

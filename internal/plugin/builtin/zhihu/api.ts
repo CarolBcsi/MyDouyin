@@ -604,6 +604,25 @@ export async function fetchFollowFeed(nextUrl = "", limit = 10): Promise<{
   };
 }
 
+// fetchMemberActivities reads a member's timeline (动态). Zhihu has no list of
+// what someone voted up; their votes stand here among everything else they did.
+export async function fetchMemberActivities(urlToken: string, nextUrl = "", limit = 10): Promise<{
+  data: any[];
+  next: string;
+  isEnd: boolean;
+}> {
+  const res = await zhihuRequest<any>(
+    nextUrl ||
+      "/api/v3/moments/" + encodeURIComponent(urlToken) + "/activities?limit=" + limit + "&desktop=true",
+    { sign: true },
+  );
+  return {
+    data: Array.isArray(res?.data) ? res.data : [],
+    next: String(res?.paging?.next || ""),
+    isEnd: res?.paging?.is_end === true,
+  };
+}
+
 export async function fetchColumnsFeed(offset = 0, limit = 10): Promise<{
   data: any[];
   isEnd: boolean;

@@ -12,4 +12,6 @@ func init() {
 	enText["阅读底栏"] = "Reader footer"
 	enText["评论顶栏"] = "Comments header"
 	enText["评论底栏"] = "Comments footer"
+	enText["进入收藏夹 ›"] = "Open folder ›"
+	enText["最近的记录里还没有，可以继续往前找"] = "Nothing in your recent activity yet. You can look further back."
 }

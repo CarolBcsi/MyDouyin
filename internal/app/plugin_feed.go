@@ -18,7 +18,7 @@ import (
 // plugin_feed.go is the desktop split-pane reader for a plugin whose manifest
 // says "layout": "feed" (MyZhihu):
 //   - Left dock: unified MyDouyin sidebar dock hosting channels (关注 / 推荐 /
-//     热榜 / 专栏 / 圈子 / 视频) and history, matching all other modes.
+//     热榜 / 专栏 / 圈子 / 视频 / 主页) and history, matching all other modes.
 //   - Top bar: brand switcher (or narrow back), centered pill search box
 //     (with 大家都在搜 in the search dropdown), and the scale pill
 //     alongside the account and settings controls.
@@ -184,6 +184,8 @@ func pluginFeedDockIcon(id string) *ui.SVG {
 		return iconFriends
 	case "zvideo", "video":
 		return iconFilm
+	case "me":
+		return iconUser
 	default:
 		return iconGrid
 	}
@@ -233,14 +235,35 @@ func (p *pluginApp) feedChannel() (plugin.ChannelSpec, bool) {
 	return plugin.ChannelSpec{}, false
 }
 
+// feedTab is the filter chanID's tabs set and the tab it is at, both empty for
+// a channel without tabs. The tabs work as a waterfall channel's do.
+func (p *pluginApp) feedTab(chanID string) (key, tab string) {
+	for _, ch := range p.feedChannels() {
+		if ch.ID == chanID {
+			key, _ = waterfallTabs(ch)
+			return key, p.waterfallTab(ch)
+		}
+	}
+	return "", ""
+}
+
+// feedListID names the list chanID shows, one for each of its tabs.
+func (p *pluginApp) feedListID(chanID string) string {
+	if _, tab := p.feedTab(chanID); tab != "" {
+		return chanID + ":" + tab
+	}
+	return chanID
+}
+
 func (p *pluginApp) feedList(chanID string) *pluginCardList {
 	if p.feed.lists == nil {
 		p.feed.lists = map[string]*pluginCardList{}
 	}
-	l := p.feed.lists[chanID]
+	id := p.feedListID(chanID)
+	l := p.feed.lists[id]
 	if l == nil {
 		l = newPluginCardList()
-		p.feed.lists[chanID] = l
+		p.feed.lists[id] = l
 	}
 	return l
 }
@@ -403,7 +426,14 @@ func (a *app) pluginFeedLoad(p *pluginApp, chanID string, more bool) {
 	if chanID == "hot" {
 		limit = 50
 	}
-	a.pluginFeedLoadPage(p, p.feedList(chanID), plugin.BrowseQuery{Kind: chanID, Limit: limit}, more)
+	q := plugin.BrowseQuery{Kind: chanID, Limit: limit}
+	if key, tab := p.feedTab(chanID); key != "" {
+		q.Filters = map[string]string{key: tab}
+	}
+	if self := p.tl.selfProf; chanID == "me" && self != nil && self.prof == nil {
+		a.pluginLoadUserProfile(p, self) // it failed before
+	}
+	a.pluginFeedLoadPage(p, p.feedList(chanID), q, more)
 }
 
 func (a *app) pluginFeedLoadPage(p *pluginApp, l *pluginCardList, q plugin.BrowseQuery, more bool) {
@@ -445,7 +475,9 @@ func (a *app) pluginFeedLoadPage(p *pluginApp, l *pluginCardList, q plugin.Brows
 			}
 			q.Page++
 			cards = append(cards, res.Cards...)
-			if shown == nil || !res.HasMore || slices.ContainsFunc(cards, func(card plugin.CatalogCard) bool { return !shown[card.ID] }) {
+			// An empty page with more after it is not the end either: 赞同 finds
+			// its cards among everything else the user did.
+			if !res.HasMore || slices.ContainsFunc(cards, func(card plugin.CatalogCard) bool { return !shown[card.ID] }) {
 				break
 			}
 		}
@@ -470,7 +502,7 @@ func (a *app) pluginFeedLoadPage(p *pluginApp, l *pluginCardList, q plugin.Brows
 				a.keepPluginFeedShown(p, l.items[from:])
 			}
 			l.page = q.Page
-			l.hasMore = res.HasMore && added > 0
+			l.hasMore = res.HasMore && (added > 0 || len(cards) == 0)
 		})
 	}()
 }
@@ -981,7 +1013,7 @@ func (a *app) pluginFeedActiveContext(p *pluginApp) (scope string, items []plugi
 		if !okCh {
 			return "", nil, plugin.CatalogCard{}, false
 		}
-		scope = "chan:" + ch.ID
+		scope = "chan:" + p.feedListID(ch.ID)
 		items = p.feedList(ch.ID).items
 	}
 	if len(items) == 0 {
@@ -1560,9 +1592,9 @@ func (a *app) pluginFeedView(c *ui.Context, p *pluginApp) {
 	if !ok {
 		return
 	}
-	l := p.feedList(ch.ID)
-	if p.feed.scrollOwner != ch.ID {
-		p.feed.scrollOwner = ch.ID
+	l, listID := p.feedList(ch.ID), p.feedListID(ch.ID)
+	if p.feed.scrollOwner != listID {
+		p.feed.scrollOwner = listID
 		p.feed.scroll = ui.ScrollState{}
 	}
 
@@ -1588,15 +1620,46 @@ func (a *app) pluginFeedView(c *ui.Context, p *pluginApp) {
 		return
 	}
 
-	a.pluginFeedSplitWorkspace(c, p, "pl-"+p.id+"-feed:"+ch.ID, feedWorkspaceSource{
-		scope:      "chan:" + ch.ID,
-		title:      pluginFirstNonEmpty(ch.Title, ch.ID),
-		isHot:      ch.ID == "hot",
-		list:       l,
-		items:      l.items,
-		onRefresh:  func() { a.pluginFeedLoad(p, ch.ID, false) },
-		onLoadMore: func() { a.pluginFeedLoad(p, ch.ID, true) },
+	var head func(c *ui.Context)
+	if ch.ID == "me" && p.authInfo.SignedIn {
+		head = func(c *ui.Context) { a.pluginFeedMeHead(c, p, ch) }
+	}
+	a.pluginFeedSplitWorkspace(c, p, "pl-"+p.id+"-feed:"+listID, feedWorkspaceSource{
+		scope:       "chan:" + listID,
+		title:       pluginFirstNonEmpty(ch.Title, ch.ID),
+		isHot:       ch.ID == "hot",
+		headerExtra: head,
+		list:        l,
+		items:       l.items,
+		onRefresh:   func() { a.pluginFeedLoad(p, ch.ID, false) },
+		onLoadMore:  func() { a.pluginFeedLoad(p, ch.ID, true) },
 	}, &p.feed.scroll)
+}
+
+// pluginFeedMeHead tops 主页: who is signed in, over the channel's tabs.
+func (a *app) pluginFeedMeHead(c *ui.Context, p *pluginApp, ch plugin.ChannelSpec) {
+	key := "pl-" + p.id + "-me"
+	a.ensureTimelineSelfProfile(p)
+	a.pluginFeedUserCompactHeader(c, p, key, p.tl.selfProf)
+	_, tabs := waterfallTabs(ch)
+	cur := p.waterfallTab(ch)
+	ui.Row(c.Key(key+"-tabs")).FillWidth().Padding(0, 12, 10, 12).Gap(6).Wrap().Children(func() {
+		for _, tab := range tabs {
+			if !a.pluginPill(c, key+"-tab:"+tab.Value, pluginFirstNonEmpty(tab.Label, tab.Value), tab.Value == cur) {
+				continue
+			}
+			if tab.Value == cur {
+				p.feed.scrollOwner = ""
+				a.pluginFeedLoad(p, ch.ID, false)
+				continue
+			}
+			if p.wf.tab == nil {
+				p.wf.tab = map[string]string{}
+			}
+			p.wf.tab[ch.ID] = tab.Value
+			a.pluginEnsureLoadedFor(p)
+		}
+	})
 }
 
 func (a *app) pluginFeedSearchView(c *ui.Context, p *pluginApp, pg *pluginPage) {
@@ -1886,6 +1949,9 @@ func (a *app) pluginFeedLeftPane(c *ui.Context, p *pluginApp, key string, src fe
 			switch {
 			case l == nil || l.loading || (!l.loaded && l.err == ""):
 				ui.Text(c, tl("正在加载内容…")).FontSize(13).TextColor(pal.muted).Padding(16, 4)
+			case l.hasMore:
+				ui.Text(c, tl("最近的记录里还没有，可以继续往前找")).FontSize(13).TextColor(pal.muted).Padding(16, 4, 0, 4)
+				a.pluginLoadMoreBtn(c, key+":more", nil, 0, false, true, "", src.onLoadMore)
 			default:
 				ui.Text(c, tl("这里暂时没有内容")).FontSize(13).TextColor(pal.muted).Padding(16, 4)
 			}
@@ -2081,6 +2147,8 @@ func feedContentKindLabel(card plugin.CatalogCard) string {
 		return "视频"
 	case card.ContentKind == plugin.ContentKindGallery:
 		return "图集"
+	case strings.HasPrefix(card.ID, "favlist:"):
+		return "收藏夹"
 	case card.ContentKind == plugin.ContentKindList || strings.HasPrefix(card.ID, "column:"):
 		return "专栏"
 	case card.ContentKind == "pin" || strings.HasPrefix(card.ID, "pin:"):
@@ -2658,10 +2726,11 @@ func (a *app) pluginFeedListBody(c *ui.Context, p *pluginApp, key string, card p
 	if card.Remarks != "" {
 		rawText(c, card.Remarks).FontSize(12.5).TextColor(feedMutedColor())
 	}
+	open := onOff(strings.HasPrefix(card.ID, "favlist:"), "进入收藏夹 ›", "进入专栏 ›")
 	btn := ui.ButtonBase(c.Key(key + ":open")).Height(36).PaddingX(16).Radius(8).Center().FocusRing(false).
-		Background(pal.accent).Label(tl("进入专栏 ›"))
+		Background(pal.accent).Label(tl(open))
 	btn.Children(func() {
-		ui.Text(c, tl("进入专栏 ›")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
+		ui.Text(c, tl(open)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})
 	if btn.Clicked() {
 		a.pluginOpenListFor(p, card.Title, card.ID)
