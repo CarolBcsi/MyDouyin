@@ -367,8 +367,14 @@ type fqReaderState struct {
 	fontLoaded    bool
 	fontErr       string
 
-	// Prefetch de-duplication ("sourceID:itemID" -> true)
-	prefetched map[string]bool
+	// The chapters the text runs on into and came from, with only the
+	// chapter in each; next while it loads, too (fq_flow.go, #1534)
+	next, prev *fqReaderState
+	chapterBox ui.Handle   // the chapter in the scrolled text
+	chapterH   float32     // its height, 0 in the paged modes
+	above      float32     // the height above it: the end of prev, and
+	abovePad   float32     // of that, the room left of chapters before
+	flowStyle  fqFlowStyle // what prev was laid out with
 
 	// Session-only auto-reading state (#388)
 	autoRead fqAutoReadState
@@ -459,6 +465,9 @@ func (a *app) fqOpenChapterAt(sourceID, bookID, itemID string, order, targetPara
 	rd.chapterWordCount = 0
 	rd.chapterWordLabel = ""
 
+	rd.next, rd.prev = nil, nil
+	rd.chapterBox, rd.chapterH, rd.above, rd.abovePad = ui.Handle{}, 0, 0, 0
+
 	rd.scroll = ui.ScrollState{}
 	rd.prevScrollY = 0
 	rd.paraY = rd.paraY[:0]
@@ -506,7 +515,6 @@ func (a *app) fqOpenChapterAt(sourceID, bookID, itemID string, order, targetPara
 		rd.bookHitsQuery = ""
 		rd.bookHitsBookKey = ""
 		rd.bookHitsErr = ""
-		rd.prefetched = map[string]bool{}
 	} else {
 		if rd.toc == nil {
 			rd.toc = newFQDetailState(fq.BookSummary{SourceID: srcID, BookID: bookID})
@@ -998,13 +1006,14 @@ func (a *app) fqReaderLoadFont(f *fqApp, gen int, fontID, rawURL string) {
 	}()
 }
 
+// fqReaderPrefetchNext loads the chapter after ch, the open one, into rd.next.
 func (a *app) fqReaderPrefetchNext(f *fqApp, ch *fq.ChapterContent) {
 	if f == nil || f.svc == nil || ch == nil || ch.Locked {
 		return
 	}
 	rd := &f.reader
 	nb := fqReaderNeighbors(f, rd)
-	if nb.nextID == "" {
+	if nb.nextID == "" || rd.next != nil && rd.next.itemID == nb.nextID {
 		return
 	}
 	srcID := fqNormSource(rd.sourceID)
@@ -1013,24 +1022,33 @@ func (a *app) fqReaderPrefetchNext(f *fqApp, ch *fq.ChapterContent) {
 		return
 	}
 	sidecarEnabled := strings.TrimSpace(f.svc.SidecarConfig().BaseURL) != ""
-	// NEVER prefetch a chapter known to be locked on built-in Fanqie web without a sidecar.
-	if srcID == fq.BuiltinSourceID && nb.nextKnownLocked && !sidecarEnabled {
+	// NEVER prefetch a chapter known to be paid for on built-in Fanqie without a sidecar.
+	if srcID == fq.BuiltinSourceID && nb.nextKnownPaid && !sidecarEnabled {
 		return
 	}
-	if rd.prefetched == nil {
-		rd.prefetched = map[string]bool{}
-	}
-	key := fqBookKey(srcID, nb.nextID)
-	if rd.prefetched[key] {
-		return
-	}
-	rd.prefetched[key] = true
+	next := &fqReaderState{sourceID: srcID, bookID: bookID, itemID: nb.nextID, order: nb.nextOrder, loading: true}
+	rd.next = next
 	svc := f.svc
-	nextID := nb.nextID
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), fqChapterTimeout(srcID))
 		defer cancel()
-		_, _ = svc.Chapter(ctx, srcID, bookID, nextID, false)
+		ch, err := svc.Chapter(ctx, srcID, bookID, next.itemID, false)
+		a.post(func() {
+			if a.fq != f || f.reader.next != next {
+				return
+			}
+			next.loading = false
+			if err != nil {
+				next.err = fqFormatChapterError(err, true)
+				return
+			}
+			next.chapter = ch
+			if next.order <= 0 {
+				next.order = fqChapterOrder(ch.Order, ch.RealOrder, 0)
+			}
+			next.prepareChapter(ch)
+			next.reloadBookmarks(svc)
+		})
 	}()
 }
 
@@ -1052,14 +1070,20 @@ func fqCustomSource(srcID string) bool {
 }
 
 type fqNeighborInfo struct {
-	prevID          string
-	prevTitle       string
-	prevOrder       int
-	nextID          string
-	nextTitle       string
-	nextOrder       int
-	nextKnownLocked bool
-	totalChapters   int
+	prevID        string
+	prevTitle     string
+	prevOrder     int
+	nextID        string
+	nextTitle     string
+	nextOrder     int
+	nextKnownPaid bool
+	totalChapters int
+}
+
+// fqKnownPaid tells whether the directory says c cannot be read without
+// paying. The web's lock on free chapters is none: the app channel reads them.
+func fqKnownPaid(c fq.ChapterMeta) bool {
+	return c.NeedPay > 0 || c.Locked && c.LockReason != fq.LockReasonWebSVIP
 }
 
 func fqReaderActiveTOC(f *fqApp, rd *fqReaderState) *fqDetailState {
@@ -1123,7 +1147,7 @@ func fqReaderNeighbors(f *fqApp, rd *fqReaderState) fqNeighborInfo {
 						out.nextID = next.ItemID
 						out.nextTitle = next.Title
 						out.nextOrder = fqChapterOrder(next.Order, next.RealOrder, i+2)
-						out.nextKnownLocked = next.Locked || next.NeedPay > 0
+						out.nextKnownPaid = fqKnownPaid(next)
 					}
 				}
 			}
@@ -1140,8 +1164,8 @@ func fqReaderNeighbors(f *fqApp, rd *fqReaderState) fqNeighborInfo {
 				if out.nextOrder <= 0 {
 					out.nextOrder = fqChapterOrder(c.Order, c.RealOrder, i+1)
 				}
-				if c.Locked || c.NeedPay > 0 {
-					out.nextKnownLocked = true
+				if fqKnownPaid(c) {
+					out.nextKnownPaid = true
 				}
 			}
 		}
@@ -1184,10 +1208,11 @@ func fqReaderTotalPages(maxY, step float32) int {
 }
 
 func (rd *fqReaderState) scrollRatio() float64 {
-	if rd.scroll.MaxY <= 0.5 {
+	top, end := rd.chapterSpan()
+	if end-top <= 0.5 {
 		return 0
 	}
-	return fqClampRatio(float64(rd.scroll.Y) / float64(rd.scroll.MaxY))
+	return fqClampRatio(float64(rd.scroll.Y-top) / float64(end-top))
 }
 
 func (rd *fqReaderState) currentScrollRatio() float64 {
@@ -1301,6 +1326,9 @@ func (a *app) fqReaderStepPage(delta int) {
 		next := aligned + delta*cols
 		maxStart := ((total - 1) / cols) * cols
 		if next < 0 {
+			if a.fqReaderFlowPage(f, -1) {
+				return
+			}
 			if nb.prevID != "" {
 				a.fqOpenChapter(rd.sourceID, rd.bookID, nb.prevID, nb.prevOrder)
 			} else {
@@ -1309,6 +1337,9 @@ func (a *app) fqReaderStepPage(delta int) {
 			return
 		}
 		if next >= total {
+			if a.fqReaderFlowPage(f, 1) {
+				return
+			}
 			if nb.nextID != "" {
 				a.fqOpenChapter(rd.sourceID, rd.bookID, nb.nextID, nb.nextOrder)
 			} else {
@@ -1373,7 +1404,7 @@ func (a *app) fqPageBody(c *ui.Context, rd *fqReaderState, rp fqReaderPalette, b
 	}
 	// mygo retains the outgoing frame without its input handlers. The live
 	// page owns the scroll state even when the next key arrives mid-turn.
-	ui.Box(c.Key("fq-turn:" + rd.itemID + ":" + rd.lastPageMode + ":" + a.fqPageAnimation)).Fill().Clip().ChildExit(exit).Children(func() {
+	ui.Box(c.Key("fq-turn:" + rd.scrollKey + ":" + rd.lastPageMode + ":" + a.fqPageAnimation)).Fill().Clip().ChildExit(exit).Children(func() {
 		ui.Box(c.Key(rd.turnID)).Fill().Background(rp.bg).Transition(ui.ElementTransition{
 			Duration: duration, Enter: &enter, Exit: &exit, AfterExits: a.fqPageAnimation == "fade",
 		}).Children(body)
@@ -1385,6 +1416,7 @@ func (rd *fqReaderState) applyPageModeTransition(prevMode, nextMode string, step
 		rd.lastPageMode = nextMode
 		return
 	}
+	rd.dropAbove()
 	switch {
 	case prevMode == fqPageModeDouble:
 		if rd.chapter != nil && rd.pendingPara < 0 && rd.pendingRestoreRatio < 0 {
@@ -2010,6 +2042,10 @@ func (a *app) fqReaderView(c *ui.Context) {
 	}
 
 	nb := fqReaderNeighbors(f, rd)
+	if rd.chapter != nil && nb.nextID != "" && (rd.next == nil || rd.next.itemID != nb.nextID) {
+		a.fqReaderPrefetchNext(f, rd.chapter) // the directory came after the chapter
+	}
+	openItem := rd.itemID
 	chromeHidden := a.fqReaderChromeHidden(rd)
 	chromeHiddenChanged := chromeHidden != rd.lastChromeHidden
 	winHChanged := rd.lastWinH > 0 && math.Abs(float64(winH-rd.lastWinH)) > 0.5
@@ -2040,6 +2076,14 @@ func (a *app) fqReaderView(c *ui.Context) {
 		}
 		rd.viewportH = prevViewportH
 		rd.pageStep = fqReaderPageStep(prevViewportH, fontSize, lineH)
+		if singlePaged {
+			rd.chapterH = 0
+		} else {
+			a.fqReaderFlowScroll(c, f, rd, fqFlowStyle{bodyW, sidePad, fontSize, lineH, a.fqBodyFont(rd), rd.noIndent, f.paraBubblesOff})
+			if rd.itemID != openItem {
+				openItem, nb = rd.itemID, fqReaderNeighbors(f, rd)
+			}
+		}
 		rd.totalPages = fqReaderTotalPages(rd.scroll.MaxY, rd.pageStep)
 
 		if rd.chapter != nil && (rd.pendingPara >= 0 || rd.pendingRestoreRatio >= 0) {
@@ -2049,8 +2093,9 @@ func (a *app) fqReaderView(c *ui.Context) {
 				c.AnimationFrame()
 			case scrollLaidOut && rd.scroll.MaxY > 0.5:
 				var targetY float32
+				top, end := rd.chapterSpan()
 				if rd.pendingRestoreRatio > 0 {
-					targetY = float32(rd.pendingRestoreRatio) * rd.scroll.MaxY
+					targetY = top + float32(rd.pendingRestoreRatio)*(end-top)
 				} else if rd.pendingPara >= 0 && rd.paraMeasured && rd.pendingPara < len(rd.paraY) && rd.paraY[rd.pendingPara] >= 0 {
 					targetY = rd.paraY[rd.pendingPara] - 20
 					if rd.pendingJumpCenter {
@@ -2058,7 +2103,7 @@ func (a *app) fqReaderView(c *ui.Context) {
 					}
 				} else if rd.pendingPara > 0 && len(rd.chapter.Paragraphs) > 1 {
 					frac := float32(rd.pendingPara) / float32(len(rd.chapter.Paragraphs)-1)
-					targetY = frac * rd.scroll.MaxY
+					targetY = top + frac*(end-top)
 				}
 				targetY = max(float32(0), min(rd.scroll.MaxY, targetY))
 				if singlePaged {
@@ -2196,6 +2241,9 @@ func (a *app) fqReaderView(c *ui.Context) {
 
 	// Advance session auto-reading (scroll/paged) and keep mutual exclusion with TTS.
 	a.fqAutoReadTick(c, f, rd, nb, paged)
+	if rd.itemID != openItem {
+		nb = fqReaderNeighbors(f, rd) // a key, or auto-reading, turned into the next chapter
+	}
 
 	// Track scroll position for debounced local persistence and idle cloud checkpointing.
 	if rd.chapter != nil && rd.pendingPara < 0 && rd.pendingRestoreRatio < 0 {
@@ -2423,7 +2471,6 @@ func fqShouldAutoAdvanceScroll(ev ui.InputEvent, rd *fqReaderState, nextID strin
 
 func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqReaderPalette, nb fqNeighborInfo, bodyW, sidePad, fontSize, lineH float32, paged bool) {
 	ch := rd.chapter
-	prevScrollY := rd.prevScrollY
 	a.fqSyncParaBubbles(f)
 	bubblesAllowed := !f.paraBubblesOff && fqNormSource(rd.sourceID) == fq.BuiltinSourceID && !ch.FontUnmapped
 	// Reserve a fixed right gutter for paragraph comment bubbles from frame 0
@@ -2441,7 +2488,6 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 	}
 	sc := ui.Scroll(c.Key(scrollKey)).Fill().TrackScroll(&rd.scroll).
 		AlignItems(ui.Stretch).Padding(0, sidePad-extraRight, 0, sidePad).Bind(&rd.textBox)
-	doubleClickReads := a.fqTTSTakesDoubleClick(rd)
 	bodyBounds := sc.Bounds()
 	if bodyBounds.W <= 0 || math.Abs(float64(bodyBounds.W-bodyW)) > 1 {
 		bodyBounds.W = bodyW
@@ -2459,7 +2505,8 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 			if a.fqTTSDoubleClick(c, rd, ev) {
 				return true
 			}
-			if !fqShouldAutoAdvanceScroll(ev, rd, nb.nextID) {
+			if !fqShouldAutoAdvanceScroll(ev, rd, nb.nextID) || a.fqReaderFlows(f, rd) ||
+				rd.next != nil && (rd.next.loading || rd.next.err != "") {
 				return false
 			}
 			a.fqOpenChapter(rd.sourceID, rd.bookID, nb.nextID, nb.nextOrder)
@@ -2472,23 +2519,81 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 			a.fqAutoReadTogglePause()
 		})
 	}
-	var prevScrollTop float32
-	hasScrollTop := false
+	at := fqChapterAt{bodyW: bodyW, sidePad: sidePad, extraRight: extraRight, bubbleGutter: bubbleGutter, paged: paged}
 	if sb := sc.Bounds(); sb.H > 0 {
-		prevScrollTop = sb.Y
-		hasScrollTop = true
+		at.scrollTop = sb.Y
+		at.hasScrollTop = true
 	}
+	if !ch.FontUnmapped && !rd.autoRead.active && !tapTurnOn {
+		// One selection over the text, so a drag selects across paragraphs.
+		sc.Selectable().SelectionColor(rp.accent.Alpha(0.28))
+	}
+	ttsBarOpen := a.fqTTSActiveForReader(f, rd)
+	flows := !paged && a.fqReaderFlows(f, rd)
 
-	selColor := rp.accent.Alpha(0.28)
+	sc.Children(func() {
+		last := rd
+		if above := rd.above; above > 0 {
+			if rd.prev != nil && rd.scroll.Y < above+rd.viewportH {
+				at.height = above
+				prev := rd.neighbour(rd.prev)
+				a.fqReaderChapterText(c, f, prev, rp, fqReaderNeighbors(f, prev), at, fontSize, lineH)
+				at.height = 0
+			} else {
+				ui.Box(c.Key("fq-rd-above")).Height(above).Shrink(0)
+			}
+		}
+		if rd.chapter != ch {
+			return // a button above opened another chapter
+		}
+		a.fqReaderChapterText(c, f, rd, rp, nb, at, fontSize, lineH)
+		if rd.chapter != ch {
+			return
+		}
+		switch {
+		case !flows:
+			ui.Box(c).Padding(0, extraRight, 48, 0).Children(func() {
+				a.fqReaderOnward(c, rd, rp, nb)
+			})
+		case rd.scroll.Y+3*rd.viewportH >= rd.above+rd.chapterH:
+			last = rd.neighbour(rd.next)
+			a.fqReaderChapterText(c, f, last, rp, fqReaderNeighbors(f, last), at, fontSize, lineH)
+		}
+		if h := last.chapterBox.Bounds(c).H; !paged && (last != rd || rd.above > 0) && h < rd.viewportH {
+			// Room for the top of a short chapter to reach the view's, which opens it.
+			ui.Box(c.Key("fq-rd-room")).Height(rd.viewportH - h).Shrink(0)
+			if h <= 0 {
+				c.AnimationFrame()
+			}
+		}
+		if ttsBarOpen {
+			ui.Box(c).Height(fqTTSBarBottomMargin)
+		}
+	})
+
+	rd.prevScrollY = rd.scroll.Y
+	rd.layoutDone = true
+}
+
+// fqChapterAt is where in the scrolled text a chapter is laid out.
+type fqChapterAt struct {
+	bodyW, sidePad, extraRight, bubbleGutter float32
+	scrollTop                                float32 // the view's top in the last frame, if there was one
+	hasScrollTop                             bool
+	paged                                    bool
+	height                                   float32 // for the chapter before the open one: all of its room, with the end in it
+}
+
+// fqReaderChapterText lays out the chapter of rd, the open one or one beside
+// it, in the scrolled text.
+func (a *app) fqReaderChapterText(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqReaderPalette, nb fqNeighborInfo, at fqChapterAt, fontSize, lineH float32) {
+	ch := rd.chapter
+	bodyW, sidePad, extraRight, bubbleGutter, paged := at.bodyW, at.sidePad, at.extraRight, at.bubbleGutter, at.paged
+	bubblesAllowed := bubbleGutter > 0
+	doubleClickReads := a.fqTTSTakesDoubleClick(rd)
 	highlightActive := rd.searchOpen && !rd.searchBookMode && len(rd.matches) > 0 && len(rd.paraMatchRange) == len(rd.trimmedParas)
 	ttsPara, ttsHighlighted := a.fqTTSHighlightPara(f, rd)
-	ttsBarOpen := a.fqTTSActiveForReader(f, rd)
 	customFont := a.fqBodyFont(rd)
-	selectable := !ch.FontUnmapped && !rd.autoRead.active && !tapTurnOn
-	if selectable {
-		// One selection over the chapter, so a drag selects across paragraphs.
-		sc.Selectable().SelectionColor(selColor)
-	}
 	indentOn := !rd.noIndent
 	paraGap := fontSize * 0.72
 	bubbleMinY := rd.scroll.Y - rd.viewportH
@@ -2497,7 +2602,11 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 	monotonic := len(rd.trimmedParas) > 0
 	var lastY float32 = -1
 
-	sc.Children(func() {
+	block := ui.Column(c.Key("fq-rd-ch:" + ch.ItemID)).AlignItems(ui.Stretch).Shrink(0).Bind(&rd.chapterBox)
+	if at.height > 0 {
+		block.Height(at.height).Justify(ui.End).Clip()
+	}
+	block.Children(func() {
 		// Editorial chapter header
 		ui.Column(c.Key("fq-rd-hdr")).Padding(36, extraRight, 24, 0).Gap(10).Children(func() {
 			if eyebrow := rd.chapterOrderLabel(rd.order, nb.totalChapters); eyebrow != "" {
@@ -2544,9 +2653,9 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 		// Chapter paragraphs
 		for i, p := range rd.trimmedParas {
 			row := ui.Box(c.Key(i)).Padding(0, bubbleGutter, paraGap, 0)
-			if hasScrollTop {
+			if at.hasScrollTop {
 				if pb := row.Bounds(); pb.H > 0 {
-					y := pb.Y - prevScrollTop + prevScrollY
+					y := pb.Y - at.scrollTop + rd.prevScrollY
 					rd.paraY[i] = y
 					measuredAny = true
 					if y < lastY {
@@ -2698,21 +2807,15 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 			})
 		}
 
-		// Editorial end-of-chapter card
-		ui.Box(c).Padding(0, extraRight, 0, 0).Children(func() {
-			a.fqReaderEndCard(c, rd, rp, nb, ch)
+		ui.Box(c).Padding(paraGap, extraRight, 0, 0).Children(func() {
+			a.fqReaderSeam(c, rd, rp, nb)
 		})
-		if ttsBarOpen {
-			ui.Box(c).Height(fqTTSBarBottomMargin)
-		}
 	})
 
 	if measuredAny {
 		rd.paraMeasured = true
 		rd.paraYMonotonic = monotonic
 	}
-	rd.prevScrollY = rd.scroll.Y
-	rd.layoutDone = true
 }
 
 func fqBuildHighlightSpans(p string, matches []fqSearchMatch, baseIdx, activeIdx int, indent bool, rp fqReaderPalette) []ui.Span {
@@ -2831,98 +2934,6 @@ func (a *app) fqReaderLockedCard(c *ui.Context, rd *fqReaderState, rp fqReaderPa
 	})
 }
 
-func (a *app) fqReaderEndCard(c *ui.Context, rd *fqReaderState, rp fqReaderPalette, nb fqNeighborInfo, ch *fq.ChapterContent) {
-	ui.Column(c.Key("fq-rd-end")).Padding(28, 0, 56, 0).Gap(16).AlignItems(ui.Stretch).Children(func() {
-		// Editorial "本章完" divider
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Height(1).Grow(1).Background(rp.hairline)
-			ui.Box(c).Size(4, 4).Radius(2).Background(rp.accent.Alpha(0.55))
-			ui.Text(c, tl("本章完")).FontSize(12).FontWeight(600).TextColor(rp.muted).SingleLine()
-			ui.Box(c).Size(4, 4).Radius(2).Background(rp.accent.Alpha(0.55))
-			ui.Box(c).Height(1).Grow(1).Background(rp.hairline)
-		})
-
-		if ch.BookName != "" || ch.Title != "" {
-			ui.Row(c).Gap(6).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
-				if ch.BookName != "" {
-					rawText(c, ch.BookName).FontSize(11.5).TextColor(rp.faint).SingleLine()
-				}
-				if ch.BookName != "" && ch.Title != "" {
-					ui.Text(c, "·").FontSize(11).TextColor(rp.faint).SingleLine()
-				}
-				if ch.Title != "" {
-					rawText(c, ch.Title).FontSize(11.5).TextColor(rp.faint).SingleLine().MaxWidth(320)
-				}
-			})
-		}
-
-		// Large primary "下一章" button showing next chapter title if known
-		if nb.nextID != "" {
-			nextBtn := ui.ButtonBase(c.Key("fq-next-ch")).Column().Padding(13, 22).Gap(3).Radius(12).
-				Center().FocusRing(false).Background(rp.accent).Label(tl("下一章")).HandleInput(fqShieldPointer)
-			if nextBtn.Hovered() {
-				nextBtn.Opacity(0.92)
-			}
-			nextBtn.Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("下一章")).FontSize(14.5).FontWeight(700).TextColor(white).SingleLine()
-					ui.Icon(c, iconNext).Size(14, 14).TextColor(white)
-				})
-				if strings.TrimSpace(nb.nextTitle) != "" {
-					rawText(c, nb.nextTitle).FontSize(12).TextColor(white.Alpha(0.86)).SingleLine().MaxWidth(420)
-				}
-			})
-			if nextBtn.Clicked() {
-				a.fqOpenChapter(rd.sourceID, rd.bookID, nb.nextID, nb.nextOrder)
-			}
-		} else {
-			ui.Box(c.Key("fq-next-ch-done")).Padding(12, 20).Radius(12).Center().
-				Background(rp.chrome).Border(1, rp.hairline).Children(func() {
-				ui.Text(c, tl("已是最新章节")).FontSize(13).TextColor(rp.muted).SingleLine()
-			})
-		}
-
-		// Secondary row: 上一章 / 返回目录
-		ui.Row(c).Gap(10).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-			prevBtn := ui.ButtonBase(c.Key("fq-prev-ch")).Row().Height(36).PaddingX(18).Gap(6).Radius(10).
-				Center().FocusRing(false).Border(1, rp.hairline).Disabled(nb.prevID == "").Label(tl("上一章")).HandleInput(fqShieldPointer)
-			prevBtn.Background(onOff(prevBtn.Hovered() && nb.prevID != "", rp.hover, rp.chrome))
-			prevBtn.Children(func() {
-				ui.Icon(c, iconBack).Size(13.5, 13.5).TextColor(onOff(nb.prevID == "", rp.faint, rp.muted))
-				ui.Text(c, tl("上一章")).FontSize(13).FontWeight(500).TextColor(onOff(nb.prevID == "", rp.faint, rp.text)).SingleLine()
-			})
-			if prevBtn.Clicked() && nb.prevID != "" {
-				a.fqOpenChapter(rd.sourceID, rd.bookID, nb.prevID, nb.prevOrder)
-			}
-
-			tocBtn := ui.ButtonBase(c.Key("fq-toc-back")).Row().Height(36).PaddingX(18).Gap(6).Radius(10).
-				Center().FocusRing(false).Border(1, rp.hairline).Label(tl("返回目录")).HandleInput(fqShieldPointer)
-			tocBtn.Background(onOff(tocBtn.Hovered(), rp.hover, rp.chrome))
-			tocBtn.Children(func() {
-				ui.Icon(c, fqIconTOC).Size(13.5, 13.5).TextColor(rp.muted)
-				ui.Text(c, tl("返回目录")).FontSize(13).FontWeight(500).TextColor(rp.text).SingleLine()
-			})
-			if tocBtn.Clicked() {
-				a.fqReaderOpenTOC()
-			}
-
-			if fqNormSource(rd.sourceID) == fq.BuiltinSourceID {
-				cmBtn := ui.ButtonBase(c.Key("fq-end-comments")).Row().Height(36).PaddingX(16).Gap(6).Radius(10).
-					Center().FocusRing(false).Border(1, rp.hairline).Label(tl("查看本章评论")).HandleInput(fqShieldPointer)
-				cmBtn.Background(onOff(cmBtn.Hovered(), rp.hover, rp.chrome))
-				cmBtn.Children(func() {
-					ui.Icon(c, fqIconComment).Size(13.5, 13.5).TextColor(rp.muted)
-					ui.Text(c, tl("查看本章评论")).FontSize(13).FontWeight(500).TextColor(rp.text).SingleLine()
-				})
-				if cmBtn.Clicked() {
-					rd.comments.open = true
-					a.fqReaderSelectCommentScope(fqCommentScopeChapter)
-				}
-			}
-		})
-	})
-}
-
 func (a *app) fqReaderPageEdgeZones(c *ui.Context, rd *fqReaderState, rp fqReaderPalette, nb fqNeighborInfo, sidePad float32) {
 	zoneW := max(float32(44), min(sidePad, 72))
 	stepCols := 1
@@ -3012,10 +3023,11 @@ func (a *app) fqReaderStatusStrip(c *ui.Context, f *fqApp, rd *fqReaderState, rp
 			if rd.chapter != nil {
 				switch {
 				case dual:
-					total := max(1, rd.totalPages)
-					cur := max(1, min(total, rd.pageIdx+1))
-					if rd.dualEffectiveCols() == 2 && rd.pageIdx+1 < total {
-						lbl := fmt.Sprintf("第 %d–%d / %d 页", cur, min(total, cur+1), total)
+					lead := rd.bookLayout.leadPages()
+					total := max(1, rd.totalPages-lead)
+					cur := max(1, min(total, rd.pageIdx+1-lead))
+					if end := min(total, rd.pageIdx+rd.dualEffectiveCols()-lead); end > cur {
+						lbl := fmt.Sprintf("第 %d–%d / %d 页", cur, end, total)
 						ui.Text(c, tl(lbl)).FontSize(11).FontWeight(500).TextColor(rp.muted).SingleLine()
 					} else {
 						ui.Text(c, tl(rd.pageProgressLabel(cur, total))).FontSize(11).FontWeight(500).TextColor(rp.muted).SingleLine()

@@ -965,14 +965,14 @@ func TestFQReaderPrefetchSkipsLockedAndPrefetchesUnlocked(t *testing.T) {
 	a, tt := newFQTestApp(t, srv)
 	a.switchMode(modeFanqie)
 
-	// Seed detail TOC with ch1 (free), ch2 (free), ch3 (locked).
+	// Seed detail TOC with ch1 (free), ch2 (free, but locked on the web), ch3 (paid).
 	d := newFQDetailState(fq.BookSummary{SourceID: fq.BuiltinSourceID, BookID: bookID, Title: "预取书"})
 	d.applyVolumes([]fq.Volume{{
 		Name: "正文",
 		Chapters: []fq.ChapterMeta{
 			{ItemID: ch1ID, Title: "第一章", Order: 1},
-			{ItemID: ch2ID, Title: "第二章", Order: 2},
-			{ItemID: ch3ID, Title: "第三章", Order: 3, Locked: true, NeedPay: 1},
+			{ItemID: ch2ID, Title: "第二章", Order: 2, Locked: true, LockReason: fq.LockReasonWebSVIP},
+			{ItemID: ch3ID, Title: "第三章", Order: 3, Locked: true, NeedPay: 1, LockReason: fq.LockReasonPaid},
 		},
 	}}, nil)
 	a.fq.push(&fqPage{kind: fqPageDetail, title: "预取书", detail: d})

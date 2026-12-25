@@ -28,7 +28,7 @@ const (
 	fqDualBubbleHalfH     = float32(9)
 	fqDualHighlightPadX   = float32(3)
 	fqDualTTSReserveH     = float32(72)
-	fqDualEndCardInlineH  = float32(210)
+	fqDualEndCardInlineH  = fqSeamH + fqOnwardH
 	fqDualLeafBleedLeft   = float32(12)
 	fqDualLeafBleedRight  = float32(16)
 	fqDualBookmarkBarLeft = float32(-10)
@@ -58,6 +58,7 @@ const (
 	fqBookBlockParaSlice
 	fqBookBlockLockedCard
 	fqBookBlockEndCard
+	fqBookBlockSeam // the end where the next chapter follows
 )
 
 type fqBookBlock struct {
@@ -99,6 +100,8 @@ type fqBookLayoutKey struct {
 	totalChapters int
 	ttsOpen       bool
 	langEn        bool
+	lead          bool // the chapter starts on a right page, with the one before's last on its left
+	flows         bool // the next chapter follows on the page after the last
 }
 
 type fqDualGeometry struct {
@@ -278,6 +281,9 @@ func buildFQBookLayout(rd *fqReaderState, nb fqNeighborInfo, geom fqDualGeometry
 	proseFont := ui.Font{Family: shapeFont, Size: fontSize, LineHeight: lineH}
 
 	var pages []fqBookPage
+	if key.lead {
+		pages = append(pages, fqBookPage{})
+	}
 	var curBlocks []fqBookBlock
 	remH := colH
 	lastPlacedPara := 0
@@ -505,10 +511,13 @@ func buildFQBookLayout(rd *fqReaderState, nb fqNeighborInfo, geom fqDualGeometry
 	}
 
 	endCardH := fqDualEndCardInlineH
-	if geom.colW < 380 {
-		endCardH = 224
-	}
-	if geom.cols == 2 {
+	switch {
+	case key.flows:
+		if remH >= fqSeamH && len(curBlocks) > 0 {
+			curBlocks = append(curBlocks, fqBookBlock{kind: fqBookBlockSeam})
+		}
+		flushProsePage()
+	case geom.cols == 2:
 		onLeftLeaf := len(pages)%2 == 0
 		switch {
 		case len(curBlocks) > 0 && onLeftLeaf:
@@ -525,7 +534,7 @@ func buildFQBookLayout(rd *fqReaderState, nb fqNeighborInfo, geom fqDualGeometry
 			curBlocks = append(curBlocks, fqBookBlock{kind: fqBookBlockEndCard})
 			flushColophonPage()
 		}
-	} else {
+	default:
 		if len(curBlocks) > 0 && remH >= endCardH {
 			curBlocks = append(curBlocks, fqBookBlock{kind: fqBookBlockEndCard})
 			flushProsePage()
@@ -688,37 +697,52 @@ func (a *app) fqReaderSyncDualLayout(c *ui.Context, f *fqApp, rd *fqReaderState,
 		}
 	}
 
-	key := fqBookLayoutKey{
-		itemID:        ch.ItemID,
-		paraCount:     len(rd.trimmedParas),
-		cols:          geom.cols,
-		colWHalfPx:    int(math.Round(float64(geom.colW * 2))),
-		colHHalfPx:    int(math.Round(float64(geom.colH * 2))),
-		fontSize:      a.fqFontSizeValue(),
-		linePct:       a.fqLineHeightPctValue(),
-		noIndent:      rd.noIndent,
-		bubblesOn:     bubblesAllowed,
-		locked:        ch.Locked,
-		fontUnmapped:  ch.FontUnmapped,
-		fontFamily:    effectiveFont,
-		fontLoading:   rd.fontLoadingID != "",
-		fontHasErr:    rd.fontErr != "",
-		order:         rd.order,
-		totalChapters: nb.totalChapters,
-		ttsOpen:       ttsBarOpen,
-		langEn:        uiEnglish.Load(),
+	keyOf := func(r *fqReaderState, lead, flows bool) fqBookLayoutKey {
+		return fqBookLayoutKey{
+			itemID:        r.chapter.ItemID,
+			paraCount:     len(r.trimmedParas),
+			cols:          geom.cols,
+			colWHalfPx:    int(math.Round(float64(geom.colW * 2))),
+			colHHalfPx:    int(math.Round(float64(geom.colH * 2))),
+			fontSize:      a.fqFontSizeValue(),
+			linePct:       a.fqLineHeightPctValue(),
+			noIndent:      rd.noIndent,
+			bubblesOn:     bubblesAllowed,
+			locked:        r.chapter.Locked,
+			fontUnmapped:  r.chapter.FontUnmapped,
+			fontFamily:    effectiveFont,
+			fontLoading:   r.fontLoadingID != "",
+			fontHasErr:    r.fontErr != "",
+			order:         r.order,
+			totalChapters: nb.totalChapters,
+			ttsOpen:       ttsBarOpen,
+			langEn:        uiEnglish.Load(),
+			lead:          lead,
+			flows:         flows,
+		}
+	}
+	flows := geom.cols == 2 && a.fqReaderFlows(f, rd)
+	key := keyOf(rd, false, flows)
+	if p := rd.prev; p != nil && (p.bookLayout == nil || p.bookLayout.key.besides() != key.besides()) {
+		rd.prev = nil // laid out in other pages
+	} else if p != nil {
+		key.lead = geom.cols == 2 && len(p.bookLayout.pages)%2 == 1
 	}
 
 	if rd.bookLayout == nil || rd.bookLayout.key != key {
 		preserveAnchor := -1
+		sameText := false
 		if rd.bookLayout != nil && rd.bookLayout.key.itemID == ch.ItemID && rd.pendingPara < 0 && rd.pendingRestoreRatio < 0 {
+			old := rd.bookLayout.key
+			old.flows = key.flows
+			sameText = old == key // only the end changes: the page stays
 			if rd.dualAnchorPara < 0 {
 				rd.dualAnchorPara = rd.bookLayout.paraAtPage(rd.pageIdx)
 			}
 			preserveAnchor = rd.dualAnchorPara
 		}
 		rd.bookLayout = buildFQBookLayout(rd, nb, geom, key, fontSize, lineH)
-		if preserveAnchor >= 0 {
+		if preserveAnchor >= 0 && !sameText {
 			rd.pageIdx = rd.bookLayout.spreadStartForPara(preserveAnchor, rd.bookLayout.cols)
 			rd.lastObservedPage = rd.pageIdx
 		}
@@ -762,6 +786,17 @@ func (a *app) fqReaderSyncDualLayout(c *ui.Context, f *fqApp, rd *fqReaderState,
 		rd.pageIdx = maxStart
 	default:
 		rd.pageIdx = (rd.pageIdx / cols) * cols
+	}
+	if next := rd.next; next != nil {
+		if !flows {
+			next.bookLayout = nil
+		} else if rd.pageIdx == maxStart {
+			// The next chapter is laid out as the last spread shows, to be on
+			// its right page, or ready for the turn.
+			if k := keyOf(next, rd.totalPages%2 == 1, false); next.bookLayout == nil || next.bookLayout.key != k {
+				next.bookLayout = buildFQBookLayout(rd.neighbour(next), nb, geom, k, fontSize, lineH)
+			}
+		}
 	}
 	rd.layoutDone = true
 	return stageH
@@ -844,14 +879,31 @@ func (a *app) fqReaderDualBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 		if layout.cols == 2 {
 			leftIdx := max(0, min(totalPages-1, (rd.pageIdx/2)*2))
 			rightIdx := leftIdx + 1
+			leaf := func(r *fqReaderState, page int, right bool) {
+				a.fqReaderDualLeaf(c, f, rd.neighbour(r), rp, fqReaderNeighbors(f, r), r.bookLayout, page, len(r.bookLayout.pages), right, fontSize, lineH)
+			}
 
-			a.fqReaderDualLeaf(c, f, rd, rp, nb, layout, leftIdx, totalPages, false, fontSize, lineH)
+			if rightIdx == totalPages && layout.pages[leftIdx].isColophonOnly {
+				// The end has a spread of its own: in the middle of it, not on
+				// one page with the other left blank.
+				ui.Row(c.Key("fq-rd-dual-end")).Fill().Justify(ui.Center).Children(func() {
+					a.fqReaderDualLeaf(c, f, rd, rp, nb, layout, leftIdx, totalPages, false, fontSize, lineH)
+				})
+				return
+			}
+			if prev := rd.prev; layout.key.lead && leftIdx == 0 && prev != nil && prev.bookLayout != nil {
+				leaf(prev, len(prev.bookLayout.pages)-1, false)
+			} else {
+				a.fqReaderDualLeaf(c, f, rd, rp, nb, layout, leftIdx, totalPages, false, fontSize, lineH)
+			}
 			if rd.chapter != ch || rd.bookLayout != layout {
 				return // a button on the left page (重新加载, 下一章) replaced the chapter; the next frame draws it
 			}
 			a.fqReaderDualSpine(c, rp, layout.spineGap)
 			if rightIdx < totalPages {
 				a.fqReaderDualLeaf(c, f, rd, rp, nb, layout, rightIdx, totalPages, true, fontSize, lineH)
+			} else if next := rd.next; layout.key.flows && next != nil && next.bookLayout.leadPages() > 0 {
+				leaf(next, 1, true)
 			} else {
 				ui.Column(c.Key("fq-rd-dual-page-blank")).Width(layout.colW).FillHeight()
 			}
@@ -895,7 +947,7 @@ func (a *app) fqReaderDualLeaf(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 	ttsPara, ttsHighlighted := a.fqTTSHighlightPara(f, rd)
 	customFont := a.fqBodyFont(rd)
 	shapeFont := fqFirstNonEmpty(customFont, layout.key.fontFamily)
-	selectable := !ch.FontUnmapped && !rd.autoRead.active && a.fqTapTurnValue() == fqTapTurnOff
+	selectable := !ch.FontUnmapped && !f.reader.autoRead.active && a.fqTapTurnValue() == fqTapTurnOff
 	indentOn := !rd.noIndent
 	paraGap := fontSize * 0.72
 	bubbleGutter := layout.bubbleGutter
@@ -908,7 +960,8 @@ func (a *app) fqReaderDualLeaf(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 	} else if rightLeaf {
 		headerText = ch.Title
 	}
-	footerText := fmt.Sprintf("%d / %d", pageIdx+1, totalPages)
+	lead := layout.leadPages()
+	footerText := fmt.Sprintf("%d / %d", pageIdx+1-lead, totalPages-lead)
 
 	ui.Column(c.Key(fmt.Sprintf("fq-rd-dual-page:%d", pageIdx))).Width(layout.colW).FillHeight().Gap(fqDualRunGap).Children(func() {
 		hdrRow := ui.Row(c.Key("run-hdr")).Height(fqDualRunHeaderH).AlignItems(ui.Center)
@@ -1074,7 +1127,14 @@ func (a *app) fqReaderDualLeaf(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 							padRight = 0
 						}
 						ui.Box(c.Key("end-wrap")).Padding(0, padRight, 0, 0).Children(func() {
-							a.fqReaderDualEndCard(c, rd, rp, nb, ch, pg.isColophonOnly)
+							a.fqReaderSeam(c, rd, rp, nb)
+							if rd.chapter == ch {
+								a.fqReaderOnward(c, rd, rp, nb)
+							}
+						})
+					case fqBookBlockSeam:
+						ui.Box(c.Key("end-wrap")).Padding(0, bubbleGutter, 0, 0).Children(func() {
+							a.fqReaderSeam(c, rd, rp, nb)
 						})
 					}
 				}
@@ -1139,97 +1199,6 @@ func (a *app) fqReaderDualLockedCard(c *ui.Context, rd *fqReaderState, rp fqRead
 		ui.Text(c, tl(body)).FontSize(12).LineHeight(1.48).TextColor(rp.muted).TextAlign(ui.Center).MaxWidth(420)
 		ui.Row(c).Gap(8).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
 			a.fqLockedActions(c, rd, rp, isPaid)
-		})
-	})
-}
-
-func (a *app) fqReaderDualEndCard(c *ui.Context, rd *fqReaderState, rp fqReaderPalette, nb fqNeighborInfo, ch *fq.ChapterContent, colophonOnly bool) {
-	padTop := onOff[float32](colophonOnly, 12, 14)
-	padBot := onOff[float32](colophonOnly, 12, 6)
-	ui.Column(c.Key("fq-rd-end")).Padding(padTop, 0, padBot, 0).Gap(12).AlignItems(ui.Stretch).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Height(1).Grow(1).Background(rp.hairline)
-			ui.Box(c).Size(4, 4).Radius(2).Background(rp.accent.Alpha(0.55))
-			ui.Text(c, tl("本章完")).FontSize(12).FontWeight(600).TextColor(rp.muted).SingleLine()
-			ui.Box(c).Size(4, 4).Radius(2).Background(rp.accent.Alpha(0.55))
-			ui.Box(c).Height(1).Grow(1).Background(rp.hairline)
-		})
-
-		if ch.BookName != "" || ch.Title != "" {
-			ui.Row(c).Gap(6).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
-				if ch.BookName != "" {
-					rawText(c, ch.BookName).FontSize(11.5).TextColor(rp.faint).SingleLine()
-				}
-				if ch.BookName != "" && ch.Title != "" {
-					ui.Text(c, "·").FontSize(11).TextColor(rp.faint).SingleLine()
-				}
-				if ch.Title != "" {
-					rawText(c, ch.Title).FontSize(11.5).TextColor(rp.faint).SingleLine().MaxWidth(300)
-				}
-			})
-		}
-
-		if nb.nextID != "" {
-			nextBtn := ui.ButtonBase(c.Key("fq-next-ch")).Column().Padding(11, 20).Gap(3).Radius(12).
-				Center().FocusRing(false).Background(rp.accent).Label(tl("下一章")).HandleInput(fqShieldPointer)
-			if nextBtn.Hovered() {
-				nextBtn.Opacity(0.92)
-			}
-			nextBtn.Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("下一章")).FontSize(14).FontWeight(700).TextColor(white).SingleLine()
-					ui.Icon(c, iconNext).Size(14, 14).TextColor(white)
-				})
-				if strings.TrimSpace(nb.nextTitle) != "" {
-					rawText(c, nb.nextTitle).FontSize(11.5).TextColor(white.Alpha(0.86)).SingleLine().MaxWidth(360)
-				}
-			})
-			if nextBtn.Clicked() {
-				a.fqOpenChapter(rd.sourceID, rd.bookID, nb.nextID, nb.nextOrder)
-			}
-		} else {
-			ui.Box(c.Key("fq-next-ch-done")).Padding(10, 18).Radius(12).Center().
-				Background(rp.chrome).Border(1, rp.hairline).Children(func() {
-				ui.Text(c, tl("已是最新章节")).FontSize(12.5).TextColor(rp.muted).SingleLine()
-			})
-		}
-
-		ui.Row(c).Gap(8).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
-			prevBtn := ui.ButtonBase(c.Key("fq-prev-ch")).Row().Height(34).PaddingX(14).Gap(5).Radius(9).
-				Center().FocusRing(false).Border(1, rp.hairline).Disabled(nb.prevID == "").Label(tl("上一章")).HandleInput(fqShieldPointer)
-			prevBtn.Background(onOff(prevBtn.Hovered() && nb.prevID != "", rp.hover, rp.chrome))
-			prevBtn.Children(func() {
-				ui.Icon(c, iconBack).Size(13, 13).TextColor(onOff(nb.prevID == "", rp.faint, rp.muted))
-				ui.Text(c, tl("上一章")).FontSize(12.5).FontWeight(500).TextColor(onOff(nb.prevID == "", rp.faint, rp.text)).SingleLine()
-			})
-			if prevBtn.Clicked() && nb.prevID != "" {
-				a.fqOpenChapter(rd.sourceID, rd.bookID, nb.prevID, nb.prevOrder)
-			}
-
-			tocBtn := ui.ButtonBase(c.Key("fq-toc-back")).Row().Height(34).PaddingX(14).Gap(5).Radius(9).
-				Center().FocusRing(false).Border(1, rp.hairline).Label(tl("返回目录")).HandleInput(fqShieldPointer)
-			tocBtn.Background(onOff(tocBtn.Hovered(), rp.hover, rp.chrome))
-			tocBtn.Children(func() {
-				ui.Icon(c, fqIconTOC).Size(13, 13).TextColor(rp.muted)
-				ui.Text(c, tl("返回目录")).FontSize(12.5).FontWeight(500).TextColor(rp.text).SingleLine()
-			})
-			if tocBtn.Clicked() {
-				a.fqReaderOpenTOC()
-			}
-
-			if fqNormSource(rd.sourceID) == fq.BuiltinSourceID {
-				cmBtn := ui.ButtonBase(c.Key("fq-end-comments")).Row().Height(34).PaddingX(14).Gap(5).Radius(9).
-					Center().FocusRing(false).Border(1, rp.hairline).Label(tl("查看本章评论")).HandleInput(fqShieldPointer)
-				cmBtn.Background(onOff(cmBtn.Hovered(), rp.hover, rp.chrome))
-				cmBtn.Children(func() {
-					ui.Icon(c, fqIconComment).Size(13, 13).TextColor(rp.muted)
-					ui.Text(c, tl("查看本章评论")).FontSize(12.5).FontWeight(500).TextColor(rp.text).SingleLine()
-				})
-				if cmBtn.Clicked() {
-					rd.comments.open = true
-					a.fqReaderSelectCommentScope(fqCommentScopeChapter)
-				}
-			}
 		})
 	})
 }

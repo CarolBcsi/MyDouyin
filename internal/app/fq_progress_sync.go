@@ -516,7 +516,8 @@ func (a *app) fqProgressJumpToCloud(auto bool) {
 				rd.lastObservedPage = rd.pageIdx
 				rd.pendingRestoreRatio = -1
 			} else if a.fqPageModeValue() != fqPageModeDouble && rd.scroll.MaxY > 0.5 {
-				targetY := float32(rate) * rd.scroll.MaxY
+				top, end := rd.chapterSpan()
+				targetY := top + float32(rate)*(end-top)
 				if paged && rd.pageStep > 0 {
 					rd.pageIdx = max(0, min(max(1, rd.totalPages)-1, int(targetY/rd.pageStep)))
 					rd.scroll.Y = min(rd.scroll.MaxY, float32(rd.pageIdx)*rd.pageStep)

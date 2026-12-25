@@ -392,13 +392,18 @@ func TestWave11MyFanqieScrollModeChapterEndAutoAdvance(t *testing.T) {
 		t.Fatalf("upward scroll at bottom should stay on ch1, got itemID=%q loading=%v", rd.itemID, rd.loading)
 	}
 
-	// Position at bottom, settle frame, then a fresh downward wheel advances to chapter 2.
-	rd.scroll.Y = rd.scroll.MaxY
-	tt.Frame()
-	tt.Wheel(cx, cy, 0, 120)
-	waitFQ(t, a, tt, func() bool { return a.fq.reader.itemID == ch2ID && a.fq.reader.chapter != nil }, "auto-advance to chapter 2")
-	tt.Frame()
-	tt.Frame()
+	// Chapter 2 follows below (#1534): scrolling on reaches it without a load.
+	waitFQ(t, a, tt, func() bool { return rd.next != nil && !rd.next.loading }, "chapter 2 prefetched")
+	for range 40 {
+		tt.Scroll(cx, cy, 0, 120)
+		tt.Frame()
+		if rd.itemID == ch2ID {
+			break
+		}
+	}
+	if rd.itemID != ch2ID || rd.loading {
+		t.Fatalf("scrolled on from ch1 to itemID=%q loading=%v", rd.itemID, rd.loading)
+	}
 
 	// On last chapter (nextID == ""), downward wheel at bottom stays on chapter 2.
 	rd.scroll.Y = rd.scroll.MaxY

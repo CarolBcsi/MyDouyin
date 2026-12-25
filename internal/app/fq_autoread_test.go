@@ -176,16 +176,24 @@ func TestFQAutoReadChapterEndAutoNextLockedAndDisabled(t *testing.T) {
 	// Enable 章末自动下一章 and resume: chapter 1 advances automatically into chapter 2.
 	rd.autoRead.autoNextOff = false
 	a.fqAutoReadTogglePause()
-	tt.Frame()
-	tt.Advance(1 * time.Second)
-	tt.Frame()
-	waitFQ(t, a, tt, func() bool { return rd.itemID == ch2ID && rd.chapter != nil }, "auto-advance to chapter 2")
+	a.fqAutoReadSetWPM(2000)
+	waitFQ(t, a, tt, func() bool { return rd.next != nil && !rd.next.loading }, "chapter 2 prefetched")
+	for range 600 {
+		if rd.itemID == ch2ID {
+			break
+		}
+		tt.Advance(200 * time.Millisecond)
+	}
+	if rd.itemID != ch2ID || rd.chapter == nil {
+		t.Fatalf("auto-advanced to %q", rd.itemID)
+	}
 	tt.Frame()
 	if !rd.autoRead.active || rd.autoRead.paused {
 		t.Fatalf("expected auto-read to continue in chapter 2: active=%v paused=%v", rd.autoRead.active, rd.autoRead.paused)
 	}
 
 	// Reach end of chapter 2 -> chapter 3 is locked -> auto-read must stop gracefully.
+	waitFQ(t, a, tt, func() bool { return rd.next != nil && !rd.next.loading }, "chapter 3 prefetched")
 	rd.scroll.Y = rd.scroll.MaxY
 	tt.Frame()
 	tt.Advance(1 * time.Second)

@@ -256,6 +256,9 @@ func fqAutoReadScrollSpeedPxPerSec(rd *fqReaderState, wpm int) float64 {
 	words := max(1, fqAutoReadChapterWords(rd))
 	viewportH := max(float32(120), rd.viewportH)
 	totalH := float64(rd.scroll.MaxY + viewportH)
+	if rd.chapterH > 0 {
+		totalH = float64(max(rd.chapterH, viewportH))
+	}
 	totalSecs := float64(words) / (float64(clampFQAutoReadWPM(wpm)) / 60.0)
 	if totalSecs <= 0 {
 		return 24
@@ -277,6 +280,9 @@ func fqAutoReadPageWords(rd *fqReaderState) float64 {
 		sum := 0
 		for p := start; p < end; p++ {
 			sum += rd.bookLayout.pages[p].wordCount
+		}
+		if next := rd.next; end-start < cols && next != nil && next.bookLayout.leadPages() > 0 && len(next.bookLayout.pages) > 1 {
+			sum += next.bookLayout.pages[1].wordCount // on the right page (#1534)
 		}
 		if sum > 0 {
 			return float64(sum)
@@ -456,7 +462,14 @@ func (a *app) fqAutoReadTick(c *ui.Context, f *fqApp, rd *fqReaderState, nb fqNe
 		ar.chapterEndHold = 0
 	}
 
-	if rd.scroll.MaxY <= 0.5 {
+	// The text ends where it scrolls no further, or, not to go on into the next
+	// chapter, where the open one does.
+	top, end := rd.chapterSpan()
+	flows := a.fqReaderFlows(f, rd)
+	if !flows || ar.autoNextEnabled() {
+		end = rd.scroll.MaxY
+	}
+	if end-top <= 0.5 {
 		// Entire chapter fits within a single viewport: time it like a single page.
 		dur := fqAutoReadPageDuration(float64(max(1, fqAutoReadChapterWords(rd))), ar.speedWPM())
 		ar.pageDuration = dur
@@ -471,20 +484,22 @@ func (a *app) fqAutoReadTick(c *ui.Context, f *fqApp, rd *fqReaderState, nb fqNe
 		return
 	}
 
-	if rd.scroll.Y < rd.scroll.MaxY-0.5 {
+	if rd.scroll.Y < end-0.5 {
 		ar.chapterEndHold = 0
 		pxPerSec := fqAutoReadScrollSpeedPxPerSec(rd, ar.speedWPM())
 		ar.scrollFrac += pxPerSec * dt
 		if ar.scrollFrac >= 0.25 {
 			step := float32(ar.scrollFrac)
-			nextY := min(rd.scroll.MaxY, rd.scroll.Y+step)
+			nextY := min(end, rd.scroll.Y+step)
 			ar.scrollFrac -= float64(nextY - rd.scroll.Y)
 			rd.scroll.Y = nextY
 		}
 		ar.lastScrollY = rd.scroll.Y
 	} else {
 		ar.lastScrollY = rd.scroll.Y
-		ar.chapterEndHold += dt
+		if flows || !ar.autoNextEnabled() || rd.next == nil || !rd.next.loading {
+			ar.chapterEndHold += dt
+		}
 		if ar.chapterEndHold >= fqAutoReadChapterEndHoldSecs {
 			a.fqAutoReadHandleChapterEnd(rd, nb)
 		}
@@ -508,6 +523,9 @@ func (a *app) fqAutoReadHandleChapterEnd(rd *fqReaderState, nb fqNeighborInfo) {
 	if nb.nextID == "" {
 		a.fqAutoReadStop()
 		a.toast = "已读完全部章节"
+		return
+	}
+	if a.fqPageModeValue() == fqPageModeDouble && a.fqReaderFlowPage(a.fq, 1) {
 		return
 	}
 	ar.waitingChapter = true

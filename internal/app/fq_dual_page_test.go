@@ -455,7 +455,8 @@ func TestFQReaderDualPageResponsiveFallbackSplitPaneAndAnchorPreservation(t *tes
 		tt.Frame()
 	}
 	scrollPara := rd.currentParagraphIndex()
-	if scrollPara < anchorPara-2 || scrollPara > anchorPara+2 {
+	atEnd := rd.scroll.Y >= rd.scroll.MaxY-1 && scrollPara < anchorPara // shown, with too little after it to reach the top
+	if (scrollPara < anchorPara-2 || scrollPara > anchorPara+2) && !(atEnd && tt.HasText(anchorSnippet)) {
 		t.Fatalf("double -> scroll lost position: got para %d, want near %d (Y=%v MaxY=%v)",
 			scrollPara, anchorPara, rd.scroll.Y, rd.scroll.MaxY)
 	}
