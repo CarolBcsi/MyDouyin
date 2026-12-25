@@ -316,14 +316,14 @@ var biliDockCatalog = newDockCatalog([]dockSpec{
 	{id: "local-fav", icon: iconStar, label: "本地收藏"},
 	{id: "watchlater", icon: iconLater, label: "稍后再看"},
 	{id: "downloads", icon: iconDownload, label: "下载列表"},
-	{id: "home", icon: iconCompass, label: "首页", isPage: true, root: biliRootHome},
-	{id: "dynamic", icon: iconFollow, label: "动态", isPage: true, root: biliRootDynamic},
-	{id: "popular", icon: iconSpark, label: "热门", isPage: true, root: biliRootPopular},
-	{id: "rank", icon: iconTrend, label: "排行榜", isPage: true, root: biliRootRank},
-	{id: "pgc", icon: iconDrama, label: "番剧", isPage: true, root: biliRootPGC},
-	{id: "live", icon: iconLive, label: "直播", isPage: true, root: biliRootLive},
-	{id: "live-following", icon: iconHeart, label: "关注直播", isPage: true, root: biliRootLiveFollowing},
-	{id: "mine", icon: iconUser, label: "我的", isPage: true, root: biliRootMine},
+	{id: "home", icon: iconCompass, label: "首页", isPage: true, root: int(biliRootHome)},
+	{id: "dynamic", icon: iconFollow, label: "动态", isPage: true, root: int(biliRootDynamic)},
+	{id: "popular", icon: iconSpark, label: "热门", isPage: true, root: int(biliRootPopular)},
+	{id: "rank", icon: iconTrend, label: "排行榜", isPage: true, root: int(biliRootRank)},
+	{id: "pgc", icon: iconDrama, label: "番剧", isPage: true, root: int(biliRootPGC)},
+	{id: "live", icon: iconLive, label: "直播", isPage: true, root: int(biliRootLive)},
+	{id: "live-following", icon: iconHeart, label: "关注直播", isPage: true, root: int(biliRootLiveFollowing)},
+	{id: "mine", icon: iconUser, label: "我的", isPage: true, root: int(biliRootMine)},
 })
 
 func (a *app) biliLayout() *dockLayout {
@@ -334,7 +334,7 @@ func (a *app) biliLayout() *dockLayout {
 func (a *app) firstBiliRoot() biliRootKind {
 	for _, id := range a.biliLayout().ordered() {
 		if sp := biliDockCatalog.byID[id]; sp.isPage && !a.biliSidebar.hidden[id] {
-			return sp.root
+			return biliRootKind(sp.root)
 		}
 	}
 	return biliRootHome
@@ -345,7 +345,7 @@ func (a *app) leaveHiddenBiliPage(id string) {
 	if b == nil {
 		return
 	}
-	active := biliDockCatalog.byID[id].isPage && b.root == biliDockCatalog.byID[id].root
+	active := biliDockCatalog.byID[id].isPage && int(b.root) == biliDockCatalog.byID[id].root
 	if b.root == biliRootMine && b.mine != nil && b.mine.tab == biliMineTabWatchLater {
 		active = id == "watchlater"
 	}
@@ -383,8 +383,8 @@ func (a *app) biliDock(c *ui.Context, b *biliApp, winH float32) {
 			if i > 0 && items[i-1].isPage != it.isPage {
 				ui.Box(c.Key("bili-div-"+it.id)).Height(1).Margin(2, 10).Background(pal.hairline)
 			}
-			on := len(b.stack) == 0 && b.root == it.root && !watchLaterActive
-			click := func() { a.openBiliDockRoot(b, it.root) }
+			on := len(b.stack) == 0 && int(b.root) == it.root && !watchLaterActive
+			click := func() { a.openBiliDockRoot(b, biliRootKind(it.root)) }
 			switch it.id {
 			case "hist":
 				on, click = a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, a.openHubHistory

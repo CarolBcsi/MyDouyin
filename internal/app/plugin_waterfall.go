@@ -198,6 +198,7 @@ func (a *app) pluginWaterfallLoadChannels(p *pluginApp, st int8) {
 			p.wf.chansAuth = st
 			if err == nil && len(specs) > 0 {
 				p.wf.chans = specs
+				a.pluginChannelsRead(p, specs, p.wf.chanID)
 			}
 		})
 	}()

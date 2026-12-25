@@ -319,6 +319,10 @@ type settings struct {
 
 	PluginInputPrefs map[string]pluginInputPrefs `json:"pluginInputPrefs,omitempty"`
 	PluginThemes     map[string]string           `json:"pluginThemes,omitempty"` // per-plugin theme override: "light" or "dark"; absent means follow global (#1326)
+
+	// HiddenDocks are the entries hidden in the sidebars of the plugins and of
+	// every mode but 抖音 and B 站, by appMode.String (#1540).
+	HiddenDocks map[string][]string `json:"hiddenDocks,omitempty"`
 }
 
 // biliAutoNext is B 站's 连播: 抖音's in a file from before it had its own.
@@ -439,6 +443,7 @@ func (s settings) equal(other settings) bool {
 		slices.Equal(s.HiddenBiliDock, other.HiddenBiliDock) &&
 		s.EdgeDockOff == other.EdgeDockOff &&
 		s.LocalFavDockOff == other.LocalFavDockOff &&
+		maps.EqualFunc(s.HiddenDocks, other.HiddenDocks, slices.Equal[[]string]) &&
 		d1 == d2 &&
 		s.HGSignerURL == other.HGSignerURL &&
 		s.HGSignerToken == other.HGSignerToken &&
@@ -934,6 +939,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	}
 	a.modes, a.dockOff = parseModeLayoutWithRegistry(s.ModeOrder, s.HiddenModes, reg), s.EdgeDockOff
 	a.localFavDockOff = s.LocalFavDockOff
+	a.hiddenDocks = parseHiddenDocks(s.HiddenDocks)
 	a.dyDock = parseDyDockLayout(s.DockOrder, s.HiddenDock)
 	a.setHiddenPickTabs(s.HiddenDouyinPickTabs)
 	a.setPickLayout(pickLayout(s.PickLayout))
@@ -1374,6 +1380,7 @@ func (a *app) current() settings {
 		HiddenBiliDock:        hiddenBili,
 		EdgeDockOff:           a.dockOff,
 		LocalFavDockOff:       a.localFavDockOff,
+		HiddenDocks:           a.hiddenDocks,
 		HGDirect:              &hgDirect,
 		HGSignerURL:           strings.TrimSpace(a.hgSignerURL),
 		HGSignerToken:         strings.TrimSpace(a.hgSignerToken),
@@ -2999,7 +3006,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 		})
 
 		if s.searching() || !(collapsible && a.isModeCollapsed(modeBili)) {
-			a.biliLayout().settings(c, s, "bili-dock", "B 站侧栏", "恢复 B 站侧栏的默认顺序并显示所有入口", nil, a.leaveHiddenBiliPage)
+			a.biliLayout().settings(c, s, "bili-dock", "B 站侧栏", biliDockResetNote, nil, a.leaveHiddenBiliPage)
 		}
 
 	case modeYouTube:
@@ -3672,6 +3679,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 		})
 		a.edgeDockRow(s)
 	})
+	a.sidebarSettings(s)
 
 	s.group("窗口行为", func() {
 		s.row("切走窗口时", "切到其他程序或最小化窗口时的播放行为（小窗仅抖音、TikTok、红果与 B 站支持）", func() {

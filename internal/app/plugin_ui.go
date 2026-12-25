@@ -276,86 +276,23 @@ func (a *app) pluginView(c *ui.Context) {
 }
 
 func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
-	type pluginDockItem struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		root  pluginRootKind
-	}
-	var items []pluginDockItem
-	for _, root := range p.availableRoots() {
-		switch root {
-		case pluginRootHome:
-			items = append(items, pluginDockItem{key: "home", icon: iconCompass, label: "推荐", root: pluginRootHome})
-		case pluginRootCatalog:
-			catLbl := onOff(p.hasCap(plugin.CapReader) || p.hasCap(plugin.CapComic), "分类", onOff(isRadioPlugin(p), "电台库", "影视库"))
-			items = append(items, pluginDockItem{key: "catalog", icon: iconGrid, label: catLbl, root: pluginRootCatalog})
-		case pluginRootShortDrama:
-			items = append(items, pluginDockItem{key: "short", icon: iconDrama, label: "短剧", root: pluginRootShortDrama})
-		case pluginRootCalendar:
-			items = append(items, pluginDockItem{key: "calendar", icon: iconLater, label: "追剧周表", root: pluginRootCalendar})
-		case pluginRootAISearch:
-			items = append(items, pluginDockItem{key: "ai", icon: iconSpark, label: "AI 找片", root: pluginRootAISearch})
-		}
-	}
+	a.modeDock(c, "pl-"+p.id+"-dock", p.mode(), pluginDockCatalog(p), winH, pal.accent, a.pluginDockState(p))
+}
 
-	prefix := "pl-" + p.id + "-dock"
-	if pluginIsFeed(p) {
-		chans := p.feedChannels()
-		cur, _ := p.feedChannel()
-		dock, look := a.dockFrame(c, prefix, winH, len(chans)+1+a.localFavDockRows(), 1)
-		dock.Children(func() {
-			if dockRow(c, prefix+":hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
-				a.openHubHistory()
-			}
-			a.localFavDockRow(c, prefix+":local-fav", pal.accent, look)
-			ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-			for _, ch := range chans {
-				on := len(p.stack) == 0 && ch.ID == cur.ID
-				if dockRow(c, prefix+":ch:"+ch.ID, pluginFeedDockIcon(ch.ID), pluginFirstNonEmpty(ch.Title, ch.ID), on, feedBlueTextColor(), look, "") {
-					a.pluginFeedSelect(p, ch.ID)
-				}
-			}
-		})
-		return
-	}
-	if pluginIsSocialFeed(p) {
-		chans := p.waterfallChannels()
-		cur, _ := p.waterfallChannel()
-		dock, look := a.dockFrame(c, prefix, winH, len(chans)+1+a.localFavDockRows(), 1)
-		dock.Children(func() {
-			if dockRow(c, prefix+":hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
-				a.openHubHistory()
-			}
-			a.localFavDockRow(c, prefix+":local-fav", pal.accent, look)
-			ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-			for _, ch := range chans {
-				on := p.listPage() == nil && ch.ID == cur.ID
-				icon := pluginWaterfallChannelIcon(p, ch.ID)
-				if pluginIsTimeline(p) {
-					icon = pluginTimelineDockIcon(p, ch.ID)
-				}
-				if dockRow(c, prefix+":ch:"+ch.ID, icon, pluginFirstNonEmpty(ch.Title, ch.ID), on, pal.accent, look, "") {
-					a.pluginWaterfallSelect(p, ch.ID)
-				}
-			}
-		})
-		return
-	}
-	dock, look := a.dockFrame(c, prefix, winH, len(items)+1+a.localFavDockRows(), 1)
-	dock.Children(func() {
-		if dockRow(c, prefix+":hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubHistory()
+func (a *app) pluginDockState(p *pluginApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		ch := strings.TrimPrefix(sp.id, pluginDockChannel)
+		switch {
+		case pluginIsFeed(p):
+			cur, _ := p.feedChannel()
+			return dockState{on: len(p.stack) == 0 && ch == cur.ID, tint: feedBlueTextColor(), click: func() { a.pluginFeedSelect(p, ch) }}
+		case pluginIsSocialFeed(p):
+			cur, _ := p.waterfallChannel()
+			return dockState{on: p.listPage() == nil && ch == cur.ID, click: func() { a.pluginWaterfallSelect(p, ch) }}
 		}
-		a.localFavDockRow(c, prefix+":local-fav", pal.accent, look)
-		ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-		for _, it := range items {
-			on := len(p.stack) == 0 && p.root == it.root
-			if dockRow(c, prefix+":"+it.key, it.icon, it.label, on, pal.accent, look, "") {
-				a.pluginSelectRootFor(p, it.root)
-			}
-		}
-	})
+		root := pluginRootKind(sp.root)
+		return dockState{on: len(p.stack) == 0 && p.root == root, click: func() { a.pluginSelectRootFor(p, root) }}
+	}
 }
 
 func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {

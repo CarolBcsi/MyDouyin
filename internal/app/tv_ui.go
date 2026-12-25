@@ -364,36 +364,17 @@ func (a *app) tvCompanionDialogNode(c *ui.Context, dlg *tvCompDialog, n *tvbox.C
 }
 
 func (a *app) tvDock(c *ui.Context, t *tvApp, winH float32) {
-	items := []struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		root  tvRootKind
-	}{
-		{"discover", iconCompass, "发现", tvRootDiscover},
-		{"vod", iconGrid, "片库", tvRootVod},
-		{"remote", iconFolder, "网盘", tvRootRemote},
-		{"live", iconLive, "直播", tvRootLive},
-		{"mine", iconUser, "我的", tvRootMine},
+	a.modeDock(c, "tv-dock", modeTVBox, modeDockCatalogs[modeTVBox], winH, pal.accent, a.tvDockState(t))
+}
+
+func (a *app) tvDockState(t *tvApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		if sp.id == "subs" {
+			return dockState{on: t.subDialogOpen, click: a.tvOpenSubDialog}
+		}
+		root := tvRootKind(sp.root)
+		return dockState{on: len(t.stack) == 0 && t.root == root, click: func() { a.tvSelectRoot(root) }}
 	}
-	dock, look := a.dockFrame(c, "tv-dock", winH, len(items)+2+a.localFavDockRows(), 2) // 历史, 本地收藏, 片源 and their dividers
-	dock.Children(func() {
-		if dockRow(c, "tv-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubHistory()
-		}
-		a.localFavDockRow(c, "tv-dock:local-fav", pal.accent, look)
-		ui.Box(c.Key("tv-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-		for _, it := range items {
-			on := len(t.stack) == 0 && t.root == it.root
-			if dockRow(c, "tv-dock:"+it.key, it.icon, it.label, on, pal.accent, look, "") {
-				a.tvSelectRoot(it.root)
-			}
-		}
-		ui.Box(c.Key("tv-div-subs")).Height(1).Margin(2, 10).Background(pal.hairline)
-		if dockRow(c, "tv-dock:subs", iconLayers, "片源", t.subDialogOpen, pal.accent, look, "") {
-			a.tvOpenSubDialog()
-		}
-	})
 }
 
 func (a *app) tvTopBar(c *ui.Context, t *tvApp) {

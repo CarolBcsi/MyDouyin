@@ -62,41 +62,24 @@ func (a *app) ytView(c *ui.Context) {
 }
 
 func (a *app) ytDock(c *ui.Context, y *ytApp, winH float32) {
-	type ytDockItem struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		root  ytRootKind
-	}
-	items := []ytDockItem{
-		{key: "home", icon: iconCompass, label: "首页", root: ytRootHome},
-		{key: "explore", icon: iconSpark, label: "探索", root: ytRootExplore},
-		{key: "subs", icon: iconFollow, label: "订阅", root: ytRootSubs},
-		{key: "live", icon: iconLive, label: "直播", root: ytRootLive},
-		{key: "mine", icon: iconUser, label: "我的", root: ytRootMine},
-	}
+	a.modeDock(c, "yt-dock", modeYouTube, modeDockCatalogs[modeYouTube], winH, pal.accent, a.ytDockState(y))
+}
 
-	dock, look := a.dockFrame(c, "yt-dock", winH, len(items)+2+a.localFavDockRows(), 1) // 历史、本地收藏、下载 and divider
-	dock.Children(func() {
-		if dockRow(c, "yt-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubHistory()
+func (a *app) ytDockState(y *ytApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		if sp.id == dyDockDownloads {
+			return dockState{on: y.downloadsOpen, click: func() { y.downloadsOpen = true }}
 		}
-		a.localFavDockRow(c, "yt-dock:local-fav", pal.accent, look)
-		if dockRow(c, "yt-dock:downloads", iconDownload, "下载列表", y.downloadsOpen, pal.accent, look, "") {
-			y.downloadsOpen = true
-		}
-		ui.Box(c.Key("yt-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-		for _, it := range items {
-			on := len(y.stack) == 0 && y.root == it.root
-			if dockRow(c, "yt-dock:"+it.key, it.icon, it.label, on, pal.accent, look, "") {
-				if on {
-					a.ytReloadActive()
-				} else {
-					a.ytSelectRoot(it.root)
-				}
+		root := ytRootKind(sp.root)
+		on := len(y.stack) == 0 && y.root == root
+		return dockState{on: on, click: func() {
+			if on {
+				a.ytReloadActive()
+			} else {
+				a.ytSelectRoot(root)
 			}
-		}
-	})
+		}}
+	}
 }
 
 func (a *app) ytTopBar(c *ui.Context, y *ytApp) {

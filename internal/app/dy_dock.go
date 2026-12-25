@@ -35,6 +35,11 @@ const (
 	dyDockGroupLocal
 )
 
+const (
+	dyDockResetNote   = "恢复抖音左侧栏默认顺序与显示状态，至少保留一个页面入口"
+	biliDockResetNote = "恢复 B 站侧栏的默认顺序并显示所有入口"
+)
+
 type dockSpec struct {
 	id     string
 	label  string
@@ -42,7 +47,7 @@ type dockSpec struct {
 	icon   *ui.SVG
 	group  dyDockGroup
 	isPage bool
-	root   biliRootKind
+	root   int // the mode's own root kind
 }
 
 var dyDockCatalog = newDockCatalog([]dockSpec{
@@ -458,41 +463,43 @@ func dockMoveButton(c *ui.Context, key string, icon *ui.SVG, label string, disab
 }
 
 func (a *app) dyDockSettings(c *ui.Context, s *settingsUI) {
-	a.dyDock.settings(c, s, "dy-dock", "抖音侧栏", "恢复抖音左侧栏默认顺序与显示状态，至少保留一个页面入口", a.dyDockAvailablePages(), a.leaveHiddenDockPage)
+	a.dyDock.settings(c, s, "dy-dock", "抖音侧栏", dyDockResetNote, a.dyDockAvailablePages(), a.leaveHiddenDockPage)
 }
 
 func (l *dockLayout) settings(c *ui.Context, s *settingsUI, key, title, note string, availPages []string, leaveHidden func(string)) {
-	s.group(title, func() {
-		ord := l.ordered()
-		lastPageShown := l.visiblePageCount(availPages) <= 1
-		for i, id := range ord {
-			sp := l.defaults().byID[id]
-			s.row(sp.label, sp.note, func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					if dockMoveButton(c, key+"-up:"+id, iconChevronUp, sp.label+" 上移", i == 0) {
-						l.move(id, -1)
+	s.group(title, func() { l.rows(c, s, key, note, availPages, leaveHidden) })
+}
+
+func (l *dockLayout) rows(c *ui.Context, s *settingsUI, key, note string, availPages []string, leaveHidden func(string)) {
+	ord := l.ordered()
+	lastPageShown := l.visiblePageCount(availPages) <= 1
+	for i, id := range ord {
+		sp := l.defaults().byID[id]
+		s.row(sp.label, sp.note, func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				if dockMoveButton(c, key+"-up:"+id, iconChevronUp, sp.label+" 上移", i == 0) {
+					l.move(id, -1)
+				}
+				if dockMoveButton(c, key+"-down:"+id, iconChevronDown, sp.label+" 下移", i == len(ord)-1) {
+					l.move(id, 1)
+				}
+				shown := !l.isHidden(id, availPages)
+				disabled := shown && sp.isPage && lastPageShown && (availPages == nil || slices.Contains(availPages, id))
+				sw := ui.Switch(c.Key(key+"-shown:"+id), &shown).Label(tl("显示 " + sp.label)).Disabled(disabled)
+				if sw.Changed() {
+					l.hide(id, !shown, availPages)
+					if !shown {
+						leaveHidden(id)
 					}
-					if dockMoveButton(c, key+"-down:"+id, iconChevronDown, sp.label+" 下移", i == len(ord)-1) {
-						l.move(id, 1)
-					}
-					shown := !l.isHidden(id, availPages)
-					disabled := shown && sp.isPage && lastPageShown && (availPages == nil || slices.Contains(availPages, id))
-					sw := ui.Switch(c.Key(key+"-shown:"+id), &shown).Label(tl("显示 " + sp.label)).Disabled(disabled)
-					if sw.Changed() {
-						l.hide(id, !shown, availPages)
-						if !shown {
-							leaveHidden(id)
-						}
-					}
-				})
-			})
-		}
-		if order, hidden := l.names(); order != nil || hidden != nil {
-			s.row("重置侧栏", note, func() {
-				if ui.Button(c.Key(key+"-reset"), tl("恢复默认")).Clicked() {
-					l.reset()
 				}
 			})
-		}
-	})
+		})
+	}
+	if order, hidden := l.names(); order != nil || hidden != nil {
+		s.row("重置侧栏", note, func() {
+			if ui.Button(c.Key(key+"-reset"), tl("恢复默认")).Clicked() {
+				l.reset()
+			}
+		})
+	}
 }

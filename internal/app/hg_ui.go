@@ -100,48 +100,27 @@ func (a *app) hgInitErrorView(c *ui.Context, h *hgApp) {
 	})
 }
 
-// hgDock mirrors MyDouyin's floating glass left dock with 5 Hongguo roots.
+// hgDock mirrors MyDouyin's floating glass left dock with Hongguo's roots.
 func (a *app) hgDock(c *ui.Context, h *hgApp, winH float32) {
-	type hgDockItem struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		root  hgRootKind
-	}
-	items := []hgDockItem{
-		{key: "orbit", icon: iconOrbit, label: "引力场", root: hgRootOrbit},
-		{key: "feed", icon: iconShuffle, label: "刷剧", root: hgRootFeed},
-		{key: "discover", icon: iconCompass, label: "发现", root: hgRootDiscover},
-		{key: "rank", icon: iconTrend, label: "榜单", root: hgRootRank},
-		{key: "filter", icon: iconGrid, label: "分类", root: hgRootFilter},
-		{key: "new", icon: iconSpark, label: "上新", root: hgRootNew},
-		{key: "track", icon: iconDrama, label: "追剧", root: hgRootTrack},
-	}
+	a.modeDock(c, "hg-dock", modeHongguo, modeDockCatalogs[modeHongguo], winH, pal.strong, a.hgDockState(h))
+}
 
-	dock, look := a.dockFrame(c, "hg-dock", winH, len(items)+2+a.localFavDockRows(), 1) // 历史, 本地收藏, 下载列表 and their divider
-	dock.Children(func() {
-		if dockRow(c, "hg-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.strong, look, "") {
-			a.openHubHistory()
+func (a *app) hgDockState(h *hgApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		if sp.id == dyDockDownloads {
+			return dockState{on: a.dl.open, click: func() { a.dl.open = true }}
 		}
-		a.localFavDockRow(c, "hg-dock:local-fav", pal.strong, look)
-		if dockRow(c, "hg-dock:downloads", iconDownload, "下载列表", a.dl.open, pal.strong, look, "") { // #315
-			a.dl.open = true
-		}
-		ui.Box(c.Key("hg-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-		for _, it := range items {
-			dot := ""
-			if it.root == hgRootTrack && h.updates.unread > 0 {
-				dot = fmt.Sprintf("%d 部追剧有更新", h.updates.unread)
-			} else if it.root == hgRootTrack && h.res != nil {
-				if n := h.res.UnreadOnlineCount(); n > 0 {
-					dot = fmt.Sprintf("%d 部预约已上线", n)
-				}
-			}
-			if dockRow(c, "hg-dock:"+it.key, it.icon, it.label, h.root == it.root, pal.strong, look, dot) {
-				a.hgSelectRoot(it.root)
+		root := hgRootKind(sp.root)
+		st := dockState{on: h.root == root, click: func() { a.hgSelectRoot(root) }}
+		if root == hgRootTrack && h.updates.unread > 0 {
+			st.dot = fmt.Sprintf("%d 部追剧有更新", h.updates.unread)
+		} else if root == hgRootTrack && h.res != nil {
+			if n := h.res.UnreadOnlineCount(); n > 0 {
+				st.dot = fmt.Sprintf("%d 部预约已上线", n)
 			}
 		}
-	})
+		return st
+	}
 }
 
 // hgTopBar matches MyDouyin's topBar geometry: brand switcher or back+title on

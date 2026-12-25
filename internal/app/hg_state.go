@@ -499,7 +499,8 @@ func (a *app) hgPop() {
 	a.hg.stack = a.hg.stack[:len(a.hg.stack)-1]
 	if a.hg.root == hgRootFeed && len(a.hg.stack) == 0 {
 		if leftFeed {
-			a.hg.root = a.hg.feedFrom
+			a.hg.root = hgRootKind(a.shownDockRoot(modeHongguo, int(a.hg.feedFrom)))
+			a.hgEnsureRootLoaded()
 		} else { // back from 看完整 (#251): 刷剧 again on the drama it left
 			a.hgFeedEnsure()
 		}

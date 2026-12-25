@@ -639,7 +639,7 @@ func (a *app) swapVideoState(toTikTok bool) {
 			a.mine = a.ttSnap.mine
 			a.mineTab = a.ttSnap.mineTab
 		} else {
-			a.pages = []*page{a.ttFeed}
+			a.pages = []*page{a.ttDockPage(a.ttFeed, a.ttFeed, a.ttFollow, a.ttLive)}
 			a.stacks = map[*page][]*page{}
 			a.me = dy.User{}
 			a.signedIn = false

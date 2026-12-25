@@ -583,6 +583,7 @@ func (a *app) browserNewBiliInstance() *biliApp {
 func (a *app) browserNewYTInstance() *ytApp {
 	shared := a.browserEnsureSharedYT()
 	y := newYTApp(a.ytConfig())
+	a.landInstance(y)
 	if shared != nil {
 		y.svc = shared.svc
 		y.img = shared.img
@@ -598,6 +599,7 @@ func (a *app) browserNewYTInstance() *ytApp {
 func (a *app) browserNewHGInstance() *hgApp {
 	shared := a.browserEnsureSharedHG()
 	h := newHGApp(a.hgConfig())
+	a.landInstance(h)
 	if shared != nil {
 		h.svc = shared.svc
 		h.hist = shared.hist
@@ -617,6 +619,7 @@ func (a *app) browserNewHGInstance() *hgApp {
 func (a *app) browserNewFQInstance() *fqApp {
 	shared := a.browserEnsureSharedFQ()
 	f := newFQApp(a.fqConfig())
+	a.landInstance(f)
 	if shared != nil {
 		f.svc = shared.svc
 		f.img = shared.img
@@ -632,6 +635,7 @@ func (a *app) browserNewFQInstance() *fqApp {
 func (a *app) browserNewRRInstance() *rrApp {
 	shared := a.browserEnsureSharedRR()
 	r := newRRApp(a.rrConfig())
+	a.landInstance(r)
 	if shared != nil {
 		r.svc = shared.svc
 		r.img = shared.img
@@ -648,6 +652,7 @@ func (a *app) browserNewTVInstance() *tvApp {
 		return newTVApp(a.tvConfig(), nil, nil)
 	}
 	tv := newTVApp(a.tvConfig(), shared.svc, shared.store)
+	a.landInstance(tv)
 	tv.img = shared.img
 	tv.activeSub = shared.activeSub
 	tv.activeSubID = shared.activeSubID
@@ -687,6 +692,7 @@ func (a *app) browserNewXMInstance() *xmApp {
 		return newXMApp(a.xmConfig(), nil)
 	}
 	x := newXMApp(a.xmConfig(), shared.svc)
+	a.landInstance(x)
 	x.img = shared.img
 	x.signedIn = shared.signedIn
 	x.session = shared.session
@@ -704,6 +710,7 @@ func (a *app) browserNewPluginInstance(id string) *pluginApp {
 	p.authChecked = shared.authChecked
 	p.authInfo = shared.authInfo
 	p.webSession = shared.webSession
+	a.landInstance(p)
 	return p
 }
 
@@ -725,7 +732,7 @@ func (a *app) browserNewShortSession(m appMode) *shortTabSession {
 		}
 		return &shortTabSession{
 			mode:   modeTikTok,
-			pages:  []*page{feed},
+			pages:  []*page{a.ttDockPage(feed, feed, follow, live)},
 			stacks: map[*page][]*page{},
 			feed:   feed,
 			follow: follow,

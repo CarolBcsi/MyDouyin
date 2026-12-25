@@ -90,13 +90,21 @@ const (
 	xmRootSub
 )
 
-var xmRoots = []struct {
+type xmRootSpec struct {
 	key   string
 	icon  *ui.SVG
 	label string
 	root  xmRootKind
 	tab   xmSubTab
-}{
+}
+
+// atRoot tells whether x's root page is r's: 历史 is a tab of 我的 with an
+// entry of its own.
+func (x *xmApp) atRoot(r xmRootSpec) bool {
+	return x.root == r.root && (r.root != xmRootSub || (r.tab == xmSubHistory) == (x.subTab == xmSubHistory))
+}
+
+var xmRoots = []xmRootSpec{
 	{key: "rec", icon: iconCompass, label: "推荐", root: xmRootRecommend},
 	{key: "cat", icon: iconGrid, label: "分类", root: xmRootCategory},
 	{key: "rank", icon: iconTrend, label: "榜单", root: xmRootRank},
@@ -2598,26 +2606,20 @@ func (a *app) xmView(c *ui.Context) {
 }
 
 func (a *app) xmDock(c *ui.Context, x *xmApp, winH float32) {
-	dock, look := a.dockFrame(c, "xm-dock", winH, len(xmRoots), 0)
-	dock.Children(func() {
-		for _, it := range xmRoots {
-			on := len(x.stack) == 0 && x.root == it.root
-			if on && it.root == xmRootSub {
-				if it.tab == xmSubHistory {
-					on = x.subTab == xmSubHistory
-				} else {
-					on = x.subTab != xmSubHistory
-				}
+	a.modeDock(c, "xm-dock", modeXimalaya, modeDockCatalogs[modeXimalaya], winH, pal.accent, a.xmDockState(x))
+}
+
+func (a *app) xmDockState(x *xmApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		r := xmRoots[sp.root]
+		return dockState{on: len(x.stack) == 0 && x.atRoot(r), click: func() {
+			if r.root == xmRootSub {
+				a.xmSelectSubTab(r.tab)
+			} else {
+				a.xmSelectRoot(r.root)
 			}
-			if dockRow(c, "xm-dock:"+it.key, it.icon, it.label, on, pal.accent, look, "") {
-				if it.root == xmRootSub {
-					a.xmSelectSubTab(it.tab)
-				} else {
-					a.xmSelectRoot(it.root)
-				}
-			}
-		}
-	})
+		}}
+	}
 }
 
 func (a *app) xmTopBar(c *ui.Context, x *xmApp) {

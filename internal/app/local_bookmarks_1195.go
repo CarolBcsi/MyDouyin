@@ -440,18 +440,3 @@ func (a *app) tvPlayerBookmarkItem(tp *tvPlayer) hub.Item {
 		Progress: tp.currentPos(),
 	}
 }
-
-// localFavDockRow is 本地收藏 in the sidebars whose entries 设置 does not list
-// one by one: 红果, 人人, YouTube, MyTV and the plugins. 设置 → 外观与窗口
-// hides it in all of them (#1512).
-func (a *app) localFavDockRow(c *ui.Context, key string, tint ui.Color, look dockLook) {
-	if a.localFavDockOff {
-		return
-	}
-	if dockRow(c, key, iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, tint, look, "") {
-		a.openHubBookmarks()
-	}
-}
-
-// localFavDockRows is how many rows localFavDockRow adds to a sidebar.
-func (a *app) localFavDockRows() int { return onOff(a.localFavDockOff, 0, 1) }

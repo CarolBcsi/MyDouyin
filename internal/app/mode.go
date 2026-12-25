@@ -278,6 +278,7 @@ func (a *app) ensureHG() *hgApp {
 	}
 	cfg := a.hgConfig()
 	h := newHGApp(cfg)
+	a.landInstance(h)
 	newSvc := a.newHGService
 	if newSvc == nil {
 		newSvc = func(c hg.Config) (hg.Service, error) {
@@ -543,6 +544,7 @@ func (a *app) ensureYT() *ytApp {
 	}
 	cfg := a.ytConfig()
 	y := newYTApp(cfg)
+	a.landInstance(y)
 	cfg.OnSessionExpired = func() {
 		a.post(func() {
 			if a.yt == y && !y.logoutBusy && !y.svc.HasSession() {
@@ -631,6 +633,7 @@ func (a *app) ensureRR() *rrApp {
 	}
 	cfg := a.rrConfig()
 	r := newRRApp(cfg)
+	a.landInstance(r)
 	newSvc := a.newRRService
 	if newSvc == nil {
 		newSvc = func(c rr.Config) rr.Service {
@@ -699,6 +702,7 @@ func (a *app) ensureTV() *tvApp {
 		newSvc = func(c tvbox.Config) tvbox.Service { return tvbox.New(c) }
 	}
 	t := newTVApp(cfg, newSvc(cfg), tvbox.NewStore(cfg.ProfileDir))
+	a.landInstance(t)
 	t.initImages(a)
 	a.tv = t
 	return t
@@ -773,6 +777,7 @@ func (a *app) ensureFQ() *fqApp {
 	}
 	cfg := a.fqConfig()
 	f := newFQApp(cfg)
+	a.landInstance(f)
 	// Publish a.fq before newSvc(cfg) because reading OS secrets via
 	// mygo.Secrets pumps the native event loop on the main thread and may
 	// trigger a reentrant fqView() frame before newSvc returns.
@@ -853,6 +858,7 @@ func (a *app) ensureXM() *xmApp {
 		newSvc = func(c xm.Config) xm.Service { return xm.New(c) }
 	}
 	x := newXMApp(cfg, newSvc(cfg))
+	a.landInstance(x)
 	x.initImages(a)
 	a.xm = x
 	return x

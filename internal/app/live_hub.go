@@ -706,6 +706,11 @@ func (a *app) liveEnsureActiveLoaded() {
 	l := a.ensureLive()
 	wasSuspended := l.modeSuspended
 	l.modeSuspended = false
+	if !l.discoverOpen && !l.hot.open {
+		if a.landInstance(l); l.hot.open { // 我的订阅 is hidden
+			a.liveReloadHot(l)
+		}
+	}
 	if !l.initialLoaded {
 		l.initialLoaded = true
 		if a.liveWantsStatusPoll(l) {
@@ -1852,7 +1857,11 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 				liveFilterChip(c, "pf:all", nil, "全部", l.platformFilter == "", pal.accent, func() {
 					a.livePlatformPicked(l, "")
 				})
+				hidden := a.modeDockLayout(modeLive, modeDockCatalogs[modeLive])
 				for _, p := range liveFilterPlatforms {
+					if hidden.isHidden(livePlatformDockID(p), nil) {
+						continue
+					}
 					plat := p
 					liveFilterChip(c, "pf:"+string(plat), livePlatformLogo(plat), livePlatformLabel(plat), l.platformFilter == plat, livePlatformColor(plat), func() {
 						a.livePlatformPicked(l, plat)

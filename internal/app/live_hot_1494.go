@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -85,8 +87,25 @@ func (a *app) livePlatformPicked(l *liveApp, p livepkg.Platform) {
 	}
 }
 
+func (a *app) liveDockState(l *liveApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		if p, ok := strings.CutPrefix(sp.id, livePlatformDockID("")); ok {
+			plat := livepkg.Platform(p)
+			return dockState{on: l.platformFilter == plat, click: func() { a.livePlatformPicked(l, plat) }}
+		}
+		if sp.root == liveDockHot {
+			return dockState{on: l.hot.open, click: a.liveOpenHot}
+		}
+		return dockState{on: !l.hot.open, click: func() { l.hot.open = false }}
+	}
+}
+
 // liveListTabs switch the sidebar between the subscriptions and 热门.
 func (a *app) liveListTabs(c *ui.Context, l *liveApp) {
+	tabs := slices.DeleteFunc(a.shownDock(modeLive, modeDockCatalogs[modeLive], a.liveDockState(l)), func(it dockItem) bool { return !it.isPage })
+	if len(tabs) == 1 && tabs[0].on {
+		return // the other one hidden: nothing to switch to
+	}
 	ui.Row(c.Key("live-list-tabs")).Height(30).Padding(3).Gap(3).Radius(8).AlignItems(ui.Stretch).
 		Background(pal.pillBg).Border(1, pal.pillBorder).Children(func() {
 		tab := func(key, label string, on bool, pick func()) {
@@ -105,8 +124,9 @@ func (a *app) liveListTabs(c *ui.Context, l *liveApp) {
 				pick()
 			}
 		}
-		tab("live-tab-follows", "我的订阅", !l.hot.open, func() { l.hot.open = false })
-		tab("live-tab-hot", "热门直播", l.hot.open, a.liveOpenHot)
+		for _, it := range tabs {
+			tab("live-tab-"+it.id, it.label, it.on, it.click)
+		}
 	})
 }
 

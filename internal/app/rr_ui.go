@@ -85,33 +85,14 @@ func (a *app) rrView(c *ui.Context) {
 }
 
 func (a *app) rrDock(c *ui.Context, r *rrApp, winH float32) {
-	type rrDockItem struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		root  rrRootKind
-	}
-	items := []rrDockItem{
-		{key: "home", icon: iconCompass, label: "首页", root: rrRootHome},
-		{key: "filter", icon: iconGrid, label: "分类", root: rrRootFilter},
-		{key: "rank", icon: iconTrend, label: "榜单", root: rrRootRank},
-		{key: "mine", icon: iconUser, label: "我的", root: rrRootMine},
-	}
+	a.modeDock(c, "rr-dock", modeRenren, modeDockCatalogs[modeRenren], winH, pal.accent, a.rrDockState(r))
+}
 
-	dock, look := a.dockFrame(c, "rr-dock", winH, len(items)+1+a.localFavDockRows(), 1) // 历史, 本地收藏 and their divider
-	dock.Children(func() {
-		if dockRow(c, "rr-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubHistory()
-		}
-		a.localFavDockRow(c, "rr-dock:local-fav", pal.accent, look)
-		ui.Box(c.Key("rr-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-		for _, it := range items {
-			on := len(r.stack) == 0 && r.root == it.root
-			if dockRow(c, "rr-dock:"+it.key, it.icon, it.label, on, pal.accent, look, "") {
-				a.rrSelectRoot(it.root)
-			}
-		}
-	})
+func (a *app) rrDockState(r *rrApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		root := rrRootKind(sp.root)
+		return dockState{on: len(r.stack) == 0 && r.root == root, click: func() { a.rrSelectRoot(root) }}
+	}
 }
 
 func (a *app) rrTopBar(c *ui.Context, r *rrApp) {

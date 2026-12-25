@@ -1527,40 +1527,18 @@ func (a *app) dock(c *ui.Context, h float32) {
 		a.renderDouyinDock(c, h)
 		return
 	}
-	type dockItem struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		page  *page
-	}
-	var items []dockItem
-	if a.ttFeed != nil {
-		items = append(items, dockItem{key: "tt-feed", icon: iconSpark, label: "For You", page: a.ttFeed})
-	}
-	if a.ttFollow != nil {
-		items = append(items, dockItem{key: "tt-follow", icon: iconFollow, label: "关注", page: a.ttFollow})
-	}
-	if a.ttLive != nil {
-		items = append(items, dockItem{key: "tt-live", icon: iconLive, label: "直播", page: a.ttLive})
-	}
+	a.modeDock(c, "dock", modeTikTok, modeDockCatalogs[modeTikTok], h, pal.strong, a.ttDockState)
+}
 
-	rows, divs := 2+len(items), 1 // 历史, 下载列表 and their divider
-	root := a.pages[0]
-	dock, look := a.dockFrame(c, "dock", h, rows, divs)
-	dock.Children(func() {
-		if dockRow(c, "dock:hist", iconHistory, "历史", a.hubUI.open, pal.strong, look, "") {
-			a.openHubHistory()
-		}
-		if dockRow(c, "dock:downloads", iconDownload, "下载列表", a.dl.open, pal.strong, look, "") {
-			a.dl.open = true
-		}
-		ui.Box(c.Key("div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
-		for _, it := range items {
-			if dockRow(c, "dock:"+it.key, it.icon, it.label, it.page == root, pal.strong, look, "") && it.page != nil {
-				a.root(it.page)
-			}
-		}
-	})
+func (a *app) ttDockState(sp dockSpec) dockState {
+	if sp.id == dyDockDownloads {
+		return dockState{on: a.dl.open, click: func() { a.dl.open = true }}
+	}
+	p := []*page{a.ttFeed, a.ttFollow, a.ttLive}[sp.root]
+	if p == nil {
+		return dockState{}
+	}
+	return dockState{on: p == a.pages[0], click: func() { a.root(p) }}
 }
 
 func (a *app) orbitCenterHub(c *ui.Context, w, h float32) {

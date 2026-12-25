@@ -953,10 +953,13 @@ type app struct {
 	modes                 modeLayout // their order and the ones hidden from the lists (#197)
 	dyDock                dockLayout
 	biliSidebar           dockLayout
-	edge                  modeDock      // the mode switcher out of the window's left edge
-	edgeModesOpen         bool          // the other modes listed beside a dock at the edge over a video (#890)
-	dockOff               bool          // 边缘浮窗 off: the left edge brings no dock out
-	localFavDockOff       bool          // 本地收藏 is left out of the sidebars localFavDockRow draws it in
+	edge                  modeDock            // the mode switcher out of the window's left edge
+	edgeModesOpen         bool                // the other modes listed beside a dock at the edge over a video (#890)
+	dockOff               bool                // 边缘浮窗 off: the left edge brings no dock out
+	localFavDockOff       bool                // 本地收藏 is left out of the sidebars modeDock draws
+	hiddenDocks           map[string][]string // what modeDock's sidebars hide, by appMode.String (#1540)
+	sidebarMode           appMode             // whose sidebar 设置 lists, once sidebarModeSet
+	sidebarModeSet        bool
 	dragTrack             modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
 	hg                    *hgApp
 	bili                  *biliApp

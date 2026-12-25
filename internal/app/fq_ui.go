@@ -106,16 +106,11 @@ func (a *app) fqQuery() *string {
 }
 
 // fqRoots are MyFanqie's four home pages, in the dock's order.
-var fqRoots = []struct {
-	key   string
-	icon  *ui.SVG
-	label string
-	root  fqRootKind
-}{
-	{key: "shelf", icon: fqIconBook, label: "书架", root: fqRootShelf},
-	{key: "mall", icon: iconCompass, label: "书城", root: fqRootMall},
-	{key: "rank", icon: iconTrend, label: "榜单", root: fqRootRank},
-	{key: "recent", icon: iconHistory, label: "历史", root: fqRootRecent},
+var fqRoots = []dockSpec{
+	{id: "shelf", icon: fqIconBook, label: "书架", isPage: true, root: int(fqRootShelf)},
+	{id: "mall", icon: iconCompass, label: "书城", isPage: true, root: int(fqRootMall)},
+	{id: "rank", icon: iconTrend, label: "榜单", isPage: true, root: int(fqRootRank)},
+	{id: "recent", icon: iconHistory, label: "历史", isPage: true, root: int(fqRootRecent)},
 }
 
 // fqView renders MyFanqie (番茄小说) with a floating glass left dock, unified top
@@ -208,15 +203,14 @@ func (a *app) fqRefreshKey() {
 }
 
 func (a *app) fqDock(c *ui.Context, f *fqApp, winH float32) {
-	dock, look := a.dockFrame(c, "fq-dock", winH, len(fqRoots), 0)
-	dock.Children(func() {
-		for _, it := range fqRoots {
-			on := len(f.stack) == 0 && f.root == it.root
-			if dockRow(c, "fq-dock:"+it.key, it.icon, it.label, on, pal.accent, look, "") {
-				a.fqSelectRoot(it.root)
-			}
-		}
-	})
+	a.modeDock(c, "fq-dock", modeFanqie, modeDockCatalogs[modeFanqie], winH, pal.accent, a.fqDockState(f))
+}
+
+func (a *app) fqDockState(f *fqApp) func(dockSpec) dockState {
+	return func(sp dockSpec) dockState {
+		root := fqRootKind(sp.root)
+		return dockState{on: len(f.stack) == 0 && f.root == root, click: func() { a.fqSelectRoot(root) }}
+	}
 }
 
 func (a *app) fqTopBar(c *ui.Context, f *fqApp) {
@@ -266,9 +260,9 @@ func (a *app) fqSideNav(c *ui.Context, f *fqApp) {
 		return
 	}
 	ui.Row(c.Key("fq-side-tabs")).Padding(4, 10, 6, 10).Gap(6).AlignItems(ui.Center).Children(func() {
-		for _, it := range fqRoots {
-			if fqFilterChip(c, "fq-side-tab:"+it.key, it.label, f.root == it.root, false).Clicked() {
-				a.fqSelectRoot(it.root)
+		for _, it := range a.shownDock(modeFanqie, modeDockCatalogs[modeFanqie], a.fqDockState(f)) {
+			if fqFilterChip(c, "fq-side-tab:"+it.id, it.label, it.on, false).Clicked() {
+				it.click()
 			}
 		}
 	})

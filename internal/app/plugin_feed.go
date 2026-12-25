@@ -392,6 +392,7 @@ func (a *app) pluginFeedLoadChannels(p *pluginApp, st int8) {
 			p.feed.chansAuth = st
 			if err == nil && len(specs) > 0 {
 				p.feed.chans = specs
+				a.pluginChannelsRead(p, specs, p.feed.chanID)
 			}
 		})
 	}()
