@@ -83,6 +83,7 @@ func (s *HistoryStore) ImportBackup(data []byte) (BackupResult, error) {
 			continue
 		}
 		in = cloneWatchEntry(in)
+		in.noteFinished() // a backup from before FinishedEpisodes
 		if gone, hidden := s.hidden[id]; hidden && !in.UpdatedAt.After(gone) {
 			in = WatchEntry{SeriesID: id, AlbumID: in.AlbumID, Title: in.Title, CoverURL: in.CoverURL,
 				EpisodeCount: in.EpisodeCount, UpdatedAt: in.UpdatedAt, Favorited: in.Favorited, FavoritedAt: in.FavoritedAt}
@@ -170,6 +171,8 @@ func mergeBackupEntry(local, in WatchEntry) WatchEntry {
 	out.WatchedThrough = max(out.WatchedThrough, imp.WatchedThrough)
 	out.Done = unionMarks(out.Done, imp.Done)
 	out.Watched = unionMarks(out.Watched, imp.Watched)
+	out.FinishedEpisodes = max(out.FinishedEpisodes, imp.FinishedEpisodes)
+	out.noteFinished()
 	return out
 }
 

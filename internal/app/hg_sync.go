@@ -691,19 +691,8 @@ func hgFilterFavoritesBySource(entries []hgTrackEntry, sourceFilter int) []hgTra
 	}
 }
 
-// hgSeriesDone tells whether e's whole series is watched (#343). A series of
-// several episodes is done once its record is at the last episode, however
-// far into it, so replaying that episode from its start keeps it done and
-// going back to an earlier one undoes it (#346). A single episode is done
-// once it played to its end, as this device saw it (Finished) or as the
-// position says. Nothing started and nothing with an unknown episode count
-// is done.
-func hgSeriesDone(e hg.WatchEntry) bool {
-	if e.EpisodeCount <= 0 || e.EpisodeIndex < e.EpisodeCount {
-		return false
-	}
-	return e.EpisodeCount > 1 || e.Finished || hg.PlayedThrough(e.Position, e.Duration)
-}
+// hgSeriesDone tells whether e's whole series is watched, watched again or not.
+func hgSeriesDone(e hg.WatchEntry) bool { return e.SeriesDone() }
 
 // hgSplit is items under each pill of a 全部 / A / B row, in their order:
 // all of them, those without b, those with b.

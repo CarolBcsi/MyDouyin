@@ -1093,6 +1093,9 @@ func (a *app) hgPlayEpisode(idx int) {
 	ep := hp.episodes[idx]
 	progress, watched := hgMergedProgress(h, hp.series.ID)
 	resume := progress.ResumePosition(ep)
+	if h.hist != nil {
+		h.hist.KeepFinished(hp.series, progress.FinishedEpisodes)
+	}
 	// An episode before the one 继续播放 opens is one the user went back to:
 	// the one way the series' synced progress goes back (#1026).
 	if watched && h.hist != nil && ep.Index > 0 && ep.Index < progress.EpisodeIndex && idx != hgResumeEpisodeIndex(hp.episodes, progress) {

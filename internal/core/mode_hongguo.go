@@ -815,12 +815,7 @@ func (h *hongguoMode) trackCards(entries map[string]hg.WatchEntry, foldSeasons b
 	return out
 }
 
-func hgCoreSeriesDone(e hg.WatchEntry) bool {
-	if e.EpisodeCount <= 0 || e.EpisodeIndex < e.EpisodeCount {
-		return false
-	}
-	return e.EpisodeCount > 1 || e.Finished || (e.Duration > 0 && e.Position >= e.Duration-5*time.Second)
-}
+func hgCoreSeriesDone(e hg.WatchEntry) bool { return e.SeriesDone() }
 
 func (h *hongguoMode) trackReservations(ctx context.Context) ([]MediaCard, error) {
 	upcoming, upcomingErr := h.acct.CloudReservations(ctx, false)
@@ -952,6 +947,9 @@ func (h *hongguoMode) entryCard(e hg.WatchEntry) MediaCard {
 	c.Episode, c.ProgressSec = e.EpisodeIndex, int(e.Position.Seconds())
 	if e.EpisodeIndex > 0 {
 		c.Subtitle = "看到第" + strconv.Itoa(e.EpisodeIndex) + "集"
+	}
+	if e.Rewatching() {
+		c.Subtitle = hgCoreWatchSubtitle(hgCoreStatusDone, e, "", 1)
 	}
 	if !e.UpdatedAt.IsZero() {
 		at := e.UpdatedAt.UTC()

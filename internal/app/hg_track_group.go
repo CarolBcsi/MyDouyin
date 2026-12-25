@@ -742,9 +742,10 @@ func hgFinishedView(g hgSeasonGroup[hgTrackEntry]) (hgSeasonGroup[hgTrackEntry],
 }
 
 // hgPartWay tells that e stopped where there is more to watch: before its
-// last episode, or part way into that one.
+// last episode, or part way into that one. A series watched again has none
+// left: 继续观看 goes to the season that does (#1518).
 func hgPartWay(e hg.WatchEntry) bool {
-	if e.EpisodeIndex <= 0 {
+	if e.EpisodeIndex <= 0 || e.Rewatching() {
 		return false
 	}
 	return !hgSeriesDone(e) || e.Position > 0 && !e.Finished && !hg.PlayedThrough(e.Position, e.Duration)
@@ -921,6 +922,9 @@ func (h *hgApp) trackStatus(g hgSeasonGroup[hgTrackEntry]) hgTrackStatus {
 
 func hgTrackProgressText(tab int, e hgTrackEntry) string {
 	if hgSeriesDone(e.WatchEntry) {
+		if e.Rewatching() {
+			return fmt.Sprintf("已看完 · 重温第 %d 集", e.EpisodeIndex)
+		}
 		return "已看完"
 	}
 	if e.EpisodeIndex > 0 {

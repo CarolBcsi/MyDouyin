@@ -544,7 +544,7 @@ func hgCoreEntryStatus(e hg.WatchEntry) hgCoreWatchStatus {
 	if e.EpisodeIndex <= 0 {
 		return hgCoreStatusNew
 	}
-	if hgCoreSeriesDone(e) && !hgCoreEntryPartWay(e) {
+	if e.Rewatching() || hgCoreSeriesDone(e) && !hgCoreEntryPartWay(e) {
 		return hgCoreStatusDone
 	}
 	return hgCoreStatusWatching
@@ -612,7 +612,15 @@ func hgCorePickActiveMember[T any](g hgCoreSeasonGroup[T], entryOf func(T) hg.Wa
 				return m
 			}
 		}
-		return g.Members[len(g.Members)-1]
+		// All finished: the season watched again last, else the latest one.
+		pick := g.Members[len(g.Members)-1]
+		var at time.Time
+		for _, m := range g.Members {
+			if e := entryOf(m.Item); e.Rewatching() && e.UpdatedAt.After(at) {
+				pick, at = m, e.UpdatedAt
+			}
+		}
+		return pick
 	}
 	return g.Primary
 }
@@ -633,6 +641,13 @@ func hgCoreWatchSubtitle(status hgCoreWatchStatus, activeEntry hg.WatchEntry, se
 		}
 		return "继续观看"
 	case hgCoreStatusDone:
+		if activeEntry.Rewatching() {
+			text := "已看完 · 重温第" + strconv.Itoa(activeEntry.EpisodeIndex) + "集"
+			if multi && seasonLabel != "" {
+				return seasonLabel + " · " + text
+			}
+			return text
+		}
 		if multi {
 			return fmt.Sprintf("共%d季 · 已看完", seasonCount)
 		}

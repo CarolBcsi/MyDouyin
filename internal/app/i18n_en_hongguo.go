@@ -253,6 +253,7 @@ var enTextHongguo = map[string]string{
 	"全集 %d 集": "All %d episodes",
 	"重温":        "Rewatching",
 	"重温第 %d 集": "Rewatching Ep. %d",
+	"已看完 · 重温第 %d 集": "Watched · Rewatching Ep. %d",
 	"已看到第 %d 集": "Reached Ep. %d",
 	"按最近观看统计，包含未追剧的作品，每季单独计数": "Based on recent history, including shows you don’t follow. Seasons count separately.",
 	"同步失败：%s":            "Sync failed: %s",

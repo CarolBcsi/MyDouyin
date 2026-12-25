@@ -97,11 +97,11 @@ func TestHGTrackWatchedSummaryLiveUpdate1238(t *testing.T) {
 			hgClick(t, tt, "最近观看 (5)")
 			hgShows(t, tt, []string{"已看完 (5)", "已看完：5 部，共 127 集"}, nil)
 
-			// Rewinding doneA removes it from 已看完 and decrements both counters live.
+			// Watching doneA again leaves it under 已看完 and in the total (#1518).
 			_ = h.hist.Rewind(doneA, hg.Episode{ID: "a10", Index: 10, Duration: time.Minute}, 5*time.Second)
 			h.trackRev++
 			tt.Frame()
-			hgShows(t, tt, []string{"已看完 (4)", "已看完：4 部，共 67 集"}, nil)
+			hgShows(t, tt, []string{"已看完 (5)", "已看完：5 部，共 127 集", "已看完 · 重温第 10 集"}, nil)
 		})
 	}
 }

@@ -178,7 +178,7 @@ func TestHGMyFollowingAllOrdersUnwatchedBeforeCompleted1251(t *testing.T) {
 
 // #1251: multi-season dramas with any followed season unfinished stay ahead of
 // completed dramas in 我的追剧 → 全部, move down once all followed seasons finish,
-// and move back up automatically when rewound.
+// and stay there when watched again (#1518).
 func TestHGMyFollowingAllMultiSeasonAndRewind1251(t *testing.T) {
 	t.Parallel()
 	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
@@ -220,11 +220,10 @@ func TestHGMyFollowingAllMultiSeasonAndRewind1251(t *testing.T) {
 	hgShows(t, tt, []string{"未看完 (1)", "已看完 (3)", "已看完：3 部，共 52 集"}, nil)
 	assertHGTrackOrder(t, tt, false, []string{wipSolo.Title, doneSolo.Title, "星辰录"})
 
-	// Rewind 新追完结剧 to episode 4: it automatically returns ahead of 星辰录
-	// and above 老追未完剧 (preserving collect-time order within unwatched).
+	// Watch 新追完结剧 again from episode 4: still completed, in its place.
 	_ = h.hist.Rewind(doneSolo, hg.Episode{ID: "solo4", Index: 4, Duration: time.Minute}, 5*time.Second)
 	h.trackRev++
 	tt.Frame()
-	hgShows(t, tt, []string{"未看完 (2)", "已看完 (2)", "已看完：2 部，共 40 集"}, nil)
-	assertHGTrackOrder(t, tt, false, []string{doneSolo.Title, wipSolo.Title, "星辰录"})
+	hgShows(t, tt, []string{"未看完 (1)", "已看完 (3)", "已看完：3 部，共 52 集", "已看完 · 重温第 4 集"}, nil)
+	assertHGTrackOrder(t, tt, false, []string{wipSolo.Title, doneSolo.Title, "星辰录"})
 }
