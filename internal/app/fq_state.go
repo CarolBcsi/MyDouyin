@@ -2094,7 +2094,7 @@ func (a *app) fqLoadDetail(d *fqDetailState, refreshDir bool) {
 	d.dirLoading = true
 	d.dirErr = ""
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fqRequestTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), fqDirectoryTimeout(srcID))
 		defer cancel()
 		dir, err := svc.Directory(ctx, srcID, bookID, refreshDir)
 		a.post(func() {

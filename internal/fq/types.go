@@ -276,6 +276,7 @@ type Directory struct {
 	FetchedAt      time.Time     `json:"fetched_at,omitempty"`
 	Cached         bool          `json:"cached,omitempty"`
 	SourceName     string        `json:"source_name,omitempty"`
+	Format         int           `json:"format,omitempty"` // sourcePagesFormat from a custom source
 }
 
 // ChapterContent holds sanitized plain-text paragraphs for a single chapter.

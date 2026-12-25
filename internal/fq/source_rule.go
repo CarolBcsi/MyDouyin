@@ -89,6 +89,11 @@ type DetailRule struct {
 
 // DirectoryRule fetches and extracts chapter entries.
 // URL supports {book_id}.
+//
+// A directory the site splits over several pages is read whole. NextPage
+// finds the link to the next page, and nothing on the last; without it, a
+// regex rule still follows links that number the pages 7/index_2.html or
+// 7_2.html, and links that read 下一页.
 type DirectoryRule struct {
 	URL        string `json:"url"`
 	Mode       string `json:"mode"` // "json" | "regex"
@@ -97,6 +102,7 @@ type DirectoryRule struct {
 	Title      string `json:"title,omitempty"`
 	VolumeName string `json:"volume_name,omitempty"`
 	ChapterURL string `json:"chapter_url,omitempty"`
+	NextPage   string `json:"next_page,omitempty"`
 }
 
 // ChapterRule fetches and extracts chapter body text.
@@ -404,6 +410,7 @@ func ValidateBookSource(src BookSource) error {
 				{"title", src.Directory.Title},
 				{"volume_name", src.Directory.VolumeName},
 				{"chapter_url", src.Directory.ChapterURL},
+				{"next_page", src.Directory.NextPage},
 			}); err != nil {
 				return err
 			}

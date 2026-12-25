@@ -265,7 +265,7 @@ func (s *Service) BatchCacheBook(
 			continue
 		}
 
-		if cached, ok, err := s.cache.GetChapter(srcID, bookID, ch.ItemID); err == nil && ok && cached != nil && !cached.Locked && !lacksPages(srcID, cached) {
+		if cached, ok, err := s.cache.GetChapter(srcID, bookID, ch.ItemID); err == nil && ok && cached != nil && !cached.Locked && !lacksPages(srcID, cached.Format) {
 			prog.Cached++
 			prog.Done++
 			if i+1 < len(chapters) {
@@ -290,7 +290,7 @@ func (s *Service) BatchCacheBook(
 
 		networkAttempts++
 		content, err := s.Chapter(ctx, srcID, bookID, ch.ItemID, false)
-		if err == nil && content != nil && lacksPages(srcID, content) {
+		if err == nil && content != nil && lacksPages(srcID, content.Format) {
 			err = fmt.Errorf("fq: chapter %s could not be read again with all its pages", ch.ItemID)
 		}
 		if err != nil {
