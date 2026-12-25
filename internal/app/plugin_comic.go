@@ -1649,7 +1649,7 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 				Border(1, ui.RGBA(255, 255, 255, 0.14))
 			pill.Children(func() {
 				if counter != "" {
-					rawText(c, counter).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(white).SingleLine()
+					rawText(c, counter).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
 				}
 				ui.Text(c, tl("工具栏")).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.82)).SingleLine()
 			})
@@ -1663,7 +1663,7 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 			ui.Row(c.Key(prefix+"-page-hud")).Absolute().Bottom(16).Right(18).ZIndex(35).
 				Height(26).PaddingX(10).Radius(13).AlignItems(ui.Center).PassThrough().
 				Background(ui.RGBA(15, 17, 24, 0.78)).Border(1, ui.RGBA(255, 255, 255, 0.14)).Children(func() {
-				rawText(c, counter).FontSize(12).FontWeight(600).FontFeatures("tnum").
+				rawText(c, counter).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).
 					TextColor(ui.RGBA(255, 255, 255, 0.92)).SingleLine()
 			})
 		}
@@ -1966,7 +1966,7 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 			if counter := comicPageCounterText(r.pageIdx, len(r.chapter.Pages)); counter != "" {
 				ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).
 					Background(ui.RGBA(255, 255, 255, 0.12)).Children(func() {
-					rawText(c, counter).FontSize(11.5).FontWeight(600).FontFeatures("tnum").TextColor(white).SingleLine()
+					rawText(c, counter).FontSize(11.5).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
 				})
 			}
 		})
@@ -2004,7 +2004,7 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 				Background(onOff(r.widthMenuOpen, pal.accent, ui.RGBA(255, 255, 255, 0.08))).
 				Border(1, onOff(r.widthMenuOpen, pal.accent, ui.RGBA(255, 255, 255, 0.16)))
 			wBtn.Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("宽度 %d%%", widthPct))).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(white).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("宽度 %d%%", widthPct))).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
 			})
 			if wBtn.Clicked() {
 				r.widthMenuOpen = !r.widthMenuOpen
@@ -2097,7 +2097,7 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 		Border(1, ui.RGBA(255, 255, 255, 0.14)).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, tl("条漫排版宽度")).FontSize(13).FontWeight(700).TextColor(white).Grow(1).SingleLine()
-			ui.Text(c, tl(fmt.Sprintf("留白 %d%%", sideMarginPct))).FontSize(11.5).FontFeatures("tnum").
+			ui.Text(c, tl(fmt.Sprintf("留白 %d%%", sideMarginPct))).FontSize(11.5).FontFeatures(digitFeatures(c)).
 				TextColor(ui.RGBA(255, 255, 255, 0.65)).SingleLine()
 			if widthPct != comicWebtoonWidthDefaultPct {
 				resetBtn := ui.ButtonBase(c.Key(prefix + "-width-reset")).Height(22).PaddingX(7).Radius(6).Center().
@@ -2140,7 +2140,7 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 				a.setComicWebtoonWidthPct(widthPct + comicWebtoonWidthStepPct)
 			}
 
-			rawText(c, fmt.Sprintf("%d%%", widthPct)).FontSize(12).FontWeight(600).FontFeatures("tnum").
+			rawText(c, fmt.Sprintf("%d%%", widthPct)).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).
 				TextColor(white).Width(38).SingleLine()
 		})
 
@@ -2154,7 +2154,7 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 					Background(onOff(on, pal.accent, ui.RGBA(255, 255, 255, 0.08))).
 					Border(1, onOff(on, pal.accent, ui.RGBA(255, 255, 255, 0.14)))
 				btn.Children(func() {
-					rawText(c, lbl).FontSize(11.5).FontWeight(onOff(on, 700, 500)).FontFeatures("tnum").
+					rawText(c, lbl).FontSize(11.5).FontWeight(onOff(on, 700, 500)).FontFeatures(digitFeatures(c)).
 						TextColor(white).SingleLine()
 				})
 				if btn.Clicked() {

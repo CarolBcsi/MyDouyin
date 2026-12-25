@@ -1944,7 +1944,7 @@ func (in *indicator) draw(c *ui.Context, top float32) {
 				return
 			}
 			ui.Text(c, tl(in.label)).FontSize(12).TextColor(white.Alpha(0.75))
-			ui.Text(c, tl(in.value)).FontSize(16).FontWeight(600).FontFeatures("tnum").TextColor(white)
+			ui.Text(c, tl(in.value)).FontSize(16).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white)
 		})
 	})
 }

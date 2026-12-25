@@ -3271,7 +3271,7 @@ func (a *app) xmSearchView(c *ui.Context, x *xmApp, st *xmSearchState) {
 					xmPaidBadge(c, "VIP")
 				}
 				if tr.DurationSec > 0 {
-					ui.Text(c, rawStr(xmDurationClock(tr.DurationSec))).FontSize(12).FontFeatures("tnum").TextColor(pal.faint).SingleLine()
+					ui.Text(c, rawStr(xmDurationClock(tr.DurationSec))).FontSize(12).FontFeatures(digitFeatures(c)).TextColor(pal.faint).SingleLine()
 				}
 			})
 			if b.Clicked() && !a.browserHandleCardClick(b, openInTab) {
@@ -3574,7 +3574,7 @@ func (a *app) xmTrackRow(c *ui.Context, x *xmApp, d *xmDetailState, idx int, tr 
 			if isCurrent {
 				ui.Icon(c, onOff(x.player.paused, iconPause, iconPlay)).Size(12, 12).TextColor(pal.accent).Shrink(0)
 			} else {
-				ui.Text(c, fmt.Sprintf("%d", orderNo)).FontSize(12).FontFeatures("tnum").
+				ui.Text(c, fmt.Sprintf("%d", orderNo)).FontSize(12).FontFeatures(digitFeatures(c)).
 					TextColor(pal.faint).Width(38).SingleLine()
 			}
 			rawText(c, xmFirstNonEmpty(tr.Title, tr.ID)).FontSize(13.5).
@@ -3588,7 +3588,7 @@ func (a *app) xmTrackRow(c *ui.Context, x *xmApp, d *xmDetailState, idx int, tr 
 				xmPaidBadge(c, "VIP")
 			}
 			if tr.DurationSec > 0 {
-				ui.Text(c, rawStr(xmDurationClock(tr.DurationSec))).FontSize(12).FontFeatures("tnum").
+				ui.Text(c, rawStr(xmDurationClock(tr.DurationSec))).FontSize(12).FontFeatures(digitFeatures(c)).
 					TextColor(onOff(isCurrent, pal.accent, pal.faint)).SingleLine()
 			}
 		})
@@ -3693,14 +3693,14 @@ func (a *app) xmPlayerBar(c *ui.Context, x *xmApp) {
 			})
 
 			ui.Row(c.Key("xm-bar-progress")).Grow(1).MinWidth(140).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, rawStr(fmtClock(pos))).FontSize(11.5).FontFeatures("tnum").TextColor(pal.muted).SingleLine().Shrink(0)
+				ui.Text(c, rawStr(fmtClock(pos))).FontSize(11.5).FontFeatures(digitFeatures(c)).TextColor(pal.muted).SingleLine().Shrink(0)
 				maxSec := max(1.0, dur.Seconds())
 				sec := min(maxSec, max(0.0, pos.Seconds()))
 				if ui.Slider(c.Key("xm-seek"), &sec, 0, maxSec).Step(1).Grow(1).MinWidth(70).
 					Disabled(dur <= 0).Label(tl("播放进度")).Changed() {
 					a.xmSeek(time.Duration(sec * float64(time.Second)))
 				}
-				ui.Text(c, rawStr(fmtClock(dur))).FontSize(11.5).FontFeatures("tnum").TextColor(pal.faint).SingleLine().Shrink(0)
+				ui.Text(c, rawStr(fmtClock(dur))).FontSize(11.5).FontFeatures(digitFeatures(c)).TextColor(pal.faint).SingleLine().Shrink(0)
 			})
 
 			curSpeed := a.speedOf(modeXimalaya)

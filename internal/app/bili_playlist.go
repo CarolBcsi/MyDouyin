@@ -531,7 +531,7 @@ func (a *app) biliPlaylistDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) 
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl(pl.headerTitle())).FontSize(13).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			ui.Row(c).Height(20).PaddingX(7).Radius(10).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
-				ui.Text(c, tl(pl.progressText())).FontSize(11).FontWeight(600).TextColor(pal.muted).FontFeatures("tnum").SingleLine()
+				ui.Text(c, tl(pl.progressText())).FontSize(11).FontWeight(600).TextColor(pal.muted).FontFeatures(digitFeatures(c)).SingleLine()
 			})
 		})
 

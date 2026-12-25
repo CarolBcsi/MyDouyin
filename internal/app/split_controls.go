@@ -178,7 +178,7 @@ func (a *app) sideControls(c *ui.Context, sp sidePlay, w float32) {
 					ui.Text(c, tl("直播")).FontSize(11.5).FontWeight(700).TextColor(white).SingleLine()
 				})
 			} else {
-				ui.Text(c, tl(a.sideClock(sp))).FontSize(12).FontWeight(500).FontFeatures("tnum").TextColor(pal.muted).
+				ui.Text(c, tl(a.sideClock(sp))).FontSize(12).FontWeight(500).FontFeatures(digitFeatures(c)).TextColor(pal.muted).
 					SingleLine().Margin(0, 4, 0, 6)
 			}
 			ui.Box(c).Grow(1)

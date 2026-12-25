@@ -1133,7 +1133,7 @@ func (a *app) renderSaveProgressViewport(c *ui.Context) {
 				Background(fill).TextColor(text).
 				Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.25)).
 				Children(func() {
-					rawText(c, sp.title).FontFeatures("tnum")
+					rawText(c, sp.title).FontFeatures(digitFeatures(c))
 				})
 		}
 	})
@@ -7826,10 +7826,34 @@ func playerTime(at, of string) string {
 	return at + " / " + of
 }
 
+// digitFeatures is "tnum", digits of one width, or "" in an interface font
+// whose tnum draws every digit as the box of a missing glyph, as some
+// converted fonts' does (#1547).
+func digitFeatures(c *ui.Context) string {
+	family := c.Theme().Font
+	if f, ok := digitFeaturesOf.Load(family); ok {
+		return f.(string)
+	}
+	width := func(text, features string) float32 {
+		w, _ := ui.ShapeText(text, ui.Font{Family: family, Size: 100, Features: features}, 0).Size()
+		return w
+	}
+	// No font has U+10FFFF: DirectWrite draws the family's own box for it.
+	// Core Text draws another font's, so this finds no such font on macOS.
+	f := "tnum"
+	if one := width("1", f); one != width("1", "") && one == width("\U0010FFFF", "") {
+		f = ""
+	}
+	digitFeaturesOf.Store(family, f)
+	return f
+}
+
+var digitFeaturesOf sync.Map // font family list -> digitFeatures
+
 // playerClock is a player bar's time in tabular digits: a ticking second
 // never resizes it and nudges the controls after it (#782).
 func playerClock(c *ui.Context, at, of string) ui.Element {
-	return ui.Text(c, tl(playerTime(at, of))).FontSize(12).FontWeight(500).FontFeatures("tnum").
+	return ui.Text(c, tl(playerTime(at, of))).FontSize(12).FontWeight(500).FontFeatures(digitFeatures(c)).
 		TextColor(ui.RGBA(255, 255, 255, 0.85)).SingleLine()
 }
 

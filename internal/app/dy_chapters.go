@@ -211,7 +211,7 @@ func (a *app) drawChaptersControl(c *ui.Context, cfg chapterMenuConfig) {
 				}
 				row.Children(func() {
 					ui.Box(c).Size(5, 5).Radius(3).Background(onOff(active, vid.accent, ui.RGBA(255, 255, 255, 0.25))).Shrink(0)
-					rawText(c, ts).FontSize(12).FontWeight(onOff(active, 700, 500)).FontFeatures("tnum").
+					rawText(c, ts).FontSize(12).FontWeight(onOff(active, 700, 500)).FontFeatures(digitFeatures(c)).
 						TextColor(onOff(active, vid.accent, vid.muted)).SingleLine().Shrink(0)
 					rawText(c, title).FontSize(12.5).FontWeight(onOff(active, 600, 500)).
 						TextColor(onOff(active, white, vid.text)).MaxLines(2).Grow(1).Shrink(1).MinWidth(0)
