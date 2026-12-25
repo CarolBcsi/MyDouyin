@@ -56,6 +56,10 @@ type streamPlayer struct {
 	lastPictureAt        time.Time
 	pictureMoving        bool
 	preloadReady         bool
+	// movesAlways: a video whose picture never stands still for seconds on
+	// purpose, unlike a slide or a cover with sound; thaw watches it.
+	movesAlways bool
+	frozen      frozenPicture
 	// MYDOUYIN_VIDEO_DIAG: whether the picture was ready, and when the
 	// position last moved on.
 	diagReady bool
@@ -290,6 +294,7 @@ func (p *streamPlayer) watch(c *ui.Context) {
 		p.diag(now, ready, buffering, mustAdvance, pos)
 	}
 	p.watchState(now, ready, buffering, mustAdvance, pos, e.PictureCount())
+	p.thaw(now)
 	if !p.paused {
 		if ready && !playing && !e.Ended() && e.Err() == nil {
 			c.After(time.Second / 30) // No MF wakeups while the picture waits for sound.
@@ -485,6 +490,7 @@ func (p *streamPlayer) syncEngine() {
 		p.engine = vp
 		p.lastUpdate, p.waitFrom = time.Time{}, time.Time{}
 		p.hasPos = false
+		p.frozen = frozenPicture{}
 	}
 }
 
