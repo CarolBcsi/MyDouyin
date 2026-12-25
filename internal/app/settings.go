@@ -3491,6 +3491,20 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				ui.Text(c, fmt.Sprintf("%dpx", int(math.Round(float64(a.danmakuStyle().Size))))).FontSize(13).TextColor(pal.muted).Width(44)
 			})
 		})
+		s.row("弹幕字体粗细", "觉得弹幕偏粗时可以调细，与播放栏「弹幕设置」中的粗细同步。字体没有的粗细会用相近的代替", func() {
+			st := a.danmakuStyle()
+			labels, cur := make([]string, len(dmWeightChoices)), ""
+			for i, ch := range dmWeightChoices {
+				labels[i] = ch.label
+				if ch.val == st.Weight {
+					cur = ch.label
+				}
+			}
+			s.seg("danmakuWeight", "弹幕字体粗细选择", cur, labels, func(v string) {
+				st.Weight = dmWeightChoices[slices.Index(labels, v)].val
+				a.setDanmakuStyle(st)
+			})
+		})
 		merge := !a.dmMergeOff
 		s.row("合并重复弹幕", "刷屏内容折叠为单条，如「来了×12」", func() {
 			if ui.Switch(c.Key("dmMerge"), &merge).Label(tl("合并重复弹幕开关")).Changed() {

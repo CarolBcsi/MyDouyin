@@ -3876,7 +3876,7 @@ func TestDanmakuPlaybackSpeedCompensationAndStyleControls(t *testing.T) {
 	if !a.dmSettingsOpen {
 		t.Fatal("弹幕设置 popover did not open")
 	}
-	for _, label := range []string{"字重：粗体", "描边：45°投影"} {
+	for _, label := range []string{"粗细：中等", "描边：45°投影"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatalf("click %s: %v (texts=%q)", label, err, tt.Texts())
 		}
@@ -3896,7 +3896,7 @@ func TestDanmakuPlaybackSpeedCompensationAndStyleControls(t *testing.T) {
 		tt.Frame()
 	}
 	got := a.danmakuStyle()
-	if got.Speed != 0.75 || got.Size != 21 || got.Weight != dmWeightNormal || got.Stroke != dmStrokeShadow || got.Opacity != 0.2 || got.Area != 1 {
+	if got.Speed != 0.75 || got.Size != 21 || got.Weight != dmWeightMedium || got.Stroke != dmStrokeShadow || got.Opacity != 0.2 || got.Area != 1 {
 		t.Fatalf("style after clicks: %+v", got)
 	}
 	if !tt.HasText("0.75x") || !tt.HasText("20%") || !tt.HasText("100%") || !tt.HasText("21") {

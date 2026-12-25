@@ -28,7 +28,7 @@ const (
 	dmTop, dmLaneH = 14, 30 // default first lane offset and lane height
 	dmSize         = 18     // default font size in DIPs
 	dmWeightBold   = 700    // Bilibili-style bold default
-	dmWeightNormal = 500
+	dmWeightMedium = 500
 	dmAreaDefault  = 0.5 // half screen
 )
 
@@ -104,7 +104,7 @@ func dmBulletFromKey(k any) dmBullet {
 type danmakuStyle struct {
 	Speed   float64 // crossing speed multiplier relative to 1x (0.5..1.5)
 	Size    float32 // font size in DIPs (12..32)
-	Weight  int     // font weight: dmWeightBold (700) or dmWeightNormal (500)
+	Weight  int     // font weight, one of dmWeightChoices
 	Stroke  string  // dmStrokeThick, dmStrokeThin, dmStrokeShadow, dmStrokeNone
 	Opacity float32 // group opacity (dmMinOpacity..1.0)
 	Area    float32 // display height fraction (dmMinArea..1.0)
@@ -133,9 +133,11 @@ type dmChoice[T comparable] struct {
 }
 
 var (
-	dmWeightChoices = []dmChoice[int]{
+	dmWeightChoices = []dmChoice[int]{ // lightest first; 500 and 700 were all there was before #1560
+		{400, "常规"},
+		{dmWeightMedium, "中等"},
+		{600, "较粗"},
 		{dmWeightBold, "粗体"},
-		{dmWeightNormal, "常规"},
 	}
 	dmStrokeChoices = []dmChoice[string]{
 		{dmStrokeThick, "重墨"},
@@ -156,11 +158,8 @@ func normalizeDanmakuStyle(s danmakuStyle) danmakuStyle {
 	} else {
 		s.Size = max(dmMinSize, min(dmMaxSize, s.Size))
 	}
-	switch {
-	case s.Weight <= 0, s.Weight >= 600:
-		s.Weight = dmWeightBold
-	default:
-		s.Weight = dmWeightNormal
+	if !slices.ContainsFunc(dmWeightChoices, func(ch dmChoice[int]) bool { return ch.val == s.Weight }) {
+		s.Weight = defaultDanmakuStyle.Weight
 	}
 	switch s.Stroke {
 	case dmStrokeThick, dmStrokeThin, dmStrokeShadow, dmStrokeNone:
@@ -2153,21 +2152,16 @@ func (a *app) danmakuSettingsPanel(c *ui.Context, key string, open *bool) {
 			ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 				ui.Text(c, tl("字号")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Grow(1)
 				ui.Text(c, strconv.Itoa(int(st.Size))).FontSize(11.5).TextColor(vid.text)
-				bold := st.Weight >= dmWeightBold
-				if dmToggle(c, key+"-bold", "粗体", "字重：粗体", bold).Clicked() {
-					if bold {
-						st.Weight = dmWeightNormal
-					} else {
-						st.Weight = dmWeightBold
-					}
-					a.setDanmakuStyle(st)
-				}
 			})
 			size := float64(st.Size)
 			if dmSlider(c, key+"-size", "弹幕字号", &size, dmMinSize, dmMaxSize, 1) {
 				st.Size = float32(size)
 				a.setDanmakuStyle(st)
 			}
+		})
+		dmOptionRow(c, key+"-weight", "粗细", dmWeightChoices, st.Weight, func(v int) {
+			st.Weight = v
+			a.setDanmakuStyle(st)
 		})
 		var overBars func() // where danmakuBand places the comments: B站's, 人人's and MyTV's wide pictures
 		if a.mode == modeBili || a.mode == modeRenren || a.mode == modeTVBox || a.mode.isPlugin() {

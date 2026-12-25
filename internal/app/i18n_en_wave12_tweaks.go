@@ -12,6 +12,11 @@ var enTextWave12Tweaks = map[string]string{
 	"弹幕字体大小调节": "Danmaku font size slider",
 	"调整播放画面中弹幕的字号，与播放栏「弹幕设置」中的字号同步": "Adjust danmaku font size on the playback stage, synced with the player bar's Danmaku Settings",
 
+	// #1560 danmaku font weight
+	"弹幕字体粗细":   "Danmaku font weight",
+	"弹幕字体粗细选择": "Danmaku font weight selector",
+	"觉得弹幕偏粗时可以调细，与播放栏「弹幕设置」中的粗细同步。字体没有的粗细会用相近的代替": "Pick a lighter weight if danmaku looks too heavy; synced with the player bar's Danmaku Settings. A weight the font lacks falls back to the nearest one",
+
 	// #1224 per-plugin Up/Down & wheel granularity control
 	"跟随默认":         "Follow default",
 	"↑/↓ 键":        "Up/Down keys",
