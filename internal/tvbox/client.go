@@ -1111,7 +1111,7 @@ func (c *Client) SearchSites(ctx context.Context, sites []Site, keyword string, 
 			case sem <- struct{}{}:
 				timeout := defaultSiteTimeout
 				if s.Type == SiteSpider && android != nil && !android.online() {
-					timeout = androidCallLimit
+					timeout = androidSearchLimit
 				}
 				if s.Timeout > 0 {
 					timeout = time.Duration(s.Timeout) * time.Second

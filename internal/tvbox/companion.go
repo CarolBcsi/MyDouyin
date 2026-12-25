@@ -46,7 +46,8 @@ const (
 	companionExitWait       = 2500 * time.Millisecond
 	companionCancelWait     = 2 * time.Second
 	companionHealthWait     = 5 * time.Second
-	spiderPendingMaxRetries = 2 // non-home catalog calls
+	companionRecheck        = 10 * time.Second // between /health probes while the device has its own engine
+	spiderPendingMaxRetries = 2                // non-home catalog calls
 	spiderPendingRetryDelay = 2 * time.Second
 	maxCompanionZipBytes    = 1 << 30
 	maxCompanionUnpacked    = 2 << 30
@@ -91,6 +92,7 @@ type companion struct {
 	installing  chan struct{}  // closed when the engine directory is replaced
 	repair      *unidbgRepair  // the last one started, nil once stopped
 	extHealthy  bool           // external server answered /health
+	extChecked  time.Time      // when it last did
 	android     *androidSpider // optional fallback over the TV's authenticated native bridge
 
 	idleTimeout  time.Duration
@@ -156,15 +158,19 @@ const LoopbackRelaySegment = "_loopback"
 // relayURL is where to send a request for u, a loopback http URL, when the
 // configured external engine runs on another machine: there a loopback URL
 // the engine handed out names that machine, not this one (#298). It is nil
-// for any other URL, or with a local or loopback engine.
+// for any other URL, with a local or loopback engine, or when this device's
+// own DEX engine serves it (#1542).
 func (m *companion) relayURL(u *url.URL) *url.URL {
 	port, ok := loopbackPort(u)
 	if !ok {
 		return nil
 	}
 	m.mu.Lock()
-	base := m.externalURL
+	base, android := m.externalURL, m.android
 	m.mu.Unlock()
+	if android != nil && (!android.online() || u.Query().Has(androidProxyParam)) {
+		return nil
+	}
 	b, err := url.Parse(base)
 	if base == "" || err != nil || isLoopbackHost(b.Hostname()) {
 		return nil
@@ -514,6 +520,12 @@ func (m *companion) acquire(ctx context.Context) (string, func(), error) {
 		}
 		if m.externalURL != "" {
 			base, healthy := m.externalURL, m.extHealthy
+			if m.android != nil && time.Since(m.extChecked) > companionRecheck {
+				// The event stream takes up to half a minute to notice that the
+				// phone left the desktop's network. A call on a dead connection
+				// would wait out its deadline, leaving none for the local engine.
+				healthy = false
+			}
 			m.mu.Unlock()
 			if healthy {
 				return base, noop, nil
@@ -521,10 +533,14 @@ func (m *companion) acquire(ctx context.Context) (string, func(), error) {
 			h, err := m.c.companionHealth(ctx, base)
 			m.mu.Lock()
 			if err == nil && m.externalURL == base {
-				m.extHealthy = true
+				m.extHealthy, m.extChecked = true, time.Now()
 				m.detectLocked()
 				m.status.Port, m.status.Version, m.status.JavaVersion = h.Port.v, string(h.Version), string(h.JavaVersion)
 			} else if err != nil {
+				if m.externalURL == base && m.extHealthy && ctx.Err() == nil {
+					m.extHealthy = false
+					m.detectLocked()
+				}
 				m.status.Err = err.Error()
 			}
 			m.mu.Unlock()

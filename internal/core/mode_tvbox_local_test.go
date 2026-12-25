@@ -180,7 +180,7 @@ func TestTVBoxLocalT3ToggleAndMixedSites(t *testing.T) {
 	add("/only")
 	for range 2 {
 		_, err := a.Search(ctx, "电影", "")
-		if err == nil || asError(err).Action != ActionRetry || !strings.Contains(err.Error(), "本机") {
+		if err == nil || asError(err).Action != ActionRetry || !strings.Contains(err.Error(), "本机") || !strings.Contains(err.Error(), "init：LinkageError") {
 			t.Fatalf("local failure: %v", err)
 		}
 	}

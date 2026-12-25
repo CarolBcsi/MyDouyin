@@ -315,10 +315,17 @@ func (t *tvboxMode) androidSite(s tvbox.Site) (works, skipped bool) {
 // engine that a local DEX engine could run.
 func (t *tvboxMode) engineError(sites []tvbox.Site, skippedDex int, search bool) *Error {
 	if t.localOnly() {
+		candidate := false
 		for _, s := range sites {
 			if s.Type == tvbox.SiteSpider && (!search || s.CanSearch()) && dexCandidate(s) {
-				return ErrUpstream(errors.New("本机解析 T3 失败，请稍后重试或更换兼容的 DEX 片源"))
+				candidate = true
+				if why := t.svc.AndroidFailure(s); why != nil {
+					return localT3Err(why)
+				}
 			}
+		}
+		if candidate {
+			return localT3Err(nil)
 		}
 		return ErrUnsupported("本机 T3 只支持含 classes.dex 的 JAR，不能运行 Python（.py）或 JS 脚本。请换用 DEX、CMS 或 T4 片源")
 	}
@@ -336,6 +343,32 @@ func (t *tvboxMode) engineError(sites []tvbox.Site, skippedDex int, search bool)
 		e.Code = codeNeedLocalT3
 	}
 	return e
+}
+
+// localT3Err says why this device's own engine did not run a site, keeping
+// the engine's stage and exception for the user's report (#1542).
+func localT3Err(why *tvbox.AndroidSpiderError) *Error {
+	msg := "本机解析 T3 失败，请稍后重试或更换兼容的 DEX 片源"
+	if why == nil {
+		return ErrUpstream(errors.New(msg))
+	}
+	switch why.Stage {
+	case "loading":
+		return ErrUpstream(errors.New("本机还在下载或加载这个片源的 JAR，请稍等片刻再重试"))
+	case "busy":
+		return ErrUpstream(errors.New("本机 T3 引擎正忙，请稍后重试"))
+	case "timeout":
+		msg = "本机解析 T3 超时，请稍后重试或更换片源"
+	case "quarantine":
+		msg = "这个片源连续让本机 T3 引擎崩溃，已暂停运行 1 小时，请更换片源"
+	case "process":
+		msg = "这个片源的原生代码让本机 T3 引擎崩溃了，请重试或更换片源"
+	}
+	detail := why.Stage
+	if why.Reason != "" && why.Reason != why.Stage {
+		detail += "：" + why.Reason
+	}
+	return ErrUpstream(errors.New(msg + "（" + detail + "）"))
 }
 
 func (t *tvboxMode) availableSites(cfg *tvbox.LoadedConfig) []tvbox.Site {

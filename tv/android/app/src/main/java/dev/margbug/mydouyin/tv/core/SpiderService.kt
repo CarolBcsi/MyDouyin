@@ -6,12 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructTimeval
+import android.webkit.WebView
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import kotlinx.coroutines.CompletableDeferred
@@ -45,6 +47,12 @@ class SpiderService : Service() {
             }
             return true
         }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // A plugin's WebView would crash this process for sharing the app's data directory.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) runCatching { WebView.setDataDirectorySuffix("tvbox_dex") }
     }
 
     override fun onBind(intent: Intent): IBinder = endpoint
@@ -103,7 +111,7 @@ internal class SpiderConnection(private val context: Context) : ServiceConnectio
                 }
             }
             val fd = client.fileDescriptor
-            val timeout = StructTimeval.fromMillis(16_000)
+            val timeout = StructTimeval.fromMillis(LocalSpider.LIMIT_MS + 2_000)
             Os.setsockoptTimeval(fd, OsConstants.SOL_SOCKET, OsConstants.SO_RCVTIMEO, timeout)
             Os.setsockoptTimeval(fd, OsConstants.SOL_SOCKET, OsConstants.SO_SNDTIMEO, timeout)
             FileOutputStream(fd).write((CoreJson.encodeToString(BridgeRequest.serializer(), request) + "\n").toByteArray())

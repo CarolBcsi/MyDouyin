@@ -406,6 +406,8 @@ func (t *tvboxMode) streamErr(src string, err error) error {
 	switch {
 	case !loopback || localEngine:
 		return ErrUpstream(fmt.Errorf("视频流打不开：%w", err))
+	case t.localOnly():
+		return ErrUpstream(fmt.Errorf("本机 T3 片源的视频代理（端口 %s）没有取到视频，请重试或换一条线路：%w", port, err))
 	case engine == "":
 		return ErrNeedCompanion("这条线路的视频要由安卓源引擎在本机 127.0.0.1:" + port + " 提供，这台设备上没有安卓源引擎：" +
 			"请在电脑上打开 MyDouyin 的客厅伴侣服务、开启安卓源引擎并与电视配对后再播，或到电脑端观看")

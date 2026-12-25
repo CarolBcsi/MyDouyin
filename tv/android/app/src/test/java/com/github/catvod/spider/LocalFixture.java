@@ -2,8 +2,10 @@ package com.github.catvod.spider;
 
 import android.content.Context;
 import com.github.catvod.crawler.Spider;
+import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Also compiled with D8 for the Android TV smoke test. */
 public class LocalFixture extends Spider {
@@ -27,8 +29,15 @@ public class LocalFixture extends Spider {
     }
     @Override public String detailContent(List<String> ids) { return result(ids.get(0)); }
     @Override public String playerContent(String flag, String id, List<String> flags) {
-        if (extend.equals("proxy")) return "{\"url\":\"proxy://do=play\"}";
+        if (extend.equals("proxy")) return "{\"url\":\"proxy:\\/\\/do=play&id=" + id + "\"}";
+        if (extend.equals("getUrl")) return "{\"url\":[\"HD\",\"" + Proxy.getUrl() + "?do=play&id=" + id + "\"]}";
         return "{\"url\":\"https://example.org/" + id + ".mp4\",\"parse\":0}";
+    }
+    @Override public Object[] proxyLocal(Map<String, String> params) {
+        String body = extend + ":" + params.get("do") + ":" + params.get("id") + ":" + params.get("range");
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Accept-Ranges", "bytes");
+        return new Object[]{206, "video/mp4", new ByteArrayInputStream(body.getBytes()), headers};
     }
     private String result(String title) {
         return "{\"list\":[{\"vod_id\":\"42\",\"vod_name\":\"" + title + "\",\"vod_play_from\":\"DEX\",\"vod_play_url\":\"Play$42\"}]}";
