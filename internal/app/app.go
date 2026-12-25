@@ -1043,7 +1043,8 @@ type app struct {
 	hgNextSeasonOff      bool   // a season's last episode ends there, not on the next season's first (#189)
 	hgSourceReader       bool   // Media Engine here rejected 红果's HEVC: open episodes with Source Reader (#52)
 	hgOpenAhead          bool   // open the next episode before this one ends, on Windows, where opening takes long (#1381)
-	hgOneEngine          bool   // the GPU's driver hangs with a second Media Engine open beside the one playing (#1442)
+	hgOneEngine          bool   // the GPU's driver hangs with a second Media Engine open beside the one playing (#1442, #1561)
+	hgOneEngineSet       *bool  // 单解码引擎 as chosen in 设置, nil for as hgOneEngine (#1561)
 	hgDenseGrid          bool   // 红果's series grids show smaller cards, more to a screen (#199)
 	hgSignerURLBox       ui.Handle
 	hgSignerTokenBox     ui.Handle
@@ -7274,7 +7275,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	a := &app{hgOpenAhead: runtime.GOOS == "windows", hgOneEngine: runtime.GOOS == "windows" && hgOldIntelDriver(gpuNames()), c: c, previousExit: previous, dir: filepath.Join(cache, "Douyin", "videos"), cacheDir: filepath.Join(cache, "Douyin"),
+	a := &app{hgOpenAhead: runtime.GOOS == "windows", hgOneEngine: runtime.GOOS == "windows" && (hgOldIntelDriver(gpuNames()) || hgOldVega(gpuIDs())), c: c, previousExit: previous, dir: filepath.Join(cache, "Douyin", "videos"), cacheDir: filepath.Join(cache, "Douyin"),
 		feed: &page{title: "推荐", next: c.Feed}, tabPages: map[int]*page{}}
 	a.picks = picksPage(c, "精选", 0)
 	a.tabPages[0] = a.picks

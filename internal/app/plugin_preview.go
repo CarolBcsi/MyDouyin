@@ -64,7 +64,7 @@ func (a *app) stopHoverPreview() {
 // scrollbar is dragged or the list coasts under a stationary pointer.
 func (a *app) hoverCover(c *ui.Context, cover ui.Element, owner *pluginApp, id string, drama bool, delay time.Duration) *pluginHoverPreview {
 	pv := a.hoverPreview
-	if !cover.Hovered() || id == "" || a.hoverBlocked || a.hgOneEngine || a.awayMainMin || a.awayMainOff || a.inTray || a.quitting || drama && a.dramaPreviewOff {
+	if !cover.Hovered() || id == "" || a.hoverBlocked || a.oneEngine() || a.awayMainMin || a.awayMainOff || a.inTray || a.quitting || drama && a.dramaPreviewOff {
 		if pv != nil && pv.cover == cover.ID() {
 			a.stopHoverPreview()
 		}

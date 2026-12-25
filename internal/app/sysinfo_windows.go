@@ -43,16 +43,36 @@ const displayClass = `SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce
 // with two GPUs plays on either (#27), and a decode failure depends on the
 // driver (#52).
 func gpuNames() []string {
+	var names []string
+	eachGPU(func(desc, ver, _ string) {
+		if ver != "" {
+			desc += " 驱动 " + ver
+		}
+		names = append(names, desc)
+	})
+	return names
+}
+
+// gpuIDs lists the hardware ID each display adapter's driver was installed
+// for, as "PCI\VEN_1002&DEV_15DD".
+func gpuIDs() []string {
+	var ids []string
+	eachGPU(func(_, _, id string) { ids = append(ids, id) })
+	return ids
+}
+
+// eachGPU calls fn with every display adapter's description, driver version
+// and hardware ID.
+func eachGPU(fn func(desc, ver, id string)) {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, displayClass, registry.ENUMERATE_SUB_KEYS)
 	if err != nil {
-		return nil
+		return
 	}
 	defer k.Close()
 	subs, err := k.ReadSubKeyNames(-1)
 	if err != nil {
-		return nil
+		return
 	}
-	var names []string
 	for _, s := range subs {
 		if len(s) != 4 || strings.Trim(s, "0123456789") != "" { // 0000, 0001…; not Properties
 			continue
@@ -63,16 +83,13 @@ func gpuNames() []string {
 		}
 		desc, _, err := a.GetStringValue("DriverDesc")
 		ver, _, _ := a.GetStringValue("DriverVersion")
+		id, _, _ := a.GetStringValue("MatchingDeviceId")
 		a.Close()
 		if err != nil || desc == "" || strings.Contains(desc, "Basic Display") || strings.Contains(desc, "Remote Display") {
 			continue
 		}
-		if ver != "" {
-			desc += " 驱动 " + ver
-		}
-		names = append(names, desc)
+		fn(desc, ver, id)
 	}
-	return names
 }
 
 func processResources() string {

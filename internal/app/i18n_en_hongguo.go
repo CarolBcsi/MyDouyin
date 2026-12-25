@@ -406,4 +406,8 @@ var enTextHongguo = map[string]string{
 	"导入追剧":      "Import Dramas",
 	"已导出红果追剧备份": "Exported Hongguo drama backup",
 	"已导入红果追剧：新增 %d 部，更新进度 %d 部": "Imported Hongguo dramas: %d added, %d with progress moved forward",
+	// #1561
+	"单解码引擎":     "Single decoding engine",
+	"红果单解码引擎开关": "Hongguo single decoding engine toggle",
+	"播放快结束时卡死可开启：不再提前打开下一集，切集会慢一点，悬停封面预览也会停用。较旧的核显默认开启": "Turn on if playback freezes near the end of an episode: the next episode no longer opens early, so switching takes a little longer, and cover previews on hover are off. On by default for older integrated graphics",
 }
