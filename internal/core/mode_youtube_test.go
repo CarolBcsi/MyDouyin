@@ -62,7 +62,7 @@ func (f *fakeYT) Comments(_ context.Context, token string) (yt.CommentPage, erro
 	switch token {
 	case "tok-root":
 		return yt.CommentPage{
-			TotalText:    "2,410",
+			TotalText:    "2,410 条评论",
 			Continuation: "tok-page2",
 			HasMore:      true,
 			Items: []yt.Comment{{
@@ -360,6 +360,38 @@ func TestYTPrepareUsesTVWebViewOnlyForBotGuard(t *testing.T) {
 	for i, page := range []int{1, 2, 2} {
 		if !strings.Contains(snapshots[i], fmt.Sprintf(`"program":"home%d"`, page)) || !strings.Contains(snapshots[i], fmt.Sprintf(`"ytCfg":"{\"page\":%d}"`, page)) {
 			t.Fatalf("snapshot %d did not use home page %d and its ytcfg", i, page)
+		}
+	}
+}
+
+// #758: the header of YouTube's comments writes its count with the word for
+// comments, which read as none and left the phone showing the 20 it loaded.
+func TestParseCountText(t *testing.T) {
+	for in, want := range map[string]int64{
+		"":                   0,
+		"评论":                 0,
+		"120":                120,
+		"1,234,567":          1234567,
+		"258 条评论":            258,
+		"4,532 Comments":     4532,
+		"1.2万 条评论":           12000,
+		"1.2 万条评论":           12000,
+		"2.3万":               23000, // 22999.999… in floating point
+		"1.5億 則留言":           150000000,
+		"3亿":                 300000000,
+		"1.5K comments":      1500,
+		"1.5k条评论":            1500,
+		"3.2M":               3200000,
+		"1B views":           1000000000,
+		"共 1,024 条评论":        1024,
+		"Comments: 87":       87,
+		"12 Kommentare":      12, // K of a word is no thousand
+		"7 Beiträge":         7,
+		"1\u00a0234 avis":    1234,
+		"1,2 K commentaires": 1200,
+	} {
+		if got := parseCountText(in); got != want {
+			t.Errorf("parseCountText(%q) = %d, want %d", in, got, want)
 		}
 	}
 }

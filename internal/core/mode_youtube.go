@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -668,21 +670,31 @@ func (m *ytMode) CommentReplies(ctx context.Context, _, replyID, cursor string) 
 	return out, nil
 }
 
-// parseCountText reads a count as sites print it: 1234, 1.2K, 3.4M, 1.2万.
+// countText is the first number of a count's text: its digits, thousands set
+// apart by commas or spaces, a fraction, and a unit. A letter unit is not
+// one that begins a word, as in 12 Kommentare.
+var countText = regexp.MustCompile(`(\d+(?:[, \x{a0}\x{202f}]\d{3})*)(?:[.,](\d+))?[ \x{a0}\x{202f}]*(?:([KkMmBb])(?:\P{Latin}|$)|([万萬亿億]))?`)
+
+var countUnits = map[string]float64{"": 1, "K": 1e3, "M": 1e6, "B": 1e9, "万": 1e4, "萬": 1e4, "亿": 1e8, "億": 1e8}
+
+// parseCountText reads a count as sites print it, whatever words go with it:
+// 1234, 1.2K, 3.4M, 1.2万 条评论, 4,532 Comments; 0 for text with none.
 func parseCountText(s string) int64 {
-	s = strings.ReplaceAll(strings.TrimSpace(s), ",", "")
-	mult := 1.0
-	for suf, f := range map[string]float64{"K": 1e3, "k": 1e3, "M": 1e6, "B": 1e9, "万": 1e4, "亿": 1e8} {
-		if strings.HasSuffix(s, suf) {
-			s, mult = strings.TrimSuffix(s, suf), f
-			break
-		}
+	m := countText.FindStringSubmatch(s)
+	if m == nil {
+		return 0
 	}
-	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	whole := strings.Map(func(r rune) rune {
+		if r < '0' || r > '9' {
+			return -1
+		}
+		return r
+	}, m[1])
+	n, err := strconv.ParseFloat(whole+"."+m[2], 64)
 	if err != nil {
 		return 0
 	}
-	return int64(f * mult)
+	return int64(math.Round(n * countUnits[strings.ToUpper(m[3])+m[4]]))
 }
 
 func (m *ytMode) Search(ctx context.Context, q, cursor string) (SearchSection, error) {
