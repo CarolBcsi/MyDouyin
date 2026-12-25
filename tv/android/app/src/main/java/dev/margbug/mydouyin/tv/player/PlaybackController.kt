@@ -786,6 +786,7 @@ class PlaybackController(
      * surface first, so a new player on the same view does not find it still connected (#930).
      */
     private fun releasePlayer(p: ExoPlayer) {
+        tvAudioFocus?.stopAsking()
         p.removeListener(listener)
         p.addListener(releaseWatch)
         p.clearVideoSurface()
@@ -1127,6 +1128,7 @@ class PlaybackController(
         }
         player?.playWhenReady = playing
         if (!playing) {
+            tvAudioFocus?.stopAsking()
             isPlaying = false
             if (!switching && !endedFired) reportProgress(flush = true)
         }
@@ -1365,7 +1367,11 @@ class PlaybackController(
                 it.addListener(listener)
                 loudnessProcessor?.follow(it)
                 diagnostics.attach(it, managesFocus)
-                tvAudioFocus = if (managesFocus) TvAudioFocus(it, showsTv, clockMs, ::onFocusGivenUp).also(it::addListener) else null
+                tvAudioFocus = if (!managesFocus) null else TvAudioFocus(
+                    it, showsTv, clockMs, ::onFocusGivenUp,
+                    canAskAgain = { !switching && !pausedForSleep && !suspendedInBackground && !heldInBackground && error == null },
+                    onAskAgain = { diagnostics.record("audio_focus_asked_again") },
+                ).also(it::addListener)
                 it.addAnalyticsListener(DecoderSizeWatch(isTv, ::onDecoderSizeUnsupported))
                 it.videoScalingMode = videoScaling
                 player = it
