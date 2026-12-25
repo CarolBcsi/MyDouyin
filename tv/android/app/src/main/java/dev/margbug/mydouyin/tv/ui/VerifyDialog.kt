@@ -36,6 +36,7 @@ import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.core.CoreJson
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.configureReverseWebView
+import dev.margbug.mydouyin.tv.core.keepCodecsUnprobed
 import dev.margbug.mydouyin.tv.core.verifyProbePassed
 import dev.margbug.mydouyin.tv.core.verifyProbeUnsigned
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
@@ -94,6 +95,8 @@ fun VerifyDialog(vm: AppViewModel) {
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                                     request.isForMainFrame && !WebLoginSite.DOUYIN.allowsNavigation(request.url.toString())
+
+                                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = keepCodecsUnprobed(view, url)
 
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     loaded = true

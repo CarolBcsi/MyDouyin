@@ -41,6 +41,7 @@ import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.collectCookiesForUrl
 import dev.margbug.mydouyin.tv.core.configureReverseWebView
+import dev.margbug.mydouyin.tv.core.keepCodecsUnprobed
 import dev.margbug.mydouyin.tv.ui.phone.PhoneWebLoginSheet
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 
@@ -145,6 +146,8 @@ fun WebLoginDialog(vm: AppViewModel) {
                                         pageError = ""
                                     }
                                 }
+
+                                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = keepCodecsUnprobed(view, url)
 
                                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                                     if (request.isForMainFrame) pageError = "登录页打不开，请关闭后重试。"

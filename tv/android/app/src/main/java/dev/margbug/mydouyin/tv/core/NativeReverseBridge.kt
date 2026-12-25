@@ -516,6 +516,10 @@ class NativeReverseBridge internal constructor(
                         cancelPendingEvals(PageReloadedException())
                     }
 
+                    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                        keepCodecsUnprobed(view, url)
+                    }
+
                     override fun onPageFinished(view: WebView, finished: String?) {
                         runCatching { CookieManager.getInstance().flush() }
                         pageReady?.complete(Unit)
@@ -798,6 +802,33 @@ internal fun shouldBlockHiddenLiveMedia(pageUrl: String?, requestUrl: String?): 
     if (host.startsWith("pull-")) return true
     val path = parsed.encodedPath.lowercase()
     return path.endsWith(".flv") || path.endsWith(".m3u8") || path.endsWith(".ts") || path.endsWith(".m4s")
+}
+
+/** The first Chrome that looks a codec up in the system's list rather than make a decoder of it ([keepCodecsUnprobed]). */
+private const val CODEC_LIST_CHROME = 77
+
+/**
+ * Answers the DRM query as a browser with no Widevine does. The function stays, since Douyin's signing
+ * (bdms, webmssdk) reads whether the browser has it.
+ */
+internal const val NO_DRM_QUERY =
+    "(function(){var p=window.Navigator&&Navigator.prototype;if(!p||!p.requestMediaKeySystemAccess)return;" +
+        "p.requestMediaKeySystemAccess=function requestMediaKeySystemAccess(){return Promise.reject(" +
+        "new DOMException('Unsupported keySystem or supportedConfigurations.','NotSupportedError'))}})()"
+
+/**
+ * Keeps the Douyin page [view] just went to from having the app make video decoders. Its account script
+ * (uc-secure-tool-detect) asks navigator.requestMediaKeySystemAccess for Widevine some 5 s in. An old WebView
+ * answers by making and releasing a decoder of each codec in the app's own process (MediaCodecUtil.canDecode), and
+ * a TCL TV's libmedia_jni crashed there, the app with it (#1565).
+ *
+ * Call it from doUpdateVisitedHistory: in onPageStarted Chrome 66 still runs scripts in the page before.
+ */
+internal fun keepCodecsUnprobed(view: WebView, url: String?) {
+    if (url == null || !WebLoginSite.DOUYIN.allowsNavigation(url)) return
+    val system = runCatching { WebSettings.getDefaultUserAgent(view.context) }.getOrDefault("")
+    val chrome = NativeReverseBridge.chromeMajor(system) ?: NativeReverseBridge.webViewPackageChromeMajor(view.context)
+    if (chrome != null && chrome < CODEC_LIST_CHROME) view.evaluateJavascript(NO_DRM_QUERY, null)
 }
 
 /**

@@ -60,6 +60,7 @@ import dev.margbug.mydouyin.tv.core.WebAuthCookie
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.collectCookiesForUrl
 import dev.margbug.mydouyin.tv.core.configureReverseWebView
+import dev.margbug.mydouyin.tv.core.keepCodecsUnprobed
 import dev.margbug.mydouyin.tv.ui.AppViewModel
 import dev.margbug.mydouyin.tv.ui.DOUYIN_APP_UNAVAILABLE
 import dev.margbug.mydouyin.tv.ui.Load
@@ -581,6 +582,8 @@ internal fun PhoneWebLoginSheet(vm: AppViewModel) {
                                         pageError = ""
                                     }
                                 }
+
+                                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = keepCodecsUnprobed(view, url)
 
                                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                                     if (request.isForMainFrame) pageError = "登录页打不开，请关闭后重试。"
