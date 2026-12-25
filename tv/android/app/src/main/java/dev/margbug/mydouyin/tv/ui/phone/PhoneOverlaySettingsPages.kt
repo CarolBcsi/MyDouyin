@@ -130,7 +130,7 @@ internal fun PhoneOverlaySettingsPage(vm: AppViewModel, onBack: () -> Unit, open
             PhoneSectionGroup(title = "播放控制栏") {
                 SettingsSwitchRow(
                     PhoneIcons.Timer, "自动隐藏控制栏", a.autoHideControls,
-                    subtitle = "红果等轻触可呼出控制栏的视频，无操作 2.5 秒后收起；暂停、拖动进度或打开面板时保持显示",
+                    subtitle = "视频播放时无操作 2.5 秒后收起，轻触画面再呼出；暂停、拖动进度、打开面板或看直播时保持显示",
                 ) { on -> set { it.copy(autoHideControls = on) } }
             }
         }

@@ -16,11 +16,18 @@ import kotlinx.coroutines.delay
 internal const val CONTROLS_HIDE_AFTER_MS = 2_500L
 
 /**
- * Whether [session]'s controls hide by themselves with 自动隐藏控制栏 [on]: only where a tap brings them back.
- * A video with likes taps to pause and double taps to like, and live keeps its comment box, so theirs stay.
+ * Whether [session]'s controls hide by themselves with 自动隐藏控制栏 [on]: only where a tap brings them back
+ * ([tapOnlyShowsControls] for a video with likes). Live keeps its comment box, so its stay.
  */
 internal fun autoHidesControls(on: Boolean, session: PlaySession?): Boolean =
-    on && session != null && !session.isLive && !session.actions.canLike
+    on && session != null && !session.isLive
+
+/**
+ * Whether a tap brings [hidden] controls back rather than pause: a video with likes, as Douyin's signed in, has no
+ * other tap that would (#1522). With [likes] (设置 › 双击点赞) off, one of its taps shows and hides them already.
+ */
+internal fun tapOnlyShowsControls(hidden: Boolean, session: PlaySession?, likes: Boolean): Boolean =
+    hidden && likes && session != null && !session.isLive && session.actions.canLike
 
 /**
  * Hides the controls [CONTROLS_HIDE_AFTER_MS] after they last had reason to stay: while [running] (shown, playing,

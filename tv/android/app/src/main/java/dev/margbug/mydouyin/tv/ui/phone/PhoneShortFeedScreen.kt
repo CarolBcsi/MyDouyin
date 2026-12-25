@@ -557,7 +557,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
             StageGestures(
                 vm, live,
                 onPause = ::playPause,
-                tapTogglesControls = douyinLandscape,
+                tapTogglesControls = douyinLandscape || !clean && tapOnlyShowsControls(hidden, session, vm.settings.doubleTapLike),
                 onToggleControls = {
                     if (douyinLandscape) {
                         landscapeControls = if (clean || controlsHidden) LandscapeControls.ALL else LandscapeControls.TURN_ONLY
@@ -873,7 +873,7 @@ private fun StageGestures(
     vm: AppViewModel,
     live: Boolean,
     onPause: () -> Unit,
-    /** Whether a single tap shows or hides the controls rather than pausing: Douyin in landscape (#1080). */
+    /** Whether a single tap shows or hides the controls rather than pausing: Douyin in landscape (#1080), [tapOnlyShowsControls]. */
     tapTogglesControls: Boolean,
     onToggleControls: () -> Unit,
     onLike: (Offset) -> Unit,

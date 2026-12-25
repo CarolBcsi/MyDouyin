@@ -32,6 +32,7 @@ import dev.margbug.mydouyin.tv.core.Episode
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.PlayActions
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.player.PlaybackController
@@ -49,7 +50,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The phone 红果 刷剧 feed's controls: 自动隐藏控制栏 (#1118), the progress bar's two places (#1124), 锁屏 (#1119). */
+/** The phone feed's controls, 红果 刷剧's unless said: 自动隐藏控制栏 (#1118, #1522), the progress bar's two places (#1124), 锁屏 (#1119). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-port-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -58,15 +59,26 @@ class PhoneFeedControlsTest {
     private val core = PhoneTestCore(compose)
     private val vms = mutableListOf<AppViewModel>()
     private val drama = MediaCard(Mode.HONGGUO, "1001", "短剧甲", isVertical = true, totalEpisodes = 2)
+    private val clip = MediaCard(Mode.DOUYIN, "d0", "抖音短片", author = "作者0", isVertical = true, durationSec = 60)
+    private var signedIn = false
 
     @Before fun start() {
         core.start()
-        core.route = { req, body ->
+        core.route = route@{ req, body ->
             when (req.requestUrl!!.encodedPath) {
                 "/api/v1/modes/hongguo/channels" -> PhoneTestCore.json("""{"channels":[{"id":"recommend","title":"刷剧","kind":"short_feed"}]}""")
                 "/api/v1/modes/hongguo/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = listOf(drama))))
+                "/api/v1/modes/douyin/channels" -> PhoneTestCore.json("""{"channels":[{"id":"recommend","title":"推荐","kind":"short_feed"}]}""")
+                "/api/v1/modes/douyin/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = listOf(clip))))
                 "/api/v1/play" -> {
                     val r = CoreJson.decodeFromString<PlayRequest>(body)
+                    if (r.source == Mode.DOUYIN) {
+                        // As core's douyinActions: only a signed-in account can like.
+                        return@route PhoneTestCore.json(CoreJson.encodeToString(PlaySession(
+                            "s-${r.id}", Mode.DOUYIN, r.id, title = clip.title, streamUrl = core.server.url("/video.mp4").toString(),
+                            isVertical = true, durationSec = 60, actions = PlayActions(canLike = signedIn, canCollect = signedIn),
+                        )))
+                    }
                     val session = PlaySession(
                         sessionId = "s-${r.episodeIndex}", source = r.source, id = r.id, title = drama.title,
                         streamUrl = core.server.url("/video.mp4").toString(), isVertical = true, durationSec = 60,
@@ -87,11 +99,11 @@ class PhoneFeedControlsTest {
     }
 
     /** 刷剧 playing, with the stream's own failure settled so only the test says whether it plays. */
-    private fun bingeFeed(setup: (AppViewModel) -> Unit = {}): AppViewModel {
-        val vm = core.readyVm(Mode.HONGGUO).also { vms += it }
+    private fun bingeFeed(card: MediaCard = drama, setup: (AppViewModel) -> Unit = {}): AppViewModel {
+        val vm = core.readyVm(card.source).also { vms += it }
         setup(vm)
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
-        core.await { vm.playback.session?.id == drama.id }
+        core.await { vm.playback.session?.id == card.id }
         compose.runMain { vm.playback.onFirstFrameRendered() }
         compose.idleMain()
         playing(vm, true)
@@ -171,6 +183,45 @@ class PhoneFeedControlsTest {
         assertTrue("back from the sheet, they are still there", controlsShown())
         advance(CONTROLS_HIDE_AFTER_MS + 200)
         assertTrue("and go 2.5 s later", !controlsShown())
+    }
+
+    private fun authorShown() = compose.onAllNodes(hasText("@作者0")).fetchSemanticsNodes().isNotEmpty()
+
+    private fun autoHidingDouyin() = bingeFeed(clip) { it.phoneOverlay.updateAppearance { a -> a.copy(autoHideControls = true) } }
+
+    @Test fun signedOutDouyinHidesItsControls() {
+        autoHidingDouyin()
+        assertTrue(authorShown())
+        advance(CONTROLS_HIDE_AFTER_MS + 200)
+        assertTrue(!authorShown())
+    }
+
+    /** #1522: signed in, a tap pauses, so the tap on hidden controls brings them back first. */
+    @Test fun signedInDouyinHidesItsControlsAndATapBringsThemBackBeforeItPauses() {
+        signedIn = true
+        val vm = autoHidingDouyin()
+        fun tap() {
+            compose.onRoot().performTouchInput { click(center) }
+            advance(400)
+        }
+        fun paused() = compose.runMain { vm.playback.player?.playWhenReady == false }
+        assertTrue(authorShown())
+        advance(CONTROLS_HIDE_AFTER_MS + 200)
+        assertTrue("2.7 s in they are gone", !authorShown())
+
+        val before = paused()
+        tap()
+        assertTrue("a tap brings them back", authorShown())
+        assertEquals("and does not pause", before, paused())
+        advance(CONTROLS_HIDE_AFTER_MS)
+        assertTrue("left alone they go again", !authorShown())
+
+        tap()
+        tap()
+        assertEquals("shown, a tap pauses as before", !before, paused())
+        playing(vm, false)
+        advance(CONTROLS_HIDE_AFTER_MS + 200)
+        assertTrue("paused, they stay", authorShown())
     }
 
     // ------------------------------------------------------------------ 进度条抬高 (#1124)
