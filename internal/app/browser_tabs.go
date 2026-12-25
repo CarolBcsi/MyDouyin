@@ -284,8 +284,10 @@ type browserWorkspace struct {
 	// Auto-PiP origin tab tracking.
 	autoPipTabID uint64
 
-	// Background tab ticker throttle.
+	// Background tab ticker throttle, and whether the next tick without a
+	// frame is on its way.
 	lastBgTick time.Time
+	bgTickNext bool
 
 	// Shared canonical mode instances whose backend Service, Store, and cover
 	// cache are reused across sibling tabs of the same platform.

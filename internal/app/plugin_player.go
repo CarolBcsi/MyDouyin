@@ -1457,7 +1457,7 @@ func (a *app) pluginLoadDetailAndEpisodes(p *pluginApp, pl *pluginPlayer, startP
 				needFullFetch = firstPage.HasMore || initOffset > 0 || (firstPage.TotalCount > len(firstPage.Episodes))
 				initSnap := slices.Clone(eps)
 				launchedPlay = true
-				a.post(func() {
+				a.postTab(p, func() {
 					if !a.pluginAlive(p) || p.player != pl || pl.detailGen != gen {
 						return
 					}
@@ -1509,7 +1509,7 @@ func (a *app) pluginLoadDetailAndEpisodes(p *pluginApp, pl *pluginPlayer, startP
 		dres := <-detailCh
 		detail, detailErr := dres.detail, dres.err
 
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.detailGen != gen {
 				return
 			}
@@ -1734,7 +1734,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 							}
 						}
 						label := pluginLineOptionLabel(ln)
-						a.post(func() {
+						a.postTab(p, func() {
 							if a.pluginAlive(p) && p.player == pl && pl.loadGen == gen {
 								pl.status = autoLineStatus(label)
 							}
@@ -1802,7 +1802,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 			}
 		}
 
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.loadGen != gen || ctx.Err() != nil {
 				mediaPlayers.close()
 				cancel()
@@ -2149,7 +2149,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			}
 		}
 
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.loadGen != gen || ctx.Err() != nil {
 				mediaPlayers.close()
 				cancel()
@@ -2395,7 +2395,7 @@ func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, req plugin.Danma
 				streamed = true
 				merged = appendPluginDanmakuBullets(merged, batch, &seq)
 				snap := slices.Clone(merged)
-				a.post(func() {
+				a.postTab(p, func() {
 					if !a.pluginAlive(p) || p.player != pl || pl.dmGen != gen {
 						return
 					}
@@ -2411,7 +2411,7 @@ func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, req plugin.Danma
 		}
 		finalBullets := slices.Clone(merged)
 		wasStreamed := streamed
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.dmGen != gen {
 				return
 			}
@@ -2544,14 +2544,14 @@ func (a *app) pluginFinish(p *pluginApp, pl *pluginPlayer) {
 	}
 	if len(pl.episodes) > 1 && pl.epIdx >= 0 && pl.epIdx+1 < len(pl.episodes) {
 		nextIdx := pl.epIdx + 1
-		a.post(func() {
+		a.postTab(p, func() {
 			if a.pluginAlive(p) && p.player == pl && pl.epIdx+1 == nextIdx {
 				a.pluginPlayEpisodeFor(p, nextIdx)
 			}
 		})
 	} else if len(pl.episodes) == 0 && strings.TrimSpace(pl.stream.NextEpisodeToken) != "" {
 		nextTok := strings.TrimSpace(pl.stream.NextEpisodeToken)
-		a.post(func() {
+		a.postTab(p, func() {
 			if a.pluginAlive(p) && p.player == pl {
 				pl.wantEpID = ""
 				pl.wantEpToken = nextTok
@@ -2746,7 +2746,7 @@ func (a *app) pluginPlayerInteract(p *pluginApp, pl *pluginPlayer, action string
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err := inter.Interact(ctx, workID, action, wantOn)
 		cancel()
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl {
 				return
 			}

@@ -86,7 +86,7 @@ func (a *app) hgLoadPlayerAuthorWorks(hp *hgPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), hgRelatedFetchTimeout)
 		items, err := hg.FetchAuthorWorks(ctx, svc, series, excluded)
 		cancel()
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.authorWorks.gen != gen || hp.series.ID != series.ID {
 				return
 			}

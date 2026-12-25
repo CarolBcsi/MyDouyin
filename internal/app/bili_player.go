@@ -941,7 +941,7 @@ func (a *app) biliLoadDetail(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		detail, err := svc.VideoDetail(ctx, bvid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.detailGen != gen {
 				return
 			}
@@ -1423,7 +1423,7 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 			}
 		}
 
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.loadGen != gen || ctx.Err() != nil {
 				pl.close()
 				cancel()
@@ -1736,7 +1736,7 @@ func (a *app) biliLoadDanmaku(bp *biliPlayer, cid int64, dur time.Duration) {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		items, err := svc.Danmaku(ctx, cid, dur)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.dmGen != gen {
 				return
 			}
@@ -1788,7 +1788,7 @@ func (a *app) biliLoadComments(f *biliCommentFeed, reset bool) {
 			err = errors.New("动态评论暂不可用")
 		}
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || f.gen != gen {
 				return
 			}
@@ -1847,7 +1847,7 @@ func (a *app) biliLoadReplies(f *biliCommentFeed, rootRPID int64, th *biliReplyT
 			err = errors.New("动态评论暂不可用")
 		}
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || th.gen != gen {
 				return
 			}
@@ -1876,7 +1876,7 @@ func (a *app) biliLoadRelated(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		items, err := svc.Related(ctx, bvid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.relatedGen != gen {
 				return
 			}
@@ -1889,6 +1889,18 @@ func (a *app) biliLoadRelated(bp *biliPlayer) {
 	}()
 }
 
+// biliReopen opens bp's stream again when it is time to (midplayReload).
+func (a *app) biliReopen(bp *biliPlayer) bool {
+	if bp.loading || bp.paused || bp.finished || bp.localPath != "" || bp.currentCID() <= 0 || !bp.reload.take(bp.pl.vp) {
+		return false
+	}
+	log.Printf("bilibili: reopen %s at %v: %s", bp.video.BVID, bp.resume.Round(time.Second), midplayCause(bp.pl.vp))
+	pos, audioOnly := bp.resume, bp.audioOnly
+	bp.releasePlayer()
+	a.biliLoadStreamMode(bp, bp.currentCID(), pos, audioOnly)
+	return true
+}
+
 func (a *app) biliTick(bp *biliPlayer, at, dur time.Duration) {
 	b := a.bili
 	if b == nil || bp == nil || bp.pl.vp == nil {
@@ -1899,11 +1911,7 @@ func (a *app) biliTick(bp *biliPlayer, at, dur time.Duration) {
 		x.record(x.handle.Stats().Nodes)
 		x.nextRecord = time.Now().Add(time.Minute)
 	}
-	if !bp.loading && !bp.paused && !bp.finished && bp.localPath == "" && bp.currentCID() > 0 && bp.reload.take(bp.pl.vp) {
-		log.Printf("bilibili: reopen %s at %v: %s", bp.video.BVID, bp.resume.Round(time.Second), midplayCause(bp.pl.vp))
-		pos, audioOnly := bp.resume, bp.audioOnly
-		bp.releasePlayer()
-		a.biliLoadStreamMode(bp, bp.currentCID(), pos, audioOnly)
+	if a.biliReopen(bp) {
 		return
 	}
 	// Automatic mid-stream fallback if AVPlayer/Media Foundation rejects the
@@ -1961,14 +1969,14 @@ func (a *app) biliFinish(bp *biliPlayer, at, dur time.Duration) {
 		bp.pauseMedia()
 	} else if bp.pgc != nil && bp.pgcEpIdx+1 < len(bp.pgc.Episodes) {
 		nextIdx := bp.pgcEpIdx + 1
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili == b && b.ownsPlayer(bp) && bp.pgcEpIdx+1 == nextIdx {
 				a.biliPlayPGCEpisodeFor(bp, nextIdx, 0)
 			}
 		})
 	} else if bp.partIdx+1 < len(bp.detail.Pages) {
 		nextIdx := bp.partIdx + 1
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili == b && b.ownsPlayer(bp) && bp.partIdx+1 == nextIdx {
 				a.biliPlayPartFor(bp, nextIdx)
 			}
@@ -1976,14 +1984,14 @@ func (a *app) biliFinish(bp *biliPlayer, at, dur time.Duration) {
 	} else if bp.hasPlaylist() && bp.playlist.hasNext() {
 		pl := bp.playlist
 		nextPos := pl.nextPos()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili == b && b.ownsPlayer(bp) && bp.playlist == pl && pl.nextPos() == nextPos {
 				a.biliPlayPlaylistAtFor(bp, pl, nextPos)
 			}
 		})
 	} else if idx := bp.seasonEpIndex(); idx >= 0 && idx+1 < len(bp.detail.Season.Episodes) {
 		nextEp := bp.detail.Season.Episodes[idx+1]
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili == b && b.ownsPlayer(bp) && bp.seasonEpIndex() == idx {
 				a.biliPlaySeasonEpisodeFor(bp, nextEp)
 			}
@@ -2058,7 +2066,7 @@ func (a *app) biliTryFallbackDASH(bp *biliPlayer) {
 			}
 		}
 		pl, err := openFn(ctx, targetURL, opts, native)
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.loadGen != gen || ctx.Err() != nil {
 				pl.close()
 				cancel()
@@ -2638,7 +2646,7 @@ func (a *app) biliEnsureFrames(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		fr, err := svc.VideoShot(ctx, bvid, cid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if err == nil && a.bili == b && b.ownsPlayer(bp) && bp.framesCID == cid {
 				bp.frames = fr
 			}

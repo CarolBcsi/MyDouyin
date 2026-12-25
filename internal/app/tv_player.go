@@ -1083,7 +1083,7 @@ func (a *app) tvLoadDetail(tp *tvPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), tvSiteTimeout(site, false))
 		d, err := svc.Detail(ctx, site, id)
 		cancel()
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || t.player != tp || tp.detailGen != gen {
 				return
 			}
@@ -1266,7 +1266,7 @@ func (a *app) tvResolve(tp *tvPlayer) {
 			res, err = svc.Play(rctx, site, route.Flag, ep.URL)
 		}
 		rcancel()
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || t.player != tp || tp.loadGen != gen || ctx.Err() != nil {
 				return
 			}
@@ -1354,7 +1354,7 @@ func (a *app) tvOpenStreamCore(tp *tvPlayer, resume time.Duration, keepPaused bo
 	vod := !tp.live
 	go func() {
 		pl, err := openFn(ctx, url, opts, native, vod)
-		a.post(func() { a.tvFinishStream(tp, gen, ctx, cancel, pl, resume, keepPaused || pauseOnOpen(tp.live), err) })
+		a.postTab(t, func() { a.tvFinishStream(tp, gen, ctx, cancel, pl, resume, keepPaused || pauseOnOpen(tp.live), err) })
 	}()
 }
 
@@ -1646,7 +1646,7 @@ func (a *app) tvFetchMovy4K(tp *tvPlayer, episodeFallback bool) {
 		} else {
 			res, err = extra.FetchMovy4K(ctx, tmdbID, imdbID, queryTitle, year, series, node, season, ep)
 		}
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || t.player != tp {
 				return
 			}
@@ -1763,7 +1763,7 @@ func (a *app) tvSearchOnlineSubs(tp *tvPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), tvRequestTimeout)
 		subs, err := extra.SearchOnlineSubtitles(ctx, q)
 		cancel()
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || t.player != tp {
 				return
 			}
@@ -1898,7 +1898,7 @@ func (a *app) tvLoadSubtitle(tp *tvPlayer, idx int) {
 		cues, err := svc.FetchSubtitle(ctx, track, hdrs)
 		index := tvbox.IndexSubtitles(cues)
 		cancel()
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || tp.subGen != gen {
 				return
 			}
@@ -2024,7 +2024,7 @@ func (a *app) tvHandoff(tp *tvPlayer, auto bool) {
 			}
 		}
 		err := launch(player, target, title, headers)
-		a.post(func() {
+		a.postTab(t, func() {
 			current := a.tv == t && t.player == tp && tp.loadGen == gen
 			if err != nil {
 				release()
@@ -2140,7 +2140,7 @@ func (a *app) tvFinish(tp *tvPlayer) {
 	a.tvCheckpoint(true)
 	if tp.epIdx+1 < len(tp.episodes()) {
 		gen := tp.loadGen
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || t.player != tp || tp.loadGen != gen || !tp.finished {
 				return
 			}
@@ -2810,7 +2810,7 @@ func (a *app) tvCastTo(tp *tvPlayer, dev tvbox.CastDevice) {
 			}
 		}
 		err := be.play(ctx, dev, target, title)
-		a.post(func() {
+		a.postTab(t, func() {
 			if a.tv != t || t.player != tp || tp.cast == nil || tp.cast.gen != gen {
 				release()
 				return

@@ -741,7 +741,7 @@ func (a *app) rrLoadDramaPage(rp *rrPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), rrRequestTimeout)
 		detail, err := svc.DramaPage(ctx, dramaID, wantQ, true)
 		cancel()
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || r.player != rp || rp.detailGen != gen {
 				return
 			}
@@ -911,7 +911,7 @@ func (a *app) rrLoadIntro(rp *rrPlayer) {
 		if err != nil || strings.TrimSpace(intro) == "" {
 			return
 		}
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || r.player != rp || rp.detailGen != gen {
 				return
 			}
@@ -933,7 +933,7 @@ func (a *app) rrLoadSecondary(rp *rrPlayer) {
 		if err != nil {
 			return
 		}
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || r.player != rp || rp.detailGen != gen {
 				return
 			}
@@ -962,7 +962,7 @@ func (a *app) rrLoadRecommend(rp *rrPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), rrRequestTimeout)
 		items, err := svc.DramaRecommend(ctx, dramaID)
 		cancel()
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || r.player != rp || rp.recGen != gen {
 				return
 			}
@@ -1069,7 +1069,7 @@ func (a *app) rrResolveAndPlay(rp *rrPlayer, epSID, quality string, resume time.
 				err = errors.New("未返回可播放的视频地址")
 			} else {
 				pl, pb, err = a.rrOpenStreamWithFailover(ctx, svc, openFn, native, dramaID, epSID, quality, pb, noFailover, func(msg string) {
-					a.post(func() {
+					a.postTab(r, func() {
 						if a.rr == r && r.player == rp && rp.loadGen == gen {
 							rp.status = msg
 						}
@@ -1078,7 +1078,7 @@ func (a *app) rrResolveAndPlay(rp *rrPlayer, epSID, quality string, resume time.
 			}
 		}
 
-		a.post(func() {
+		a.postTab(r, func() {
 			a.rrFinishStreamLoad(r, rp, gen, ctx, cancel, pb, pl, resume, pauseOnOpen(), err)
 		})
 	}()
@@ -1118,13 +1118,13 @@ func (a *app) rrOpenPlayback(rp *rrPlayer, pb rr.Playback, resume time.Duration,
 
 	go func() {
 		pl, finalPB, err := a.rrOpenStreamWithFailover(ctx, svc, openFn, native, dramaID, epSID, quality, pb, skipAliRetry, func(msg string) {
-			a.post(func() {
+			a.postTab(r, func() {
 				if a.rr == r && r.player == rp && rp.loadGen == gen {
 					rp.status = msg
 				}
 			})
 		})
-		a.post(func() {
+		a.postTab(r, func() {
 			a.rrFinishStreamLoad(r, rp, gen, ctx, cancel, finalPB, pl, resume, pauseOnOpen(), err)
 		})
 	}()
@@ -1324,7 +1324,7 @@ func (a *app) rrToggleFavorite(rp *rrPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), rrRequestTimeout)
 		err := svc.SetFavorite(ctx, dramaID, want)
 		cancel()
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || r.player != rp {
 				return
 			}
@@ -1366,7 +1366,7 @@ func (a *app) rrLoadDanmaku(rp *rrPlayer, epSID string) {
 		if err == nil {
 			items = rrPlayerNormalizeDanmaku(items)
 		}
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || r.player != rp || rp.dmGen != gen {
 				return
 			}
@@ -1417,7 +1417,7 @@ func (a *app) rrLoadComments(f *rrCommentFeed, reset bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), rrRequestTimeout)
 		page, err := svc.Comments(ctx, dramaID, reqPage, rrPlayerCommentRows, sortMode)
 		cancel()
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || f.gen != gen {
 				return
 			}
@@ -1465,7 +1465,7 @@ func (a *app) rrLoadReplies(f *rrCommentFeed, commentID string, th *rrReplyThrea
 		ctx, cancel := context.WithTimeout(context.Background(), rrRequestTimeout)
 		page, err := svc.CommentReplies(ctx, commentID, reqPage, rrPlayerCommentRows)
 		cancel()
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr != r || th.gen != gen {
 				return
 			}
@@ -1551,7 +1551,7 @@ func (a *app) rrFinish(rp *rrPlayer) {
 	a.rrCheckpoint(true)
 	if rp.hasNext() {
 		nextIdx := rp.epIdx + 1
-		a.post(func() {
+		a.postTab(r, func() {
 			if a.rr == r && r.player == rp && rp.epIdx+1 == nextIdx {
 				a.rrPlayEpisode(nextIdx)
 			}

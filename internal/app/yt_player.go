@@ -367,6 +367,10 @@ type ytPlayer struct {
 	lastHubWall time.Time
 
 	sponsor biliSponsor // YouTube's 空降助手, by video ID (yt_sponsor.go)
+	reload  midplayReload
+	// pictured is whether the stream open got as far as a picture, or in a
+	// background tab, which shows none, played on.
+	pictured bool
 }
 
 func (yp *ytPlayer) isLive() bool {
@@ -464,6 +468,7 @@ func (yp *ytPlayer) releasePlayer() {
 	yp.pl = players{}
 	yp.streamItag = 0
 	yp.streamAV1 = false
+	yp.pictured = false
 	yp.loading = false
 	yp.seeking = false
 }
@@ -689,10 +694,35 @@ func (a *app) ytAutoAdvance(yp *ytPlayer) bool {
 	return false
 }
 
+// ytTick follows the video yp plays, shown or not: opened again or its error
+// kept when the stream fails (midplayReload), the next one as it ends.
+func (a *app) ytTick(yp *ytPlayer, at, dur time.Duration) {
+	if vp := yp.pl.vp; vp != nil && yp.errMsg == "" {
+		err := vp.Err()
+		failed := err != nil && !errors.Is(err, io.EOF)
+		yp.pictured = yp.pictured || videoPictureReady(vp)
+		if failed && (a.ytRetrySDR(yp, yp.streamItag, at, err) ||
+			a.ytRetryWithoutAV1(yp, yp.streamAV1 && !yp.pictured, at)) {
+			return
+		}
+		if !yp.loading && !yp.paused && !yp.finished && !yp.isLive() && yp.reload.take(vp) {
+			log.Printf("youtube: reopen %s at %v: %s", yp.video.ID, yp.resume.Round(time.Second), midplayCause(vp))
+			a.ytLoadWatchAndPlay(yp, yp.resume)
+			return
+		}
+		if failed {
+			yp.errMsg = err.Error()
+			yp.releasePlayer()
+		}
+	}
+	a.ytUpdatePlayback(yp, at, dur)
+}
+
 func (a *app) ytUpdatePlayback(yp *ytPlayer, at, dur time.Duration) {
 	if yp == nil || yp.pl.vp == nil || yp.paused {
 		return
 	}
+	yp.reload.moved(at - yp.lastAt)
 	yp.lastAt = at
 	yp.resume = at
 	if a.ytSponsorTick(yp, at) {
@@ -887,7 +917,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 	if prepFn == nil {
 		// Start robots.txt alongside the watch page, outside the frame.
 		if a.win != nil {
-			a.post(func() {
+			a.postTab(y, func() {
 				if !a.quitting && a.yt == y && y.player == yp && yp.loadGen == gen {
 					a.ytWeb.open()
 				}
@@ -914,7 +944,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 		}
 		watched = time.Since(start)
 		if err != nil {
-			a.post(func() {
+			a.postTab(y, func() {
 				if a.yt != y || y.player != yp || yp.loadGen != gen {
 					return
 				}
@@ -925,7 +955,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 		}
 
 		// Publish detail, chapters, related videos, and subtitle list immediately while stream prepares.
-		a.post(func() {
+		a.postTab(y, func() {
 			if retrySession != nil || a.yt != y || y.player != yp || yp.loadGen != gen {
 				return
 			}
@@ -983,7 +1013,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 				if derr != nil {
 					return
 				}
-				a.post(func() {
+				a.postTab(y, func() {
 					if a.yt != y || y.player != yp || yp.loadGen != gen {
 						return
 					}
@@ -1003,7 +1033,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 		}
 
 		if ws.PlayabilityErr != "" {
-			a.post(func() {
+			a.postTab(y, func() {
 				if a.yt != y || y.player != yp || yp.loadGen != gen {
 					return
 				}
@@ -1072,7 +1102,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 					signed = time.Since(start) - watched
 					if err == nil {
 						sabrSrc := a.ytSABRSource(svc, ws, vFmt, aFmt, solvedURL, poToken, prepFn, func(wait time.Duration) {
-							a.post(func() {
+							a.postTab(y, func() {
 								if a.yt != y || y.player != yp || yp.loadGen != gen {
 									return
 								}
@@ -1099,7 +1129,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 		log.Printf("youtube: %s opened in %v: watch %v, sign %v, stream %v, err %v", videoID,
 			time.Since(start).Round(time.Millisecond), watched.Round(time.Millisecond), signed.Round(time.Millisecond),
 			(time.Since(start) - watched - signed).Round(time.Millisecond), err)
-		a.post(func() {
+		a.postTab(y, func() {
 			if a.yt != y || y.player != yp || yp.loadGen != gen || ctx.Err() != nil {
 				pl.close()
 				cancel()
@@ -1355,7 +1385,7 @@ func (a *app) ytSelectSubtitle(yp *ytPlayer, idx int) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		cues, err := svc.FetchSubtitles(ctx, tr)
 		cancel()
-		a.post(func() {
+		a.postTab(y, func() {
 			if a.yt != y || y.player != yp || yp.subGen != gen {
 				return
 			}
@@ -1380,7 +1410,7 @@ func (a *app) ytSelectSubtitle(yp *ytPlayer, idx int) {
 				return
 			}
 		}
-		a.post(func() {
+		a.postTab(y, func() {
 			if a.yt != y || y.player != yp || yp.subGen != gen {
 				return
 			}
@@ -1454,7 +1484,7 @@ func (a *app) ytLoadComments(yp *ytPlayer, reset bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), ytRequestTimeout)
 		page, err := svc.Comments(ctx, tok)
 		cancel()
-		a.post(func() {
+		a.postTab(y, func() {
 			if a.yt != y || y.player != yp || cf.gen != gen {
 				return
 			}
@@ -1505,7 +1535,7 @@ func (a *app) ytLoadReplies(yp *ytPlayer, th *ytReplyThread) {
 		ctx, cancel := context.WithTimeout(context.Background(), ytRequestTimeout)
 		page, err := svc.Comments(ctx, tok)
 		cancel()
-		a.post(func() {
+		a.postTab(y, func() {
 			if a.yt != y || y.player != yp || th.gen != gen {
 				return
 			}
@@ -1733,16 +1763,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 
 		at := yp.at()
 		dur := yp.duration()
-		if yp.pl.vp != nil && yp.errMsg == "" {
-			if err := yp.pl.vp.Err(); err != nil && !errors.Is(err, io.EOF) {
-				if !a.ytRetrySDR(yp, yp.streamItag, at, err) &&
-					!a.ytRetryWithoutAV1(yp, yp.streamAV1 && !videoPictureReady(yp.pl.vp), at) {
-					yp.errMsg = err.Error()
-					yp.releasePlayer()
-				}
-			}
-		}
-		a.ytUpdatePlayback(yp, at, dur)
+		a.ytTick(yp, at, dur)
 
 		// Native bilingual / Chinese subtitle overlay or AI real-time subtitle above HUD.
 		bottomOffset := float32(20)

@@ -40,7 +40,7 @@ func (a *app) ytLoadSponsor(yp *ytPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		segs, err := sg.SkipSegments(ctx, id)
 		cancel()
-		a.post(func() {
+		a.postTab(y, func() {
 			if a.yt != y || sp.gen != gen {
 				return
 			}

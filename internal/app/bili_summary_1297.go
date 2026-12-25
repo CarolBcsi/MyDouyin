@@ -187,7 +187,7 @@ func (a *app) biliEnsureSummary(bp *biliPlayer, force bool) {
 			}
 		}
 
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.summary.gen != gen {
 				return
 			}

@@ -1385,7 +1385,7 @@ func (a *app) biliOpenLocalStream(b *biliApp, bp *biliPlayer) {
 
 	go func() {
 		pl, err := openFn(ctx, playURL, media.StreamOptions{SplitMP4Audio: true}, native)
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || b.player != bp || bp.loadGen != gen || ctx.Err() != nil {
 				pl.close()
 				cancel()

@@ -425,7 +425,7 @@ func (a *app) biliLoadPGCDetail(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		season, err := svc.PGCSeasonDetail(ctx, sid, eid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.detailGen != gen {
 				return
 			}
@@ -470,7 +470,7 @@ func (a *app) biliLoadPGCStatus(bp *biliPlayer, sid int64) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliPGCStatusTimeout)
 		st, err := svc.PGCUserStatus(ctx, sid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.detailGen != gen {
 				return
 			}

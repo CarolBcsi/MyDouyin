@@ -13,7 +13,12 @@ import (
 // tab groups CRUD, per-tab back/forward/reload, window detachment, and
 // macOS Cmd+W close handling.
 
+// tickBackgroundTabs is browserTickBackgroundTabs, wired in init() to break
+// the package-var init cycle through keyActions.
+var tickBackgroundTabs func(a *app)
+
 func init() {
+	tickBackgroundTabs = func(a *app) { a.browserTickBackgroundTabs(a.clockNow()) }
 	entries := map[string]string{
 		"蓝色":  "Blue",
 		"粉色":  "Pink",
@@ -286,10 +291,11 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			if t.yt != nil && t.yt.player != nil {
 				yp := t.yt.player
 				tickVP(yp.pl.vp)
-				if !yp.paused && !yp.finished && !yp.seeking && yp.pl.vp != nil {
-					at := yp.at()
-					yp.lastAt = at
-					yp.resume = at
+				muted := yp.sponsor.muted
+				a.browserWithTab(t, func() { a.ytTick(yp, yp.at(), yp.duration()) })
+				yp.pictured = yp.pictured || yp.pl.vp != nil && yp.reload.played > 0
+				if muted && !yp.sponsor.muted {
+					a.browserApplyTabVolume(t) // the segment muted is over
 				}
 			}
 		case modeHongguo:
@@ -298,8 +304,12 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			if t.rr != nil && t.rr.player != nil {
 				rp := t.rr.player
 				tickVP(rp.pl.vp)
-				if !rp.paused && !rp.finished && !rp.seeking && rp.pl.vp != nil {
+				if !rp.paused && !rp.finished && seekSettled(&rp.seeking, rp.isSeeking) && rp.pl.vp != nil {
 					at := rp.at()
+					if rp.ended(at, rp.duration()) {
+						a.browserWithTab(t, func() { a.rrFinish(rp) })
+						break
+					}
 					rp.lastAt = at
 					rp.resume = at
 				}
@@ -308,8 +318,12 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			if t.tv != nil && t.tv.player != nil {
 				tp := t.tv.player
 				tickVP(tp.pl.vp)
-				if !tp.paused && !tp.finished && !tp.seeking && tp.pl.vp != nil {
+				if !tp.paused && !tp.finished && seekSettled(&tp.seeking, tp.isSeeking) && tp.pl.vp != nil {
 					at := tp.at()
+					if tp.ended(at, tp.duration()) {
+						a.browserWithTab(t, func() { a.tvFinish(tp) })
+						break
+					}
 					tp.lastAt = at
 					tp.resume = at
 				}
@@ -328,8 +342,12 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			if t.mode.isPlugin() && t.plugin != nil && t.plugin.player != nil {
 				pl := t.plugin.player
 				tickVP(pl.pl.vp)
-				if !pl.paused && !pl.finished && !pl.seeking && pl.pl.vp != nil {
+				if !pl.paused && !pl.finished && seekSettled(&pl.seeking, pl.isSeeking) && pl.pl.vp != nil {
 					at := pl.at()
+					if pl.ended(at, pl.duration()) {
+						a.browserWithTab(t, func() { a.pluginFinish(t.plugin, pl) })
+						break
+					}
 					pl.lastAt = at
 					pl.resume = at
 				}
@@ -340,6 +358,36 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			a.sleepBrowserTab(t.id)
 		}
 	}
+	a.browserFollowBackground()
+}
+
+// browserFollowBackground keeps browserTickBackgroundTabs coming while a
+// background tab plays: a still page draws no frame to call it, nor does a
+// window covered or behind the lock screen.
+func (a *app) browserFollowBackground() {
+	if a.win == nil || a.quitting || a.browser.bgTickNext || !slices.ContainsFunc(a.browser.tabs, func(t *browserTab) bool {
+		return t != nil && t.id != a.browser.activeID && a.browserTabPlaying(t)
+	}) {
+		return
+	}
+	a.browser.bgTickNext = true
+	time.AfterFunc(time.Second, func() {
+		a.postQuiet(func() {
+			a.browser.bgTickNext, a.browser.lastBgTick = false, time.Time{}
+			if !a.quitting {
+				tickBackgroundTabs(a)
+			}
+		})
+	})
+}
+
+// seekSettled clears *seeking once the player no longer seeks, as the stage's
+// tick does for a video shown.
+func seekSettled(seeking *bool, still func() bool) bool {
+	if *seeking && !still() {
+		*seeking = false
+	}
+	return !*seeking
 }
 
 func (a *app) browserTickBackgroundBili(t *browserTab) {
@@ -351,9 +399,14 @@ func (a *app) browserTickBackgroundBili(t *browserTab) {
 			sp.update()
 		}
 		bp := t.bili.player
-		if !bp.paused && !bp.finished && !bp.seeking && bp.pl.vp != nil {
+		if !bp.paused && !bp.finished && seekSettled(&bp.seeking, bp.isSeeking) && bp.pl.vp != nil {
 			at := bp.at()
 			dur := bp.duration()
+			reopened := false
+			a.browserWithTab(t, func() { reopened = a.biliReopen(bp) })
+			if reopened {
+				return
+			}
 			if bp.ended(at, dur) {
 				bp.finished = true
 				donePos := dur
@@ -362,10 +415,7 @@ func (a *app) browserTickBackgroundBili(t *browserTab) {
 				}
 				bp.lastAt = donePos
 				bp.resume = donePos
-				orig := a.bili
-				a.bili = t.bili
-				func() {
-					defer func() { a.bili = orig }()
+				a.browserWithTab(t, func() {
 					if v, ok := a.biliWatchedLater(bp, at, dur); ok {
 						defer a.biliTakeOffWatchLater(bp, v, false)
 					}
@@ -385,17 +435,13 @@ func (a *app) browserTickBackgroundBili(t *browserTab) {
 						bp.paused = true
 						bp.pauseMedia()
 					}
-				}()
+				})
 				a.browserApplyTabVolume(t)
 			} else {
+				bp.reload.moved(at - bp.lastAt)
 				bp.lastAt = at
 				bp.resume = at
-				orig := a.bili
-				a.bili = t.bili
-				func() {
-					defer func() { a.bili = orig }()
-					a.biliReportProgress(bp, at, false)
-				}()
+				a.browserWithTab(t, func() { a.biliReportProgress(bp, at, false) })
 			}
 		}
 	}
@@ -414,20 +460,13 @@ func (a *app) browserTickBackgroundHongguo(t *browserTab, now time.Time) {
 	if sp, ok := hp.pl.vp.(*streamPlayer); ok {
 		sp.update()
 	}
-	if hp.paused || hp.finished || hp.seeking || hp.pl.vp == nil {
+	if hp.paused || hp.finished || !seekSettled(&hp.seeking, hp.isSeeking) || hp.pl.vp == nil {
 		return
 	}
 	at := hp.at()
 	dur := hp.duration()
 	if hp.endedAt(at, dur, now) {
-		orig := a.hg
-		origSlide := a.slide
-		a.hg = t.hg
-		func() {
-			defer func() {
-				a.hg = orig
-				a.slide = origSlide
-			}()
+		a.browserWithTab(t, func() {
 			donePos := dur
 			if donePos <= 0 {
 				donePos = at
@@ -461,7 +500,7 @@ func (a *app) browserTickBackgroundHongguo(t *browserTab, now time.Time) {
 			}
 			hp.paused = true
 			hp.pauseMedia()
-		}()
+		})
 		a.browserApplyTabVolume(t)
 		return
 	}

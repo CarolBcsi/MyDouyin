@@ -899,7 +899,7 @@ func (a *app) hgFetchPlayerSeasons(hp *hgPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), hgRequestTimeout)
 		seasons, err := svc.Seasons(ctx, id)
 		cancel()
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.series.ID != id {
 				return
 			}
@@ -931,7 +931,7 @@ func (a *app) hgFetchPlayerDetail(hp *hgPlayer) {
 		if err != nil {
 			return
 		}
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg == h && h.player == hp && hp.series.ID == id {
 				hadNovel := hp.series.RelatedNovel != nil
 				hadGenre := hp.series.Category != "" || len(hp.series.Tags) > 0
@@ -988,7 +988,7 @@ func (a *app) hgFetchPlayerEpisodes(hp *hgPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), hgRequestTimeout)
 		eps, err := svc.ListEpisodes(ctx, id)
 		cancel()
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.listGen != gen {
 				return
 			}
@@ -1250,7 +1250,7 @@ func (a *app) hgPreviewSeason(hp *hgPlayer, sn hg.Season) {
 	go func() {
 		eps, err := svc.ListEpisodes(ctx, sn.SeriesID)
 		cancel()
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.preview != p {
 				return
 			}
@@ -1552,7 +1552,7 @@ func (a *app) hgLoadEpisodeStream(hp *hgPlayer, ep hg.Episode, cachedPB *hg.Play
 		if ahead == nil || o.err != nil {
 			o = open(ctx, ep, cachedPB, warm, warmURL, start)
 		}
-		a.post(func() {
+		a.postTab(h, func() {
 			a.hgNoteReader(o)
 			if a.hg != h || h.player != hp || hp.loadGen != gen || ctx.Err() != nil {
 				o.pl.close()
@@ -2130,7 +2130,7 @@ func (a *app) hgPrefetchEpisode(hp *hgPlayer, ep hg.Episode) {
 	prewarm := a.win != nil && a.openHGStream == nil && !a.hgSourceReader
 	go func() {
 		pb, err := hgResolvePrefetch(svc, epID, pending)
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.prefetchGen != gen {
 				return
 			}
@@ -2265,7 +2265,7 @@ func (a *app) hgTickAt(hp *hgPlayer, at, dur time.Duration, now time.Time) {
 			pos = cur
 		}
 		pos = max(pos, hp.resumeTo)
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.loadGen != gen || hp.loading {
 				return
 			}
@@ -2362,7 +2362,7 @@ func (a *app) hgFinish(hp *hgPlayer, at, dur time.Duration) {
 	}
 	if hp.epIdx+1 < len(hp.episodes) {
 		nextIdx := hp.epIdx + 1
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg == h && h.player == hp && hp.epIdx+1 == nextIdx {
 				a.hgPlayEpisodeSeamless(nextIdx)
 				if hp.seamlessSwitch {
@@ -2387,7 +2387,7 @@ func (a *app) hgFinish(hp *hgPlayer, at, dur time.Duration) {
 		if ok && !hp.feed && !next.IsUpcoming() && !a.hgNextSeasonOff {
 			label := hgSeasonBaseLabel(next, n)
 			id := hp.series.ID
-			a.post(func() {
+			a.postTab(h, func() {
 				if a.hg == h && h.player == hp && hp.series.ID == id {
 					a.hgPlayerSwitchSeason(next, true, nil, 0)
 					a.toast = "已自动连播下一季：" + label
@@ -2439,7 +2439,7 @@ func (a *app) hgLoadDanmaku(hp *hgPlayer, ep hg.Episode, startMs int64, cursor s
 			}
 			startMs, cursor = 0, page.Cursor
 		}
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.dmGen != gen {
 				return
 			}
@@ -2522,7 +2522,7 @@ func (a *app) hgSendDanmaku(hp *hgPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), hgRequestTimeout)
 		posted, err := api.SendDanmaku(ctx, seriesID, ep.ID, at, text)
 		cancel()
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp {
 				return
 			}

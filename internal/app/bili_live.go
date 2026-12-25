@@ -290,7 +290,7 @@ func (a *app) biliLoadLiveInfo(lp *biliLivePlayer, p *biliPage) {
 			following, _ = svc.AuthorRelation(ctx, uid)
 		}
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || b.live != lp {
 				return
 			}
@@ -449,7 +449,7 @@ func (a *app) biliOpenLiveLine(lp *biliLivePlayer, first int, audioOnly bool) {
 			err = lastErr
 		}
 
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || b.live != lp || lp.loadGen != gen || ctx.Err() != nil {
 				pl.close()
 				cancel()
@@ -510,7 +510,7 @@ func (a *app) biliConnectLiveWS(lp *biliLivePlayer) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		stopFn, err := svc.LiveConnect(ctx, roomID, func(ev bili.LiveEvent) {
-			a.post(func() {
+			a.postTab(b, func() {
 				if a.bili != b || b.live != lp || lp.wsGen != gen {
 					return
 				}
@@ -518,7 +518,7 @@ func (a *app) biliConnectLiveWS(lp *biliLivePlayer) {
 			})
 		})
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || b.live != lp || lp.wsGen != gen {
 				if stopFn != nil {
 					stopFn()
@@ -646,7 +646,7 @@ func (a *app) biliSendLiveChat(lp *biliLivePlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.SendLiveDanmaku(ctx, roomID, text)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || b.live != lp {
 				return
 			}
@@ -958,7 +958,7 @@ func (a *app) biliToggleLiveFollow(lp *biliLivePlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.FollowAuthor(ctx, uid, target)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || b.live != lp {
 				return
 			}

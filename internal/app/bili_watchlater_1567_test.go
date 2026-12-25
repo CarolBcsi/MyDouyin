@@ -120,7 +120,7 @@ func TestBiliWatchLater1567BackgroundTab(t *testing.T) {
 		return bp != nil && bp.detailLoaded && bp.pl.vp != nil
 	})
 	b := a.bili
-	tab := &browserTab{id: 99, bili: b}
+	tab := &browserTab{id: 99, kind: browserTabMode, mode: modeBili, bili: b}
 	a.browser.tabs = append(a.browser.tabs, tab)
 	a.bili = nil
 	bp := b.player

@@ -6400,6 +6400,7 @@ func (a *app) followVideo() {
 	case a.ytPlaying():
 		if yp := a.yt.player; yp != nil && !yp.paused {
 			follow(yp.pl.vp)
+			a.ytTick(yp, yp.at(), yp.duration())
 		}
 	case a.rrPlaying():
 		if rp := a.rr.player; rp != nil && !rp.paused {

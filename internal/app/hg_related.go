@@ -106,7 +106,7 @@ func (a *app) hgLoadPlayerRelated(hp *hgPlayer) {
 			PreloadedSeasons:   preSeasons,
 			Timeout:            hgRelatedFetchTimeout,
 		})
-		a.post(func() {
+		a.postTab(h, func() {
 			if a.hg != h || h.player != hp || hp.relatedGen != relGen || hp.series.ID != id {
 				return
 			}

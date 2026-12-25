@@ -532,7 +532,7 @@ func (a *app) pluginLoadSubtitleTrack(p *pluginApp, pl *pluginPlayer, idx int) {
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 		if err != nil {
-			a.post(func() {
+			a.postTab(p, func() {
 				if a.pluginAlive(p) && p.player == pl && pl.subGen == gen {
 					pl.subLoading = false
 				}
@@ -544,7 +544,7 @@ func (a *app) pluginLoadSubtitleTrack(p *pluginApp, pl *pluginPlayer, idx int) {
 		}
 		resp, err := hc.Do(req)
 		if err != nil {
-			a.post(func() {
+			a.postTab(p, func() {
 				if a.pluginAlive(p) && p.player == pl && pl.subGen == gen {
 					pl.subLoading = false
 				}
@@ -553,7 +553,7 @@ func (a *app) pluginLoadSubtitleTrack(p *pluginApp, pl *pluginPlayer, idx int) {
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			a.post(func() {
+			a.postTab(p, func() {
 				if a.pluginAlive(p) && p.player == pl && pl.subGen == gen {
 					pl.subLoading = false
 				}
@@ -565,7 +565,7 @@ func (a *app) pluginLoadSubtitleTrack(p *pluginApp, pl *pluginPlayer, idx int) {
 		if err == nil {
 			cues = parsePluginSubtitle(string(body), format)
 		}
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.subGen != gen {
 				return
 			}
@@ -731,7 +731,7 @@ func (a *app) pluginSelectMKVAudioTrack(p *pluginApp, pl *pluginPlayer, trackNum
 			OneReader:  transcoded,
 		}
 		mediaPlayers, err := a.openPluginResolvedStream(ctx, rawURL, urlKind, false, isAudioCard, opts, native)
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.loadGen != gen || ctx.Err() != nil {
 				mediaPlayers.close()
 				cancel()
@@ -839,7 +839,7 @@ func (a *app) pluginSelectPluginAudioTrack(p *pluginApp, pl *pluginPlayer, tr pl
 			}
 		}
 
-		a.post(func() {
+		a.postTab(p, func() {
 			if !a.pluginAlive(p) || p.player != pl || pl.loadGen != gen || ctx.Err() != nil {
 				mediaPlayers.close()
 				cancel()

@@ -114,7 +114,7 @@ func (a *app) biliLoadPlayerInfo(bp *biliPlayer, cid int64) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		info, err := svc.PlayerInfo(ctx, bvid, cid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.infoGen != gen {
 				return
 			}
@@ -220,7 +220,7 @@ func (a *app) biliSelectSubtitle(bp *biliPlayer, idx int) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		cues, err := svc.FetchSubtitle(ctx, track.URL)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.subGen != gen {
 				return
 			}
@@ -369,7 +369,7 @@ func (a *app) biliLoadRelations(bp *biliPlayer) {
 			go func() { defer wg.Done(); prof, perr = svc.SpaceProfile(ctx, mid) }()
 		}
 		wg.Wait()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || bp.relGen != gen {
 				return
 			}
@@ -397,7 +397,7 @@ func (a *app) biliToggleLike(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.LikeVideo(ctx, bvid, target)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) {
 				return
 			}
@@ -433,7 +433,7 @@ func (a *app) biliCoinVideo(bp *biliPlayer, count int) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.CoinVideo(ctx, bvid, count, false)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) {
 				return
 			}
@@ -461,7 +461,7 @@ func (a *app) biliTripleVideo(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		rel, err := svc.TripleVideo(ctx, bvid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) {
 				return
 			}
@@ -498,7 +498,7 @@ func (a *app) biliToggleFollow(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.FollowAuthor(ctx, mid, target)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) {
 				return
 			}
@@ -536,7 +536,7 @@ func (a *app) biliOpenFavDialog(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		folders, err := svc.FavFolders(ctx, aid)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) || !bp.favOpen {
 				return
 			}
@@ -589,7 +589,7 @@ func (a *app) biliSaveFavFolders(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.FavoriteVideo(ctx, aid, addIDs, delIDs)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) {
 				return
 			}
@@ -988,7 +988,7 @@ func (a *app) biliSendDanmaku(bp *biliPlayer) {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		dmid, err := svc.SendDanmaku(ctx, aid, cid, at, text, 0xFFFFFF, 1)
 		cancel()
-		a.post(func() {
+		a.postTab(b, func() {
 			if a.bili != b || !b.ownsPlayer(bp) {
 				return
 			}

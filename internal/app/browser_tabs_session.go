@@ -1747,6 +1747,7 @@ func (a *app) activateBrowserTab(id uint64) {
 
 	a.browserClearTransientUI()
 	a.browser.activeID = next.id
+	a.browserFollowBackground()
 
 	if next.kind == browserTabNew {
 		next.lastActiveAt = now
@@ -2808,6 +2809,75 @@ func (a *app) moveBrowserTab(fromIdx, toIdx int) {
 }
 
 // --- Non-Disruptive Background Execution ---
+
+// postTab posts fn, a player's callback, with its session s (a *ytApp or
+// another mode's) in place though another tab of the mode shows by then: a
+// video still loading as its tab goes to the background plays there (#1572).
+// Of a tab closed or asleep, the callback finds its session gone.
+func (a *app) postTab(s any, fn func()) {
+	a.post(func() {
+		t := a.browserBackgroundTabOf(s)
+		if t == nil {
+			fn()
+			return
+		}
+		played := a.browserTabPlaying(t)
+		a.browserWithTab(t, fn)
+		if !played && a.browserTabPlaying(t) {
+			a.browserApplyTabVolume(t) // fn knows the shown tab's only
+			a.browserFollowBackground()
+		}
+	})
+}
+
+func (a *app) browserBackgroundTabOf(s any) *browserTab {
+	if !a.browser.on {
+		return nil
+	}
+	for _, t := range a.browser.tabs {
+		if t == nil || t.id == a.browser.activeID || t.kind != browserTabMode || t.sleeping {
+			continue
+		}
+		switch s {
+		case t.bili, t.yt, t.hg, t.rr, t.tv, t.plugin:
+			return t
+		}
+	}
+	return nil
+}
+
+// browserWithTab runs fn, which moves background tab t's video on, with t's
+// session in place and the shown tab's picture out of its reach. Unlike
+// browserRunInTab, what fn opens plays on.
+func (a *app) browserWithTab(t *browserTab, fn func()) {
+	defer swapIn(&a.mainVideo, nativeSurface{})()
+	defer swapIn(&a.slide, a.slide)()
+	switch t.mode {
+	case modeBili:
+		defer swapIn(&a.bili, t.bili)()
+	case modeYouTube:
+		defer swapIn(&a.yt, t.yt)()
+	case modeHongguo:
+		defer swapIn(&a.hg, t.hg)()
+	case modeRenren:
+		defer swapIn(&a.rr, t.rr)()
+	case modeTVBox:
+		defer swapIn(&a.tv, t.tv)()
+	default:
+		if p, ok := a.plugins[t.pluginID]; ok {
+			a.plugins[t.pluginID] = t.plugin
+			defer func() { a.plugins[t.pluginID] = p }()
+		}
+	}
+	fn()
+}
+
+// swapIn sets *p to v until the func it returns runs.
+func swapIn[T any](p *T, v T) func() {
+	old := *p
+	*p = v
+	return func() { *p = old }
+}
 
 // browserRunInTab executes fn against tab t's isolated mode state. When t is a
 // background tab, foreground state and active playback are never disrupted:
