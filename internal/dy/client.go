@@ -1230,17 +1230,21 @@ var ErrVerify = errors.New("抖音要求先完成验证")
 // VerifyError is ErrVerify with the read Douyin held back, as a page asks
 // it: fetched from a Douyin page the user can see, it brings the
 // verification up there to pass (#761).
-type VerifyError struct{ URL string }
+type VerifyError struct {
+	URL string
+	// Headers sign the read for a page without keys of its own (pageGuard).
+	Headers map[string]string
+}
 
 func (e *VerifyError) Error() string { return ErrVerify.Error() }
 func (e *VerifyError) Unwrap() error { return ErrVerify }
 
 // heldBack names the read in an ErrVerify.
-func heldBack(err error, path, query string) error {
+func (c *Client) heldBack(err error, path, query string) error {
 	if _, ok := errors.AsType[*VerifyError](err); ok || !errors.Is(err, ErrVerify) {
 		return err
 	}
-	return &VerifyError{URL: "https://www.douyin.com" + pagePath(path, query)}
+	return &VerifyError{URL: "https://www.douyin.com" + pagePath(path, query), Headers: c.pageGuard(path)}
 }
 
 type addr struct {
@@ -3016,7 +3020,7 @@ func (c *Client) CommentsAt(videoID, target string) Pager[Comment] {
 			id = target
 		}
 		q := fmt.Sprintf("aweme_id=%s&cursor=%d&count=20&item_type=0&insert_ids=%s&whale_cut_token=&cut_version=1&rcFT=", url.QueryEscape(videoID), cursor, url.QueryEscape(id))
-		defer func() { err = heldBack(err, path, q) }()
+		defer func() { err = c.heldBack(err, path, q) }()
 		if err := c.getJSONOrPage(path, q, &r); err != nil {
 			return nil, false, err
 		}
@@ -3040,16 +3044,18 @@ func (c *Client) Replies(videoID, commentID string) Pager[Comment] {
 	return c.RepliesAt(videoID, commentID, "")
 }
 
+const repliesPath = "/aweme/v1/web/comment/list/reply/"
+
 // RepliesAt asks for target within commentID's thread on the first page.
 func (c *Client) RepliesAt(videoID, commentID, target string) Pager[Comment] {
-	const path = "/aweme/v1/web/comment/list/reply/"
+	const path = repliesPath
 	cursor := 0
 	return pager(func() (_ []Comment, _ bool, err error) {
 		q := fmt.Sprintf("item_id=%s&comment_id=%s&cut_version=1&cursor=%d&count=20&item_type=0", url.QueryEscape(videoID), url.QueryEscape(commentID), cursor)
 		if cursor == 0 && target != "" {
 			q += "&insert_ids=" + url.QueryEscape(target)
 		}
-		defer func() { err = heldBack(err, path, q) }()
+		defer func() { err = c.heldBack(err, path, q) }()
 		var b []byte
 		usedPage := false
 		for try := 0; try < 2 && len(b) == 0; try++ {
@@ -3709,7 +3715,7 @@ func (c *Client) Video(id string) (Video, error) {
 		}
 	}
 	if err != nil {
-		return Video{}, heldBack(err, videoDetailPath, q)
+		return Video{}, c.heldBack(err, videoDetailPath, q)
 	}
 	if r.Aweme == nil {
 		return Video{}, fmt.Errorf("dy: video %s not found", id)

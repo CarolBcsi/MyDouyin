@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +37,7 @@ import dev.margbug.mydouyin.tv.core.CoreJson
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.configureReverseWebView
 import dev.margbug.mydouyin.tv.core.verifyProbePassed
+import dev.margbug.mydouyin.tv.core.verifyProbeUnsigned
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 import kotlin.coroutines.resume
 import kotlinx.coroutines.delay
@@ -51,6 +53,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * [dev.margbug.mydouyin.tv.core.VerifyChallenge.pageUrl] and asks the held read itself, so Douyin's scripts bring
  * up the captcha in this visible page, as the desktop's verification panel does. Once the read is answered the
  * core is told and what failed is retried. The page shares its cookies with the app's hidden signing page.
+ *
+ * A login synced from a computer can show as signed in here and still get no answer, its keys being the
+ * computer's: 本机重新登录 makes one this device can sign for, then retries (#1520).
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -60,6 +65,7 @@ fun VerifyDialog(vm: AppViewModel) {
         var page by remember { mutableStateOf<WebView?>(null) }
         var loaded by remember { mutableStateOf(false) }
         var pageError by remember { mutableStateOf("") }
+        var unsigned by remember { mutableIntStateOf(0) } // answers in a row that no verification would change
         Dialog(onDismissRequest = vm::closeVerification, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 Modifier.widthIn(max = 1000.dp).fillMaxWidth(0.95f).fillMaxHeight(0.94f)
@@ -68,7 +74,7 @@ fun VerifyDialog(vm: AppViewModel) {
             ) {
                 Text("完成抖音验证", style = MaterialTheme.typography.titleLarge, color = TvColors.text)
                 Text(
-                    "按页面里的提示完成验证，通过后会自动关闭并重新加载。",
+                    if (unsigned >= UNSIGNED_ANSWERS) UNSIGNED_HINT else "按页面里的提示完成验证，通过后会自动关闭并重新加载。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TvColors.textDim,
                 )
@@ -111,10 +117,11 @@ fun VerifyDialog(vm: AppViewModel) {
                     },
                 )
                 if (pageError.isNotEmpty()) Text(pageError, style = MaterialTheme.typography.bodyMedium, color = TvColors.danger)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                     if (verification.passing) {
                         Text("验证已通过，正在重新加载…", style = MaterialTheme.typography.bodyMedium, color = TvColors.textDim)
                     } else {
+                        PillButton("本机重新登录", vm::signInInsteadOfVerifying, selected = unsigned >= UNSIGNED_ANSWERS)
                         PillButton("关闭", vm::closeVerification)
                     }
                 }
@@ -122,7 +129,7 @@ fun VerifyDialog(vm: AppViewModel) {
         }
         LaunchedEffect(loaded) {
             val view = page?.takeIf { loaded } ?: return@LaunchedEffect
-            val start = startProbeScript(verification.challenge.probeUrl)
+            val start = startProbeScript(verification.challenge.probeUrl, verification.challenge.probeHeaders)
             while (true) {
                 when (val probe = readProbe(view.eval(PROBE_RESULT))) {
                     null -> view.eval(start) // none asked yet, or the page navigated and lost it
@@ -132,6 +139,8 @@ fun VerifyDialog(vm: AppViewModel) {
                             vm.verificationPassed()
                             return@LaunchedEffect
                         }
+                        // The first can go out before the page's scripts sign it, so one says nothing.
+                        unsigned = if (verifyProbeUnsigned(probe.status, probe.verifyHeader, probe.text)) unsigned + 1 else 0
                         delay(PROBE_RETRY_MS)
                         view.eval(start)
                     }
@@ -144,6 +153,8 @@ fun VerifyDialog(vm: AppViewModel) {
 
 private const val PROBE_POLL_MS = 1_000L
 private const val PROBE_RETRY_MS = 2_000L
+internal const val UNSIGNED_ANSWERS = 3
+internal const val UNSIGNED_HINT = "这个抖音登录没有本机的签名（多半是从电脑同步来的），抖音不返回内容。请点「本机重新登录」，登录后会自动重新加载。"
 private const val PROBE_RESULT = "JSON.stringify(window.__mdVerifyProbe || null)"
 
 internal sealed interface Probe {
@@ -151,11 +162,16 @@ internal sealed interface Probe {
     data class Done(val status: Int, val verifyHeader: String, val text: String) : Probe
 }
 
-/** Starts one fetch of [probeUrl] in the page, its answer left in `window.__mdVerifyProbe`. */
-internal fun startProbeScript(probeUrl: String): String {
+/**
+ * Starts one fetch of [probeUrl] in the page, its answer left in `window.__mdVerifyProbe`. [headers] sign it where
+ * the page has no keys of its own, as internal/dy pageGuardJS does.
+ */
+internal fun startProbeScript(probeUrl: String, headers: Map<String, String> = emptyMap()): String {
     val url = JsonPrimitive(probeUrl)
-    return "(function(){ window.__mdVerifyProbe = {pending: true};" +
-        " fetch($url, {credentials: 'include'}).then(async function(r){" +
+    val signed = JsonObject(headers.mapValues { JsonPrimitive(it.value) })
+    return "(function(){ window.__mdVerifyProbe = {pending: true}; var headers = $signed;" +
+        " try { if (JSON.parse(JSON.parse(localStorage.getItem('security-sdk/s_sdk_sign_data_key/web_protect')).data).ticket) headers = {}; } catch (e) {}" +
+        " fetch($url, {credentials: 'include', headers: headers}).then(async function(r){" +
         " window.__mdVerifyProbe = {status: r.status, verifyHeader: r.headers.get('x-vc-bdturing-parameters') || '', text: await r.text()}; }," +
         " function(){ window.__mdVerifyProbe = {status: 0, verifyHeader: '', text: ''}; }); })();"
 }

@@ -31,10 +31,12 @@ type Error struct {
 // The app shows PageURL, fetches ProbeURL from it with the page's cookies
 // until the answer is no longer held back (the platform's scripts bring up
 // the captcha meanwhile), then calls POST /api/v1/auth/{mode}/verified and
-// retries what failed.
+// retries what failed. ProbeHeaders, if any, go with the fetch from a page
+// that has no signing keys of its own (#1520).
 type VerifyChallenge struct {
-	PageURL  string `json:"pageUrl"`
-	ProbeURL string `json:"probeUrl"`
+	PageURL      string            `json:"pageUrl"`
+	ProbeURL     string            `json:"probeUrl"`
+	ProbeHeaders map[string]string `json:"probeHeaders,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Message }

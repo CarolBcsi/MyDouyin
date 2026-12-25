@@ -446,7 +446,7 @@ func (c *Client) pageFetch(method, path, query string) ([]byte, error) {
 	args, _ := json.Marshal("https://www.douyin.com" + pagePath(path, query))
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	b, err := c.web.Eval(ctx, "const url = "+string(args)+";\n"+waitForPageJS+`
+	b, err := c.web.Eval(ctx, "const url = "+string(args)+";\n"+waitForPageJS+pageGuardJS(c.pageGuard(path))+`
 const capEl = document.getElementById("captcha_container");
 const capBefore = capEl ? capEl.childElementCount : 0;
 const bodyBefore = document.body ? document.body.childElementCount : 0;
@@ -477,7 +477,7 @@ return await new Promise((resolve, reject) => {
     if (hasCaptcha()) finish({ http: 200, text: "", verify: true });
   }, 200);
   const to = setTimeout(() => finish({ http: 200, text: "", verify: true }), 10000);
-  fetch(url, { method: "`+method+`", credentials: "include" }).then(async (r) => {
+  fetch(url, { method: "`+method+`", credentials: "include", headers: guardHeaders }).then(async (r) => {
     const text = await r.text();
     finish({ http: r.status, text, verifyHeader: r.headers.get("x-vc-bdturing-parameters") || "" });
   }).catch((e) => {

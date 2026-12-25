@@ -1420,7 +1420,7 @@ func (m *dyMode) readErr(err error) error {
 			Code:    "need_verify",
 			Message: "抖音要求先完成验证：在本机打开抖音页面完成验证后会自动重试，也可以在配对的电脑上打开 MyDouyin 刷一下抖音再试",
 			Action:  ActionCompanion,
-			Verify:  &VerifyChallenge{PageURL: dy.LoginURL, ProbeURL: ve.URL},
+			Verify:  &VerifyChallenge{PageURL: dy.LoginURL, ProbeURL: ve.URL, ProbeHeaders: ve.Headers},
 		}
 	}
 	return dyErr(err)

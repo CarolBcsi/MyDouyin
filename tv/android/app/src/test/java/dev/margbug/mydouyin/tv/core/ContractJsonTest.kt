@@ -58,6 +58,7 @@ class ContractJsonTest {
         val challenge: VerifyChallenge? = v.verify
         assertEquals("https://www.douyin.com/user/self", challenge?.pageUrl)
         assertTrue(challenge?.probeUrl.orEmpty().contains("/aweme/v1/web/comment/list/reply/"))
+        assertEquals("2", challenge?.probeHeaders?.get("bd-ticket-guard-version"))
     }
 
     @Test

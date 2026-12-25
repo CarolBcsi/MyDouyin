@@ -14,7 +14,7 @@ import org.robolectric.shadows.ShadowWebView
 
 /** A WebView that finishes every load at once and records each URL loaded into it. */
 @Implements(WebView::class)
-class CountingWebView : ShadowWebView() {
+open class CountingWebView : ShadowWebView() {
     init { performSuccessfulPageLoadClientCallbacks() }
 
     @Implementation

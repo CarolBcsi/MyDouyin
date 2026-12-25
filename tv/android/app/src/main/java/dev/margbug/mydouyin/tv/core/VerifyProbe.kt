@@ -23,5 +23,12 @@ fun verifyProbePassed(status: Int, verifyHeader: String, body: String): Boolean 
         .none { (obj, key) -> (root[obj] as? JsonObject)?.get(key)?.jsonPrimitive?.contentOrNull.orEmpty().contains("verify", ignoreCase = true) }
 }
 
+/**
+ * Whether Douyin answered a probe with nothing and asked no verification either: how it answers a login without
+ * this device's signature, as one synced from a computer. No verification passes that, only a login made here (#1520).
+ */
+fun verifyProbeUnsigned(status: Int, verifyHeader: String, body: String): Boolean =
+    status == 200 && verifyHeader.isBlank() && body.isBlank()
+
 private fun JsonElement?.present(): Boolean =
     this != null && this != JsonNull && toString().trim() !in setOf("", "\"\"", "false", "0", "{}", "[]")

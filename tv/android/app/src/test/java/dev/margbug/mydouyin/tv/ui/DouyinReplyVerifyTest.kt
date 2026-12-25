@@ -1,5 +1,7 @@
 package dev.margbug.mydouyin.tv.ui
 
+import android.webkit.CookieManager
+import android.webkit.ValueCallback
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -19,9 +21,12 @@ import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.verifyProbePassed
+import dev.margbug.mydouyin.tv.core.verifyProbeUnsigned
 import dev.margbug.mydouyin.tv.remote.UiIntent
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import okhttp3.mockwebserver.Dispatcher
@@ -40,9 +45,25 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLooper
 
 private const val PROBE = "https://www.douyin.com/aweme/v1/web/comment/list/reply/?device_platform=webapp&item_id=v1&comment_id=c1"
+
+/** A Douyin page signed in with a computer's login: every read asked there is answered with nothing, and no captcha. */
+@Implements(android.webkit.WebView::class)
+class UnsignedDouyinPage : CountingWebView() {
+    @Implementation
+    override fun evaluateJavascript(script: String, callback: ValueCallback<String>?) {
+        if (script.startsWith("(function(){ window.__mdVerifyProbe")) probes += script
+        callback?.onReceiveValue(if (probes.isEmpty()) "\"null\"" else """"{\"status\":200,\"verifyHeader\":\"\",\"text\":\"\"}"""")
+    }
+
+    companion object {
+        val probes = CopyOnWriteArrayList<String>()
+    }
+}
 
 /** #761: a phone on its own can pass the verification Douyin wants before it gives a comment's replies. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,6 +75,7 @@ class DouyinReplyVerifyTest {
     private lateinit var server: MockWebServer
     private val replyRequests = CopyOnWriteArrayList<String>()
     private val verifiedPosts = CopyOnWriteArrayList<String>()
+    private val imports = CopyOnWriteArrayList<String>()
     private val passed = AtomicBoolean(false)
 
     @Before
@@ -67,6 +89,11 @@ class DouyinReplyVerifyTest {
                         verifiedPosts.add(url.encodedPath)
                         passed.set(true)
                         MockResponse().addHeader("Connection", "close").setBody("""{"ok":true}""")
+                    }
+                    url.encodedPath == "/api/v1/auth/douyin/import" -> {
+                        imports.add(request.body.readUtf8())
+                        passed.set(true)
+                        MockResponse().addHeader("Connection", "close").setBody("""{"signedIn":true,"account":"Alice","canImport":true}""")
                     }
                     url.encodedPath == "/api/v1/modes/douyin/comments" && url.queryParameter("replyId") != null -> {
                         replyRequests.add(url.queryParameter("replyId").orEmpty())
@@ -91,6 +118,7 @@ class DouyinReplyVerifyTest {
     @After
     fun tearDown() {
         server.shutdown()
+        CookieManager.getInstance().removeAllCookies(null)
     }
 
     private fun readyVm(): AppViewModel {
@@ -122,9 +150,8 @@ class DouyinReplyVerifyTest {
         }
     }
 
-    @Test
-    fun heldBackRepliesOfferVerificationAndLoadOncePassed() {
-        val vm = readyVm()
+    /** Opens the video's comments, unfolds the first one's replies and taps the 去验证 they come back with. */
+    private fun openVerification(vm: AppViewModel) {
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         val session = PlaySession(sessionId = "v1", source = Mode.DOUYIN, id = "v1", streamUrl = server.url("/video.mp4").toString())
         composeRule.runOnIdle {
@@ -143,6 +170,12 @@ class DouyinReplyVerifyTest {
             assertEquals(PROBE, vm.verification?.challenge?.probeUrl)
         }
         composeRule.onNodeWithText("完成抖音验证").assertIsDisplayed()
+    }
+
+    @Test
+    fun heldBackRepliesOfferVerificationAndLoadOncePassed() {
+        val vm = readyVm()
+        openVerification(vm)
 
         // The dialog's page answered the held read: what the probe loop reports.
         composeRule.runOnIdle { vm.verificationPassed() }
@@ -151,6 +184,45 @@ class DouyinReplyVerifyTest {
         assertNull(vm.verification)
         composeRule.onNodeWithText("楼中楼").assertIsDisplayed()
         composeRule.onNodeWithText("去验证").assertDoesNotExist()
+    }
+
+    /**
+     * #1520: the computer's login, still on the phone after 客厅伴侣 is disconnected, shows signed in and is answered
+     * with nothing: the dialog says so, and a login made here loads the replies by itself.
+     */
+    @Test
+    @Config(sdk = [28], qualifiers = "w412dp-h844dp-port-xhdpi", shadows = [UnsignedDouyinPage::class])
+    fun aSyncedLoginThatCannotPassSignsInHereAndLoadsTheReplies1520() {
+        UnsignedDouyinPage.probes.clear()
+        val cookies = CookieManager.getInstance()
+        cookies.setCookie("https://www.douyin.com/", "sessionid=computer; Domain=.douyin.com; Path=/")
+        val vm = readyVm()
+        AppViewModel::class.java.getDeclaredField("bridge").apply {
+            isAccessible = true
+            set(vm, NativeReverseBridge(RuntimeEnvironment.getApplication(), vm.client!!, CoroutineScope(Dispatchers.Main)))
+        }
+        openVerification(vm)
+
+        fun pass(ready: () -> Boolean) = waitFor {
+            composeRule.mainClock.advanceTimeBy(500)
+            ready()
+        }
+        pass { runCatching { composeRule.onNodeWithText(UNSIGNED_HINT).assertExists() }.isSuccess }
+        composeRule.onNodeWithText(UNSIGNED_HINT).assertIsDisplayed()
+        assertTrue(UnsignedDouyinPage.probes.size >= UNSIGNED_ANSWERS)
+        assertTrue(verifiedPosts.isEmpty())
+
+        composeRule.onNodeWithText("本机重新登录").performTouchInput { click() }
+        pass { vm.webLogin != null }
+        assertNull(vm.verification)
+        assertFalse(cookies.getCookie("https://www.douyin.com/").orEmpty().contains("sessionid=computer"))
+        assertEquals(1, replyRequests.size)
+
+        cookies.setCookie("https://www.douyin.com/", "sessionid=phone; Domain=.douyin.com; Path=/")
+        pass { replyRequests.size == 2 && runCatching { composeRule.onNodeWithText("楼中楼").assertExists() }.isSuccess }
+        composeRule.onNodeWithText("楼中楼").assertExists()
+        assertTrue(imports.single(), imports.single().contains("\"value\":\"phone\",\"localWeb\":true"))
+        assertNull(vm.webLogin)
     }
 
     /**
@@ -206,5 +278,9 @@ class DouyinReplyVerifyTest {
         assertEquals(Probe.Pending, readProbe("\"{\\\"pending\\\":true}\""))
         assertEquals(Probe.Done(200, "", "{}"), readProbe("\"{\\\"status\\\":200,\\\"verifyHeader\\\":\\\"\\\",\\\"text\\\":\\\"{}\\\"}\""))
         assertTrue(startProbeScript(PROBE).contains("fetch(\"$PROBE\""))
+        assertTrue(startProbeScript(PROBE, mapOf("Bd-Ticket-Guard-Version" to "2")).contains("""var headers = {"Bd-Ticket-Guard-Version":"2"};"""))
+        assertTrue(verifyProbeUnsigned(200, "", ""))
+        assertFalse(verifyProbeUnsigned(200, "eyJ0eXBlIjoidmVyaWZ5In0=", "")) // held back for a captcha
+        assertFalse(verifyProbeUnsigned(0, "", "")) // the fetch failed
     }
 }

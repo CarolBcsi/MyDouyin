@@ -1061,6 +1061,8 @@ internal data class WebLoginUi(
     val importing: Boolean = false,
     val error: String = "",
     val searchQuery: String? = null,
+    /** The verification this login is made in place of: retried once signed in, dismissed if not (#1520). */
+    val insteadOf: VerificationUi? = null,
 ) {
     val startUrl: String
         get() = if (site == WebLoginSite.DOUYIN && !searchQuery.isNullOrBlank()) {
@@ -6255,7 +6257,9 @@ class AppViewModel internal constructor(
     }
 
     internal fun closeWebLogin() {
-        if (webLogin?.importing != true) webLogin = null
+        val open = webLogin?.takeIf { !it.importing } ?: return
+        webLogin = null
+        open.insteadOf?.onDismiss?.invoke()
     }
 
     internal fun prepareDouyinLogin(view: android.webkit.WebView) = bridge?.prepareDouyinLogin(view)
@@ -6282,6 +6286,18 @@ class AppViewModel internal constructor(
         val v = verification
         verification = null
         v?.onDismiss?.invoke()
+    }
+
+    /**
+     * Signs in on this device in place of the verification shown, then retries what failed. The WebViews forget the
+     * login in use first, or the page would just show it signed in again (#1520).
+     */
+    internal fun signInInsteadOfVerifying() {
+        val v = verification?.takeIf { !it.passing } ?: return
+        verification = null
+        bridge?.forgetDouyinWebLogin()
+        startLogin(v.mode, preferWeb = true)
+        webLogin = webLogin?.copy(insteadOf = v)
     }
 
     /** The page answered the held-back read: the core keeps the page's cookies and reads through it, then [VerificationUi.retry]. */
@@ -6333,6 +6349,7 @@ class AppViewModel internal constructor(
             loadModes()
             invalidateMode(m)
             if (current.searchQuery != null) retrySearch()
+            current.insteadOf?.retry?.invoke()
         }
     }
 
