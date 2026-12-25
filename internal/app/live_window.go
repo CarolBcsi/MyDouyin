@@ -276,7 +276,7 @@ func (lw *liveWindow) ensureOSWindow() {
 	lw.winBg = a.paletteFor(a.orbitIsDark(), modeLive).bgHex
 	r := a.liveWindowBounds(mygo.Screen.DisplayMatching(a.win.Bounds()).WorkArea)
 	opts := mygo.WindowOptions{
-		Title:    rawStr(lw.cell.displayTitle()),
+		Title:    rawStr(a.osWindowTitle(lw.cell.displayTitle())),
 		Position: &mygo.Point{X: r.X, Y: r.Y},
 		Width:    r.Width, Height: r.Height,
 		MinWidth: liveMinWidth, MinHeight: liveMinHeight,

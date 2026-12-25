@@ -748,6 +748,7 @@ func (a *app) settingsOver(c *ui.Context) {
 			h.settingsPage, h.settingsModeGroup = a.settingsPage, a.settingsModeGroup
 			h.settingsAISubOpen = h.settingsAISubOpen || a.settingsAISubOpen
 			h.settingsTVAdvOpen = h.settingsTVAdvOpen || a.settingsTVAdvOpen
+			h.settingsTaskMgrOpen = h.settingsTaskMgrOpen || a.settingsTaskMgrOpen
 		} else {
 			h.settingsPage, h.settingsModeGroup = settingsModes, modeGroupOf(a.mode)
 		}

@@ -338,6 +338,7 @@ func runtimeProfileMode() string {
 func InitRuntimePaths() { initRuntimePaths() }
 
 func initRuntimePaths() {
+	defer initTaskMgrResourcePath()
 	if st := initPortablePaths(); st.active {
 		devProfileState.Store(nil)
 		return

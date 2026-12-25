@@ -19,7 +19,7 @@ func (a *app) splitWindowTitle() string {
 
 func (a *app) syncSplitWindowTitle() {
 	if a.splitWin != nil {
-		a.splitWin.SetTitle(tl(a.splitWindowTitle()))
+		a.splitWin.SetTitle(a.osWindowTitle(tl(a.splitWindowTitle())))
 	}
 }
 
@@ -96,7 +96,7 @@ func (a *app) ensureSplitWindow() {
 	p := a.paletteFor(a.isDarkFor(sideMode), sideMode)
 	a.split.winBg = p.bgHex
 	opts := mygo.WindowOptions{
-		Title:           tl(a.splitWindowTitle()),
+		Title:           rawStr(a.osWindowTitle(tl(a.splitWindowTitle()))),
 		Width:           1024,
 		Height:          640,
 		MinWidth:        splitWindowMinW,

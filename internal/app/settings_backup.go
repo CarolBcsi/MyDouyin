@@ -83,6 +83,8 @@ func (s *settings) keepLocal(from settings) {
 	s.ProxyURL = from.ProxyURL
 	s.Companion = from.Companion
 	s.CompanionMode = from.CompanionMode
+	s.TaskMgrName = from.TaskMgrName
+	s.TaskMgrBranchName = from.TaskMgrBranchName
 	var cfg, local aisub.Config
 	if s.AISub != nil {
 		cfg = *s.AISub

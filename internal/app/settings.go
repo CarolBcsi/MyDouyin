@@ -189,6 +189,8 @@ type settings struct {
 	SoftwareRender        bool          `json:"softwareRender,omitempty"`        // Windows 兼容渲染模式 (MYGO_GPU=0, #457)
 	PluginSoftDecode      bool          `json:"pluginSoftDecode,omitempty"`      // Windows 插件视频软件解码 (#1441)
 	FullScreenMaximized   bool          `json:"fullScreenMaximized,omitempty"`   // Windows 全屏时使用最大化窗口形态, for top-edge tools (#757)
+	TaskMgrName           string        `json:"taskMgrName,omitempty"`           // Windows 任务管理器主进程显示名称 (#1549)
+	TaskMgrBranchName     string        `json:"taskMgrBranchName,omitempty"`     // Windows 任务管理器展开分支 / 窗口标题 (#1549)
 	RightClickFullScreen  bool          `json:"rightClickFullScreen,omitempty"`  // RightClickAction is "fullscreen", for builds before it (#963)
 	RightClickAction      string        `json:"rightClickAction,omitempty"`      // 播放画面鼠标右键单击: "", "fullscreen" or "theater" (#963)
 	MiddleClickAction     string        `json:"middleClickAction,omitempty"`     // 播放画面鼠标中键单击, as RightClickAction (#963)
@@ -529,6 +531,8 @@ func (s settings) equal(other settings) bool {
 		s.SoftwareRender == other.SoftwareRender &&
 		s.PluginSoftDecode == other.PluginSoftDecode &&
 		s.FullScreenMaximized == other.FullScreenMaximized &&
+		normalizeTaskMgrName(s.TaskMgrName) == normalizeTaskMgrName(other.TaskMgrName) &&
+		normalizeTaskMgrName(s.TaskMgrBranchName) == normalizeTaskMgrName(other.TaskMgrBranchName) &&
 		s.RightClickFullScreen == other.RightClickFullScreen &&
 		s.RightClickAction == other.RightClickAction &&
 		s.MiddleClickAction == other.MiddleClickAction &&
@@ -1151,6 +1155,13 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.softwareRender = s.SoftwareRender
 	pluginSoftDecodeNow.Store(s.PluginSoftDecode)
 	a.fullScreenMaximized = s.FullScreenMaximized
+	tm := normalizeTaskMgrDisguise(s.TaskMgrName, s.TaskMgrBranchName)
+	a.taskMgrName = tm.ProcessName
+	a.taskMgrBranchName = tm.BranchName
+	if load {
+		a.taskMgrNameDraft = tm.ProcessName
+		a.taskMgrBranchDraft = tm.BranchName
+	}
 	right := parsePictureAction(s.RightClickAction)
 	if right == pictureNone && s.RightClickFullScreen {
 		right = pictureFullScreen // the switch before the choice
@@ -1483,6 +1494,8 @@ func (a *app) current() settings {
 		SoftwareRender:        a.softwareRender,
 		PluginSoftDecode:      pluginSoftDecodeNow.Load(),
 		FullScreenMaximized:   a.fullScreenMaximized,
+		TaskMgrName:           a.taskMgrName,
+		TaskMgrBranchName:     a.taskMgrBranchName,
 		RightClickFullScreen:  a.pictureButtonAction(1) == pictureFullScreen,
 		RightClickAction:      string(a.pictureButtonAction(1)),
 		MiddleClickAction:     string(a.middleClick),
@@ -3834,6 +3847,9 @@ func (a *app) settingsLookBody(s *settingsUI) {
 			s.row("全屏时使用最大化窗口形态", "下次进入全屏时，仍可从屏幕顶边呼出灵动岛、顶部状态栏等工具", func() {
 				ui.Switch(c.Key("fullScreenMaximized"), &a.fullScreenMaximized).Label(tl("全屏时使用最大化窗口形态"))
 			})
+		}
+		if a.showTaskMgrSettings() {
+			a.taskMgrSettingsSection(s)
 		}
 		s.row("启用系统媒体控制", "向 Windows SMTC、macOS Now Playing 与 Linux MPRIS 上报正在播放信息，并响应多媒体键。关闭后立即清理系统媒体会话", func() {
 			on := !a.systemMediaControlsOff

@@ -849,6 +849,7 @@ func (a *app) destroyTray() {
 	tray := a.tray
 	a.tray = nil
 	a.trayDMCount = 0
+	a.trayTipBase = ""
 	tray.Destroy()
 }
 
@@ -941,6 +942,9 @@ func (a *app) makeTray() bool {
 		return false
 	}
 	a.tray = tray
+	tipBase := a.trayToolTipBase()
+	tray.SetToolTip(tipBase)
+	a.trayTipBase = tipBase
 	if !tray.Visible() {
 		tray.SetVisible(true)
 	}
@@ -1012,11 +1016,12 @@ type trayMenuState struct {
 	canPlay, playing        bool
 	xm, fq, prev, next      bool // fq: 番茄听书 behind another mode
 	title, subtitle         string
+	tipBase                 string
 	unread                  int
 }
 
 func (a *app) trayState() trayMenuState {
-	s := trayMenuState{unread: a.trayDMUnread(), english: uiEnglish.Load(), canHide: !a.inTray && !a.bossHidden, muted: a.trayIsMuted(), xm: a.xmPlaying()}
+	s := trayMenuState{unread: a.trayDMUnread(), english: uiEnglish.Load(), canHide: !a.inTray && !a.bossHidden, muted: a.trayIsMuted(), xm: a.xmPlaying(), tipBase: a.trayToolTipBase()}
 	if m, book, ok := a.backgroundBook(); ok && m == modeFanqie {
 		s.xm, s.fq, s.prev, s.next = false, true, book.canPrev, book.canNext
 		s.title, s.subtitle = book.title, book.artist
@@ -1056,8 +1061,8 @@ func (a *app) refreshTrayMenu() {
 	if a.tray == nil || a.quitting {
 		return
 	}
-	n, english := a.trayDMUnread(), uiEnglish.Load()
-	if n != a.trayDMCount || n > 0 && english != a.trayDMEnglish {
+	n, english, tipBase := a.trayDMUnread(), uiEnglish.Load(), a.trayToolTipBase()
+	if n != a.trayDMCount || (n > 0 && english != a.trayDMEnglish) || tipBase != a.trayTipBase {
 		if (n > 0) != (a.trayDMCount > 0) {
 			icon := trayPNG
 			if n > 0 {
@@ -1067,12 +1072,12 @@ func (a *app) refreshTrayMenu() {
 				log.Printf("douyin: tray icon: %v", err)
 			}
 		}
-		tip := "MyDouyin"
+		tip := tipBase
 		if n > 0 {
 			tip += " (" + fmt.Sprintf(tl("%d 条未读私信"), n) + ")"
 		}
 		a.tray.SetToolTip(tip)
-		a.trayDMCount, a.trayDMEnglish = n, english
+		a.trayDMCount, a.trayDMEnglish, a.trayTipBase = n, english, tipBase
 	}
 	if tr, ok := a.tray.(*indicatorTray); ok && !tr.hidden {
 		tr.refresh()
@@ -1154,6 +1159,10 @@ func (s trayMenuState) items(a *app) []*mygo.MenuItem {
 	if s.muted {
 		muteLabel = "取消静音"
 	}
+	openLabel := tl("打开 MyDouyin")
+	if s.tipBase != "" && s.tipBase != "MyDouyin" {
+		openLabel = tl("打开") + " " + s.tipBase
+	}
 	items = append(items,
 		&mygo.MenuItem{
 			Label: tl(muteLabel),
@@ -1163,7 +1172,7 @@ func (s trayMenuState) items(a *app) []*mygo.MenuItem {
 			},
 		},
 		mygo.Separator(),
-		&mygo.MenuItem{Label: tl("打开 MyDouyin"), Click: func(*mygo.MenuItem, *mygo.Window) { a.showFromTray() }},
+		&mygo.MenuItem{Label: rawStr(openLabel), Click: func(*mygo.MenuItem, *mygo.Window) { a.showFromTray() }},
 	)
 	if s.canHide {
 		items = append(items, &mygo.MenuItem{

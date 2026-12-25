@@ -1779,7 +1779,7 @@ func (a *app) activateBrowserTab(id uint64) {
 	a.browserApplyTabVolume(next)
 
 	if a.win != nil {
-		a.win.SetTitle(tl(a.windowTitle()))
+		a.win.SetTitle(a.osWindowTitle(tl(a.windowTitle())))
 	}
 	a.syncSplitWindowTitle()
 	a.saveSettings()
@@ -3203,7 +3203,7 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 
 	a.browserApplyTabVolume(cur)
 	if a.win != nil {
-		a.win.SetTitle(tl(a.windowTitle()))
+		a.win.SetTitle(a.osWindowTitle(tl(a.windowTitle())))
 	}
 	a.syncSplitWindowTitle()
 	a.saveSettings()

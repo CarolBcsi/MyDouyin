@@ -664,7 +664,7 @@ func (a *app) browserRestoreSavedSession(tabs []browserSavedTab, groups []browse
 	}
 
 	if a.win != nil {
-		a.win.SetTitle(tl(a.windowTitle()))
+		a.win.SetTitle(a.osWindowTitle(tl(a.windowTitle())))
 	}
 	a.syncSplitWindowTitle()
 	a.syncNowPlaying()

@@ -1493,7 +1493,7 @@ func (a *app) liveUpdatePlan(cell *liveCell, plan livepkg.StreamPlan) {
 		WatchedAt: a.clockNow(),
 	})
 	if lw := cell.owner; lw != nil && lw.win != nil {
-		lw.win.SetTitle(cell.displayTitle())
+		lw.win.SetTitle(a.osWindowTitle(cell.displayTitle()))
 	}
 }
 

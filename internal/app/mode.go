@@ -994,7 +994,7 @@ func (a *app) changeMainMode(next appMode, returning bool) {
 		a.ytWeb.touch() // shorten idle timeout after leaving YouTube
 	}
 	if a.win != nil {
-		a.win.SetTitle(tl(a.windowTitle()))
+		a.win.SetTitle(a.osWindowTitle(tl(a.windowTitle())))
 	}
 	a.syncSplitWindowTitle()
 	fresh := a.refreshOnEnter && refreshesOnEnter(next)
