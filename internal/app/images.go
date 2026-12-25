@@ -291,6 +291,13 @@ func (im *images) picture(key, url string, maxEdge int, motion, across bool, lan
 
 const maxPicturePixels = 16 << 20
 
+// maxLargePixels bounds the picture decoded only to be scaled down, a phone's
+// photo at its full 24 or 48 megapixels. Go takes 176 MB for a progressive
+// JPEG of 24, so largePicture lets one at a time through.
+const maxLargePixels = 64 << 20
+
+var largePicture sync.Mutex
+
 // Bilibili can fit an oversized original inside a box without cropping it.
 // Copy and save still use fetch directly to get the original file.
 func (im *images) fetchForDisplay(raw string) ([]byte, error) {
@@ -523,10 +530,14 @@ func decodePictureBytes(data []byte, maxEdge int, across bool) (*ui.Bitmap, []by
 		}
 		return ui.NewBitmap(rgba), nil, nil
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxPicturePixels {
+	pixels := int64(cfg.Width) * int64(cfg.Height)
+	if cfg.Width <= 0 || cfg.Height <= 0 || pixels > maxLargePixels {
 		return nil, nil, fmt.Errorf("cover dimensions exceed limit: %dx%d", cfg.Width, cfg.Height)
 	}
 	w, h := fitPicture(cfg.Width, cfg.Height, maxEdge, across)
+	if int64(w)*int64(h) > maxPicturePixels {
+		return nil, nil, fmt.Errorf("cover dimensions exceed limit: %dx%d", cfg.Width, cfg.Height)
+	}
 	if w == cfg.Width && h == cfg.Height && format != "heic" {
 		bmp, derr := ui.DecodeBitmap(data)
 		if derr != nil {
@@ -534,15 +545,23 @@ func decodePictureBytes(data []byte, maxEdge int, across bool) (*ui.Bitmap, []by
 		}
 		return bmp, data, nil
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, nil, err
+	var small *image.RGBA
+	if pixels > maxPicturePixels {
+		largePicture.Lock()
+		defer largePicture.Unlock()
+		small, _ = decodeNativeImage(data, max(w, h)) // macOS scales as it decodes
 	}
-	small := image.NewRGBA(image.Rect(0, 0, w, h))
-	if w == img.Bounds().Dx() && h == img.Bounds().Dy() {
-		draw.Copy(small, image.Point{}, img, img.Bounds(), draw.Src, nil)
-	} else {
-		draw.ApproxBiLinear.Scale(small, small.Bounds(), img, img.Bounds(), draw.Src, nil)
+	if small == nil {
+		img, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			return nil, nil, err
+		}
+		small = image.NewRGBA(image.Rect(0, 0, w, h))
+		if w == img.Bounds().Dx() && h == img.Bounds().Dy() {
+			draw.Copy(small, image.Point{}, img, img.Bounds(), draw.Src, nil)
+		} else {
+			draw.ApproxBiLinear.Scale(small, small.Bounds(), img, img.Bounds(), draw.Src, nil)
+		}
 	}
 	// Re-encode the downscaled image so ui.DecodeBitmap keeps only compact
 	// compressed bytes and ReleasePixels can drop 100% of CPU RGBA pixels.

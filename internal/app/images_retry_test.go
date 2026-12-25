@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -197,4 +198,19 @@ func TestAnswerPicturesFailAndRetry(t *testing.T) {
 	works.Store(true)
 	click("切换图片缩放")
 	settle("the whole picture", func() bool { return p.img.m["@read:"+pic].bmp != nil && !tt.HasText(failed) })
+}
+
+// A phone's 24-megapixel photo, as r/Norway's galleries have, was refused.
+func TestDecodePictureScalesPhonePhoto(t *testing.T) {
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 4284, 5712)), nil); err != nil {
+		t.Fatal(err)
+	}
+	bmp, encoded, err := decodePictureBytes(buf.Bytes(), pictureEdge, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, h := bmp.Size(); w != 540 || h != 720 || len(encoded) == 0 {
+		t.Fatalf("got %dx%d with %d bytes for the cache, want 540x720", w, h, len(encoded))
+	}
 }
