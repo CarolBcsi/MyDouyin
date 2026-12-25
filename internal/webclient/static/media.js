@@ -1,31 +1,63 @@
 import { api, button, el, image, toast } from './ui.js'
 
+const isPlaylist = (url, hls) => hls || /\.m3u8(?:$|\?)/i.test(url)
+const nativeHls = media => media.canPlayType('application/vnd.apple.mpegurl')
+const playsHls = media => nativeHls(media) && navigator.vendor.includes('Apple')
+
+// The hls.js player warm opened on the next episode, until attach takes it.
+let standby = null
+
+// attach gives media its stream at once, or returns a promise of that where
+// hls.js has yet to open it.
+function attach(media, url, hls, signal, fail) {
+  if (!isPlaylist(url, hls) || playsHls(media)) {
+    media.src = url
+    return
+  }
+  if (standby?.url !== url) return attachHls(media, url, signal, fail)
+  const { player } = standby
+  standby = null
+  play(player, media, signal, fail)
+}
+
+function play(player, media, signal, fail) {
+  signal.addEventListener('abort', () => player.destroy(), { once: true })
+  player.on('hlsError', (_, error) => {
+    if (error.fatal) fail('视频流加载失败，请重试或切换线路、画质。')
+  })
+  player.attachMedia(media)
+}
+
 // The full hls.js build handles the alternate audio renditions in core's DASH playlists.
-async function attach(media, url, hls, signal, fail) {
-  if (!hls && !/\.m3u8(?:$|\?)/i.test(url)) {
-    media.src = url
-    return
-  }
-  const native = media.canPlayType('application/vnd.apple.mpegurl')
-  if (native && navigator.vendor.includes('Apple')) {
-    media.src = url
-    return
-  }
+async function attachHls(media, url, signal, fail) {
   unload(media) // the last episode's, until hls.js is in
   const { default: Hls } = await import('./hls.min.mjs')
   if (signal.aborted) return
   if (!Hls.isSupported()) {
-    if (!native) throw new Error('当前浏览器无法播放 HLS，请更新浏览器。')
+    if (!nativeHls(media)) throw new Error('当前浏览器无法播放 HLS，请更新浏览器。')
     media.src = url
     return
   }
   const player = new Hls({ enableWorker: false })
-  signal.addEventListener('abort', () => player.destroy(), { once: true })
-  player.on(Hls.Events.ERROR, (_, error) => {
-    if (error.fatal) fail('视频流加载失败，请重试或切换线路、画质。')
-  })
   player.loadSource(url)
-  player.attachMedia(media)
+  play(player, media, signal, fail)
+}
+
+// openStandby has hls.js read the playlists and the first segment of url, for
+// attach to take. Once signal aborts, one not taken is closed.
+async function openStandby(url, signal) {
+  const { default: Hls } = await import('./hls.min.mjs')
+  if (signal.aborted || !Hls.isSupported()) return
+  const player = new Hls({ enableWorker: false, startFragPrefetch: true })
+  const close = () => {
+    if (standby?.player !== player) return
+    standby = null
+    player.destroy()
+  }
+  standby = { url, player }
+  signal.addEventListener('abort', close, { once: true })
+  player.on('hlsError', (_, error) => { if (error.fatal) close() })
+  player.loadSource(url)
 }
 
 // Hongguo serves only HEVC. Edge and Chrome decode HEVC only where the
@@ -42,6 +74,53 @@ function canDecode(video, codec) {
 // no HEVC picture, 'force' for every HEVC stream, 'off', or 'no-ffmpeg'.
 let transcode = 'off'
 export function setTranscode(state) { transcode = state || 'off' }
+
+const headBytes = 2 << 20 // the first seconds of an MP4
+
+// warm reads the start of session's stream before its turn, so that it plays
+// without the seconds the site takes to answer (#1483). Core keeps what it
+// read of an MP4 in memory. It keeps no HLS segment: hls.js holds the first
+// itself, and for Safari's own player X-Play-Ahead has the gateway let the
+// browser keep it, to be found by the same address and range.
+export async function warm(video, session, signal) {
+  const { streamUrl, videoCodec: codec } = session
+  const hls = isPlaylist(streamUrl, session.streamType === 'hls')
+  if (session.isLive || hls && hevc.test(codec) && (transcode === 'force' || !canDecode(video, codec))) return
+  if (hls && !playsHls(video)) return openStandby(streamUrl, signal)
+  const page = new URL(location.href)
+  const read = async (url, headers) => {
+    if (url.origin !== page.origin || !url.pathname.startsWith('/media/')) return ''
+    const response = await fetch(url.href, { signal, headers })
+    if (!response.ok) throw new Error(response.status)
+    return response
+  }
+  const keep = (url, bytes) => {
+    const [, size, start = 0] = /BYTERANGE[:=]"?(\d+)(?:@(\d+))?/.exec(bytes) || []
+    return read(url, { 'X-Play-Ahead': '1', ...(size && { Range: `bytes=${start}-${+start + +size - 1}` }) })
+  }
+  const drain = async reading => (await reading).arrayBuffer?.()
+  const playlist = async url => {
+    const text = await (await keep(url)).text?.() || ''
+    const lines = text.split('\n').map(line => line.trim()).filter(Boolean)
+    const first = lines.findIndex(line => !line.startsWith('#'))
+    if (first < 0) return
+    const head = lines.slice(0, first), entry = new URL(lines[first], url)
+    const uri = line => new URL(/URI="([^"]+)"/.exec(line)[1], url)
+    const variant = head.find(line => line.startsWith('#EXT-X-STREAM-INF:'))
+    if (variant) {
+      const group = /AUDIO=("[^"]+")/.exec(variant)?.[1]
+      const sounds = lines.filter(line => /^#EXT-X-MEDIA:.*TYPE=AUDIO/.test(line) && line.includes('GROUP-ID=' + group) && line.includes('URI="'))
+      const sound = sounds.find(line => line.includes('DEFAULT=YES')) || sounds[0]
+      return Promise.all([playlist(entry), sound && playlist(uri(sound))])
+    }
+    return Promise.all([
+      ...head.filter(line => /^#EXT-X-(MAP|KEY):.*URI="/.test(line)).map(line => drain(keep(uri(line), line))),
+      drain(keep(entry, head.find(line => line.startsWith('#EXT-X-BYTERANGE:')))),
+    ])
+  }
+  const url = new URL(streamUrl, page)
+  await (hls ? playlist(url) : drain(read(url, { Range: `bytes=0-${headBytes - 1}` })))
+}
 
 function noPicture(codec, converted) {
   if (!hevc.test(codec)) return `当前浏览器无法解码这个视频的画面（${codec}），请切换画质或换用其他设备观看。`
@@ -128,7 +207,8 @@ export function fullscreenButton(stage, video) {
     if (!on() || !video.videoWidth) return
     screen.orientation?.lock?.(video.videoWidth > video.videoHeight ? 'landscape' : 'portrait').catch(() => {})
   }
-  const control = button('全屏', () => {
+  const control = button('全屏', event => {
+    if (event.detail) control.blur() // a click leaves the space bar to the video
     if (on()) return exitFullscreen()
     const refused = () => toast('浏览器不允许全屏')
     try { request.call(stage)?.catch(refused) } catch { refused() }
@@ -157,6 +237,54 @@ export function fullscreenButton(stage, video) {
 export function leaveFullscreen(video) {
   if (fullscreenElement() === video) exitFullscreen().catch(() => {})
   else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen()
+}
+
+// keepFullscreen puts video back in the system's own full screen, should that
+// close as one episode turns into the next (#1483). Safari allows it without
+// a tap once the viewer has tapped to play, and not before the next plays.
+export function keepFullscreen(video, signal) {
+  if (!video.webkitDisplayingFullscreen || fullscreenElement()) return
+  let closed = false, playing = false, over = false
+  const again = () => {
+    if (!closed || !playing || over) return
+    over = true
+    try { video.webkitEnterFullscreen() } catch { /* it plays on in the page */ }
+  }
+  video.addEventListener('webkitendfullscreen', () => { closed = true; again() }, { once: true, signal })
+  video.addEventListener('playing', () => {
+    playing = true
+    again()
+    setTimeout(() => { over = true }, 1000) // closed later, it is the viewer's doing
+  }, { once: true, signal })
+}
+
+// spaceKey has the space bar pause and play video, wherever the focus is but on
+// a control that takes the key itself. Safari's own controls listen to it only
+// with the <video> itself in full screen, not in the page or the stage (#1483).
+export function spaceKey(stage, video, signal) {
+  let taken = false
+  document.addEventListener('keyup', event => {
+    // Chrome's own controls pause a <video> with the focus as the key comes
+    // up: it is kept from them.
+    if (taken && event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    taken = false
+  }, { capture: true, signal })
+  document.addEventListener('keydown', event => {
+    if (event.key !== ' ' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    const full = fullscreenElement()
+    if (full === video || video.webkitDisplayingFullscreen) return
+    const control = event.target.closest?.('button, a, input, select, textarea, summary, [contenteditable]')
+    // What is behind the stage in full screen can keep the focus, out of sight.
+    if (control && (full !== stage || stage.contains(control))) return
+    event.preventDefault()
+    taken = true
+    if (event.repeat) return
+    if (video.paused) video.play().catch(() => {})
+    else video.pause()
+  }, { signal })
 }
 
 // mountMedia plays session in video, which may still hold the episode before,
@@ -245,9 +373,9 @@ export function mountMedia(overlay, video, session, position, signal, retry) {
   }
   const loading = [attach(video, streamUrl, isHLS, stream.signal, fail)]
   if (audio) loading.push(attach(audio, session.audioUrl, false, signal, fail))
-  Promise.all(loading).then(() => {
-    if (!signal.aborted) return video.play()
-  }).catch(err => {
+  const start = () => { if (!signal.aborted) return video.play() }
+  const started = loading.some(Boolean) ? Promise.all(loading).then(start) : start()
+  started.catch(err => {
     if (err.name === 'NotAllowedError') resume.hidden = false
     else if (err.name !== 'AbortError') fail(err.message)
   })

@@ -45,11 +45,34 @@ func (u upstreams) proxy(target *url.URL) http.Handler {
 	}
 }
 
+// playAhead marks the page's reading of the next episode's first segments
+// (static/media.js). The browser may keep those alone, for the few minutes
+// until their turn: the player then asks for the same ones and gets them
+// without a request (#1483). A session's addresses are its own, so nothing
+// stale is ever found under one.
+const playAhead = "X-Play-Ahead"
+
+// keepAhead leaves the answer to such a request to rewriteResponse to mark.
+func keepAhead(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(playAhead) != "" {
+			w.Header().Del("Cache-Control")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (u upstreams) rewriteResponse(r *http.Response, target *url.URL) error {
 	h := r.Header
 	h.Del("Set-Cookie")
 	h.Del("Access-Control-Allow-Origin")
 	h.Del("Cache-Control")
+	if target == u.media && r.Request.Header.Get(playAhead) != "" {
+		h.Set("Cache-Control", "no-store")
+		if r.StatusCode == http.StatusOK || r.StatusCode == http.StatusPartialContent {
+			h.Set("Cache-Control", "private, max-age=300")
+		}
+	}
 	// Covers, plugin icons and media may originate on untrusted servers.
 	h.Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	if location := h.Get("Location"); location != "" {

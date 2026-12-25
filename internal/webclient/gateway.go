@@ -58,7 +58,7 @@ func New(info core.Info, password string) http.Handler {
 			http.Error(w, "未设置 MYDOUYIN_WEB_PASSWORD 时不能通过 Web 配对或同步伴侣", http.StatusForbidden)
 		})
 	}
-	private.Handle("/media/", http.StripPrefix("/media", up.proxy(media)))
+	private.Handle("/media/", http.StripPrefix("/media", keepAhead(up.proxy(media))))
 	private.Handle("GET /transcode", transcode)
 	private.HandleFunc("POST /qr", qrImage)
 	private.HandleFunc("POST /logout", s.logout)

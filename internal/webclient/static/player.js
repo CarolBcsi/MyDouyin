@@ -1,6 +1,6 @@
 import { api, back, button, el, image, toast } from './ui.js'
 import { openComic } from './comic.js'
-import { danmakuButton, fullscreenButton, leaveFullscreen, mountMedia, unload } from './media.js'
+import { danmakuButton, fullscreenButton, keepFullscreen, leaveFullscreen, mountMedia, spaceKey, unload, warm } from './media.js'
 import { openBook } from './reader.js'
 import { keepPrefs, loadPrefs, nextEpisode, onEnded, onNearEnd, savePrefs, speeds } from './playback.js'
 
@@ -121,7 +121,7 @@ export async function openItem(root, item, signal, modeInfo = null) {
     current = new AbortController()
     const { signal } = current
     waiting('正在加载详情…', since)
-    const early = ahead?.item === item && await ahead.found.catch(() => null)
+    const early = ahead?.item === item && (ahead.detail || await ahead.found.catch(() => null))
     if (signal.aborted) return
     if (early) ({ detail, card } = early)
     else await load(item, signal)
@@ -132,49 +132,59 @@ export async function openItem(root, item, signal, modeInfo = null) {
   }
 
   // prepare asks for what plays next, a patch of the request or another item,
-  // before the episode ends.
+  // before the episode ends, and reads the start of its stream.
   function prepare({ patch, item }) {
     ahead?.drop()
     const control = new AbortController()
     const { signal } = control
-    const mine = ahead = { item, found: item && fetchDetail(item, signal, true) }
+    const mine = ahead = { item, found: item && fetchDetail(item, signal, true), warming: new AbortController() }
     mine.session = (async () => {
-      const found = await mine.found
+      const found = mine.detail = await mine.found
       signal.throwIfAborted()
       const next = found ? firstRequest(item, found.detail, found.card).request : { ...request, ...patch }
       mine.body = JSON.stringify(next)
       const session = await api('/play', { method: 'POST', body: next, signal })
       mine.at = Date.now()
+      mine.ready = session
+      if (!mine.warming.signal.aborted) warm(video, session, mine.warming.signal).catch(() => {}) // it then loads in its turn
       return session
     })()
     mine.session.catch(() => {}) // asked for again when it is needed
     mine.drop = () => {
       control.abort()
+      mine.warming.abort()
       mine.session.then(release, () => {})
     }
   }
 
-  // takeAhead is the session prepare asked for with this request, if it is
-  // still good. What it asked for otherwise is let go.
-  async function takeAhead(request) {
+  // takeAhead is what prepare asked for with this request, if it is still good:
+  // ready once the session has come. What it asked for otherwise is let go.
+  function takeAhead(request) {
     const mine = ahead
     ahead = null
     if (!mine) return
-    if (mine.body === JSON.stringify(request) && !(Date.now() - mine.at > aheadMs)) return mine.session.catch(() => {})
-    mine.drop()
+    if (mine.body !== JSON.stringify(request) || Date.now() - mine.at > aheadMs) return void mine.drop()
+    return mine
   }
 
   async function play(patch, resumeAt, since) {
     current?.abort()
     current = new AbortController()
     const { signal } = current
+    if (since) keepFullscreen(video, signal)
     request = { ...request, ...patch }
     options.replaceChildren()
     actions.replaceChildren()
     comments.replaceChildren()
+    const mine = takeAhead(request)
+    // A session that is ready goes into the <video> before its ended event is
+    // over: the system's player in full screen never finds it without a stream.
+    if (mine?.ready) show(mine.ready, true, resumeAt, since, signal)
+    mine?.warming.abort() // the player reads the stream itself from here
+    if (mine?.ready) return
     video.pause()
     waiting('正在获取播放地址…', since)
-    const early = await takeAhead(request)
+    const early = await mine?.session.catch(() => {})
     let session = early
     try {
       if (!early && !signal.aborted) session = await api('/play', { method: 'POST', body: request, signal })
@@ -186,6 +196,11 @@ export async function openItem(root, item, signal, modeInfo = null) {
       return
     }
     if (signal.aborted) return session && release(session)
+    show(session, Boolean(early), resumeAt, since, signal)
+  }
+
+  // show plays session, which was asked for ahead or just now.
+  function show(session, early, resumeAt, since, signal) {
     clearTimeout(waitTimer)
     const active = session.routes?.find(r => r.active)
     const episodes = session.episodes || []
@@ -199,8 +214,9 @@ export async function openItem(root, item, signal, modeInfo = null) {
     if (!session.isLive) trackProgress(video, session, card, episodeIndex, ep, signal)
     signal.addEventListener('abort', () => release(session), { once: true })
     keepPrefs(video, signal)
+    spaceKey(stage, video, signal)
     const media = mountMedia(overlay, video, session, resumeAt ?? session.resumePositionSec, signal,
-      early && (() => play({}, resumeAt))) // its address may have gone bad meanwhile
+      early && (() => play({}, resumeAt, since))) // its address may have gone bad meanwhile
     const sameTime = patch => play(patch, video.currentTime)
     for (const [key, name, values] of [
       ['quality', '画质', session.qualities], ['audioQuality', '音质', session.audioQualities], ['audioTrack', '音轨', session.audioTracks],

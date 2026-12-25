@@ -235,6 +235,38 @@ func TestPlay(t *testing.T) {
 	}
 }
 
+// #1483: the browser may keep what the page reads ahead, for the player to
+// find, and nothing else: neither other media nor a failure.
+func TestMediaReadAheadIsKept(t *testing.T) {
+	media := server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path != "/s/id/video.mp4" {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeContent(w, r, "video.mp4", time.Time{}, strings.NewReader("0123456789"))
+	}))
+	base := server(t, webclient.New(core.Info{APIBaseURL: "http://127.0.0.1:8081", MediaBaseURL: media, Token: coreToken}, ""))
+	for _, tc := range []struct {
+		path, ahead string
+		status      int
+		want        string
+	}{
+		{"video.mp4", "1", 206, "private, max-age=300"},
+		{"video.mp4", "", 206, "no-store"},
+		{"gone.mp4", "1", 404, "no-store"},
+	} {
+		h := http.Header{"Range": {"bytes=2-4"}}
+		if tc.ahead != "" {
+			h.Set("X-Play-Ahead", tc.ahead)
+		}
+		resp := request(t, "GET", base+"/media/s/id/"+tc.path, "", h, tc.status)
+		if got := strings.Join(resp.Header.Values("Cache-Control"), "; "); got != tc.want {
+			t.Errorf("%s ahead=%q: Cache-Control %q, want %q", tc.path, tc.ahead, got, tc.want)
+		}
+	}
+}
+
 func TestMediaStreamsBeforeEOF(t *testing.T) {
 	resume := make(chan struct{})
 	defer close(resume)

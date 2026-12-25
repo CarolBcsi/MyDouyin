@@ -21,11 +21,12 @@ class Elem {
     this.classList = { toggle: (c, on) => { on ? classes.add(c) : classes.delete(c) }, add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) }
   }
   addEventListener(type, fn, opts) { (this.listeners[type] ||= []).push({ fn, signal: opts?.signal }) }
-  emit(type) { for (const l of [...(this.listeners[type] || [])]) if (!l.signal?.aborted) l.fn({ target: this }) }
+  emit(type, event) { for (const l of [...(this.listeners[type] || [])]) if (!l.signal?.aborted) l.fn({ target: this, ...event }) }
   setAttribute(k, v) { this.attrs[k] = v; if (k === 'class') this.className = v; if (k === 'checked') this.checked = true }
   removeAttribute(k) { delete this.attrs[k] }
   append(...c) { this.children.push(...flat(c)) }
   replaceChildren(...c) { this.children = flat(c) }
+  contains(node) { return holds(this, node) }
   get lastChild() { return this.children.at(-1) }
   async requestFullscreen() { full = this; exits.length = 0 }
   querySelector(sel) {
@@ -53,10 +54,11 @@ const holds = (node, target) => node === target || (node.children || []).some(c 
 const inFull = () => { if (full && !holds(root, full)) full = null; return !!full }
 const store = new Map()
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }
-const toastNode = new Elem('div')
+const toastNode = new Elem('div'), keys = []
 globalThis.document = {
   createElement: tag => tag === 'video' || tag === 'audio' ? new Media(tag) : new Elem(tag),
-  querySelector: () => toastNode, addEventListener() {}, hidden: false,
+  querySelector: () => toastNode, hidden: false,
+  addEventListener(type, fn, opts) { if (type.startsWith('key')) keys.push({ type, fn, signal: opts?.signal }) },
   get fullscreenElement() { return inFull() ? full : null },
   exitFullscreen: async () => { exits.push(full.tag); full = null },
 }
@@ -69,9 +71,13 @@ const popped = []
 globalThis.dispatchEvent = e => popped.push(e.state?.item?.id)
 
 const episodes = [0, 1, 2].map(index => ({ index, id: 'e' + index, title: '第' + (index + 1) + '集' }))
-const plays = [], released = []
+const plays = [], released = [], streams = {}, read = []
 let refuse = false, hold = null, details = 0
-globalThis.fetch = async (path, { method = 'GET', body } = {}) => {
+globalThis.fetch = async (path, { method = 'GET', body, headers } = {}) => {
+  if (path.startsWith('http://nas/media/')) {
+    read.push([path.slice(17), headers.Range, headers['X-Play-Ahead'] && 'kept'].filter(Boolean).join(' '))
+    return { ok: true, text: async () => streams[path.slice(10)], arrayBuffer: async () => {} }
+  }
   let data = {}
   if (method === 'DELETE') released.push(path.split('/').at(-1))
   if (path.includes('/detail?')) details++
@@ -338,7 +344,7 @@ process.exit(0)
 	}
 }
 
-// #1483: the next episode is asked for as one plays its last 20 seconds, once,
+// #1483: the next episode is asked for as one plays its last minute, once,
 // and plays without another request. What was asked for goes when another
 // episode is chosen, the page is left, or it is too old, and is asked for again
 // when its address fails.
@@ -346,37 +352,37 @@ func TestPlayerAsksForNextEpisodeAhead(t *testing.T) {
 	const harness = playerDOM + `
 const out = []
 const note = name => out.push([name, video().src, plays.join(' '), released.join(' ')].join(' | '))
-const at = sec => { const v = video(); v.paused = false; v.duration = 60; v.currentTime = sec; v.emit('timeupdate') }
+const at = sec => { const v = video(); v.paused = false; v.duration = 200; v.currentTime = sec; v.emit('timeupdate') }
 const end = async () => { video().emit('play'); video().emit('ended'); await settle() }
-at(30); await settle()
+at(139); await settle()
 note('halfway')
-at(41); at(42); at(50); await settle()
+at(141); at(142); at(150); await settle()
 note('near the end')
 await end()
 note('ended')
 video().emit('playing')
-at(45); await settle()
+at(145); await settle()
 press('第1集'); await settle()
 note('chose another')
-at(45); await settle()
+at(145); await settle()
 const now = Date.now
 Date.now = () => now() + 6 * 60 * 1000
 await end()
 Date.now = now
 note('too old')
-at(45); await settle()
+at(145); await settle()
 await end()
 video().emit('error'); await settle()
 note('address failed')
 const asked = details
-at(45); await settle()
+at(145); await settle()
 await end()
 note('next season ' + (details - asked))
 auto().checked = false; auto().emit('change')
-at(45); await settle()
+at(145); await settle()
 note('auto-next off')
 auto().checked = true; auto().emit('change')
-at(46); await settle()
+at(146); await settle()
 page.abort(); await settle()
 out.push('left | ' + plays.length + ' asked, ' + released.length + ' released')
 console.log(JSON.stringify(out))
@@ -439,6 +445,125 @@ process.exit(0)
 	}
 	const loading, refused = "正在获取播放地址…", "没有可用的播放流地址,重试"
 	if want := []string{"", loading, "点击播放/media/ep2.mp4", loading, refused, refused}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+}
+
+// #1483: in an iPhone's own full screen the next episode, asked for and its
+// start read ahead, is in the <video> before ended is over, with nothing said.
+// An address gone bad is asked for again as quietly. Should the system close
+// full screen in the turn, the next episode opens it again; one the viewer
+// closes stays closed.
+func TestPlayerTurnsInSystemFullScreen(t *testing.T) {
+	const harness = playerDOM + `
+const says = () => find(root, c => c.attrs?.class === 'play-overlay').children.map(c => c.children?.[0]?.text).filter(t => t?.includes('正在')).join()
+const v = video(), out = []
+let entered = 0
+v.webkitEnterFullscreen = () => { entered++; v.webkitDisplayingFullscreen = true }
+v.webkitExitFullscreen = () => { out.push('page left full screen'); close() }
+const close = () => { v.webkitDisplayingFullscreen = false; v.emit('webkitendfullscreen') }
+const near = async () => { v.emit('playing'); v.paused = false; v.duration = 200; v.currentTime = 150; v.emit('timeupdate'); await settle() }
+const note = name => out.push([name, v.src, v.paused ? 'paused' : 'playing', says(), entered].join(' | '))
+v.webkitDisplayingFullscreen = true
+await near()
+v.paused = true; v.emit('ended')
+note('ended')
+v.emit('error'); await settle()
+note('bad address, ' + plays.length + ' asked')
+close(); v.emit('playing')
+note('closed by the system')
+await settle(1100)
+close(); v.emit('playing')
+note('closed by the viewer')
+out.push(read.join(', '))
+console.log(JSON.stringify(out))
+process.exit(0)
+`
+	var got []string
+	if raw := runPlayer(t, harness, "iphone"); json.Unmarshal(raw, &got) != nil {
+		t.Fatalf("%s", raw)
+	}
+	want := []string{
+		"ended | /media/ep1.mp4 | playing |  | 0",
+		"bad address, 3 asked | /media/ep1.mp4 | playing |  | 0",
+		"closed by the system | /media/ep1.mp4 | playing |  | 1",
+		"closed by the viewer | /media/ep1.mp4 | playing |  | 1",
+		"ep1.mp4 bytes=0-2097151",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// #1483: of an HLS stream, the start read ahead is what Safari's player asks
+// for: the playlists, and the head and first segment of picture and sound, by
+// the same byte ranges, for the browser to keep.
+func TestWarmReadsStartOfHLS(t *testing.T) {
+	const harness = playerDOM + `
+Object.defineProperty(globalThis, 'navigator', { value: { vendor: 'Apple Computer, Inc.' } })
+video().canPlayType = () => 'maybe'
+const { warm } = await import('./media.js')
+streams['/media/s/master.m3u8'] = ['#EXTM3U',
+  '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,URI="audio.m3u8"',
+  '#EXT-X-STREAM-INF:BANDWIDTH=600000,AUDIO="audio"', '/media/s/video.m3u8',
+  '#EXT-X-STREAM-INF:BANDWIDTH=900000,AUDIO="audio"', '/media/s/big.m3u8'].join('\n')
+for (const name of ['video', 'audio']) {
+  streams['/media/s/' + name + '.m3u8'] = ['#EXTM3U', '#EXT-X-MAP:URI="' + name + '.mp4",BYTERANGE="800@0"',
+    '#EXTINF:5,', '#EXT-X-BYTERANGE:1000@900', name + '.mp4', '#EXTINF:5,', '#EXT-X-BYTERANGE:1000@1900', name + '.mp4'].join('\n')
+}
+const go = session => warm(video(), session, new AbortController().signal)
+go({ streamUrl: '/media/s/master.m3u8', streamType: 'hls' })
+go({ streamUrl: '/media/live.m3u8', streamType: 'hls', isLive: true })
+go({ streamUrl: 'https://cdn.example/ep.mp4', streamType: 'progressive' })
+await settle()
+console.log(JSON.stringify(read.sort()))
+process.exit(0)
+`
+	var got []string
+	if raw := runPlayer(t, harness); json.Unmarshal(raw, &got) != nil {
+		t.Fatalf("%s", raw)
+	}
+	want := []string{
+		"s/audio.m3u8 kept", "s/audio.mp4 bytes=0-799 kept", "s/audio.mp4 bytes=900-1899 kept",
+		"s/master.m3u8 kept",
+		"s/video.m3u8 kept", "s/video.mp4 bytes=0-799 kept", "s/video.mp4 bytes=900-1899 kept",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// #1483: the space bar pauses and plays, in the page and with the stage in
+// full screen. It is left to a control that has the focus, unless the stage
+// covers that, and to the browser with the <video> itself in full screen.
+func TestPlayerSpaceKey(t *testing.T) {
+	const harness = playerDOM + `
+const away = { closest: () => null }, select = new Elem('select')
+select.closest = () => select
+const space = (target, more) => {
+  const taken = []
+  for (const type of ['keydown', 'keyup']) {
+    for (const k of keys) if (k.type === type && !k.signal?.aborted) k.fn({ key: ' ', target, preventDefault() { taken.push(type) }, stopPropagation() {}, ...more })
+  }
+  return (video().paused ? 'paused' : 'playing') + (taken.join() === 'keydown,keyup' ? '' : taken.join() || ', left alone')
+}
+const out = [space(away), space(away), space(away, { repeat: true }), space(select), space(away, { metaKey: true })]
+press('全屏'); await settle()
+out.push(space(select), space(away))
+full = video()
+out.push(space(away))
+full = null
+press('第2集'); await settle()
+out.push(space(away))
+console.log(JSON.stringify(out))
+process.exit(0)
+`
+	var got []string
+	if raw := runPlayer(t, harness); json.Unmarshal(raw, &got) != nil {
+		t.Fatalf("%s", raw)
+	}
+	want := []string{"paused", "playing", "playing", "playing, left alone", "playing, left alone", "paused", "playing", "playing, left alone", "paused"}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 }
