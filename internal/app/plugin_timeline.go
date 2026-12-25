@@ -69,6 +69,7 @@ type pluginTimeline struct {
 	transFetched     map[string]*plugin.PostTranslation
 	transBusy        map[string]bool
 	transErr         map[string]string
+	host             timelineHostTrans
 	commentSort      map[string]string
 	collapsedReplies map[string]bool
 	selfProf         *pluginUserPage
@@ -224,7 +225,7 @@ func (p *pluginApp) translator() (plugin.Translator, bool) {
 
 func (p *pluginApp) supportsTranslate() bool {
 	_, ok := p.translator()
-	return ok
+	return ok || p != nil && p.tl.host.svc != nil
 }
 
 func timelineTransLangName(code string) string {
@@ -338,7 +339,12 @@ func pluginTimelineResolveTrans(p *pluginApp, cacheKey, origText string, inlineT
 	return timelineTransView{text: shown, tr: tr, showTrans: showTrans}
 }
 
-func (a *app) pluginTimelineFetchTranslation(p *pluginApp, cacheKey, targetID string) {
+// pluginTimelineFetchTranslation has text, targetID's on the site, translated.
+func (a *app) pluginTimelineFetchTranslation(p *pluginApp, cacheKey, targetID, text string) {
+	if p.tl.host.svc != nil {
+		a.pluginHostTransQueue(p, hostTransJob{key: cacheKey, text: text, asked: true})
+		return
+	}
 	tr, ok := p.translator()
 	if !ok || strings.TrimSpace(targetID) == "" {
 		return
@@ -439,6 +445,7 @@ func (a *app) pluginTimelineTransBar(
 				p.tl.transOverride[cacheKey] = 1
 			}
 		})
+	case p.tl.host.svc != nil && p.tl.transFetched[cacheKey] != nil: // it reads the same translated
 	case strings.TrimSpace(targetID) != "" && (translatable || timelineLooksForeignText(origText)) && p.supportsTranslate():
 		busy := p.tl.transBusy != nil && p.tl.transBusy[cacheKey]
 		errMsg := ""
@@ -457,7 +464,7 @@ func (a *app) pluginTimelineTransBar(
 					TextColor(hoverLinkInk(accent, btn.Hovered())).SingleLine()
 			})
 			if btn.Clicked() {
-				a.pluginTimelineFetchTranslation(p, cacheKey, targetID)
+				a.pluginTimelineFetchTranslation(p, cacheKey, targetID, origText)
 			}
 			if errMsg != "" {
 				rawText(c, errMsg).FontSize(tlFont(12, s)).TextColor(pal.danger).SingleLine()
@@ -1820,17 +1827,24 @@ func (a *app) pluginTimelineTweetRow(c *ui.Context, p *pluginApp, key string, ca
 
 				// 2. Title + Flair Badges + Body (community posts) OR single-body microblog text (X).
 				if distinctTitle {
+					title, body := title, onOff(body == title, "", body)
+					if p.tl.host.svc != nil {
+						title, body = a.pluginHostTransPost(c, p, key+":tr", card.ID, title, body, hostTransListRunes)
+					}
 					rawText(c, title).FontSize(tlFont(15, s)).FontWeight(boldWeight(700)).LineHeight(1.38).MaxLines(2).TextColor(pal.strong)
 					a.pluginTimelineBadges(c, p, key+":badges", card.Badges)
-					if body != "" && body != title {
+					if body != "" {
 						var at []plugin.NoteUser
 						if social != nil {
 							at = social.AtUsers
 						}
-						cacheKey := "tw:" + card.ID
-						tv := pluginTimelineResolveTrans(p, cacheKey, body, card.Translation)
-						a.pluginTimelineTransBar(c, p, key+":tr", cacheKey, body, tv, card.Translatable, card.ID, false, false)
-						text := tv.text
+						text := body
+						if p.tl.host.svc == nil {
+							cacheKey := "tw:" + card.ID
+							tv := pluginTimelineResolveTrans(p, cacheKey, body, card.Translation)
+							a.pluginTimelineTransBar(c, p, key+":tr", cacheKey, body, tv, card.Translatable, card.ID, false, false)
+							text = tv.text
+						}
 						if p.tl.readerW > 0 {
 							text = timelineBlankLines.ReplaceAllString(text, "\n")
 						}
@@ -2207,6 +2221,7 @@ func (a *app) pluginTimelineQuotedCard(c *ui.Context, p *pluginApp, key string, 
 	if strings.TrimSpace(q.ID) == "" {
 		qCacheKey = key
 	}
+	a.pluginHostTransAuto(p, qCacheKey, qOrig)
 	qtv := pluginTimelineResolveTrans(p, qCacheKey, qOrig, q.Translation)
 
 	padY := tlPx(11, s)
@@ -2753,9 +2768,13 @@ func (a *app) pluginTimelineDetailView(
 				// Distinct 20px sheet headline + flair badges + optional 15.5px selectable body (Reddit / community)
 				// OR exact existing 17px single-body rendering (X).
 				if distinctTitle {
+					title, body := title, onOff(body == title || hideBody, "", body)
+					if p.tl.host.svc != nil {
+						title, body = a.pluginHostTransPost(c, p, key+"-tr", card.ID, title, body, 0)
+					}
 					rawText(c, title).FontSize(tlFont(20, s)).FontWeight(boldWeight(700)).LineHeight(1.38).TextColor(pal.strong).Selectable()
 					a.pluginTimelineBadges(c, p, key+"-badges", badges)
-					if body != "" && body != title && !hideBody {
+					if body != "" {
 						var at []plugin.NoteUser
 						if social != nil {
 							at = social.AtUsers
@@ -2769,11 +2788,15 @@ func (a *app) pluginTimelineDetailView(
 						default:
 							inlineTr = card.Translation
 						}
-						translatable := card.Translatable || (detail != nil && detail.Card.Translatable)
-						cacheKey := "tw:" + card.ID
-						tv := pluginTimelineResolveTrans(p, cacheKey, body, inlineTr)
-						a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, body, tv, translatable, card.ID, false, false)
-						a.pluginTimelineText(c, p, key+"-body", tv.text, timelineTextOpts{
+						text := body
+						if p.tl.host.svc == nil {
+							translatable := card.Translatable || (detail != nil && detail.Card.Translatable)
+							cacheKey := "tw:" + card.ID
+							tv := pluginTimelineResolveTrans(p, cacheKey, body, inlineTr)
+							a.pluginTimelineTransBar(c, p, key+"-tr", cacheKey, body, tv, translatable, card.ID, false, false)
+							text = tv.text
+						}
+						a.pluginTimelineText(c, p, key+"-body", text, timelineTextOpts{
 							size:       tlFont(15.5, s),
 							lineHeight: 1.65,
 							color:      pal.text,
@@ -3415,6 +3438,7 @@ func (a *app) pluginTimelineReplyItemRow(
 			body = ""
 		}
 	}
+	a.pluginHostTransAuto(p, cacheKey, body)
 	tv, under := a.pluginReplyBilingual(p, cacheKey, body, pluginTimelineResolveTrans(p, cacheKey, body, it.Translation))
 	open := func() {
 		if tv.tr != nil {
@@ -3622,6 +3646,7 @@ func (a *app) pluginTimelineProfileHero(c *ui.Context, p *pluginApp, prefix stri
 					if profID != "" {
 						bioTarget = "profile:" + profID
 					}
+					a.pluginHostTransAuto(p, bioCacheKey, prof.Desc)
 					bioTV := pluginTimelineResolveTrans(p, bioCacheKey, prof.Desc, prof.BioTranslation)
 					a.pluginTimelineTransBar(c, p, prefix+"-bio-tr", bioCacheKey, prof.Desc, bioTV, prof.BioTranslatable, bioTarget, true, true)
 					a.pluginTimelineText(c, p, prefix+"-bio", bioTV.text, timelineTextOpts{

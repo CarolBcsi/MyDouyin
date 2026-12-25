@@ -328,9 +328,8 @@ func (f *fakeRedditPlugin) CallAction(context.Context, string, map[string]string
 	return plugin.ActionResult{Message: "已保存", Schema: &sc}, nil
 }
 
-// fakeRedditScriptLikePlugin also implements plugin.Translator (just like real
-// moejs *scriptInstance does unconditionally), verifying supportsTranslate()
-// stays false for Reddit in production.
+// fakeRedditScriptLikePlugin also implements plugin.Translator, as the real
+// moejs *scriptInstance does unconditionally, with nothing behind it.
 type fakeRedditScriptLikePlugin struct {
 	*fakeRedditPlugin
 }
@@ -1038,12 +1037,9 @@ func TestPluginRedditSearchTabsTokensURLsAndTranslateGuard(t *testing.T) {
 	p := env.a.activePlugin()
 	env.tt.Frame()
 
-	// 1. Even when inst implements plugin.Translator, Reddit supportsTranslate() MUST be false.
-	if p.supportsTranslate() {
-		t.Fatal("Reddit plugin must return supportsTranslate() == false even on scriptInstance-like Translator")
-	}
-	if env.tt.HasText("译") || env.tt.HasText("自动翻译") {
-		t.Fatalf("Reddit must not render translate toggle: %q", env.tt.Texts())
+	// 1. Reddit itself translates nothing, whatever inst implements: the app does (plugin_host_translate.go).
+	if _, ok := p.translator(); ok {
+		t.Fatal("Reddit must not be asked for translations it does not have")
 	}
 
 	// 2. Accent color helper returns #FF4500 for Reddit (from manifest AccentColor).
@@ -1668,9 +1664,6 @@ func TestPluginRedditBuiltinEndToEnd(t *testing.T) {
 	}
 	if probe.HasTranslate() {
 		t.Fatal("real builtin reddit plugin must report HasTranslate() == false")
-	}
-	if p.supportsTranslate() {
-		t.Fatal("p.supportsTranslate() must be false for builtin reddit plugin")
 	}
 
 	env.tt.SetSize(1440, 900)

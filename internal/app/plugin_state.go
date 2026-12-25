@@ -28,6 +28,7 @@ import (
 	"douyin/internal/hub"
 	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
+	"douyin/internal/yt"
 )
 
 const (
@@ -1024,6 +1025,9 @@ func (p *pluginApp) initImages(a *app) {
 	hc := &http.Client{
 		Transport: tr,
 		Timeout:   15 * time.Second,
+	}
+	if pluginIsRedditTimeline(p) && !testing.Testing() {
+		p.tl.host.svc = yt.New(yt.Config{HTTPClient: hc})
 	}
 	referer := strings.TrimSpace(p.manifest.Network.ImageReferer)
 	pid := p.id
@@ -2400,6 +2404,7 @@ func (a *app) pluginReloadAfterAuth(p *pluginApp) {
 		p.tl.transFetched = nil
 		p.tl.transBusy = nil
 		p.tl.transErr = nil
+		p.tl.host.queue = nil
 	} else if p.catalog != nil {
 		p.catalog.reset()
 	}

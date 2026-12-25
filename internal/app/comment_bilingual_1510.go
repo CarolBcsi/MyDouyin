@@ -217,7 +217,7 @@ func ytTranslateCues(svc yt.Service, custom aisub.Config, useCustom bool, cues [
 // pluginCommentTrans is the queue over one post's replies: comment IDs. What
 // comes back is kept with the plugin's other translations (pluginTimeline).
 type pluginCommentTrans struct {
-	queue   []string
+	queue   []hostTransJob // key is the comment's ID
 	running []string
 	auto    bool // the queue is 自动双语's
 	seen    int  // how many comments were loaded when last queued
@@ -272,11 +272,12 @@ func (a *app) pluginReplyTransBar(c *ui.Context, p *pluginApp, key string, cm *p
 			q.queue = nil
 		}
 	}
-	for len(q.running) < commentTransParallel && len(q.queue) > 0 {
-		id := q.queue[0]
+	parallel := onOff(p.tl.host.svc != nil, commentTransParallel*hostTransBatch, commentTransParallel)
+	for len(q.running) < parallel && len(q.queue) > 0 {
+		id, text := q.queue[0].key, q.queue[0].text
 		q.queue = q.queue[1:]
 		q.running = append(q.running, id)
-		a.pluginTimelineFetchTranslation(p, "cm:"+id, id)
+		a.pluginTimelineFetchTranslation(p, "cm:"+id, id, text)
 	}
 }
 
@@ -317,12 +318,12 @@ func (a *app) pluginQueueReplies(p *pluginApp, cm *pluginComments, all bool) (fo
 				p.pluginShowReplyTrans(key, true)
 			}
 			return
-		case p.tl.transFetched[key] != nil, p.tl.transBusy[key], slices.Contains(cm.trans.queue, it.ID),
+		case p.tl.transFetched[key] != nil, p.tl.transBusy[key], slices.ContainsFunc(cm.trans.queue, func(j hostTransJob) bool { return j.key == it.ID }),
 			!all && p.tl.transErr[key] != "",
 			!it.Translatable && !timelineLooksForeignText(body), !ytCommentNeedsTranslation(body, target):
 			return
 		}
-		cm.trans.queue = append(cm.trans.queue, it.ID)
+		cm.trans.queue = append(cm.trans.queue, hostTransJob{key: it.ID, text: body})
 		found = true
 	})
 	return found
