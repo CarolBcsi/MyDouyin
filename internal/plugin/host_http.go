@@ -735,7 +735,9 @@ func (h *pluginNetHost) roundTrip(req *http.Request) (*http.Response, error) {
 // left in the second case; such a connection was HTTP/1.1 already, so
 // dropping h2 from the offer costs nothing.
 func (h *pluginNetHost) roundTripOnce(req *http.Request) (*http.Response, error) {
-	if _, ok := h.h1Hosts.Load(req.URL.Host); ok {
+	// "Connection: close" asks for a connection of the request's own, which
+	// HTTP/2 does not give: it puts all requests to a host on one.
+	if _, ok := h.h1Hosts.Load(req.URL.Host); ok || strings.EqualFold(req.Header.Get("Connection"), "close") {
 		return h.h1.RoundTrip(req)
 	}
 	var noALPN atomic.Bool

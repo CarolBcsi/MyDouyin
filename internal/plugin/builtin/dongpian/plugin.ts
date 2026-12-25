@@ -219,6 +219,8 @@ const DEAD_PROVIDER_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_DANMAKU_COLOR = 0xffffff;
 const MAX_DANMAKU_WINDOWS = 64;
 const DANMAKU_FETCH_CONCURRENCY = 3;
+const DANMAKU_STALL_MS = 8000;
+const DANMAKU_TRIES = 8;
 const LEGACY_HOST_DANMAKU_CAP = 38000;
 const KV_DANMU_SOURCE = "danmu_source";
 const TS_PACKET_SIZE = 188;
@@ -2025,6 +2027,42 @@ function parseDanmakuPayload(
   return { items, windowURLs, timebaseMs };
 }
 
+// readText is a danmaku file's text. It fails once nothing has come for
+// DANMAKU_STALL_MS, however long the whole takes: a slow line is no stalled one.
+// It has a connection of its own: where a proxy stalls connections, files that
+// share one all stop with it, and a retry too.
+async function readText(url: string): Promise<{ resp: Response; text: string }> {
+  const ctl = new AbortController();
+  const orStall = <T>(step: Promise<T>): Promise<T> =>
+    Promise.race([
+      step,
+      new Promise<never>((_, reject) => {
+        AbortSignal.timeout(DANMAKU_STALL_MS).addEventListener("abort", () => reject(new Error("弹幕下载停滞")));
+      }),
+    ]);
+  try {
+    const resp = await orStall(
+      fetch(url, {
+        method: "GET",
+        headers: { "User-Agent": DEFAULT_USER_AGENT, Accept: "application/json", Connection: "close" },
+        signal: ctl.signal,
+      }),
+    );
+    if (!resp.body) return { resp, text: await resp.text() };
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (;;) {
+      const part = await orStall(reader.read());
+      if (part.done) return { resp, text: text + decoder.decode() };
+      text += decoder.decode(part.value, { stream: true });
+    }
+  } catch (err) {
+    ctl.abort();
+    throw err;
+  }
+}
+
 async function fetchDanmakuJSON(rawURL: string): Promise<{ data: any; resolvedURL: string }> {
   const base = currentBaseURL();
   const baseU = new URL(base);
@@ -2033,14 +2071,7 @@ async function fetchDanmakuJSON(rawURL: string): Promise<{ data: any; resolvedUR
     const data = await doSignedJSON<any>("GET", u.pathname + u.search);
     return { data, resolvedURL: u.toString() };
   }
-  const resp = await fetch(u.toString(), {
-    method: "GET",
-    headers: {
-      "User-Agent": DEFAULT_USER_AGENT,
-      Accept: "application/json",
-    },
-  });
-  const text = await resp.text();
+  const { resp, text } = await readText(u.toString());
   if (!resp.ok) {
     throw parseAPIError(resp.status, text);
   }
@@ -2049,6 +2080,20 @@ async function fetchDanmakuJSON(rawURL: string): Promise<{ data: any; resolvedUR
     data: trimmed ? JSON.parse(trimmed) : null,
     resolvedURL: resp.url || u.toString(),
   };
+}
+
+// retryDanmakuJSON fetches a danmaku file again when the way to it stalls, as
+// a proxy's does at random: waited out, one stalled file took the rest of the
+// episode's danmaku with it.
+async function retryDanmakuJSON(rawURL: string): Promise<{ data: any; resolvedURL: string }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetchDanmakuJSON(rawURL);
+    } catch (err) {
+      if (attempt >= DANMAKU_TRIES || /HTTP 4\d\d/.test(String(err))) throw err;
+      await sleepMs(200 * attempt);
+    }
+  }
 }
 
 // danmakuSink hands danmaku to the host as they come. A host before batches
@@ -2130,76 +2175,28 @@ export async function danmaku(
   if (trimStr(src?.status).toLowerCase() !== "ready" || !manifestURL) {
     return [];
   }
-  const { data, resolvedURL } = await fetchDanmakuJSON(manifestURL);
+  const { data, resolvedURL } = await retryDanmakuJSON(manifestURL);
   const parsed = parseDanmakuPayload(data, resolvedURL);
-  let items = parsed.items;
-
-  if (items.length === 0 && parsed.windowURLs.length > 0) {
-    const windowURLs = parsed.windowURLs.slice(0, MAX_DANMAKU_WINDOWS);
-    const manifestMillis = parsed.timebaseMs;
-
-    if (emitBatch) {
-      const sink = danmakuSink(emitBatch);
-      try {
-        const w0 = await fetchDanmakuJSON(windowURLs[0]);
-        const p0 = parseDanmakuPayload(w0.data, w0.resolvedURL, manifestMillis);
-        sink.push(p0.items);
-      } catch {}
-      if (windowURLs.length > 1) {
-        let nextIdx = 1;
-        const workerCount = Math.min(DANMAKU_FETCH_CONCURRENCY, windowURLs.length - 1);
-        const workers: Array<Promise<void>> = [];
-        for (let w = 0; w < workerCount; w++) {
-          workers.push(
-            (async () => {
-              while (nextIdx < windowURLs.length) {
-                const idx = nextIdx++;
-                try {
-                  const wRes = await fetchDanmakuJSON(windowURLs[idx]);
-                  const wParsed = parseDanmakuPayload(wRes.data, wRes.resolvedURL, manifestMillis);
-                  sink.push(wParsed.items);
-                } catch {}
-              }
-            })(),
-          );
-        }
-        await Promise.all(workers);
-      }
-      return sink.result();
-    }
-
-    const perWindow: DanmakuItem[][] = new Array(windowURLs.length);
-    for (let i = 0; i < windowURLs.length; i++) {
-      perWindow[i] = [];
-    }
-    let nextIdx = 0;
-    const workerCount = Math.min(DANMAKU_FETCH_CONCURRENCY, windowURLs.length);
-    const workers: Array<Promise<void>> = [];
-    for (let w = 0; w < workerCount; w++) {
-      workers.push(
-        (async () => {
-          while (nextIdx < windowURLs.length) {
-            const idx = nextIdx++;
-            try {
-              const wRes = await fetchDanmakuJSON(windowURLs[idx]);
-              const wParsed = parseDanmakuPayload(wRes.data, wRes.resolvedURL, manifestMillis);
-              perWindow[idx] = wParsed.items;
-            } catch {}
-          }
-        })(),
-      );
-    }
-    await Promise.all(workers);
-
-    items = [];
-    for (let i = 0; i < perWindow.length; i++) {
-      if (perWindow[i].length > 0) {
-        appendDanmakuItems(items, perWindow[i]);
-      }
-    }
-  }
   const sink = danmakuSink(emitBatch);
-  sink.push(items);
+  sink.push(parsed.items);
+  if (parsed.items.length > 0) return sink.result();
+
+  // The first window alone, so that the start of the episode has its danmaku
+  // soonest; then the others. One that fails for good leaves the rest.
+  const windowURLs = parsed.windowURLs.slice(0, MAX_DANMAKU_WINDOWS);
+  let nextIdx = 0;
+  const loadNext = async () => {
+    const url = windowURLs[nextIdx++];
+    try {
+      const w = await retryDanmakuJSON(url);
+      sink.push(parseDanmakuPayload(w.data, w.resolvedURL, parsed.timebaseMs).items);
+    } catch {}
+  };
+  if (windowURLs.length > 0) await loadNext();
+  const worker = async () => {
+    while (nextIdx < windowURLs.length) await loadNext();
+  };
+  await Promise.all(Array.from({ length: DANMAKU_FETCH_CONCURRENCY }, worker));
   return sink.result();
 }
 

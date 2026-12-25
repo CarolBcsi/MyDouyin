@@ -2376,7 +2376,9 @@ func (a *app) pluginLoadDanmaku(p *pluginApp, pl *pluginPlayer, req plugin.Danma
 	gen := pl.dmGen
 	inst := p.inst
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		// Danmaku show as they come, so a slow line may take its time over the
+		// later parts of the episode.
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		var (
 			merged   []dmBullet
 			seq      uint64

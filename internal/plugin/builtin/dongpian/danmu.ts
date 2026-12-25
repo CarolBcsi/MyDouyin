@@ -7,7 +7,7 @@ export interface DanmakuWork {
   episode_number?: number;
 }
 
-// The apps give up on a danmaku request after 45 s, which must leave time for
+// A client gives up on a danmaku request in the end, which must leave time for
 // the site's own danmaku once this source has failed.
 const SOURCE_BUDGET_MS = 20000;
 const MAX_MATCHES = 3;
