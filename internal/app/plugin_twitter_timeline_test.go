@@ -2105,7 +2105,7 @@ func TestTimelineRepliesReadAsPosts(t *testing.T) {
 		return w.Y - n.Y
 	}
 	tom, nasa, eve := gap("tom", "Look at this"), gap("nasa", "Thanks Tom"), gap("eve", "I agree with Tom")
-	if tom != nasa || eve < tom+12 {
+	if max(tom, nasa)-min(tom, nasa) > 0.01 || eve < tom+12 { // where a row stands rounds its floats
 		t.Errorf("words stand %v, %v and %v below the names; want only the third to say whom it answers", tom, nasa, eve)
 	}
 }
