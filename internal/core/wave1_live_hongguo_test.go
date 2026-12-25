@@ -181,7 +181,7 @@ func TestWave1HongguoTrackFoldingWatchStatusAndMultiSeasonDetailRoutes(t *testin
 	_ = desktop.RecordProgress(doneS1, hg.Episode{ID: "9101-e10", Index: 10, Duration: 90 * time.Second}, 90*time.Second)
 	_ = desktop.RecordProgress(doneS2, hg.Episode{ID: "9102-e10", Index: 10, Duration: 90 * time.Second}, 90*time.Second)
 	// soloA & soloB unstarted with albumId="0" -> must stay SEPARATE with status="查看剧集"!
-	// followedDone finished + upcoming reservation -> status="已追剧"!
+	// followedDone finished + upcoming reservation -> status="已看完", the reservation beside it (#1519).
 	_ = desktop.RecordProgress(followedDone, hg.Episode{ID: "9301-e8", Index: 8, Duration: 90 * time.Second}, 90*time.Second)
 
 	backupBytes, err := desktop.ExportBackup()
@@ -229,7 +229,7 @@ func TestWave1HongguoTrackFoldingWatchStatusAndMultiSeasonDetailRoutes(t *testin
 	if byTitle["毫不相干甲"].Extra["watchStatus"] != "查看剧集" || byTitle["毫不相干甲"].Subtitle != "查看剧集" {
 		t.Fatalf("unstarted single drama card = %+v", byTitle["毫不相干甲"])
 	}
-	if byTitle["霜华记"].Extra["watchStatus"] != "已追剧" || byTitle["霜华记"].Subtitle != "已追剧" {
+	if byTitle["霜华记"].Extra["watchStatus"] != "已看完" || byTitle["霜华记"].Subtitle != "已看完 · 新季已预约" {
 		t.Fatalf("reserved-next-season drama card = %+v", byTitle["霜华记"])
 	}
 

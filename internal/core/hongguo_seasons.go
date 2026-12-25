@@ -519,11 +519,11 @@ const (
 	hgCoreStatusNew hgCoreWatchStatus = iota
 	hgCoreStatusWatching
 	hgCoreStatusDone
-	hgCoreStatusFollowed
+	hgCoreStatusFollowed // 已看完, with a new season reserved
 )
 
 func (s hgCoreWatchStatus) label() string {
-	return [...]string{"查看剧集", "继续观看", "已看完", "已追剧"}[s]
+	return [...]string{"查看剧集", "继续观看", "已看完", "已看完"}[s]
 }
 
 func (s hgCoreWatchStatus) code() string {
@@ -640,7 +640,7 @@ func hgCoreWatchSubtitle(status hgCoreWatchStatus, activeEntry hg.WatchEntry, se
 			return seasonLabel + " · 继续观看"
 		}
 		return "继续观看"
-	case hgCoreStatusDone:
+	case hgCoreStatusDone, hgCoreStatusFollowed:
 		if activeEntry.Rewatching() {
 			text := "已看完 · 重温第" + strconv.Itoa(activeEntry.EpisodeIndex) + "集"
 			if multi && seasonLabel != "" {
@@ -648,15 +648,14 @@ func hgCoreWatchSubtitle(status hgCoreWatchStatus, activeEntry hg.WatchEntry, se
 			}
 			return text
 		}
-		if multi {
-			return fmt.Sprintf("共%d季 · 已看完", seasonCount)
+		text := "已看完"
+		if status == hgCoreStatusFollowed {
+			text += " · 新季已预约"
 		}
-		return "已看完"
-	case hgCoreStatusFollowed:
 		if multi {
-			return fmt.Sprintf("共%d季 · 已追剧", seasonCount)
+			return fmt.Sprintf("共%d季 · %s", seasonCount, text)
 		}
-		return "已追剧"
+		return text
 	default:
 		if multi {
 			return fmt.Sprintf("共%d季 · 查看剧集", seasonCount)

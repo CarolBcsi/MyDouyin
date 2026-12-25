@@ -11,8 +11,8 @@ import (
 // A season whose last episode is reached is 已看完, under the filter, on its
 // tag and on its button alike, though it stopped before that episode's end
 // or plays it again from the start (#346): its button said 继续观看 beside
-// the 已看完 tag (#1216, #1237). With a new season reserved, the drama is
-// 已追剧.
+// the 已看完 tag (#1216, #1237). A new season reserved is said beside
+// it (#1519).
 func TestHGTrackLastEpisodePartWayIsDone1216(t *testing.T) {
 	t.Parallel()
 	last := hg.Episode{ID: "e2", Index: 2, Duration: time.Minute}
@@ -22,7 +22,7 @@ func TestHGTrackLastEpisodePartWayIsDone1216(t *testing.T) {
 		want    string
 	}{
 		{"no season to come", "", "已看完"},
-		{"new season reserved", "万妖图录传第三季", "已追剧"},
+		{"new season reserved", "万妖图录传第三季", "新季已预约"},
 	} {
 		for _, waterfall := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/waterfall=%v", tc.name, waterfall), func(t *testing.T) {

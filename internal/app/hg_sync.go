@@ -636,6 +636,11 @@ func (e hgTrackEntry) resumeEntry() hgTrackEntry {
 	return hgTrackEntry{WatchEntry: e.next, AlbumID: cmp.Or(e.next.AlbumID, e.AlbumID), ContentType: e.ContentType}
 }
 
+// nextUnderWay is whether e's drama goes on in a later season not followed.
+func (e hgTrackEntry) nextUnderWay() bool {
+	return e.next.EpisodeIndex > 0 && !hgSeriesDone(e.next)
+}
+
 func (e hgTrackEntry) series() hg.Series {
 	return hg.Series{
 		ID:           e.SeriesID,

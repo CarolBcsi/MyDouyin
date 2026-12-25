@@ -628,35 +628,33 @@ func (a *app) hgTrackLayoutToggle(c *ui.Context, h *hgApp) {
 }
 
 // hgTrackStatus is where a drama, all its released seasons, stands in 我的追剧
-// and 最近观看, its card and its list row alike (#978).
+// and 最近观看, its card and its list row alike (#978). It is about watching
+// alone: 已追剧, on the detail page a series followed, is none of these, and a
+// new season reserved is a tag beside it (hgTrackNote, #1519).
 type hgTrackStatus uint8
 
 const (
 	hgTrackNew      hgTrackStatus = iota // 查看剧集: nothing watched yet
 	hgTrackWatching                      // 继续观看: started, not through
-	hgTrackDone                          // 已看完: every released season watched, no new one reserved
-	hgTrackFollowed                      // 已追剧: every released season watched, a new one reserved to come
+	hgTrackDone                          // 已看完: every season watched
 )
 
 func (s hgTrackStatus) label() string {
-	return [...]string{"查看剧集", "继续观看", "已看完", "已追剧"}[s]
+	return [...]string{"查看剧集", "继续观看", "已看完"}[s]
 }
 
-// hgTrackGroupStatus is g's status, upcoming the reservations still to
-// come. Watched is hgGroupDone, as 已看完 files it and the seasons' tags say:
-// a season at its last episode is watched though it stopped part way into
-// it or plays it again (#346, #1216, #1237). A later season under way not
-// followed is still 继续观看 (#937).
-func hgTrackGroupStatus(g hgSeasonGroup[hgTrackEntry], upcoming []hgParsedSeason) hgTrackStatus {
-	started, partWay := false, false
+// hgTrackGroupStatus is g's status. Watched is hgGroupDone, as 已看完 files it
+// and the seasons' tags say: a season at its last episode is watched though
+// it stopped part way into it or plays it again (#346, #1216, #1237). A later
+// season under way not followed is still 继续观看 (#937).
+func hgTrackGroupStatus(g hgSeasonGroup[hgTrackEntry]) hgTrackStatus {
+	started, underWay := false, false
 	for _, m := range g.All {
 		started = started || m.Item.EpisodeIndex > 0
-		partWay = partWay || hgPartWay(m.Item.next)
+		underWay = underWay || m.Item.nextUnderWay()
 	}
 	switch {
-	case !partWay && hgGroupDone(g) && hgNewSeasonReserved(g, upcoming):
-		return hgTrackFollowed
-	case !partWay && hgGroupDone(g):
+	case !underWay && hgGroupDone(g):
 		return hgTrackDone
 	case started:
 		return hgTrackWatching
@@ -754,7 +752,32 @@ func hgPartWay(e hg.WatchEntry) bool {
 // hgSeasonStatus is one season's status in an expanded group.
 func hgSeasonStatus(e hgTrackEntry) hgTrackStatus {
 	e.next = hg.WatchEntry{}
-	return hgTrackGroupStatus(hgSingleGroup(hgSeasonMember[hgTrackEntry]{Item: e, IsPrimary: true}), nil)
+	return hgTrackGroupStatus(hgSingleGroup(hgSeasonMember[hgTrackEntry]{Item: e, IsPrimary: true}))
+}
+
+// hgTrackNote is what g's button does not say of a drama whose followed
+// seasons are all watched: the season not followed 继续观看 plays, or that a
+// new one is reserved (#1519).
+func hgTrackNote(g hgSeasonGroup[hgTrackEntry], upcoming []hgParsedSeason) string {
+	if !hgGroupDone(g) {
+		return ""
+	}
+	for _, m := range g.All {
+		if next := m.Item.next; m.Item.nextUnderWay() {
+			season := hgParseSeasonInfo(next.Title, "", next.AlbumID).seasonLabel
+			return hgFirstNonEmpty(season, "下一季") + " · " + fmt.Sprintf("看到第 %d 集", next.EpisodeIndex)
+		}
+	}
+	if hgNewSeasonReserved(g, upcoming) {
+		return "新季已预约"
+	}
+	return ""
+}
+
+func (h *hgApp) trackNoteTag(c *ui.Context, g hgSeasonGroup[hgTrackEntry]) {
+	if note := hgTrackNote(g, h.trackCache.upcoming); note != "" {
+		hgTag(c, note, pal.muted)
+	}
 }
 
 // hgNewSeasonReserved tells whether a reservation still to come is a season
@@ -795,7 +818,7 @@ func hgTrackGroupCompletedForOrder(g hgSeasonGroup[hgTrackEntry]) bool {
 		return false
 	}
 	for _, m := range g.All {
-		if m.Item.update != "" || hgPartWay(m.Item.next) {
+		if m.Item.update != "" || m.Item.nextUnderWay() {
 			return false
 		}
 	}
@@ -870,12 +893,12 @@ func hgSplitTrack(entries []hgTrackEntry) (split [4][]hgTrackEntry, groups [4][]
 // card shown under 已看完 still resumes the unfinished season (#1315).
 func hgTrackResume(g hgSeasonGroup[hgTrackEntry]) hgTrackEntry {
 	for _, m := range g.Members {
-		if hgPartWay(m.Item.next) {
+		if m.Item.nextUnderWay() {
 			return m.Item.resumeEntry()
 		}
 	}
 	for _, m := range g.All {
-		if hgPartWay(m.Item.next) {
+		if m.Item.nextUnderWay() {
 			return m.Item.resumeEntry()
 		}
 	}
@@ -915,11 +938,6 @@ func (a *app) hgTrackOpen(st hgTrackStatus, g hgSeasonGroup[hgTrackEntry]) {
 	a.hgOpenDetail(g.Primary.Item.series())
 }
 
-// trackStatus is g's status as the track page shows it.
-func (h *hgApp) trackStatus(g hgSeasonGroup[hgTrackEntry]) hgTrackStatus {
-	return hgTrackGroupStatus(g, h.trackCache.upcoming)
-}
-
 func hgTrackProgressText(tab int, e hgTrackEntry) string {
 	if hgSeriesDone(e.WatchEntry) {
 		if e.Rewatching() {
@@ -937,7 +955,7 @@ func hgTrackProgressText(tab int, e hgTrackEntry) string {
 	if tab == 0 && e.FanqieOnly() {
 		return "番茄收藏"
 	}
-	return onOff(tab == 0, "未开始观看", "看过") // 已追剧 is a status of its own (#978)
+	return onOff(tab == 0, "未开始观看", "看过")
 }
 
 func hgGroupSourceBadge(g hgSeasonGroup[hgTrackEntry], showHongguo bool) (string, ui.Color) {
@@ -1095,6 +1113,7 @@ func (a *app) hgTrackGroupListCard(c *ui.Context, h *hgApp, tab int, g hgSeasonG
 							if primary.EpisodeCount > 0 {
 								ui.Text(c, tl(fmt.Sprintf("共%d集", primary.EpisodeCount))).FontSize(12).TextColor(pal.muted).SingleLine()
 							}
+							h.trackNoteTag(c, g)
 							if onlyHere {
 								hgTag(c, "仅本机", pal.muted)
 							}
@@ -1108,7 +1127,7 @@ func (a *app) hgTrackGroupListCard(c *ui.Context, h *hgApp, tab int, g hgSeasonG
 					a.hgOpenTrackCard(tab, primary)
 				}
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					if st := h.trackStatus(g); ui.Button(c.Key("track-grp-watch:"+ps.ID), tl(st.label())).Clicked() {
+					if st := hgTrackGroupStatus(g); ui.Button(c.Key("track-grp-watch:"+ps.ID), tl(st.label())).Clicked() {
 						a.hgTrackOpen(st, g)
 					}
 					if hgExpandSeasonBtn(c, fmt.Sprintf("track-grp-exp:%d:%s", tab, g.Key), len(g.Members), expanded) {
@@ -1472,7 +1491,9 @@ func (a *app) hgTrackWaterfallCard(c *ui.Context, h *hgApp, tab int, g hgSeasonG
 				if onlyHere {
 					hgTag(c, "仅本机", pal.muted)
 				}
-				if !dense && when != "" {
+				if note := hgTrackNote(g, h.trackCache.upcoming); note != "" { // no room for the time beside it
+					ui.Text(c, tl(note)).FontSize(11).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
+				} else if !dense && when != "" {
 					ui.Spacer(c)
 					ui.Text(c, tl(when)).FontSize(10.5).TextColor(pal.faint).SingleLine()
 				}
@@ -1483,7 +1504,7 @@ func (a *app) hgTrackWaterfallCard(c *ui.Context, h *hgApp, tab int, g hgSeasonG
 				if !multi {
 					watchKey = "track-watch:" + ps.ID
 				}
-				if st := h.trackStatus(g); hgCompactActionBtn(c, watchKey, st.label(), true) {
+				if st := hgTrackGroupStatus(g); hgCompactActionBtn(c, watchKey, st.label(), true) {
 					a.hgTrackOpen(st, g)
 				}
 				if multi {

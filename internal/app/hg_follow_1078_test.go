@@ -100,7 +100,7 @@ func TestHGFollow1078DramaStillResumesTheSeasonUnderWay(t *testing.T) {
 		t.Fatalf("groups = %+v", groups)
 	}
 	g := groups[0]
-	if st := hgTrackGroupStatus(g, nil); st != hgTrackWatching {
+	if st := hgTrackGroupStatus(g); st != hgTrackWatching {
 		t.Fatalf("drama status = %s, want 继续观看", st.label())
 	}
 	if r := hgTrackResume(g); r.SeriesID != "wy8" || r.EpisodeIndex != 1 {

@@ -730,7 +730,7 @@ type hgTrackCache struct {
 	favHasFanqie        bool
 	favSourceCounts     [3]int
 	resv                [3][]hgReservation
-	upcoming            []hgParsedSeason // reservations still to come, for 已追剧 (#978)
+	upcoming            []hgParsedSeason // reservations still to come, for 新季已预约 (#978)
 	resvGroups          [3][]hgSeasonGroup[hgReservation]
 	unread              int
 }
@@ -1056,12 +1056,13 @@ func (a *app) hgTrackView(c *ui.Context, h *hgApp) {
 			if e.EpisodeCount > 0 {
 				ui.Text(c, tl(fmt.Sprintf("共%d集", e.EpisodeCount))).FontSize(12).TextColor(pal.muted).SingleLine()
 			}
+			h.trackNoteTag(c, g)
 			if onlyHere {
 				hgTag(c, "仅本机", pal.muted)
 			}
 		}
 		actions := func() {
-			if st := h.trackStatus(g); ui.Button(c.Key("track-watch:"+s.ID), tl(st.label())).Clicked() {
+			if st := hgTrackGroupStatus(g); ui.Button(c.Key("track-watch:"+s.ID), tl(st.label())).Clicked() {
 				a.hgTrackOpen(st, g)
 			}
 			switch {
