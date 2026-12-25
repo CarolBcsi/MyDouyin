@@ -454,12 +454,8 @@ func (a *app) biliLoadPlaylistMore(pl *biliPlaylist) {
 	}()
 }
 
-// biliPlaylistActionBar renders the "播放全部 / 倒序播放 / 随机播放" bar at the
-// top of MyBili Watch Later and favorite folder views (#397).
-func (a *app) biliPlaylistActionBar(c *ui.Context, key string, inset float32, total int, onPlay func(order biliPlayOrder)) {
-	a.biliPlaylistActionBarWithExtra(c, key, inset, total, onPlay, nil)
-}
-
+// biliPlaylistActionBarWithExtra renders the "播放全部 / 倒序播放 / 随机播放"
+// bar at the top of MyBili Watch Later and favorite folder views (#397).
 func (a *app) biliPlaylistActionBarWithExtra(c *ui.Context, key string, inset float32, total int, onPlay func(order biliPlayOrder), extra func()) {
 	ui.Row(c.Key("bili-pl-bar:"+key)).Padding(8, inset+barGutter, 4, inset).Gap(8).AlignItems(ui.Center).Children(func() {
 		playAll := ui.ButtonBase(c.Key("bili-pl-all:" + key)).Row().Height(32).PaddingX(14).Gap(6).Radius(16).

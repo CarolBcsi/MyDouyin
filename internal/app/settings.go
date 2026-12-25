@@ -245,6 +245,7 @@ type settings struct {
 	BiliPauseOnSwitch     bool           `json:"biliPauseOnSwitch,omitempty"`
 	BiliFocusMainOnReturn bool           `json:"biliFocusMainOnReturn,omitempty"`
 	BiliNoHoverPreview    bool           `json:"biliNoHoverPreview,omitempty"`
+	BiliWatchLaterReverse bool           `json:"biliWatchLaterReverse,omitempty"` // 稍后再看 shown last to first (#1532)
 	ReplyAutoLoad         bool           `json:"biliReplyAutoLoad,omitempty"` // 楼中楼回复自动加载, B站's alone at first (#1164), then every mode's (#1505)
 	LiveWindowSize        [2]int         `json:"liveWindowSize,omitzero"`
 	LiveRoomDelays        map[string]int `json:"liveRoomDelays,omitempty"`  // MyLive per-room playback delay in seconds (1..30)
@@ -548,6 +549,7 @@ func (s settings) equal(other settings) bool {
 		s.BiliPauseOnSwitch == other.BiliPauseOnSwitch &&
 		s.BiliFocusMainOnReturn == other.BiliFocusMainOnReturn &&
 		s.BiliNoHoverPreview == other.BiliNoHoverPreview &&
+		s.BiliWatchLaterReverse == other.BiliWatchLaterReverse &&
 		s.ReplyAutoLoad == other.ReplyAutoLoad &&
 		s.LiveWindowSize == other.LiveWindowSize &&
 		maps.Equal(normalizeLiveRoomDelays(s.LiveRoomDelays), normalizeLiveRoomDelays(other.LiveRoomDelays)) &&
@@ -1175,6 +1177,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.settingsSave.biliWheelVolumeOff = s.BiliWheelVolumeOff
 	a.settingsSave.biliPauseOnSwitch = s.BiliPauseOnSwitch
 	a.settingsSave.biliNoHoverPreview = s.BiliNoHoverPreview
+	a.settingsSave.biliWatchLaterReverse = s.BiliWatchLaterReverse
 	a.settingsSave.replyAutoLoad = s.ReplyAutoLoad
 	a.settingsSave.liveWindowSize = s.LiveWindowSize
 	a.settingsSave.liveRoomDelays = normalizeLiveRoomDelays(s.LiveRoomDelays)
@@ -1494,6 +1497,7 @@ func (a *app) current() settings {
 		BiliWheelVolumeOff:    a.settingsSave.biliWheelVolumeOff,
 		BiliPauseOnSwitch:     a.settingsSave.biliPauseOnSwitch,
 		BiliNoHoverPreview:    a.settingsSave.biliNoHoverPreview,
+		BiliWatchLaterReverse: a.settingsSave.biliWatchLaterReverse,
 		ReplyAutoLoad:         a.settingsSave.replyAutoLoad,
 		LiveWindowSize:        a.settingsSave.liveWindowSize,
 		LiveRoomDelays:        normalizeLiveRoomDelays(a.settingsSave.liveRoomDelays),
@@ -1579,6 +1583,7 @@ type settingsWriter struct {
 	biliWheelVolumeOff    bool
 	biliPauseOnSwitch     bool
 	biliNoHoverPreview    bool
+	biliWatchLaterReverse bool
 	replyAutoLoad         bool
 	liveWindowSize        [2]int
 	liveRoomDelays        map[string]int

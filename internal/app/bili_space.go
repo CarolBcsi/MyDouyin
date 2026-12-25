@@ -985,9 +985,23 @@ func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState
 		return
 	}
 	nItems := len(m.watchLater)
+	// The list keeps Bilibili's order: 倒序显示 (#1532) only shows it, and plays
+	// it, from its end, as 倒序 of the player's 播放列表 does.
+	shownOrder := onOff(a.settingsSave.biliWatchLaterReverse, biliPlayOrderReverse, biliPlayOrderSeq)
+	at := func(i int) int { return onOff(shownOrder == biliPlayOrderReverse, nItems-1-i, i) }
 	if nItems > 0 {
-		a.biliPlaylistActionBar(c, "wl", inset, nItems, func(order biliPlayOrder) {
+		a.biliPlaylistActionBarWithExtra(c, "wl", inset, nItems, func(order biliPlayOrder) {
+			if order == biliPlayOrderSeq { // 播放全部
+				order = shownOrder
+			}
 			a.biliOpenWatchLaterPlaylist(m.watchLater, -1, order)
+		}, func() {
+			on := shownOrder == biliPlayOrderReverse
+			if biliFavPillButton(c, "bwl-reverse", "倒序显示", on, false).AccessSelected(on).Clicked() {
+				a.settingsSave.biliWatchLaterReverse = !on
+				m.watchLaterList = ui.ListState{}
+				a.redraw()
+			}
 		})
 	}
 	cols, spec := biliGridLayoutAt(winW, a.pageLeft(), a.biliGridDensity)
@@ -997,7 +1011,7 @@ func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState
 		if row == nRows {
 			return "bwl-foot"
 		}
-		return fmt.Sprintf("%d:%s", cols, m.watchLater[row*cols].BVID)
+		return fmt.Sprintf("%d:%s", cols, m.watchLater[at(row*cols)].BVID)
 	}
 	a.registerBackToTopList(&m.watchLaterList)
 	ui.List(c.Key("bili-wl-list"), &m.watchLaterList, nRows+1, func(row int) {
@@ -1019,6 +1033,7 @@ func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState
 			return
 		}
 		biliWideRow(c, inset, cols, spec, row, nItems, func(i int) {
+			i = at(i)
 			v := m.watchLater[i]
 			if a.biliWideCardView(c, b, biliWideCard{
 				key: "bwl:" + v.BVID, video: v, spec: spec,
@@ -1032,7 +1047,7 @@ func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState
 					}
 				},
 			}) {
-				a.biliOpenWatchLaterPlaylist(m.watchLater, i, biliPlayOrderSeq)
+				a.biliOpenWatchLaterPlaylist(m.watchLater, i, shownOrder)
 			}
 		})
 	}).Grow(1).Padding(8, 0, 0, 0)

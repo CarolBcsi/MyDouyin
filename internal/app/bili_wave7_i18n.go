@@ -20,6 +20,7 @@ func init() {
 	enText["随机"] = "Shuffle"
 	enText["播放全部"] = "Play all"
 	enText["倒序播放"] = "Play in reverse"
+	enText["倒序显示"] = "Show in reverse"
 	enText["随机播放"] = "Shuffle play"
 	enText["播放列表：%s"] = "Playlist: %s"
 	enText["定位当前视频"] = "Locate current video"
