@@ -179,28 +179,85 @@ func (f *biliCommentFeed) appendUnique(items []bili.Comment) {
 	}
 }
 
-// find is the comment or reply rpid wherever the feed shows it: a top-level
-// comment, a reply previewed under one, or a reply in an opened thread.
-func (f *biliCommentFeed) find(rpid int64) *bili.Comment {
-	for i := range f.items {
-		cm := &f.items[i]
-		if cm.RPID == rpid {
-			return cm
-		}
-		for j := range cm.PreviewReplies {
-			if cm.PreviewReplies[j].RPID == rpid {
-				return &cm.PreviewReplies[j]
+// copies are the comment or reply rpid wherever the feed shows it: a top-level
+// comment, a reply previewed under one, and a reply in an opened thread, which
+// may be both of the last two.
+func (f *biliCommentFeed) copies(rpid int64) []*bili.Comment {
+	var out []*bili.Comment
+	add := func(items []bili.Comment) {
+		for i := range items {
+			if items[i].RPID == rpid {
+				out = append(out, &items[i])
 			}
 		}
+	}
+	add(f.items)
+	for i := range f.items {
+		add(f.items[i].PreviewReplies)
 	}
 	for _, th := range f.threads {
-		for i := range th.items {
-			if th.items[i].RPID == rpid {
-				return &th.items[i]
-			}
-		}
+		add(th.items)
+	}
+	return out
+}
+
+func (f *biliCommentFeed) find(rpid int64) *bili.Comment {
+	if cms := f.copies(rpid); len(cms) > 0 {
+		return cms[0]
 	}
 	return nil
+}
+
+func (f *biliCommentFeed) setLiked(rpid int64, liked bool) {
+	for _, cm := range f.copies(rpid) {
+		biliSetLiked(cm, liked)
+	}
+}
+
+// addOwn puts the comment just posted first and scrolls to it: the list keeps
+// its offset as rows come, which left it out of sight above (#1527).
+func (f *biliCommentFeed) addOwn(cm bili.Comment) {
+	f.items = biliInsertOwn(f.items, f.seen, 0, cm)
+	f.list.ScrollTo(0, ui.Start)
+}
+
+// addReply opens root's thread with the reply just posted under parent, the
+// comment it answers. A thread not loaded yet starts from the replies
+// previewed, and the caller loads the rest.
+func (f *biliCommentFeed) addReply(root, parent int64, cm bili.Comment) *biliReplyThread {
+	th := f.threads[root]
+	if th == nil {
+		th = &biliReplyThread{seen: map[int64]bool{}, page: 1, hasMore: true}
+		f.threads[root] = th
+	}
+	th.open = true
+	if at := f.find(root); at != nil {
+		if !th.loaded && !th.loading {
+			th.appendUnique(at.PreviewReplies)
+			if int64(len(th.items)) >= at.ReplyCount {
+				th.loaded, th.hasMore = true, false
+			}
+		}
+		at.ReplyCount++
+	}
+	after := slices.IndexFunc(th.items, func(it bili.Comment) bool { return it.RPID == parent })
+	th.items = biliInsertOwn(th.items, th.seen, after+1, cm)
+	return th
+}
+
+// biliInsertOwn puts cm at i, unless a page loaded meanwhile brought it, and
+// marks it seen, so that one loaded later does not list it again.
+func biliInsertOwn(items []bili.Comment, seen map[int64]bool, i int, cm bili.Comment) []bili.Comment {
+	if cm.RPID > 0 {
+		if at := slices.IndexFunc(items, func(it bili.Comment) bool { return it.RPID == cm.RPID }); at >= 0 {
+			items = slices.Delete(items, at, at+1)
+			if at < i {
+				i--
+			}
+		}
+		seen[cm.RPID] = true
+	}
+	return slices.Insert(items, i, cm)
 }
 
 // biliPlayer manages active 16:9 video playback, multi-P / UGC season

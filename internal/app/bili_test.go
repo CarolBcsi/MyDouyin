@@ -1479,7 +1479,7 @@ func TestBiliSubtitlesChaptersAndInteractions(t *testing.T) {
 	// Post comment and like existing comment.
 	a.bili.player.cmDraft = "做得很棒"
 	a.biliPostComment(a.bili.player.commentPanel())
-	a.biliToggleCommentLike(a.bili.player.comments, 555)
+	a.biliToggleCommentLike(a.bili.player.commentPanel(), 555)
 	waitUntil(t, a, tt, "comment posted", func() bool {
 		return len(a.bili.player.comments.items) == 2 && a.bili.player.comments.items[0].Content == "做得很棒"
 	})
