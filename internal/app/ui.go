@@ -2820,7 +2820,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 			c.After(controlsHideAfter)
 		}
 		if !s.v.IsAlbum() && s.v.Live == nil {
-			a.miniProgress(c, "mini-progress", func() time.Duration {
+			a.miniProgress(c, "mini-progress", a.fullScreen(), func() time.Duration {
 				if s.vp != nil {
 					return s.at()
 				}

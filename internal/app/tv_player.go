@@ -2305,7 +2305,7 @@ func (a *app) tvStage(c *ui.Context, t *tvApp, tp *tvPlayer) {
 		tp.hud.overlayHovered = a.tvStageTop(c, tp, alpha, wantControls)
 		a.tvControls(c, tp, at, dur, bounds.W, alpha, wantControls)
 		if !a.clear && tp.pl.vp != nil {
-			a.miniProgress(c, "tv-mini-progress", tp.at, dur, !tp.paused, alpha, pal.accent)
+			a.miniProgress(c, "tv-mini-progress", a.fullScreen(), tp.at, dur, !tp.paused, alpha, pal.accent)
 		}
 	})
 }

@@ -2667,7 +2667,7 @@ func (a *app) hgStage(c *ui.Context, h *hgApp, hp *hgPlayer) {
 
 		a.hgControls(c, hp, at, dur, bounds.W, alpha, wantControls)
 		if !a.clear && hp.pl.vp != nil {
-			a.miniProgress(c, "hg-mini-progress", hp.at, dur, !hp.paused, alpha, pal.accent)
+			a.miniProgress(c, "hg-mini-progress", a.fullScreen(), hp.at, dur, !hp.paused, alpha, pal.accent)
 		}
 		a.boostBadge(c)
 	})

@@ -1924,7 +1924,7 @@ func (a *app) rrStage(c *ui.Context, r *rrApp, rp *rrPlayer, attachFooter bool) 
 
 		a.rrControls(c, r, rp, at, dur, bounds.W, alpha, wantControls)
 		if !a.clear && rp.pl.vp != nil {
-			a.miniProgress(c, "rr-mini-progress", rp.at, dur, !rp.paused, alpha, pal.accent)
+			a.miniProgress(c, "rr-mini-progress", a.fullScreen(), rp.at, dur, !rp.paused, alpha, pal.accent)
 		}
 	})
 }

@@ -1845,7 +1845,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 			a.ytControlsBar(c, yp, at, dur, alpha)
 		}
 		if !a.clear && yp.pl.vp != nil {
-			a.miniProgress(c, "yt-mini-progress", yp.at, dur, !yp.paused, alpha, pal.accent)
+			a.miniProgress(c, "yt-mini-progress", a.fullScreen(), yp.at, dur, !yp.paused, alpha, pal.accent)
 		}
 		if !a.clear {
 			a.ytSponsorOverlay(c, yp, at, alpha > 0.05)

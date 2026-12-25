@@ -2555,7 +2555,7 @@ func (a *app) biliStage(c *ui.Context, b *biliApp, bp *biliPlayer, attachFooter 
 
 		a.biliControls(c, bp, at, dur, bounds.W, alpha, wantControls, inlineDM)
 		if !clear && bp.pl.vp != nil { // 清屏 shows no bars (#330)
-			a.miniProgress(c, "bili-mini-progress", bp.currentPos, dur, !bp.paused, alpha, pal.accent)
+			a.miniProgress(c, "bili-mini-progress", full, bp.currentPos, dur, !bp.paused, alpha, pal.accent)
 		}
 	})
 }

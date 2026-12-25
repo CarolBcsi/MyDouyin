@@ -66,9 +66,10 @@ func seekTip(c *ui.Context, im *images, fr *media.Frames, w, pointer float32, t 
 // miniProgress is bilibili.com's thin line along a stage's foot while its
 // controls are hidden (#335): how far the video is, at() of dur, without
 // moving the mouse, in fill as the bar's played stretch. It fades in as the
-// controls (controlsAlpha) fade out; 小窗 leaves it out.
-func (a *app) miniProgress(c *ui.Context, key string, at func() time.Duration, dur time.Duration, playing bool, controlsAlpha float32, fill ui.Color) {
-	if a.pipOn || dur <= 0 || controlsAlpha >= 0.99 {
+// controls (controlsAlpha) fade out; 小窗 leaves it out, and so does 全屏
+// (full) with 全屏隐藏进度条 on (#1513).
+func (a *app) miniProgress(c *ui.Context, key string, full bool, at func() time.Duration, dur time.Duration, playing bool, controlsAlpha float32, fill ui.Color) {
+	if a.pipOn || full && a.fsHideProgress || dur <= 0 || controlsAlpha >= 0.99 {
 		return
 	}
 	ui.Box(c.Key(key)).Absolute().Left(0).Right(0).Bottom(0).Height(3).
