@@ -1932,13 +1932,11 @@ func (a *app) pluginFeedListRow(c *ui.Context, p *pluginApp, key string, src fee
 	votes := max(int64(0), int64(card.HeatValue)+v.delta)
 	excerpt := strings.TrimSpace(card.Description)
 	title := pluginFirstNonEmpty(card.Title, card.ID)
-	if src.isDrill && author != "" {
-		// Inside a question's answer list, lead with author + excerpt so users
-		// scan respondents rapidly instead of repeating the same question title.
+	// Every answer in a question's list has the question's title, so a row
+	// there is who answered and what they say.
+	isAnswer := src.isDrill && author != ""
+	if isAnswer {
 		title = author
-		if hl := feedCardHeadline(card); hl != "" {
-			title = author + " · " + hl
-		}
 	}
 
 	row := ui.ButtonBase(c.Key(key)).FillWidth().Padding(tlPx(10, s), tlPx(12, s)).Radius(14).
@@ -1968,9 +1966,20 @@ func (a *app) pluginFeedListRow(c *ui.Context, p *pluginApp, key string, src fee
 					titleColor = pal.muted
 					titleWeight = 500
 				}
-				rawText(c, title).FontSize(tlFont(13.5, s)).FontWeight(titleWeight).LineHeight(1.38).MaxLines(2).TextColor(titleColor)
+				if isAnswer {
+					ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+						a.pluginAvatar(c, p, card.AvatarURL, author, tlPx(20, s))
+						rawText(c, author).FontSize(tlFont(12, s)).FontWeight(500).TextColor(feedMutedColor()).SingleLine().Shrink(1).MinWidth(0)
+					})
+					if excerpt != "" {
+						rawText(c, excerpt).FontSize(tlFont(13, s)).LineHeight(1.5).MaxLines(3).
+							TextColor(onOff(read && !active, pal.muted, pal.strong))
+					}
+				} else {
+					rawText(c, title).FontSize(tlFont(13.5, s)).FontWeight(titleWeight).LineHeight(1.38).MaxLines(2).TextColor(titleColor)
+				}
 
-				if excerpt != "" {
+				if excerpt != "" && !isAnswer {
 					rawText(c, excerpt).FontSize(tlFont(12, s)).LineHeight(1.42).MaxLines(2).TextColor(feedMutedColor())
 				}
 

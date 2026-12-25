@@ -1922,3 +1922,63 @@ func TestZhihuThreeColumnHeaderFooterAlignment(t *testing.T) {
 		return !p.feed.narrowReading && !env.tt.HasText("第一段正文内容。")
 	})
 }
+
+// In a question's list of answers a row is who answered and what they say. The
+// writer's bio belongs to the open answer, not to every row.
+func TestZhihuAnswerRowsShowWriterAndAnswer(t *testing.T) {
+	t.Parallel()
+	env := newPluginTestEnv(t)
+	t.Cleanup(func() { hub.UnregisterSource("zhihu_rows") })
+	script := `
+		const Q = "《凡人修仙传》韩立千方百计找来的庚精，为什么最后成了拖油瓶？";
+		const rows: any[] = [
+			["元旦快乐1107", "参观过提篮桥的会计，决定以后上班只摸鱼", "当时我看书的时候就很疑惑 韩立的青竹蜂云剑是木属性，本身就不易锋利见长，加上金属性的庚精就更疑惑了，因为金克木，对青竹蜂云剑是负面伤害，所以到了灵界他又重新祭炼了。", 129, 28],
+			["sxdlb", "火星飞行家", "在人界，青竹蜂云剑本身威力数值为20，庚精作为强化材料，本身威力加成数值是100，所以这时候掺入了庚精的飞剑威力暴涨。", 514, 34],
+			["知乎用户SIreLu", "", "你的装备有两个词条，+100攻击和+10%攻击 人界你只有10攻击的时候，前者是极品词条就是庚金，到了灵界就反过来了。", 278, 8],
+			["阿伟", "一任阶前，点滴到天明。", "这一点恰恰说明忘语动脑子了。", 196, 8],
+			["头铁的一B", "心中自有万马千军。 中国近代史/当代史/农村社会/打游戏", "很简单呀，玩过肉鸽游戏没？ 有些数值在前期是很离谱的，比如前期攻击一百二百的，有个属性是增加500攻击。", 125, 2]
+		];
+		const cards = rows.map((r, i) => ({
+			id: "answer:" + (i + 1), work_id: "question:9", title: Q, content_kind: "answer",
+			actors: [r[0]], directors: r[1] ? [r[1]] : undefined, description: r[2], heat_value: r[3], score: String(r[4])
+		}));
+		export function authStatus() { return { signed_in: true, user_id: "u1", nickname: "读者" }; }
+		export function channels() { return [{ id: "recommend", title: "推荐", kind: "grid" }]; }
+		export function browseCatalog(q: any) {
+			return { cards: q?.filters?.list === "question:9" ? cards : [cards[0]], page: 1, has_more: false };
+		}
+		export function detail() { return { card: cards[0] }; }
+		export function readChapter(id: string) {
+			const c = cards.find((x) => x.id === id) || cards[0];
+			return { book_id: id, item_id: id, title: Q, paragraphs: [c.description], index: 0, total: 1 };
+		}
+	`
+	if _, err := env.a.applyInstalledBundle(plugin.Bundle{
+		ID: "zhihu_rows",
+		ManifestJSON: []byte(`{
+			"id":"zhihu_rows","version":"0.1.0","name":"MyZhihu","label":"知乎","group":"read_listen",
+			"accentColor":"#1772F6","layout":"feed","entry":"plugin.ts",
+			"capabilities":["home","catalog","detail","reader"],
+			"channels":[{"id":"recommend","title":"推荐","kind":"grid"}]
+		}`),
+		Files: map[string][]byte{"plugin.ts": []byte(script)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	env.tt.SetSize(1400, 900)
+	env.a.switchMode(pluginMode("zhihu_rows"))
+	t.Cleanup(env.a.pluginsClose)
+	p := env.a.activePlugin()
+	const question = "《凡人修仙传》韩立千方百计找来的庚精，为什么最后成了拖油瓶？"
+	env.wait(t, "推荐 with the question's title", func() bool { return env.tt.HasText(question) })
+	ch, _ := p.feedChannel()
+	env.a.pluginFeedEnterDrill(p, "question:9", "推荐", p.feedList(ch.ID).items[0])
+	env.wait(t, "the question's answers", func() bool { return env.tt.HasText("sxdlb") && env.tt.HasText("返回推荐") })
+	clearToasts(env.tt)
+	if !env.tt.HasText("在人界，青竹蜂云剑本身威力数值为20") {
+		t.Errorf("a row does not show its answer: %q", env.tt.Texts())
+	}
+	if env.tt.HasText("火星飞行家") {
+		t.Error("a row shows its writer's bio")
+	}
+}
