@@ -52,7 +52,14 @@ func TestZhihuMyPage1569(t *testing.T) {
 			n, _ := strconv.Atoi(q.Get("limit"))
 			var items []string
 			for id := from; id < min(from+n, folder); id++ {
-				items = append(items, `{"content":`+answer(100+id)+`}`)
+				switch id {
+				case 30: // an article names its column, and is not it
+					items = append(items, `{"content":{"id":130,"type":"article","title":"文章","column":{"id":"c1","type":"column","title":"专栏"},"author":{"name":"答主"}}}`)
+				case 31: // what the feeds drop as an ad stays: the user put it here
+					items = append(items, `{"content":`+strings.Replace(answer(131), `{"id"`, `{"ad_info":{"id":1},"is_ad":true,"id"`, 1)+`}`)
+				default:
+					items = append(items, `{"content":`+answer(100+id)+`}`)
+				}
 			}
 			fmt.Fprintf(w, `{"data":[%s],"paging":{"is_end":%t}}`, strings.Join(items, ","), from+n >= folder)
 		case "/api/v4/answers/101":
@@ -99,8 +106,8 @@ func TestZhihuMyPage1569(t *testing.T) {
 		}
 		more = res.HasMore
 	}
-	if len(seen) != folder {
-		t.Errorf("the folder lists %d of its %d answers", len(seen), folder)
+	if len(seen) != folder || !seen["article:130"] || !seen["answer:131"] {
+		t.Errorf("the folder lists %d of its %d: the article %v, the ad %v", len(seen), folder, seen["article:130"], seen["answer:131"])
 	}
 
 	// A phone or TV opens the folder's card as a work.

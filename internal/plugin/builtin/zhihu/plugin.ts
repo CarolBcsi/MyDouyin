@@ -890,7 +890,8 @@ function mapRawFeedItems(items: any[], withMomentArea = false): CatalogCard[] {
     const target =
       item.target ||
       item.object ||
-      (item.column && typeof item.column === "object"
+      // An article names the column it is in; it is not that column.
+      (item.column && typeof item.column === "object" && item.type !== "article"
         ? { ...item.column, type: "column" }
         : item);
     const card = mapTargetCard(target, item.highlight);
@@ -1278,8 +1279,9 @@ function feedCursorKey(listName: string, page: number): string {
 async function collectionPage(colId: string, page: number, limit: number): Promise<any> {
   const size = Math.min(20, limit);
   const res = await fetchCollectionItems(colId, (page - 1) * size, size);
-  const cards = mapFeedArray(res.data.map((it: any) => it?.content || it));
-  return { cards, page, has_more: !res.isEnd && cards.length > 0 };
+  // Not through the ad filter: the user put these here.
+  const cards = mapRawFeedItems(res.data.map((it: any) => it?.content || it));
+  return { cards, page, has_more: !res.isEnd && res.data.length > 0 };
 }
 
 export async function browseCatalog(q: {
