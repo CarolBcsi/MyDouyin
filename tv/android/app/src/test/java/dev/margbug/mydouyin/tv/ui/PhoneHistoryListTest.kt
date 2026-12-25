@@ -1,7 +1,12 @@
 package dev.margbug.mydouyin.tv.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -10,16 +15,23 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.CoreEndpoint
 import dev.margbug.mydouyin.tv.core.CoreJson
+import dev.margbug.mydouyin.tv.core.HistoryFailure
 import dev.margbug.mydouyin.tv.core.HistoryResponse
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.ui.designsystem.PhonePullToRefreshBox
+import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -47,6 +59,10 @@ class PhoneHistoryListTest {
 
     /** The core's records, newest first. */
     @Volatile private var records: List<MediaCard> = emptyList()
+    @Volatile private var failed: List<HistoryFailure> = emptyList()
+
+    /** Holds the core's answer while closed. */
+    @Volatile private var gate = CountDownLatch(0)
 
     @Before fun setUp() {
         server.dispatcher = object : Dispatcher() {
@@ -58,11 +74,12 @@ class PhoneHistoryListTest {
                     return MockResponse().addHeader("Connection", "close").setBody("{}")
                 }
                 asked += url
+                gate.await(20, TimeUnit.SECONDS)
                 val limit = url.queryParameter("limit")?.toIntOrNull()?.takeIf { it > 0 } ?: 500
                 val mode = url.queryParameter("mode")
                 val items = records.filter { mode == null || it.source.id == mode }.take(limit)
                 val modes = records.map { it.source }.distinct()
-                return MockResponse().addHeader("Connection", "close").setBody(CoreJson.encodeToString(HistoryResponse.serializer(), HistoryResponse(items, modes)))
+                return MockResponse().addHeader("Connection", "close").setBody(CoreJson.encodeToString(HistoryResponse.serializer(), HistoryResponse(items, modes, failed)))
             }
         }
         server.start()
@@ -81,6 +98,7 @@ class PhoneHistoryListTest {
     }
 
     @After fun tearDown() {
+        gate.countDown()
         compose.runMain { vm.playback.close() }
         server.shutdown()
     }
@@ -167,6 +185,58 @@ class PhoneHistoryListTest {
         compose.runMain { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("多选").assertExists()
         assertEquals(keep, records)
+    }
+
+    private fun pullDown(text: String) = compose.onNodeWithText(text).performTouchInput {
+        down(center)
+        moveBy(Offset(0f, viewConfiguration.touchSlop + 1f))
+        repeat(10) { moveBy(Offset(0f, 20.dp.toPx())) }
+        up()
+    }
+
+    private fun spinnerGone() = listOf("正在刷新", "下拉刷新", "松开刷新").all {
+        runCatching { compose.onNodeWithContentDescription(it).assertDoesNotExist() }.isSuccess
+    }
+
+    /**
+     * #1515: a pull on the history spins until the core answers and then leaves; a platform whose account could
+     * not be read is named with a 重试, gone once it can.
+     */
+    @Test fun aPullSpinsUntilTheHistoryIsReadAndNamesThePlatformThatFailed() {
+        records = listOf(MediaCard(Mode.BILI, "b0", "B 站视频 0"))
+        openHistory()
+        compose.onNodeWithText("重试").assertDoesNotExist()
+        failed = listOf(HistoryFailure(Mode.BILI, "账号未登录"))
+        gate = CountDownLatch(1)
+        pullDown("B 站视频 0")
+        await { vm.historyPulled }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithContentDescription("正在刷新").assertExists()
+        compose.onNodeWithText("B 站视频 0").assertExists()
+
+        gate.countDown()
+        await { !vm.historyPulled }
+        await { spinnerGone() }
+        compose.onNodeWithText("账号未登录", substring = true).assertExists()
+        failed = emptyList()
+        compose.onNodeWithText("重试").performClick()
+        await { vm.historyFailed.isEmpty() }
+        compose.onNodeWithText("账号未登录", substring = true).assertDoesNotExist()
+    }
+
+    /** #1515: a list whose refresh never shows as refreshing, as 影视源's, lets the spinner go too. */
+    @Test fun aPullThatShowsNoRefreshingStillLetsTheSpinnerGo() {
+        var refreshes = 0
+        compose.setContent {
+            PhonePullToRefreshBox(refreshing = false, onRefresh = { refreshes++ }) {
+                LazyColumn(Modifier.fillMaxSize()) { items(30) { PhoneText("第 $it 行") } }
+            }
+        }
+        pullDown("第 0 行")
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.idleMain()
+        assertEquals(1, refreshes)
+        await { spinnerGone() }
     }
 
     /** #1117: deleting a platform's last record leaves its chip on with a note, and 全部 loses it too. */

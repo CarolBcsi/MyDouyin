@@ -1007,7 +1007,7 @@ fun HistoryPane(vm: AppViewModel) {
         }
         when (val h = records) {
             Load.Loading -> StatusMessage("加载中…")
-            is Load.Failed -> ErrorPane(vm, h.error, retry = if (local) vm::refreshBookmarks else vm::refreshHistory)
+            is Load.Failed -> ErrorPane(vm, h.error, retry = { if (local) vm.refreshBookmarks() else vm.refreshHistory() })
             is Load.Ready -> if (h.value.isEmpty()) {
                 StatusMessage(if (local) "长按卡片或在播放时加入本地收藏" else if (vm.settings.incognito) INCOGNITO_HISTORY_NOTE else "还没有观看记录")
             } else {

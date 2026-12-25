@@ -205,7 +205,7 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
     }
 
     fun refresh(tab: PhoneLibraryTab) = when (tab) {
-        PhoneLibraryTab.HISTORY -> vm.refreshHistory()
+        PhoneLibraryTab.HISTORY -> vm.refreshHistory(pulled = true)
         PhoneLibraryTab.COLLECTIONS -> shelves.load(LibraryShelfGroup.COLLECTIONS)
         PhoneLibraryTab.BOOKSHELF -> shelves.load(LibraryShelfGroup.BOOKSHELF)
         PhoneLibraryTab.SOURCES -> vm.refreshSources()
@@ -247,7 +247,7 @@ internal fun PhoneLibraryScreen(vm: AppViewModel) {
 
         val refreshing = when {
             trimmed.isNotEmpty() -> shelves.loading.values.any { it }
-            selectedTab == PhoneLibraryTab.HISTORY -> vm.history is Load.Loading
+            selectedTab == PhoneLibraryTab.HISTORY -> vm.history is Load.Loading || vm.historyPulled
             selectedTab == PhoneLibraryTab.COLLECTIONS -> shelves.loading[LibraryShelfGroup.COLLECTIONS] == true
             selectedTab == PhoneLibraryTab.BOOKSHELF -> shelves.loading[LibraryShelfGroup.BOOKSHELF] == true
             selectedTab == PhoneLibraryTab.SOURCES -> vm.sources is Load.Loading
@@ -514,6 +514,14 @@ private fun LibraryHistoryList(
     val tokens = MyDouyinColors.current
     if (cards.isNotEmpty()) HistoryActions(vm, cards, "共 ${cards.size} 条记录")
     LibraryList(bottom, state) {
+        vm.historyFailed.filter { filter == null || it.mode == filter }.forEach { failure ->
+            item(key = "history-failed:${failure.mode.id}") {
+                val label = vm.modeInfo(failure.mode).label
+                LibraryHintCard(vm, failure.mode, "$label 账号里的观看记录没取到，这里只有本机的：${failure.message}", login = false) {
+                    vm.refreshHistory(pulled = true)
+                }
+            }
+        }
         if (cards.isEmpty()) {
             item(key = "history-empty") {
                 if (vm.settings.incognito) LibraryEmpty("无痕模式已开启", INCOGNITO_HISTORY_NOTE)

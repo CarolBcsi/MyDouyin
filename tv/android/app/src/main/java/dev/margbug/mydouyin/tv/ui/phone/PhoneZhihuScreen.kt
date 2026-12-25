@@ -214,7 +214,7 @@ internal fun PhoneZhihuScreen(vm: AppViewModel) {
         Box(Modifier.weight(1f).fillMaxWidth().channelSwipe(vm, enabled = true)) {
             if (tablet) {
                 PhonePullToRefreshBox(
-                    refreshing = tab != null && vm.feeds[vm.feedKey(vm.mode, tab.id)]?.load is Load.Loading,
+                    refreshing = vm.browseListRefreshing(),
                     onRefresh = vm::refreshCurrentBrowseList,
                     modifier = Modifier.fillMaxSize(),
                 ) { body() }

@@ -60,6 +60,7 @@ import dev.margbug.mydouyin.tv.core.ErrorAction
 import dev.margbug.mydouyin.tv.core.ErrorDetail
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.FilterGroup
+import dev.margbug.mydouyin.tv.core.HistoryFailure
 import dev.margbug.mydouyin.tv.core.InteractAction
 import dev.margbug.mydouyin.tv.core.InteractRequest
 import dev.margbug.mydouyin.tv.core.BlockedAuthor
@@ -1759,6 +1760,14 @@ class AppViewModel internal constructor(
 
     /** Every platform with a record, those older than [history]'s cut included (#1117). */
     var historyModes by mutableStateOf<List<Mode>>(emptyList())
+        private set
+
+    /** The platforms whose own history the last read of [history] is without (#1515). */
+    var historyFailed by mutableStateOf<List<HistoryFailure>>(emptyList())
+        private set
+
+    /** Whether a pull on 片库's list is still re-reading [history], which stays up meanwhile (#1515). */
+    var historyPulled by mutableStateOf(false)
         private set
 
     /** 片库 › 观看记录's platform filter (#1117); null is 全部. */
@@ -5312,15 +5321,21 @@ class AppViewModel internal constructor(
 
     private var historyJob: Job? = null
 
-    fun refreshHistory() {
+    fun refreshHistory(pulled: Boolean = false) {
         val c = client ?: return
         historyJob?.cancel()
-        historyJob = viewModelScope.launch {
+        val job = viewModelScope.launch {
             val result = runCatching { c.history() }
             ensureActive()
-            result.onSuccess { historyModes = it.modes }
+            result.onSuccess {
+                historyModes = it.modes
+                historyFailed = it.failed
+            }
             history = result.fold({ Load.Ready(it.items) }, { Load.Failed(errorOf(it)) })
         }
+        historyJob = job
+        historyPulled = pulled
+        job.invokeOnCompletion { if (historyJob === job) historyPulled = false }
         historyFilter?.let(::loadFilteredHistory)
     }
 

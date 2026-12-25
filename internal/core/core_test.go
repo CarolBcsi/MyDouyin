@@ -545,7 +545,7 @@ func BenchmarkMergedHistory(b *testing.B) {
 	ctx := context.Background()
 	b.ResetTimer()
 	for b.Loop() {
-		got := c.mergedHistory(ctx)
+		got, _ := c.mergedHistory(ctx)
 		if len(got) == 0 {
 			b.Fatal("empty mergedHistory")
 		}

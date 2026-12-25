@@ -808,7 +808,7 @@ private val RefreshRest = 52.dp
 /**
  * Pull-to-refresh for phone lists built on nested scroll: pulling past the top of the inner
  * list drags a spinner down; releasing beyond [RefreshTrigger] calls [onRefresh]. The spinner
- * stays parked while [refreshing] is true.
+ * stays parked while [refreshing] is true, and leaves at once when [onRefresh] starts nothing that shows as such.
  */
 @Composable
 fun PhonePullToRefreshBox(
@@ -861,6 +861,8 @@ fun PhonePullToRefreshBox(
                 if (fire) currentOnRefresh()
                 scope.launch {
                     animate(pullPx, if (fire) restPx else 0f, animationSpec = SheetSpring) { v, _ -> pullPx = v }
+                    // A refresh that never turned [refreshing] on, or is over by now, has no change left to send it back (#1515).
+                    if (fire && !currentRefreshing) animate(pullPx, 0f, animationSpec = SheetSpring) { v, _ -> pullPx = v }
                 }
                 return available
             }

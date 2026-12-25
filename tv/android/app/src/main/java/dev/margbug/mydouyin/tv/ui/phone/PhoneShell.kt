@@ -138,7 +138,7 @@ internal fun AppViewModel.selectShellTab(tab: ShellTab) = when (tab) {
 }
 
 /** True while the current channel's list is reloading, for the pull-to-refresh spinner. */
-private fun AppViewModel.browseListRefreshing(): Boolean =
+internal fun AppViewModel.browseListRefreshing(): Boolean =
     page == Page.FEED && (browseRefreshing || channelId?.let { feeds[feedKey(mode, it)]?.load is Load.Loading } == true)
 
 @Composable
