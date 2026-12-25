@@ -1,6 +1,7 @@
 package media
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
@@ -390,4 +391,149 @@ func (d *tsReader) flushAudio() {
 		d.ready = append(d.ready, flvFrame{dts: t, pts: t, data: append([]byte(nil), payload[off+hdrLen:off+frameLen]...)})
 		off += frameLen
 	}
+}
+
+const (
+	// liveTSBack is how far a live stream's clock may step back and be sound
+	// and picture sent apart rather than the clock started over.
+	liveTSBack = 3000 // ms
+	// liveTSLag gives a player this long to receive a frame before the
+	// program clock reaches it, for sound that arrives after its picture.
+	liveTSLag = 63000 // 0.7 s of 90 kHz ticks, FFmpeg's own default
+)
+
+// CopyLiveTS remuxes the live FLV or MPEG-TS in r into one endless MPEG-TS on
+// w, from its first keyframe until r ends. The packet counters and the clock
+// run on where r's start over, as between the segments of an HLS.
+func CopyLiveTS(w io.Writer, r io.Reader) error {
+	br := bufio.NewReaderSize(r, 64<<10)
+	head, err := br.Peek(3)
+	if err != nil {
+		return err
+	}
+	var d frameReader = &tsReader{r: br}
+	if string(head) == "FLV" {
+		if d, err = openFLVReader(br); err != nil {
+			return err
+		}
+	} else if head[0] != 0x47 {
+		return errors.New("media: live stream is neither FLV nor MPEG-TS")
+	}
+	t := &liveTS{w: w, d: d, m: tsMuxer{pcrLag: liveTSLag}}
+	// The first PMT is to name the sound, which can come after the first
+	// keyframe: frames wait for it, for a second of video at most.
+	var held []flvFrame
+	waiting := true
+	for {
+		f, err := d.next()
+		if err != nil {
+			for _, h := range held {
+				if werr := t.write(h); werr != nil {
+					return werr
+				}
+			}
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+		if waiting {
+			if len(held) == 0 && !(f.video && f.key) {
+				continue // nothing decodes before a keyframe
+			}
+			held = append(held, f)
+			if _, audio := d.tracks(); audio == nil && f.dts-held[0].dts < 1000 {
+				continue
+			}
+			waiting = false
+		} else {
+			held = append(held[:0], f)
+		}
+		for _, h := range held {
+			if err := t.write(h); err != nil {
+				return err
+			}
+		}
+		held = held[:0]
+	}
+}
+
+// liveTS writes frames into the MPEG-TS of CopyLiveTS.
+type liveTS struct {
+	w         io.Writer
+	d         frameReader
+	m         tsMuxer
+	started   bool
+	base      int64 // ms: the source's time less the output's
+	oldBase   int64 // before the clock last started over,
+	oldUntil  int64 // for frames of the old clock still to come up to this DTS
+	last      int64 // ms: the latest DTS out
+	audioType byte  // as the last PMT has it, 0 for no sound
+	vDTS      int64 // 90 kHz: the latest of each stream, which may not go back
+	aPTS      int64
+}
+
+func (t *liveTS) write(f flvFrame) error {
+	if !t.started {
+		t.started, t.base = true, f.dts
+	}
+	at := f.dts - t.base
+	if old := f.dts - t.oldBase; t.last < t.oldUntil && max(old-t.last, t.last-old) < max(at-t.last, t.last-at) {
+		at = old
+	} else if at < t.last-liveTSBack || at > t.last+fragClockJump { // the clock started over
+		t.oldBase, t.oldUntil = t.base, t.last+liveTSBack
+		at = t.last + 40
+		t.base = f.dts - at
+	}
+	t.last = max(t.last, at)
+	dts := tsBasePTS90k + at*90
+	pts := dts + (f.pts-f.dts)*90
+	video, audio := t.d.tracks()
+	t.m.buf = t.m.buf[:0]
+	if f.video {
+		data, _ := convertVideoToAnnexB(f.data, video, f.key)
+		if len(data) == 0 {
+			return nil
+		}
+		if f.key {
+			if err := t.writeTables(video, audio); err != nil {
+				return err
+			}
+		}
+		t.vDTS = max(dts, t.vDTS+1)
+		t.m.writeVideoPES(max(pts, t.vDTS), t.vDTS, f.key, data)
+	} else {
+		if t.audioType == 0 || len(f.data) == 0 {
+			return nil
+		}
+		data := f.data
+		if audio.Codec == "aac" {
+			data = wrapAACWithADTS(data, audio)
+		}
+		t.aPTS = max(pts, t.aPTS+1)
+		t.m.writeAudioPES(t.aPTS, data, false)
+	}
+	_, err := t.w.Write(t.m.buf)
+	return err
+}
+
+// writeTables writes the PAT and the PMT, which each keyframe repeats.
+func (t *liveTS) writeTables(video, audio *InitTrackMeta) error {
+	videoType := byte(tsStreamAVC)
+	if video.Codec == "hevc" {
+		videoType = tsStreamHEVC
+	}
+	t.audioType = 0
+	if audio != nil {
+		if err := tsAudioSupported(audio); err != nil {
+			return err
+		}
+		t.audioType = tsStreamAAC
+		if audio.Codec == "mp3" {
+			t.audioType = tsStreamMP3
+		}
+	}
+	t.m.writePAT()
+	t.m.writePMT(videoType, t.audioType)
+	return nil
 }

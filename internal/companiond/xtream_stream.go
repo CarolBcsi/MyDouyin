@@ -7,10 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"time"
 
 	"douyin/internal/live"
+	"douyin/internal/media"
 )
 
 type xtMedia struct {
@@ -90,69 +90,47 @@ func (t *xtMedia) stream(w http.ResponseWriter, r *http.Request, ch live.Channel
 		http.Error(w, "no stream", 502)
 		return
 	}
-	format := "mpegts"
-	feed := func(dst io.Writer) error { return pumpTS(ctx, dst, ch.Platform, plan) }
-	if plan.FlvURL != "" && (plan.HlsURL == "" || ch.Platform != live.PlatformDouyin) {
+	var src io.ReadCloser
+	if plan.FlvURL != "" { // first: a 抖音 HLS often leads to a CDN that is not allowed
 		res, e := t.openFLV(ctx, ch, plan)
 		if e == nil {
-			defer res.Body.Close()
-			format = "flv"
-			feed = func(dst io.Writer) error { _, err := io.Copy(dst, res.Body); return err }
+			src = res.Body
 		} else if plan.HlsURL == "" {
 			http.Error(w, "no live media", 502)
 			return
 		}
 	}
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "pipe", "-f", format, "-i", "pipe:0", "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-f", "mpegts", "pipe:1")
-	serveTransport(w, cmd, cancel, feed)
+	if src == nil {
+		pr, pw := io.Pipe()
+		go func() { pw.CloseWithError(pumpTS(ctx, pw, ch.Platform, plan)) }()
+		src = pr
+	}
+	defer src.Close()
+	serveTransport(w, src, cancel)
 }
 
-// Closing the input and killing the child also unblocks a producer waiting on a full pipe.
-func serveTransport(w http.ResponseWriter, cmd *exec.Cmd, cancel context.CancelFunc, feed func(io.Writer) error) {
-	in, err := cmd.StdinPipe()
-	if err != nil {
-		http.Error(w, "ffmpeg input unavailable", 503)
-		return
-	}
-	defer in.Close()
-	pipe, err := cmd.StdoutPipe()
-	if err != nil || cmd.Start() != nil {
-		http.Error(w, "ffmpeg unavailable", 503)
-		return
-	}
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		defer in.Close()
-		if feed(in) != nil {
-			cancel()
-		}
-	}()
-	timer := time.AfterFunc(30*time.Second, cancel)
-	defer func() {
-		timer.Stop()
-		cancel()
-		cmd.Process.Kill()
-		cmd.Wait()
-		<-finished
-	}()
-	var packet [188]byte
-	if _, err = io.ReadFull(pipe, packet[:]); err != nil || packet[0] != 0x47 {
+// serveTransport sends src on as MPEG-TS until it ends, the viewer leaves, or
+// nothing has gone out for 30 seconds: cancel then ends src.
+func serveTransport(w http.ResponseWriter, src io.Reader, cancel context.CancelFunc) {
+	out := &transportWriter{w: w, idle: time.AfterFunc(30*time.Second, cancel)}
+	defer out.idle.Stop()
+	if media.CopyLiveTS(out, src); !out.wrote {
 		http.Error(w, "no transport stream", 502)
-		return
 	}
-	w.Header().Set("Content-Type", "video/mp2t")
-	if _, err = w.Write(packet[:]); err != nil {
-		return
+}
+
+type transportWriter struct {
+	w     http.ResponseWriter
+	idle  *time.Timer
+	wrote bool
+}
+
+func (t *transportWriter) Write(p []byte) (int, error) {
+	if !t.wrote {
+		t.wrote = true
+		t.w.Header().Set("Content-Type", "video/mp2t")
 	}
-	for {
-		if !timer.Stop() {
-			return
-		}
-		timer.Reset(30 * time.Second)
-		n, e := io.CopyN(w, pipe, 32<<10)
-		if e != nil || n == 0 {
-			return
-		}
-	}
+	n, err := t.w.Write(p)
+	t.idle.Reset(30 * time.Second)
+	return n, err
 }

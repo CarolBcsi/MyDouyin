@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,16 +31,6 @@ func TestXtreamMediaBoundary(t *testing.T) {
 	}
 }
 
-func TestXtreamChild(t *testing.T) {
-	if os.Getenv("MYDOUYIN_CHILD_TEST") != "1" {
-		return
-	}
-	packet := make([]byte, 188)
-	packet[0] = 0x47
-	os.Stdout.Write(packet)
-	time.Sleep(time.Minute)
-}
-
 type cancelWriter struct {
 	*httptest.ResponseRecorder
 	cancel context.CancelFunc
@@ -48,14 +38,29 @@ type cancelWriter struct {
 
 func (w cancelWriter) Write(p []byte) (int, error) { w.cancel(); return w.ResponseRecorder.Write(p) }
 
-func TestXtreamReapsChild(t *testing.T) {
+// A room's FLV reaches the player as MPEG-TS, and stops when the player leaves.
+func TestXtreamStreamStopsWithViewer(t *testing.T) {
+	flv, err := os.ReadFile("../../testdata/flv/avc_aac.flv")
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestXtreamChild$")
-	cmd.Env = append(os.Environ(), "MYDOUYIN_CHILD_TEST=1")
+	src, feed := io.Pipe()
+	defer src.Close()
+	go func() {
+		feed.Write(flv)
+		<-ctx.Done() // the room goes on
+		feed.CloseWithError(ctx.Err())
+	}()
 	w := cancelWriter{httptest.NewRecorder(), cancel}
-	serveTransport(w, cmd, cancel, func(dst io.Writer) error { <-ctx.Done(); return ctx.Err() })
-	if cmd.ProcessState == nil || ctx.Err() != context.Canceled || w.Body.Len() != 188 {
-		t.Fatal("child was not reaped on cancellation", ctx.Err(), w.Code)
+	serveTransport(w, src, cancel)
+	if ctx.Err() != context.Canceled || w.Code != 200 || w.Header().Get("Content-Type") != "video/mp2t" || w.Body.Len() == 0 || w.Body.Bytes()[0] != 0x47 {
+		t.Fatal("stream did not run until the viewer left", ctx.Err(), w.Code, w.Body.Len())
+	}
+	rec := httptest.NewRecorder()
+	serveTransport(rec, strings.NewReader("<html>not live</html>"), func() {})
+	if rec.Code != 502 {
+		t.Fatal("not a stream", rec.Code)
 	}
 }

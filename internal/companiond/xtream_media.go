@@ -89,7 +89,7 @@ type mediaList struct {
 	ended bool
 }
 
-// Only plain MPEG-TS media playlists are supported. Never hand playlist URLs to FFmpeg.
+// Only plain MPEG-TS media playlists are supported.
 func parseSegments(p live.Platform, base *url.URL, data string) (mediaList, error) {
 	var list mediaList
 	if !strings.HasPrefix(data, "#EXTM3U") {

@@ -332,6 +332,7 @@ type tsMuxer struct {
 	ccPMT   byte
 	ccVideo byte
 	ccAudio byte
+	pcrLag  int64 // 90 kHz ticks the program clock runs behind the DTS
 }
 
 func (m *tsMuxer) writePAT() {
@@ -463,7 +464,7 @@ func (m *tsMuxer) writePESPackets(pid uint16, cc *byte, pesHdr, payload []byte, 
 				afFlags |= 0x40 // random_access_indicator
 			}
 			pkt[5] = afFlags
-			encodePCR(pkt[6:12], pcrBase)
+			encodePCR(pkt[6:12], pcrBase-m.pcrLag)
 			for i := 0; i < pad; i++ {
 				pkt[12+i] = 0xFF
 			}
