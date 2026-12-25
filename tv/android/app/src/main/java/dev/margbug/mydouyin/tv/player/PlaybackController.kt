@@ -1452,7 +1452,8 @@ class PlaybackController(
                     loadedSegments.remove(i)
                     return@launch
                 }
-                if (session?.sessionId == s.sessionId) {
+                // Offline episodes all have an empty session id; their endpoints differ.
+                if (session?.sessionId == s.sessionId && session?.danmaku == s.danmaku) {
                     danmaku.add(items)
                     vodDanmaku = vodDanmaku.of(s.sessionId).copy(items = danmaku.loaded())
                 }

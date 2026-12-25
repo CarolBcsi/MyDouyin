@@ -809,6 +809,8 @@ data class DownloadItem(
     val bytesTotal: Long = 0,
     val filePath: String = "",
     val fileUrl: String = "",
+    /** The danmaku saved with the file, as [DanmakuInfo.endpoint]; empty when there are none (#1536). */
+    val danmakuEndpoint: String = "",
     val error: String = "",
     val createdAt: String = "",
     val updatedAt: String = "",

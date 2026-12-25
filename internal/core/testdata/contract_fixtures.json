@@ -636,6 +636,7 @@
         "bytesTotal": 52428800,
         "filePath": "/data/user/0/dev.margbug.mydouyin.tv/files/core/downloads/dl-1.mp4",
         "fileUrl": "http://127.0.0.1:43210/api/v1/downloads/dl-1/file?token=abc",
+        "danmakuEndpoint": "/api/v1/downloads/dl-1/danmaku",
         "error": "",
         "createdAt": "2026-12-03T18:00:00Z",
         "updatedAt": "2026-12-03T18:05:00Z"
@@ -774,6 +775,7 @@
       "bytesTotal": 10000,
       "filePath": "",
       "fileUrl": "",
+      "danmakuEndpoint": "",
       "error": "",
       "createdAt": "2026-12-03T18:00:00Z",
       "updatedAt": "2026-12-03T18:01:00Z"

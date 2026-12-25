@@ -358,6 +358,7 @@ class ContractJsonTest {
         assertEquals(1.0, item.progress, 0.0)
         assertEquals(52428800L, item.bytesTotal)
         assertTrue(item.fileUrl.endsWith("/api/v1/downloads/dl-1/file?token=abc"))
+        assertEquals("/api/v1/downloads/dl-1/danmaku", item.danmakuEndpoint)
 
         val event = CoreEvent.parse(raw("eventDownloadUpdated"))
         val updated = (event as CoreEvent.DownloadUpdated).download

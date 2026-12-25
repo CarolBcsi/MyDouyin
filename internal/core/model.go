@@ -621,9 +621,12 @@ type DownloadItem struct {
 	BytesTotal   int64   `json:"bytesTotal"`
 	FilePath     string  `json:"filePath"`
 	FileURL      string  `json:"fileUrl"`
-	Error        string  `json:"error"`
-	CreatedAt    string  `json:"createdAt"`
-	UpdatedAt    string  `json:"updatedAt"`
+	// DanmakuEndpoint serves the danmaku saved with the file, as a
+	// session's DanmakuInfo.Endpoint does; "" when there are none.
+	DanmakuEndpoint string `json:"danmakuEndpoint"`
+	Error           string `json:"error"`
+	CreatedAt       string `json:"createdAt"`
+	UpdatedAt       string `json:"updatedAt"`
 }
 
 type DownloadList struct {
