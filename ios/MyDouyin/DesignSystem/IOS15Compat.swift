@@ -163,6 +163,12 @@ extension UIView {
     }
 }
 
+/// `name` where the system has that SF Symbol, else `fallback`: a symbol newer than the system
+/// makes no image, which left its button or row blank on iOS 15.
+func compatSymbol(_ name: String, fallback: String) -> String {
+    UIImage(systemName: name) == nil ? fallback : name
+}
+
 extension NSCollectionLayoutGroup {
     /// iOS 15-compatible wrapper for `horizontal(layoutSize:repeatingSubitem:count:)` (iOS 16+).
     static func horizontalCompat(

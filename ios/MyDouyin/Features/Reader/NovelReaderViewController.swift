@@ -555,7 +555,7 @@ final class NovelReaderViewController: UIViewController {
         actionsRow.spacing = 10
 
         configureBottomActionButton(tocButton, symbol: "list.bullet", title: "目录", action: #selector(didTapTOC))
-        configureBottomActionButton(autoReadButton, symbol: "book.pages", title: "自动翻页", action: #selector(didTapCycleAutoRead))
+        configureBottomActionButton(autoReadButton, symbol: compatSymbol("book.pages", fallback: "book"), title: "自动翻页", action: #selector(didTapCycleAutoRead))
 
         actionsRow.addArrangedSubview(tocButton)
         actionsRow.addArrangedSubview(autoReadButton)

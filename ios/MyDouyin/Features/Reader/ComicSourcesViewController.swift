@@ -1370,14 +1370,14 @@ private final class ComicSourceConfigViewController: UIViewController, UITableVi
                 cell.accessoryType = .disclosureIndicator
             case .accountLogin:
                 cfg.text = "账号密码登录"
-                cfg.image = UIImage(systemName: "person.badge.key")
+                cfg.image = UIImage(systemName: compatSymbol("person.badge.key", fallback: "person.crop.circle"))
                 cfg.imageProperties.tintColor = accentColor
                 cell.accessoryType = .disclosureIndicator
             case .importCookie:
                 cfg.text = hasAccountCapabilities ? "导入 Cookie / cURL" : "手动导入 Cookie / cURL"
                 cfg.secondaryText = "支持 Cookie 字符串或 Copy as cURL"
                 cfg.secondaryTextProperties.color = Theme.textSecondary
-                cfg.image = UIImage(systemName: "key.horizontal")
+                cfg.image = UIImage(systemName: compatSymbol("key.horizontal", fallback: "key"))
                 cfg.imageProperties.tintColor = accentColor
                 cell.accessoryType = .disclosureIndicator
             case .logout:

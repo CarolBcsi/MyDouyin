@@ -2106,7 +2106,7 @@ final class ShortFeedViewController: UIViewController {
             extraActions.append(DouyinShareUtilityAction(
                 id: "speed",
                 title: "倍速 \(speedText)",
-                systemImage: "gauge.medium"
+                systemImage: compatSymbol("gauge.medium", fallback: "speedometer")
             ) { [weak self] in
                 self?.presentSpeedPicker(from: sourceView)
             })

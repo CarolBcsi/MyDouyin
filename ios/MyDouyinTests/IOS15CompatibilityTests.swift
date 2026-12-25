@@ -9,6 +9,16 @@ final class IOS15CompatibilityTests: XCTestCase {
         XCTAssertEqual(minOS, "15.0", "MyDouyin app bundle must declare MinimumOSVersion 15.0")
     }
 
+    @MainActor
+    func testSymbolTheSystemLacksFallsBack() {
+        XCTAssertEqual(compatSymbol("no.such.symbol", fallback: "speedometer"), "speedometer")
+        XCTAssertEqual(compatSymbol("magnifyingglass", fallback: "speedometer"), "magnifyingglass")
+        for tab in AppTab.allCases {
+            XCTAssertNotNil(UIImage(systemName: tab.symbolName), tab.title)
+            XCTAssertNotNil(UIImage(systemName: tab.selectedSymbolName), tab.title)
+        }
+    }
+
     func testUnfairLockThreadSafeMutationAndRead() async {
         let lock = UnfairLock(initialState: 0)
         let iterationsPerTask = 500

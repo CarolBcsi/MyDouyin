@@ -249,7 +249,7 @@ extension DanmakuSubtitleSettingsViewController: UITableViewDataSource, UITableV
             case .opacity:
                 let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSliderCell.reuseId, for: indexPath) as! SettingsSliderCell
                 cell.configure(
-                    symbol: "circle.dotted.circle",
+                    symbol: compatSymbol("circle.dotted.circle", fallback: "circle.dashed"),
                     badgeColor: SettingsPalette.teal,
                     title: "不透明度",
                     value: s.danmakuOpacity,

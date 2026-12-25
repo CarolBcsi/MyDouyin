@@ -19,7 +19,7 @@ enum AppTab: Int, CaseIterable, Sendable {
         switch self {
         case .discover: return "sparkles.rectangle.stack"
         case .search: return "magnifyingglass"
-        case .library: return "play.square.stack"
+        case .library: return compatSymbol("play.square.stack", fallback: "rectangle.stack.badge.play")
         case .settings: return "gearshape"
         }
     }
@@ -28,7 +28,7 @@ enum AppTab: Int, CaseIterable, Sendable {
         switch self {
         case .discover: return "sparkles.rectangle.stack.fill"
         case .search: return "magnifyingglass"
-        case .library: return "play.square.stack.fill"
+        case .library: return compatSymbol("play.square.stack.fill", fallback: "rectangle.stack.badge.play.fill")
         case .settings: return "gearshape.fill"
         }
     }

@@ -2467,7 +2467,7 @@ final class LongPlayerViewController: UIViewController {
                     self?.applyPlaybackSpeed(rate)
                 }
             }
-            actions.append(UIMenu(title: "播放倍速 · \(formatSpeed(playbackSpeed))", image: UIImage(systemName: "gauge.with.dots.needle.67percent"), children: speedItems))
+            actions.append(UIMenu(title: "播放倍速 · \(formatSpeed(playbackSpeed))", image: UIImage(systemName: compatSymbol("gauge.with.dots.needle.67percent", fallback: "speedometer")), children: speedItems))
 
             let tracks = session?.subtitles ?? []
             if !tracks.isEmpty {
@@ -2512,7 +2512,7 @@ final class LongPlayerViewController: UIViewController {
 
             actions.append(UIAction(
                 title: store.settings.autoplayNext ? "关闭自动连播" : "开启自动连播",
-                image: UIImage(systemName: "play.square.stack")
+                image: UIImage(systemName: compatSymbol("play.square.stack", fallback: "rectangle.stack.badge.play"))
             ) { [weak self] _ in
                 guard let self else { return }
                 self.store.settings.autoplayNext.toggle()
