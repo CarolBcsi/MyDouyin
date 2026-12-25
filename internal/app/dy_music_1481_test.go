@@ -229,6 +229,13 @@ func TestDyMusicLoop1481(t *testing.T) {
 	shotMusic1481(t, tt, "1481-loop")
 	again()
 	again() // and is still watched
+
+	// The toast of 单曲循环 may reach over 下一首 in a wide font: it goes first.
+	tt.Move(600, 300)
+	for range 10 {
+		tt.Advance(time.Second)
+		tt.Frame()
+	}
 	clickMusic1481(t, tt, "下一首")
 	waitFor(t, a, tt, plays("2"))
 	clickMusic1481(t, tt, "上一首")

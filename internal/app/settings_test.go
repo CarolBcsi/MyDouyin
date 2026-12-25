@@ -652,9 +652,7 @@ func TestDockLabelsSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("侧栏显示文字开关"); err != nil {
-		t.Fatalf("settings missing 侧栏显示文字: %v; %q", err, tt.Texts())
-	}
+	clickScrolled(t, tt, "侧栏显示文字开关")
 	a.settingsOpen = false
 	tt.Move(600, 400)
 	tt.Frame()
