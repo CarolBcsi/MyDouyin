@@ -493,6 +493,15 @@ func contractFixtures() map[string]any {
 			"filterAds":     true,
 		},
 		"addSourceRequest": TVSourceInput{Kind: "disk", Name: "家里 NAS", URL: "http://192.168.1.20:5005", Type: "webdav", Username: "admin", Password: "secret", Token: ""},
+		"importSourcesRequest": TVImportInput{
+			Text: `{"urls":[{"name":"主源","url":"https://example.com/a.json"}]}`,
+			Name: "sources.json",
+		},
+		"importSourcesResult": TVImportResult{
+			Added:      []TVSourceAdded{{ID: "sub-2", Kind: "sub", Name: "主源"}},
+			Duplicates: 1,
+			Failed:     []TVImportFailure{{Name: "备用源", Message: "404 Not Found"}},
+		},
 		"downloadRequest": DownloadRequest{
 			Source: ModeBili, ID: "BV1xx411c7mD", Title: "标题", Subtitle: "第1集", Author: "UP主",
 			Cover: "https://example.com/cover.jpg", Aspect: "16:9", RouteID: "route-0", EpisodeIndex: 0,

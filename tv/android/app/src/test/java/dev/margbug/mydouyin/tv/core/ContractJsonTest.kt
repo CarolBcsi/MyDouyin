@@ -255,6 +255,13 @@ class ContractJsonTest {
         assertEquals(listOf("webdav", "admin", "secret"), listOf(addDisk.type, addDisk.username, addDisk.password))
         val sentDisk = CoreJson.parseToJsonElement(CoreJson.encodeToString(AddSourceRequest.serializer(), addDisk)).jsonObject
         fixtures["addSourceRequest"]!!.jsonObject.forEach { (k, v) -> assertEquals(k, v, sentDisk[k]) }
+        val importReq = fixture("importSourcesRequest", ImportSourcesRequest.serializer())
+        assertEquals("sources.json", importReq.name)
+        assertEquals(fixtures["importSourcesRequest"], CoreJson.parseToJsonElement(CoreJson.encodeToString(ImportSourcesRequest.serializer(), importReq)))
+        val importRes = fixture("importSourcesResult", ImportSourcesResult.serializer())
+        assertEquals(listOf("sub-2" to "主源"), importRes.added.map { it.id to it.name })
+        assertEquals(1, importRes.duplicates)
+        assertEquals(listOf(ImportSourceFailure("备用源", "404 Not Found")), importRes.failed)
 
         val disk = fixture("diskListing", DiskListing.serializer())
         val entry: DiskEntry = disk.entries.single()

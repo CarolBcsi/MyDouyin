@@ -870,6 +870,26 @@
       "douyin"
     ]
   },
+  "importSourcesRequest": {
+    "text": "{\"urls\":[{\"name\":\"主源\",\"url\":\"https://example.com/a.json\"}]}",
+    "name": "sources.json"
+  },
+  "importSourcesResult": {
+    "added": [
+      {
+        "id": "sub-2",
+        "kind": "sub",
+        "name": "主源"
+      }
+    ],
+    "duplicates": 1,
+    "failed": [
+      {
+        "name": "备用源",
+        "message": "404 Not Found"
+      }
+    ]
+  },
   "interaction": {
     "source": "bili",
     "id": "BV1xx411c7mD",
