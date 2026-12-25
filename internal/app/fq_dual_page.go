@@ -821,7 +821,7 @@ func (a *app) fqReaderDualBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 	}
 
 	spread := ui.Row(c.Key("fq-rd-dual-spread:"+ch.ItemID)).Fill().
-		Padding(fqDualPadTop, layout.outerPadX, layout.padBottom, layout.outerPadX)
+		Padding(fqDualPadTop, layout.outerPadX, layout.padBottom, layout.outerPadX).Bind(&rd.textBox)
 	spreadBounds := spread.Bounds()
 	if spreadBounds.W <= 0 || math.Abs(float64(spreadBounds.W-bodyW)) > 1 {
 		spreadBounds.W = bodyW
@@ -830,7 +830,7 @@ func (a *app) fqReaderDualBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 		if a.fqHandlePagedWheel(c, rd, ev) {
 			return true
 		}
-		return a.fqHandlePagedPointer(rd, spreadBounds, ev)
+		return a.fqTTSDoubleClick(c, rd, ev) || a.fqHandlePagedPointer(c, rd, spreadBounds, ev)
 	})
 	tapTurnOn := a.fqTapTurnValue() != fqTapTurnOff
 	if rd.autoRead.active && !tapTurnOn {
@@ -900,6 +900,7 @@ func (a *app) fqReaderDualLeaf(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 	paraGap := fontSize * 0.72
 	bubbleGutter := layout.bubbleGutter
 	bubblesAllowed := bubbleGutter > 0
+	doubleClickReads := a.fqTTSTakesDoubleClick(rd)
 
 	headerText := ch.BookName
 	if layout.cols == 1 {
@@ -960,6 +961,9 @@ func (a *app) fqReaderDualLeaf(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 							}
 							row.Height(fontSize * 0.5)
 							continue
+						}
+						if doubleClickReads {
+							rd.trackPara(row, b.paraIdx, b.byteStart)
 						}
 						sliceStart := max(0, min(len(p), b.byteStart))
 						sliceEnd := max(sliceStart, min(len(p), b.byteEnd))

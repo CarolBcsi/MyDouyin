@@ -443,9 +443,38 @@ func (e *Engine) StepParagraph(delta int) {
 		e.playerMu.Unlock()
 		return
 	}
+	e.goToLocked(target, func(q *streamQueue) (int, bool) { return q.findIndexForStep(target, delta, e.streamCurSeg) })
+}
+
+// JumpToParagraph reads on from paragraph para of the active chapter, or the
+// next one with words, from its start even when it is the one being read.
+func (e *Engine) JumpToParagraph(para int) {
+	e.playerMu.Lock()
+	e.mu.Lock()
+	target := -1
+	if e.active && len(e.chapter.Paragraphs) > 0 {
+		para = max(0, min(para, len(e.chapter.Paragraphs)-1))
+		if target = findNextSpeakable(e.chapter.Paragraphs, para); target < 0 {
+			target = findPrevSpeakable(e.chapter.Paragraphs, para)
+		}
+	}
+	if target < 0 {
+		e.mu.Unlock()
+		e.playerMu.Unlock()
+		return
+	}
+	e.chapter.FromPara = true
+	delta := target - e.paraIdx
+	e.goToLocked(target, func(q *streamQueue) (int, bool) { return q.findIndexForJump(target, delta, e.streamCurSeg) })
+}
+
+// goToLocked moves to paragraph target, to the segment find gives while
+// streaming; without one it streams anew from target. It takes playerMu and
+// mu locked, and unlocks them.
+func (e *Engine) goToLocked(target int, find func(*streamQueue) (int, bool)) {
 	if e.streamMode {
 		if e.streamQueue != nil && e.streamJumpCh != nil {
-			if jumpIdx, ok := e.streamQueue.findIndexForStep(target, delta, e.streamCurSeg); ok {
+			if jumpIdx, ok := find(e.streamQueue); ok {
 				e.paraIdx = target
 				e.position = e.streamQueue.prefixDuration(jumpIdx)
 				select {
@@ -460,7 +489,7 @@ func (e *Engine) StepParagraph(delta int) {
 				return
 			}
 		}
-		if e.loading {
+		if e.loading && e.streamQueue == nil {
 			e.paraIdx = target
 			seq, st, cb := e.nextEmitLocked(emitFlags{})
 			e.mu.Unlock()
@@ -839,7 +868,7 @@ func (e *Engine) launchStreamLocked(startPara int) (uint64, State, func(State), 
 				e.mu.Unlock()
 				return
 			}
-			desiredPara := e.paraIdx
+			desiredPara, fromPara := e.paraIdx, e.chapter.FromPara
 			e.streamQueue = q
 			e.streamJumpCh = jumpCh
 			if qToneID > 0 {
@@ -862,7 +891,11 @@ func (e *Engine) launchStreamLocked(startPara int) (uint64, State, func(State), 
 				go e.runStreamPoller(pollCtx, q, opts.StreamSource, ch, usedTone, strings.TrimSpace(batch.TaskID), batch.ReqGap)
 			}
 
-			initialSegIdx, ok, err := q.waitForStartIndex(ctx, batch.StartSentenceIndex, desiredPara)
+			startSentence := batch.StartSentenceIndex
+			if fromPara {
+				startSentence = 0
+			}
+			initialSegIdx, ok, err := q.waitForStartIndex(ctx, startSentence, desiredPara)
 			if ctx.Err() != nil {
 				return
 			}

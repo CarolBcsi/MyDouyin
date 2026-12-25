@@ -732,3 +732,51 @@ func TestEngineStreamsChapterWithoutPrebuiltAudio(t *testing.T) {
 		}
 	})
 }
+
+// #1537: a jump past what the stream has read out so far waits for that
+// paragraph rather than play the last one there is, and neither it nor a start
+// from a chosen paragraph follows the place the service remembers.
+func TestEngineStreamJumpToParagraph(t *testing.T) {
+	ch := ChapterInput{SourceID: "fanqie", BookID: "1", ItemID: "2", FromPara: true, Paragraphs: []string{"一。", "二。", "三。", "四。"}}
+	seg := func(i int) StreamSegment {
+		return StreamSegment{PartNo: i + 1, SentenceIndex: i + 1, URL: "https://cdn.example/s" + string(rune('0'+i)) + ".mp4", Duration: 3 * time.Second, ParaIndex: i, HasParaIndex: true}
+	}
+	var mu sync.Mutex
+	more := false
+	eng := NewEngine(EngineOptions{
+		StreamSource: &fakeStreamSource{fetch: func(_ context.Context, _ ChapterInput, toneID int64, task string) (StreamBatch, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			b := StreamBatch{ToneID: toneID, TaskID: "t", ReqGap: time.Millisecond, StartSentenceIndex: 2}
+			if task == "" {
+				b.Segments = []StreamSegment{seg(0), seg(1)}
+			} else if more {
+				b.Segments, b.IsEnd = []StreamSegment{seg(2), seg(3)}, true
+			}
+			return b, nil
+		}},
+		NewChapterPlayer: func(_ context.Context, audio ChapterAudio) (ChapterPlayer, error) {
+			return &fakeChapterPlayer{audio: audio, dur: audio.Duration}, nil
+		},
+		ChapterPollInterval: 5 * time.Millisecond,
+	})
+	defer func() {
+		eng.Stop()
+		eng.Wait()
+	}()
+	playing := func(para int) func() bool {
+		return func() bool { st := eng.State(); return st.Playing && !st.Loading && st.ParaIdx == para }
+	}
+	eng.Start(ch, 0)
+	waitCond(t, 2*time.Second, "paragraph 0", playing(0))
+	eng.JumpToParagraph(1)
+	waitCond(t, 2*time.Second, "paragraph 1", playing(1))
+	eng.JumpToParagraph(3)
+	if st := eng.State(); !st.Loading || st.ParaIdx != 3 {
+		t.Fatalf("before the stream gets there: %+v", st)
+	}
+	mu.Lock()
+	more = true
+	mu.Unlock()
+	waitCond(t, 5*time.Second, "paragraph 3", playing(3))
+}

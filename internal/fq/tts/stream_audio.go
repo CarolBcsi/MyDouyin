@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -369,6 +370,22 @@ func (q *streamQueue) findIndexForStep(targetPara, delta, curSeg int) (int, bool
 		return lastBefore, true
 	}
 	return 0, true
+}
+
+// findIndexForJump is the first segment of targetPara, or of the next one the
+// stream reads. It finds none while the stream has not got that far. A stream
+// that does not tell its paragraphs steps by delta segments.
+func (q *streamQueue) findIndexForJump(targetPara, delta, curSeg int) (int, bool) {
+	if i, ok := q.findIndexForPara(targetPara); ok {
+		return i, true
+	}
+	q.mu.Lock()
+	wait := !q.done && slices.ContainsFunc(q.segments, func(s StreamSegment) bool { return s.HasParaIndex })
+	q.mu.Unlock()
+	if wait {
+		return -1, false
+	}
+	return q.findIndexForStep(targetPara, delta, curSeg)
 }
 
 func (q *streamQueue) findIndexForOffset(at time.Duration) (idx int, segPara int, hasPara bool, ok bool) {

@@ -437,6 +437,7 @@ var enTextFanqie = map[string]string{
 	"暂停朗读":                              "Pause reading",
 	"切换语速":                              "Change speech speed",
 	"停止听书":                              "Stop reading aloud",
+	"听书已停止，双击正文可从该处继续朗读":                "Reading aloud stopped. Double-click the text to go on from there",
 	"请先输入 API Key":                      "Enter an API key first",
 	"保存 API Key 失败：%s":                  "Failed to save API key: %s",
 	"听书 API Key 已保存至系统钥匙串":              "TTS API key saved to OS Keychain",

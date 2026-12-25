@@ -176,6 +176,7 @@ type fqTTSState struct {
 	autoStartSource  string
 	autoStartBook    string
 	autoStartItem    string
+	leftBook         string // fqTTSBookKey of the book turned to another chapter while it was read aloud
 	tonesBookID      string
 	tones            []fq.AudioTone
 	tonesLoading     bool
@@ -981,6 +982,9 @@ func (a *app) fqTTSHandleState(f *fqApp, st tts.State) {
 	if a.fq != f {
 		return
 	}
+	if rd := &f.reader; st.Active && (st.SourceID != rd.sourceID || st.BookID != rd.bookID || st.ItemID != rd.itemID) {
+		return // sent before the reader turned to another chapter, which stopped it
+	}
 	f.tts.state = st
 	if f.tts.cache != nil {
 		a.fqTTS.stats = f.tts.cache.Stats()
@@ -1041,7 +1045,11 @@ func (a *app) fqTTSHandleState(f *fqApp, st tts.State) {
 
 // --- Playback actions & reader lifecycle hooks ---
 
-func (a *app) fqTTSStartFromReader(startPara int) {
+func (a *app) fqTTSStartFromReader(startPara int) { a.fqTTSStartAt(startPara, false) }
+
+// fqTTSStartAt reads the open chapter aloud from startPara: with exact, there
+// whatever place the reading service remembers.
+func (a *app) fqTTSStartAt(startPara int, exact bool) {
 	f := a.fq
 	if f == nil || f.reader.chapter == nil {
 		a.toast = "暂无可朗读的正文"
@@ -1069,6 +1077,7 @@ func (a *app) fqTTSStartFromReader(startPara int) {
 		f.tts.autoStartSource = ""
 		f.tts.autoStartBook = ""
 		f.tts.autoStartItem = ""
+		f.tts.leftBook = ""
 		f.tts.lastFollowedKey = ""
 		f.tts.lastFollowedPara = -1
 		if a.fqTTSProviderValue() == tts.ProviderFanqie && (rd.sourceID == "" || rd.sourceID == fq.BuiltinSourceID) {
@@ -1083,6 +1092,7 @@ func (a *app) fqTTSStartFromReader(startPara int) {
 			Title:      ch.Title,
 			Order:      rd.order,
 			Paragraphs: ch.Paragraphs,
+			FromPara:   exact,
 		}, startPara)
 	}
 
@@ -1122,6 +1132,7 @@ func (a *app) fqTTSStop() {
 	a.fq.tts.autoStartSource = ""
 	a.fq.tts.autoStartBook = ""
 	a.fq.tts.autoStartItem = ""
+	a.fq.tts.leftBook = ""
 	a.fq.tts.lastFollowedKey = ""
 	a.fq.tts.lastFollowedPara = -1
 	a.fq.tts.toneMenuOpen = false
@@ -1178,6 +1189,17 @@ func (a *app) fqTTSOnChapterChanging(sourceID, bookID, itemID string) {
 		a.fq.tts.autoStartSource == sourceID &&
 		a.fq.tts.autoStartBook == bookID &&
 		a.fq.tts.autoStartItem == itemID
+	book := fqTTSBookKey(sourceID, bookID)
+	st := a.fq.tts.state
+	listening := st.Active && fqTTSBookKey(st.SourceID, st.BookID) == book ||
+		a.fq.tts.autoStartItem != "" && fqTTSBookKey(a.fq.tts.autoStartSource, a.fq.tts.autoStartBook) == book
+	switch {
+	case listening && !auto:
+		a.fq.tts.leftBook = book
+		a.toast = "听书已停止，双击正文可从该处继续朗读"
+	case a.fq.tts.leftBook != book:
+		a.fq.tts.leftBook = ""
+	}
 	if a.fq.tts.engine != nil {
 		a.fq.tts.engine.Stop()
 	}
@@ -1271,7 +1293,7 @@ func fqTTSHasSpeakable(paras []string) bool {
 }
 
 func fqTTSNeighborSpeakable(paras []string, cur int) (hasPrev, hasNext bool) {
-	for i := cur - 1; i >= 0; i-- {
+	for i := min(cur, len(paras)) - 1; i >= 0; i-- { // none while the chapter loads again
 		if tts.NormalizeText(paras[i]) != "" {
 			hasPrev = true
 			break
@@ -1284,6 +1306,91 @@ func fqTTSNeighborSpeakable(paras []string, cur int) (hasPrev, hasNext bool) {
 		}
 	}
 	return hasPrev, hasNext
+}
+
+// --- 双击正文 to read on from there (#1537) ---
+
+func fqTTSBookKey(sourceID, bookID string) string { return fqNormSource(sourceID) + "\x00" + bookID }
+
+// fqTTSTakesDoubleClick tells whether a double click on the text reads on from
+// it: while the chapter is read aloud or paused, and in another chapter of the
+// book turned to meanwhile, until 听书 is stopped.
+func (a *app) fqTTSTakesDoubleClick(rd *fqReaderState) bool {
+	f := a.fq
+	if f == nil || rd != &f.reader || rd.chapter == nil || rd.autoRead.active {
+		return false
+	}
+	return f.tts.state.Active && a.fqTTSActiveForReader(f, rd) || f.tts.leftBook == fqTTSBookKey(rd.sourceID, rd.bookID)
+}
+
+// fqTTSReadFrom reads the open chapter on from paragraph para, paused or not.
+func (a *app) fqTTSReadFrom(para int) {
+	f := a.fq
+	rd := &f.reader
+	if f.tts.state.Active && f.tts.engine != nil && a.fqTTSActiveForReader(f, rd) {
+		f.tts.engine.JumpToParagraph(para)
+		f.tts.engine.Resume()
+	} else {
+		a.fqTTSStartAt(para, true)
+	}
+	// The paragraph is in view already: the page stays where it is.
+	f.tts.lastFollowedKey, f.tts.lastFollowedPara = rd.itemID, para
+}
+
+// fqParaSlice is a piece of a paragraph laid out in one place: the two-page
+// spread breaks one over pages, from the byte each starts at.
+type fqParaSlice struct{ para, from int }
+
+// trackPara keeps where row, a piece of a paragraph's text, is laid out.
+func (rd *fqReaderState) trackPara(row ui.Element, para, from int) {
+	k := fqParaSlice{para, from}
+	h := rd.paraBoxes[k]
+	if h == nil {
+		if rd.paraBoxes == nil {
+			rd.paraBoxes = map[fqParaSlice]*ui.Handle{}
+		}
+		h = &ui.Handle{}
+		rd.paraBoxes[k] = h
+	}
+	row.Bind(h)
+}
+
+// paraAt is the paragraph at (x, y) of the text's box, -1 for none.
+func (rd *fqReaderState) paraAt(c *ui.Context, x, y float32) int {
+	b := rd.textBox.Bounds(c)
+	x, y = x+b.X, y+b.Y
+	for k, h := range rd.paraBoxes {
+		if r := h.Bounds(c); x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H {
+			return k.para
+		}
+	}
+	return -1
+}
+
+// fqTTSDoubleClick takes the press of a double click on the text. Where a
+// click turns the page it leaves that be: only the middle, whose click shows
+// or hides the bars, takes one, as the first click found it.
+func (a *app) fqTTSDoubleClick(c *ui.Context, rd *fqReaderState, ev ui.InputEvent) bool {
+	if ev.Kind != ui.InputPointerDown || ev.Button != 0 || ev.Mods != 0 || ev.Clicks != 2 || !a.fqTTSTakesDoubleClick(rd) {
+		return false
+	}
+	para := -1
+	if a.fqIsPagedMode() && a.fqTapTurnValue() != fqTapTurnOff {
+		if rd.midTap.itemID == rd.itemID {
+			para = rd.midTap.para
+		}
+		if para >= 0 {
+			rd.chromeHidden = rd.midTap.chromeHidden
+		}
+		rd.midTap = fqMidTap{}
+	} else {
+		para = rd.paraAt(c, ev.X, ev.Y)
+	}
+	if para < 0 {
+		return false
+	}
+	a.fqTTSReadFrom(para)
+	return true
 }
 
 // --- System media controls (#786): 番茄听书 read in MyFanqie ---

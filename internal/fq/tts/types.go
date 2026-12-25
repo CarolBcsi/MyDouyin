@@ -80,6 +80,7 @@ type ChapterInput struct {
 	Title      string
 	Order      int
 	Paragraphs []string
+	FromPara   bool // read from the paragraph asked for, not from the place a stream remembers
 }
 
 // BookKey returns the canonical cache directory key for the chapter's book.

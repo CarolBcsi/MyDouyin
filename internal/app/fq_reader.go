@@ -243,6 +243,14 @@ type fqPagedGesture struct {
 	startY float32
 }
 
+// fqMidTap is a click in the middle of a page whose sides turn it: the
+// paragraph it was on, and the bars as it found them.
+type fqMidTap struct {
+	itemID       string
+	para         int
+	chromeHidden bool
+}
+
 // fqShieldPointer leaves pointer presses to interactive child widgets inside a
 // paged body while letting wheel events bubble to the enclosing handler.
 func fqShieldPointer(ui.InputEvent) bool { return false }
@@ -300,6 +308,9 @@ type fqReaderState struct {
 	lastDualWheelAt  time.Time
 	lastObservedPage int
 	pagedGesture     fqPagedGesture
+	midTap           fqMidTap
+	textBox          ui.Handle                  // what takes the text's input
+	paraBoxes        map[fqParaSlice]*ui.Handle // the text's rows, while a double click reads on from one (#1537)
 	chromeHidden     bool
 	lastChromeHidden bool
 
@@ -462,6 +473,7 @@ func (a *app) fqOpenChapterAt(sourceID, bookID, itemID string, order, targetPara
 	rd.dualAnchorPara = -1
 	rd.lastDualWheelAt = time.Time{}
 	rd.pagedGesture = fqPagedGesture{}
+	rd.midTap, rd.paraBoxes = fqMidTap{}, nil
 	if enteringReader || !sameBook {
 		rd.chromeHidden = false
 	}
@@ -1466,7 +1478,7 @@ func (a *app) fqHandlePagedWheel(c *ui.Context, rd *fqReaderState, ev ui.InputEv
 	return true
 }
 
-func (a *app) fqHandlePagedPointer(rd *fqReaderState, bounds ui.Rect, ev ui.InputEvent) bool {
+func (a *app) fqHandlePagedPointer(c *ui.Context, rd *fqReaderState, bounds ui.Rect, ev ui.InputEvent) bool {
 	if rd == nil || !a.fqIsPagedMode() || a.fqTapTurnValue() == fqTapTurnOff {
 		return false
 	}
@@ -1485,6 +1497,7 @@ func (a *app) fqHandlePagedPointer(rd *fqReaderState, bounds ui.Rect, ev ui.Inpu
 		}
 		startX, startY := rd.pagedGesture.startX, rd.pagedGesture.startY
 		rd.pagedGesture = fqPagedGesture{}
+		rd.midTap = fqMidTap{}
 		if ev.Canceled {
 			return true
 		}
@@ -1516,6 +1529,9 @@ func (a *app) fqHandlePagedPointer(rd *fqReaderState, bounds ui.Rect, ev ui.Inpu
 					if rd.autoRead.active {
 						a.fqAutoReadTogglePause()
 					} else if !a.fqReaderHasOverlay() {
+						if a.fqTTSTakesDoubleClick(rd) {
+							rd.midTap = fqMidTap{itemID: rd.itemID, para: rd.paraAt(c, ev.X, ev.Y), chromeHidden: rd.chromeHidden}
+						}
 						rd.chromeHidden = !rd.chromeHidden
 					}
 				}
@@ -2424,7 +2440,8 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 		scrollKey = "fq-reader-scroll:" + ch.ItemID
 	}
 	sc := ui.Scroll(c.Key(scrollKey)).Fill().TrackScroll(&rd.scroll).
-		AlignItems(ui.Stretch).Padding(0, sidePad-extraRight, 0, sidePad)
+		AlignItems(ui.Stretch).Padding(0, sidePad-extraRight, 0, sidePad).Bind(&rd.textBox)
+	doubleClickReads := a.fqTTSTakesDoubleClick(rd)
 	bodyBounds := sc.Bounds()
 	if bodyBounds.W <= 0 || math.Abs(float64(bodyBounds.W-bodyW)) > 1 {
 		bodyBounds.W = bodyW
@@ -2435,10 +2452,13 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 			if a.fqHandlePagedWheel(c, rd, ev) {
 				return true
 			}
-			return a.fqHandlePagedPointer(rd, bodyBounds, ev)
+			return a.fqTTSDoubleClick(c, rd, ev) || a.fqHandlePagedPointer(c, rd, bodyBounds, ev)
 		})
 	} else {
 		sc.HandleInput(func(ev ui.InputEvent) bool {
+			if a.fqTTSDoubleClick(c, rd, ev) {
+				return true
+			}
 			if !fqShouldAutoAdvanceScroll(ev, rd, nb.nextID) {
 				return false
 			}
@@ -2557,6 +2577,9 @@ func (a *app) fqReaderBody(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRead
 				}
 				row.Height(fontSize * 0.5)
 				continue
+			}
+			if doubleClickReads {
+				rd.trackPara(row, i, 0)
 			}
 			_, paraMarked := rd.bookmarkedParas[i]
 			isTTSPara := ttsHighlighted && i == ttsPara
