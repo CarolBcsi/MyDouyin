@@ -4019,12 +4019,13 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 		})
 	}
 	if activeScope == "all" {
-		if manifests := a.pluginManifests(); len(manifests) > 0 && matches("插件快捷键与滚轮", "为已安装的插件单独设置播放时的 ↑/↓ 方向键与画面滚轮行为，默认跟随插件与全局设置") {
+		if manifests := a.pluginManifests(); len(manifests) > 0 && matches("插件快捷键与滚轮", "为已安装的插件单独设置播放时的 ↑/↓ 方向键与画面滚轮行为，默认跟随插件与全局设置", pluginTimelineWheelNote) {
 			matchedAny = true
 			s.group("插件快捷键与滚轮", func() {
 				for _, m := range manifests {
 					m := m
-					s.row(pluginDisplayLabel(m), "为已安装的插件单独设置播放时的 ↑/↓ 方向键与画面滚轮行为，默认跟随插件与全局设置", func() {
+					note := onOff(m.Layout == plugin.LayoutTimeline, pluginTimelineWheelNote, "为已安装的插件单独设置播放时的 ↑/↓ 方向键与画面滚轮行为，默认跟随插件与全局设置")
+					s.row(pluginDisplayLabel(m), note, func() {
 						a.pluginInputControlRow(c, "keys-plg-in-"+m.ID, m.ID)
 					})
 				}

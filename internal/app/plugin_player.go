@@ -3272,11 +3272,20 @@ func (a *app) pluginStage(c *ui.Context, p *pluginApp, pl *pluginPlayer, attachF
 		input := a.videoInput(func() { a.pluginTogglePlayFor(p) })
 		step := a.pluginStageWheelStep(p, pl)
 		wheelMode := a.pluginEffectiveWheelMode(p)
+		inPost := pluginIsTimeline(p) && !a.theater
 		video := input
 		input = func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputScroll {
-				wantStep := (wheelMode == pluginInputStep) != (ev.Mods&ui.Alt != 0)
-				if wantStep {
+				alt := ev.Mods&ui.Alt != 0
+				// In a post Alt trades scrolling for the sound; left unhandled, the
+				// wheel goes on to the post's scroll box (#1539).
+				if inPost && wheelMode != pluginInputStep {
+					if (wheelMode == pluginInputScroll) != alt {
+						return a.windowWheel(ev)
+					}
+					return video(ev)
+				}
+				if (wheelMode == pluginInputStep) != alt {
 					return step(ev)
 				}
 			}
