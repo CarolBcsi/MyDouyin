@@ -1053,6 +1053,10 @@ func (p *pluginApp) initImages(a *app) {
 				return nil, fmt.Errorf("plugin %s: external image disabled in unit test", pid)
 			}
 		}
+		referer := referer
+		if hostMatchesDomain(strings.ToLower(u.Hostname()), "hdslb.com") {
+			referer = "" // Bilibili's pictures, in a link's card, refuse another site's
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)

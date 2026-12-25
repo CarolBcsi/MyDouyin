@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -1875,7 +1876,7 @@ func (a *app) pluginTimelineTweetRow(c *ui.Context, p *pluginApp, key string, ca
 
 				// 4. Nested Quote-Tweet / Crosspost card.
 				if card.Quoted != nil {
-					a.pluginTimelineQuotedCard(c, p, key+":quote", card.Quoted, mediaW, true)
+					a.pluginTimelineQuotedCard(c, p, key+":quote", card.Quoted, "", mediaW, true)
 				}
 
 				// 5. Bottom engagement bar.
@@ -2181,7 +2182,8 @@ func (a *app) pluginTimelineLinkCard(c *ui.Context, p *pluginApp, key string, lc
 
 // ---------- Nested Quote-Tweet Card ----------
 
-func (a *app) pluginTimelineQuotedCard(c *ui.Context, p *pluginApp, key string, q *plugin.QuotedPost, mediaW float32, compact bool) {
+// link is where the post is when another site has it, else "".
+func (a *app) pluginTimelineQuotedCard(c *ui.Context, p *pluginApp, key string, q *plugin.QuotedPost, link string, mediaW float32, compact bool) {
 	if q == nil {
 		return
 	}
@@ -2266,6 +2268,10 @@ func (a *app) pluginTimelineQuotedCard(c *ui.Context, p *pluginApp, key string, 
 			})
 		}
 	})
+	if link != "" {
+		a.webLink(b, pluginMode(p.manifest.ID), link)
+		return
+	}
 	if b.Clicked() && strings.TrimSpace(q.ID) != "" {
 		qTr := q.Translation
 		if qtv.tr != nil {
@@ -2604,6 +2610,21 @@ func (a *app) pluginTimelineDetailView(
 		images = detail.Images
 	}
 
+	// What the links in a Reddit post lead to. A post that is a link to another
+	// post shows that one in place of its preview.
+	var embeds []string
+	hideBody := false
+	if pluginIsRedditTimeline(p) {
+		embeds = a.timelineEmbedLinks(body, card.ID, 3)
+		hideBody = a.timelineTextIsEmbed(body, embeds)
+		if lc != nil {
+			if _, item := a.linkEmbedPlugin(lc.URL); item != "" && a.linkEmbed(lc.URL).post != nil {
+				embeds = append([]string{lc.URL}, slices.DeleteFunc(embeds, func(l string) bool { return l == lc.URL })...)
+				lc = nil
+			}
+		}
+	}
+
 	// Follow / subreddit join target shared across timeline cards and subreddit/profile pages.
 	followTarget := card.ID
 	isSubJoin := false
@@ -2734,7 +2755,7 @@ func (a *app) pluginTimelineDetailView(
 				if distinctTitle {
 					rawText(c, title).FontSize(tlFont(20, s)).FontWeight(700).LineHeight(1.38).TextColor(pal.strong).Selectable()
 					a.pluginTimelineBadges(c, p, key+"-badges", badges)
-					if body != "" && body != title {
+					if body != "" && body != title && !hideBody {
 						var at []plugin.NoteUser
 						if social != nil {
 							at = social.AtUsers
@@ -2821,8 +2842,10 @@ func (a *app) pluginTimelineDetailView(
 
 				// Nested Quote-Tweet / Crosspost card.
 				if quoted != nil {
-					a.pluginTimelineQuotedCard(c, p, key+"-quote", quoted, mediaW, false)
+					a.pluginTimelineQuotedCard(c, p, key+"-quote", quoted, "", mediaW, false)
 				}
+				hasMedia := videoStage != nil || len(images) > 0 || len(effCard.Media) > 0
+				a.pluginTimelineEmbeds(c, p, key+"-embed", embeds, hasMedia, mediaW, false)
 
 				// Metadata strip: timestamp · N 查看 (skip duplicate time-only line on Reddit when time is already in header).
 				var views int64
@@ -3385,6 +3408,13 @@ func (a *app) pluginTimelineReplyItemRow(
 	}
 	card := timelineReplyCard(it)
 	body := strings.TrimSpace(card.Description)
+	var embeds []string
+	if isReddit {
+		embeds = a.timelineEmbedLinks(body, cm.workID, 2)
+		if a.timelineTextIsEmbed(body, embeds) {
+			body = ""
+		}
+	}
 	tv, under := a.pluginReplyBilingual(p, cacheKey, body, pluginTimelineResolveTrans(p, cacheKey, body, it.Translation))
 	open := func() {
 		if tv.tr != nil {
@@ -3469,8 +3499,9 @@ func (a *app) pluginTimelineReplyItemRow(
 				a.pluginTimelineLinkCard(c, p, key+"-link", card.LinkCard, mediaW, true)
 			}
 			if card.Quoted != nil {
-				a.pluginTimelineQuotedCard(c, p, key+"-quote", card.Quoted, mediaW, true)
+				a.pluginTimelineQuotedCard(c, p, key+"-quote", card.Quoted, "", mediaW, true)
 			}
+			a.pluginTimelineEmbeds(c, p, key+"-embed", embeds, len(card.Media) > 0, mediaW, true)
 			if isReddit && !clickable {
 				a.pluginTimelineRedditCommentActions(c, p, key+"-ract", cm, it, card)
 			} else if clickable {
