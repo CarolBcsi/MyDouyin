@@ -781,13 +781,15 @@ func cloneCommentsPage(in CommentsPage) CommentsPage {
 		}
 	}
 	return CommentsPage{
-		Comments:     comments,
-		Cursor:       strings.Clone(in.Cursor),
-		HasMore:      in.HasMore,
-		RootID:       strings.Clone(in.RootID),
-		Replies:      cloneCommentReplyItems(in.Replies),
-		ReplyCursor:  strings.Clone(in.ReplyCursor),
-		ReplyHasMore: in.ReplyHasMore,
+		Comments:      comments,
+		Cursor:        strings.Clone(in.Cursor),
+		HasMore:       in.HasMore,
+		RootID:        strings.Clone(in.RootID),
+		Replies:       cloneCommentReplyItems(in.Replies),
+		AvatarsCursor: strings.Clone(in.AvatarsCursor),
+		Avatars:       cloneStringMap(in.Avatars),
+		ReplyCursor:   strings.Clone(in.ReplyCursor),
+		ReplyHasMore:  in.ReplyHasMore,
 	}
 }
 

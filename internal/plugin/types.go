@@ -1033,6 +1033,19 @@ type CommentsPage struct {
 	Replies      []CommentReplyItem `json:"replies,omitempty"`
 	ReplyCursor  string             `json:"reply_cursor,omitempty"`
 	ReplyHasMore bool               `json:"reply_has_more,omitempty"`
+	// AvatarsCursor, given to Comments as its cursor, brings the pictures this
+	// page came without (WithAvatarsLater), in Avatars by CommentItem.AuthorID.
+	AvatarsCursor string            `json:"avatars_cursor,omitempty"`
+	Avatars       map[string]string `json:"avatars,omitempty"`
+}
+
+type avatarsLaterKey struct{}
+
+// WithAvatarsLater lets Comments return before it has the people's pictures,
+// where a site gives them apart (Reddit). The caller then asks for them with
+// CommentsPage.AvatarsCursor.
+func WithAvatarsLater(ctx context.Context) context.Context {
+	return context.WithValue(ctx, avatarsLaterKey{}, true)
 }
 
 // CommentPostInput is one comment or reply submitted to the plugin.

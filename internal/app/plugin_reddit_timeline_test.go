@@ -1520,9 +1520,19 @@ func TestPluginRedditBuiltinEndToEnd(t *testing.T) {
 				directReply := commentThing("c1_r1", "gopher_alice", "Did you tune GOGC or keep default runtime settings?", 42, false, false, listing("", deepReply))
 				root1 := commentThing("c1", "torvalds", "Happy to answer benchmark questions — check r/golang for the full pprof traces.", 128, true, true, listing("", directReply))
 				root2 := commentThing("c2", "rustacean", "Impressive p99 win! Small object locality matters way more than people assume.", 89, false, false, "")
+				for user, th := range map[string]map[string]any{"torvalds": root1, "gopher_alice": directReply, "rustacean": root2} {
+					th["data"].(map[string]any)["author_fullname"] = "t2_" + user
+				}
 				threads = []map[string]any{root1, root2}
 			}
 			_ = json.NewEncoder(w).Encode([]any{listing("", progPost), listing("", threads...)})
+
+		case "/api/user_data_by_account_ids.json":
+			out := map[string]any{}
+			for i, id := range strings.Split(r.URL.Query().Get("ids"), ",") {
+				out[id] = map[string]any{"profile_img": base + []string{"/img/av-prog.png", "/img/av-ai.png", "/img/av-vid.png"}[i%3]}
+			}
+			_ = json.NewEncoder(w).Encode(out)
 
 		case "/api/vote":
 			body, _ := io.ReadAll(r.Body)
@@ -1735,6 +1745,8 @@ func TestPluginRedditBuiltinEndToEnd(t *testing.T) {
 	env.a.picViewer.open = false
 	env.tt.Frame()
 
+	saveOptionalRedditShot(t, env.tt, "reddit_builtin_e2e_home.png")
+
 	// (c) Open post beside list -> nested comments -> switch sort (最佳 -> 高赞 -> 最新) -> upvote, save, join, reply!
 	if err := env.tt.Click("Go 1.26 Green Tea GC slashes p99 tail latency by 40% in production"); err != nil {
 		t.Fatalf("click r/programming post: %v", err)
@@ -1746,6 +1758,19 @@ func TestPluginRedditBuiltinEndToEnd(t *testing.T) {
 			env.tt.HasText("Happy to answer benchmark questions") &&
 			env.tt.HasText("Did you tune GOGC or keep default runtime settings?") &&
 			env.tt.HasText("100% default GOGC=100, only GOMEMLIMIT set to 85% of container RAM.")
+	})
+	env.wait(t, "pictures of the comments' authors after the comments", func() bool {
+		items := p.top().gallery.comments.items
+		if len(items) != 2 || len(items[0].Replies) == 0 {
+			return false
+		}
+		for _, url := range []string{items[0].Avatar, items[0].Replies[0].Avatar, items[1].Avatar} {
+			pic := p.img.m["@cmav:"+url]
+			if url == "" || pic == nil || pic.bmp == nil {
+				return false
+			}
+		}
+		return true
 	})
 	for _, want := range []string{"最佳", "高赞", "最新", "作者", "置顶", "128", "加入"} {
 		if !env.tt.HasText(want) {

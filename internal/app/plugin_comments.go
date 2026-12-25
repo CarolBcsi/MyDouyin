@@ -112,7 +112,7 @@ func (a *app) pluginLoadComments(p *pluginApp, cm *pluginComments, reset bool) {
 	cm.err = ""
 	go func() {
 		defer cancel()
-		page, err := cmer.Comments(ctx, cm.workID, cursor, "", "")
+		page, err := cmer.Comments(plugin.WithAvatarsLater(ctx), cm.workID, cursor, "", "")
 		a.post(func() {
 			if cm.gen != gen {
 				return
@@ -130,6 +130,7 @@ func (a *app) pluginLoadComments(p *pluginApp, cm *pluginComments, reset bool) {
 			cm.cursor = page.Cursor
 			cm.hasMore = page.HasMore
 			cm.loaded = true
+			a.pluginLoadCommentAvatars(cmer, cm, page.AvatarsCursor)
 		})
 	}()
 }
@@ -147,7 +148,7 @@ func (a *app) pluginLoadReplies(p *pluginApp, cm *pluginComments, root plugin.Co
 	rs.err = ""
 	cursor := rs.cursor
 	go func() {
-		page, err := cmer.Comments(context.Background(), cm.workID, "", root.ID, cursor)
+		page, err := cmer.Comments(plugin.WithAvatarsLater(context.Background()), cm.workID, "", root.ID, cursor)
 		a.post(func() {
 			rs.loading = false
 			if err != nil {
@@ -157,8 +158,45 @@ func (a *app) pluginLoadReplies(p *pluginApp, cm *pluginComments, root plugin.Co
 			rs.add(page.Replies)
 			rs.cursor = page.ReplyCursor
 			rs.hasMore = page.ReplyHasMore
+			a.pluginLoadCommentAvatars(cmer, cm, page.AvatarsCursor)
 		})
 	}()
+}
+
+// pluginLoadCommentAvatars brings the pictures that comments already shown
+// came without.
+func (a *app) pluginLoadCommentAvatars(cmer plugin.Commenter, cm *pluginComments, cursor string) {
+	if cursor == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), pluginRequestTimeout)
+		defer cancel()
+		page, err := cmer.Comments(ctx, cm.workID, cursor, "", "")
+		if err != nil || len(page.Avatars) == 0 {
+			return
+		}
+		a.post(func() { cm.setAvatars(page.Avatars) })
+	}()
+}
+
+func (cm *pluginComments) setAvatars(byAuthor map[string]string) {
+	set := func(it *plugin.CommentItem) {
+		if it.Avatar == "" {
+			it.Avatar = byAuthor[it.AuthorID]
+		}
+	}
+	for i := range cm.items {
+		set(&cm.items[i])
+		for j := range cm.items[i].Replies {
+			set(&cm.items[i].Replies[j].CommentItem)
+		}
+	}
+	for _, rs := range cm.expanded {
+		for i := range rs.items {
+			set(&rs.items[i].CommentItem)
+		}
+	}
 }
 
 func (a *app) pluginPostComment(p *pluginApp, cm *pluginComments) {

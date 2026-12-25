@@ -162,6 +162,7 @@ export interface NormalizedReply {
   liked: boolean;
   createdUtcSec: number;
   replyTo?: string;
+  authorFullname: string; // "t2_<id>"，已注销的作者没有
 }
 
 export interface NormalizedCommentThread {
@@ -176,6 +177,7 @@ export interface NormalizedCommentThread {
   replies: NormalizedReply[];
   moreChildIds: string[];
   moreCount: number;
+  authorFullname: string;
 }
 
 export interface ListingResult {
@@ -891,12 +893,12 @@ export function updateCachedPostInteraction(
   cachePost(post);
 }
 
-export function cacheComments(barePostId: string, sortKey: string, res: PostCommentsResult): void {
+function cacheComments(barePostId: string, sortKey: string, res: PostCommentsResult): void {
   if (!barePostId) return;
   cacheWrite(`rd_cm:${barePostId}:${sortKey}`, JSON.stringify({ epoch: currentEpoch(), at: nowMs(), res }));
 }
 
-export function getCachedComments(barePostId: string, sortKey: string): PostCommentsResult | null {
+function getCachedComments(barePostId: string, sortKey: string): PostCommentsResult | null {
   if (!barePostId) return null;
   try {
     const raw = cacheRead(`rd_cm:${barePostId}:${sortKey}`);
@@ -945,15 +947,14 @@ export function getCachedReplyBucket(barePostId: string, rootFullname: string): 
 }
 
 export function savePageCursor(feedKey: string, page: number, after: string): void {
-  cacheWrite(
-    `rd_cur:${feedKey}:${page}`,
-    JSON.stringify({ epoch: currentEpoch(), after }),
-  );
+  // 不放 cacheSet：那里只有 40 格，看几个标签的帖子就会把游标挤掉，列表就提前到底。
+  // 「__」开头的 KV 只在内存里。
+  kvSet(`__rd_cur:${feedKey}:${page}`, JSON.stringify({ epoch: currentEpoch(), after }));
 }
 
 export function loadPageCursor(feedKey: string, page: number): string {
   try {
-    const raw = cacheRead(`rd_cur:${feedKey}:${page}`);
+    const raw = kvGet(`__rd_cur:${feedKey}:${page}`);
     if (!raw) return "";
     const parsed = JSON.parse(raw);
     if (parsed.epoch !== currentEpoch()) return "";
@@ -1048,8 +1049,8 @@ function appendRawJson(pathAndQuery: string): string {
 
 // www.reddit.com 的风控对已登录会话也拦这几种列表（/best 与评论不拦），
 // oauth.reddit.com 则凭同一会话的 token_v2 放行；评论反而会被后者拦，不能整体切换。
-// 「最新」和搜索两边都拦。
-const TOKEN_LISTING = /^\/(?:r\/[^/?]+\/)?(?:hot|top|rising)\.json(?:\?|$)/;
+// 「最新」和搜索两边都拦。头像接口两边都行，oauth 更快。
+const TOKEN_PATH = /^\/(?:(?:r\/[^/?]+\/)?(?:hot|top|rising)|api\/user_data_by_account_ids)\.json(?:\?|$)/;
 
 // token_v2 约一天过期。带着 reddit_session 而不带 token_v2 访问首页，Reddit 会签发新的，
 // 由宿主从 Set-Cookie 存回会话。
@@ -1069,19 +1070,20 @@ async function renewTokenV2(stale: string): Promise<string> {
   return next === stale ? "" : next;
 }
 
-async function sendGet(session: SessionState, fullPath: string) {
+async function sendGet(session: SessionState, fullPath: string, signal?: AbortSignal) {
   const resp = await fetch(apiBase(session.mode) + appendRawJson(fullPath), {
     method: "GET",
     headers: buildRequestHeaders(session, false),
+    signal,
   });
   return { resp, text: await resp.text() };
 }
 
-async function sendListingWithToken(session: SessionState, fullPath: string) {
-  const send = (token: string) => sendGet({ ...session, mode: "oauth", oauthToken: token }, fullPath);
+async function sendWithToken(session: SessionState, fullPath: string, signal?: AbortSignal) {
+  const send = (token: string) => sendGet({ ...session, mode: "oauth", oauthToken: token }, fullPath, signal);
   const canRenew = session.hasRedditSession;
   const token = session.tokenV2 || (canRenew ? await renewTokenV2("") : "");
-  if (!token) return sendGet(session, fullPath);
+  if (!token) return sendGet(session, fullPath, signal);
   const first = await send(token);
   const refused =
     first.resp.status === 401 || (first.resp.status === 403 && /whoa there, pardner/i.test(first.text));
@@ -1090,17 +1092,17 @@ async function sendListingWithToken(session: SessionState, fullPath: string) {
   return renewed ? send(renewed) : first;
 }
 
-export async function redditGetJson(pathAndQuery: string): Promise<any> {
+export async function redditGetJson(pathAndQuery: string, signal?: AbortSignal): Promise<any> {
   const session = getSession();
   const fullPath = pathAndQuery.startsWith("/") ? pathAndQuery : "/" + pathAndQuery;
   // token 只发给 Reddit，不发给用户自设的镜像站。
   const viaToken =
     session.mode === "cookie" &&
-    TOKEN_LISTING.test(fullPath) &&
+    TOKEN_PATH.test(fullPath) &&
     (isDefaultRedditBase(configuredBase()) || isLoopbackBase());
   const { resp, text } = viaToken
-    ? await sendListingWithToken(session, fullPath)
-    : await sendGet(session, fullPath);
+    ? await sendWithToken(session, fullPath, signal)
+    : await sendGet(session, fullPath, signal);
   const ct = trimStr(resp.headers?.get?.("content-type")).toLowerCase();
 
   if (resp.status === 401 || resp.status === 403 || ct.includes("text/html") || looksLikeBlockHtml(text)) {
@@ -1594,6 +1596,7 @@ function flattenNestedReplies(
       liked: d.likes === true,
       createdUtcSec: parseNum(d.created_utc),
       replyTo: depth >= 2 && parentAuthor ? `u/${parentAuthor}` : undefined,
+      authorFullname: trimStr(d.author_fullname),
     });
     if (d.replies && typeof d.replies === "object") {
       flattenNestedReplies(d.replies, author, depth + 1, outReplies, moreIds, moreCountRef);
@@ -1627,6 +1630,7 @@ export function parseCommentThingToThread(child: any): NormalizedCommentThread |
     replies,
     moreChildIds,
     moreCount: moreCountRef.total,
+    authorFullname: trimStr(d.author_fullname),
   };
 }
 
@@ -1706,11 +1710,73 @@ export async function fetchListing(path: string, params: Record<string, string> 
   return parseListing(json);
 }
 
-export async function fetchPostAndComments(
-  barePostId: string,
-  redditSort = "confidence",
-): Promise<PostCommentsResult> {
-  const qs = `?sort=${encodeURIComponent(redditSort)}&limit=100&depth=8&sr_detail=1`;
+const REDDIT_SORTS: Record<string, string> = { best: "confidence", top: "top", new: "new" };
+
+// 打开帖子时 detail 与 comments 同时要这同一份数据：后到的等先到的取完，直接用缓存。
+export async function loadPostAndComments(barePostId: string, sortKey = "best"): Promise<PostCommentsResult> {
+  const cached = getCachedComments(barePostId, sortKey);
+  if (cached) return cached;
+  if (host.cacheGet) {
+    host.cacheGet(`rd_cm:${barePostId}:${sortKey}`, true);
+    const loaded = getCachedComments(barePostId, sortKey);
+    if (loaded) return loaded;
+  }
+  const res = await fetchPostAndComments(barePostId, REDDIT_SORTS[sortKey]);
+  cacheComments(barePostId, sortKey, res);
+  return res;
+}
+
+const AVATARS_KEY = "rd_avatars";
+const AVATARS_KEPT = 500;
+
+export interface CommentPerson {
+  author_id?: string;
+  author_fullname?: string;
+  avatar?: string;
+}
+
+// 评论里只有作者 ID，头像要另外批量查。已查过的直接填上，返回还没查过的人。
+export function fillKnownAvatars<T extends CommentPerson>(people: T[]): T[] {
+  const known = readAvatars();
+  const missing: Record<string, T> = {};
+  for (const p of people) {
+    const id = p.author_fullname || "";
+    if (!id.startsWith("t2_")) continue;
+    if (known[id] === undefined) missing[id] = p;
+    else p.avatar = known[id] || undefined;
+  }
+  return Object.values(missing);
+}
+
+function readAvatars(): Record<string, string> {
+  try {
+    return JSON.parse(cacheRead(AVATARS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+// 查得慢或失败就先不显示，下次再查。
+export async function fetchAvatars(ids: string[], timeoutMs: number): Promise<void> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const users = await redditGetJson(`/api/user_data_by_account_ids.json?ids=${ids.join(",")}`, ac.signal);
+    let known = readAvatars();
+    if (Object.keys(known).length > AVATARS_KEPT) known = {};
+    for (const id of ids) {
+      const url = decodeUrl(users?.[id]?.profile_img);
+      known[id] = isUsableImageUrl(url) ? url : "";
+    }
+    cacheWrite(AVATARS_KEY, JSON.stringify(known));
+  } catch { /* 头像不值得让评论报错 */ } finally {
+    clearTimeout(timer);
+  }
+}
+
+// limit 数的是连同楼中楼在内的评论。取 100 条要慢半秒左右，其余的滚动时再取。
+async function fetchPostAndComments(barePostId: string, redditSort: string): Promise<PostCommentsResult> {
+  const qs = `?sort=${encodeURIComponent(redditSort)}&limit=30&depth=8&sr_detail=1`;
   const cachedSub = normalizeSubredditName(getCachedPost(barePostId)?.subreddit || "");
   const path =
     cachedSub && isValidSubredditName(cachedSub)
@@ -1814,6 +1880,7 @@ export async function fetchMoreChildren(
         liked: d.likes === true,
         createdUtcSec: parseNum(d.created_utc),
         replyTo: parentAuthor ? `u/${parentAuthor}` : undefined,
+        authorFullname: trimStr(d.author_fullname),
       });
     } else {
       const parsed = parseCommentThingToThread(th);

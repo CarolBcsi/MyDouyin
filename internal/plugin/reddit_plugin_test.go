@@ -1242,3 +1242,181 @@ func TestRedditSessionTokenReadsListingsWebRefuses(t *testing.T) {
 		t.Errorf("a private community renewed the token")
 	}
 }
+
+// Opening a post asks for its detail and its comments at once, and Reddit gives
+// both in one answer. It names comment authors without their pictures.
+func TestRedditOpenPostAsksOnceAndShowsAvatars(t *testing.T) {
+	t.Parallel()
+	comment := func(id, user string, replies ...map[string]any) map[string]any {
+		d := map[string]any{"id": id, "author": user, "author_fullname": "t2_" + user, "body": "text " + id}
+		if len(replies) > 0 {
+			d["replies"] = redditListing("", replies...)
+		}
+		return map[string]any{"kind": "t1", "data": d}
+	}
+	var (
+		mu          sync.Mutex
+		commentReqs int
+		avatarReqs  []string
+		explorePath string
+		hang        = make(chan struct{})
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/comments/"):
+			mu.Lock()
+			commentReqs++
+			mu.Unlock()
+			time.Sleep(80 * time.Millisecond)
+			id := "post1"
+			user := "bob"
+			if strings.Contains(r.URL.Path, "post2") {
+				id, user = "post2", "slow"
+			}
+			if strings.Contains(r.URL.Path, "post3") {
+				id, user = "post3", "gina"
+			}
+			_ = json.NewEncoder(w).Encode([]any{
+				redditListing("", redditPostThing(map[string]any{"id": id, "title": "Post", "subreddit": "golang", "author": "op"})),
+				redditListing("", comment("c1", user, comment("r1", "carol"), comment("r2", "dave"), comment("r3", "erin"), comment("r4", "frank"))),
+			})
+		case r.URL.Path == "/api/user_data_by_account_ids.json":
+			ids := r.URL.Query().Get("ids")
+			mu.Lock()
+			avatarReqs = append(avatarReqs, ids)
+			mu.Unlock()
+			if strings.Contains(ids, "t2_slow") {
+				select {
+				case <-hang:
+				case <-r.Context().Done():
+				}
+				return
+			}
+			out := map[string]any{}
+			for id := range strings.SplitSeq(ids, ",") {
+				out[id] = map[string]any{"name": id, "profile_img": "https://styles.redditmedia.com/" + id + ".png"}
+			}
+			_ = json.NewEncoder(w).Encode(out)
+		case strings.HasSuffix(r.URL.Path, "/hot.json"):
+			mu.Lock()
+			explorePath = r.URL.Path
+			mu.Unlock()
+			_ = json.NewEncoder(w).Encode(redditListing(""))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	defer close(hang)
+
+	inst := openRedditTestInstance(t, srv.URL)
+	ctx := context.Background()
+	if err := inst.ImportCookie("reddit_session=s1; token_v2=tok"); err != nil {
+		t.Fatalf("ImportCookie: %v", err)
+	}
+
+	var (
+		wg   sync.WaitGroup
+		page CommentsPage
+	)
+	wg.Go(func() {
+		if _, err := inst.Detail(ctx, "post1"); err != nil {
+			t.Errorf("Detail: %v", err)
+		}
+	})
+	wg.Go(func() {
+		var err error
+		if page, err = inst.Comments(ctx, "post1", "", "", ""); err != nil {
+			t.Errorf("Comments: %v", err)
+		}
+	})
+	wg.Wait()
+	if commentReqs != 1 {
+		t.Errorf("opening a post asked for its comments %d times, want 1", commentReqs)
+	}
+	avatar := func(user string) string { return "https://styles.redditmedia.com/t2_" + user + ".png" }
+	if len(page.Comments) != 1 || len(page.Comments[0].Replies) != 3 {
+		t.Fatalf("comments = %+v, want 1 with 3 replies shown", page.Comments)
+	}
+	if got := page.Comments[0].Avatar; got != avatar("bob") {
+		t.Errorf("comment avatar = %q", got)
+	}
+	if got := page.Comments[0].Replies[0].Avatar; got != avatar("carol") {
+		t.Errorf("reply avatar = %q", got)
+	}
+	more, err := inst.Comments(ctx, "post1", "", page.Comments[0].ID, page.Comments[0].ReplyCursor)
+	if err != nil || len(more.Replies) != 1 || more.Replies[0].Avatar != avatar("frank") {
+		t.Errorf("expanded replies = %+v, err %v; want frank with an avatar", more.Replies, err)
+	}
+	before := len(avatarReqs)
+	if _, err := inst.Comments(ctx, "post1", "", "", ""); err != nil || len(avatarReqs) != before {
+		t.Errorf("showing the comments again asked for avatars again: %v, err %v", avatarReqs, err)
+	}
+
+	// The app shows the comments first and asks for the pictures after.
+	later, err := inst.Comments(WithAvatarsLater(ctx), "post3", "", "", "")
+	if err != nil || len(later.Comments) != 1 || later.Comments[0].Avatar != "" || len(avatarReqs) != before {
+		t.Errorf("comments first = %+v, err %v; want them without waiting for avatars", later.Comments, err)
+	}
+	pics, err := inst.Comments(ctx, "post3", later.AvatarsCursor, "", "")
+	if err != nil || pics.Avatars["gina"] != avatar("gina") {
+		t.Errorf("avatars after = %v, err %v", pics.Avatars, err)
+	}
+
+	start := time.Now()
+	page, err = inst.Comments(ctx, "post2", "", "", "")
+	if err != nil || len(page.Comments) != 1 {
+		t.Fatalf("comments with avatars hanging = %+v, err %v", page.Comments, err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("hanging avatars held the comments back %v", d)
+	}
+
+	chs, err := inst.Channels(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range chs[2].Filters[0].Options {
+		if o.Label != "AI" {
+			continue
+		}
+		if _, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "explore", Page: 1, Filters: map[string]string{"category": o.Value}}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(explorePath, "LocalLLaMA+") {
+			t.Errorf("the AI tab reads %s, one community only", explorePath)
+		}
+	}
+}
+
+// The cache a plugin shares keeps few entries, and every post listed takes one:
+// going through other tabs must not end a list early.
+func TestRedditListGoesOnAfterOtherTabs(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		sub := strings.Split(r.URL.Path, "/")[2]
+		posts := make([]map[string]any, 15)
+		for i := range posts {
+			posts[i] = redditPostThing(map[string]any{"id": sub + r.URL.Query().Get("after") + string(rune('a'+i)), "title": "P", "subreddit": sub})
+		}
+		_ = json.NewEncoder(w).Encode(redditListing("next", posts...))
+	}))
+	defer srv.Close()
+	inst := openRedditTestInstance(t, srv.URL)
+	browse := func(sub string, page int) int {
+		t.Helper()
+		p, err := inst.BrowseCatalog(context.Background(), BrowseQuery{Kind: "explore", Page: page, Filters: map[string]string{"category": sub}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(p.Cards)
+	}
+	for _, sub := range []string{"first", "second", "third", "fourth", "fifth"} {
+		browse(sub, 1)
+	}
+	if n := browse("first", 2); n != 15 {
+		t.Errorf("page 2 of the first tab has %d posts, want 15", n)
+	}
+}

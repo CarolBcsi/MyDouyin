@@ -1422,6 +1422,7 @@ func (s *scriptInstance) Comments(ctx context.Context, workID, cursor, rootComme
 		return []moejs.Value{
 			moejs.String(workID), moejs.String(cursor),
 			moejs.String(rootCommentID), moejs.String(replyCursor),
+			moejs.Bool(ctx.Value(avatarsLaterKey{}) != nil),
 		}, nil
 	}, &out)
 	if err != nil {
