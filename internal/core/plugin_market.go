@@ -7,12 +7,13 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"douyin/internal/plugin"
 )
 
-// marketSources are Plugin Market indexes merged over the official one.
-// Tests point it at a local index.
+// marketSources are Plugin Market indexes merged over the official one and
+// the settings' PluginMarketURLs. Tests point it at a local index.
 var marketSources []string
 
 // Market states of GET /api/v1/plugins/market.
@@ -45,7 +46,12 @@ func (c *Core) marketClient() *http.Client {
 }
 
 func (c *Core) fetchMarket(ctx context.Context) []plugin.MarketItem {
-	items, _ := plugin.FetchMarket(ctx, c.marketClient(), marketSources)
+	// The sources are asked one after another: slow ones must not outlast the
+	// 45 s the apps wait, or the official plugins would not show either.
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
+	extra := append(c.env.settings.Get().PluginMarketURLs, marketSources...)
+	items, _ := plugin.FetchMarket(ctx, c.marketClient(), extra)
 	c.marketMu.Lock()
 	c.market = items
 	c.marketMu.Unlock()

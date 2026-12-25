@@ -69,6 +69,7 @@ func contractFixtures() map[string]any {
 	settings.BackgroundPlayback = true
 	settings.Incognito = true
 	settings.ReleaseSource = "wget.la"
+	settings.PluginMarketURLs = []string{"https://plugins.example.com/index.json"}
 	settings.RefreshOnEnter = true
 	settings.BiliSponsor = true
 	settings.BiliSponsorServer = "https://bsb.example.com"

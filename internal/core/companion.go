@@ -555,6 +555,8 @@ type companionDesktopSettings struct {
 	DanmakuBlock []string        `json:"danmakuBlock,omitempty"`
 	TTS          json.RawMessage `json:"tts,omitempty"`
 	FQTTS        json.RawMessage `json:"fqTTS,omitempty"`
+	// PluginMarketURLs are the desktop's own plugin-market sources (syncMarketSources).
+	PluginMarketURLs []string `json:"pluginMarketURLs,omitempty"`
 }
 
 type companionSnapshot struct {
@@ -571,6 +573,8 @@ type appliedCompanionManifest struct {
 	ManagedFiles []string `json:"managedFiles,omitempty"`
 	ManagedProxy bool     `json:"managedProxy,omitempty"`
 	ManagedTTS   bool     `json:"managedTTS,omitempty"`
+	// MarketSources are the plugin-market sources the sync set here.
+	MarketSources []string `json:"marketSources,omitempty"`
 }
 
 func safeSnapshotName(peerID string) string {
@@ -829,13 +833,44 @@ func (c *Core) applyCompanionFilesLocked(peerID string, files []companion.File, 
 	if err != nil {
 		return n, err
 	}
+	sources, err := c.syncMarketSources(prev.MarketSources, ds.PluginMarketURLs)
+	if err != nil {
+		return n, err
+	}
 	_ = c.saveAppliedManifest(appliedCompanionManifest{
-		PeerID:       peerID,
-		ManagedFiles: managed,
-		ManagedProxy: setProxy,
-		ManagedTTS:   setTTS,
+		PeerID:        peerID,
+		ManagedFiles:  managed,
+		ManagedProxy:  setProxy,
+		ManagedTTS:    setTTS,
+		MarketSources: sources,
 	})
 	return n, nil
+}
+
+// syncMarketSources puts a companion's plugin-market sources in place of
+// brought, those the last sync set here, and returns the ones it set. Phones
+// and TVs have no page to remove a source, so one removed on the desktop goes
+// with the sync; a source set on this device alone stays.
+func (c *Core) syncMarketSources(brought, sources []string) ([]string, error) {
+	cur := c.env.settings.Get().PluginMarketURLs
+	var next, set []string
+	for _, u := range cur {
+		if !slices.Contains(brought, u) {
+			next = append(next, u)
+		}
+	}
+	for _, u := range sources {
+		if !slices.Contains(next, u) {
+			next = append(next, u)
+			set = append(set, u)
+		}
+	}
+	if slices.Equal(next, cur) {
+		return set, nil
+	}
+	b, _ := json.Marshal(map[string]any{"pluginMarketURLs": next})
+	_, err := c.applySettings(b)
+	return set, err
 }
 
 // douyinLoginFrom tells whether the Douyin login in use is the one peerID's
@@ -1093,22 +1128,24 @@ func nonNullRawJSON(raw json.RawMessage) json.RawMessage {
 
 func parseDesktopSettings(raw []byte) (companionDesktopSettings, error) {
 	var d struct {
-		ProxyURL     string          `json:"proxyUrl"`
-		TikTokRegion string          `json:"tiktokRegion"`
-		DanmakuBlock []string        `json:"danmakuBlock"`
-		TTS          json.RawMessage `json:"tts"`
-		FQTTS        json.RawMessage `json:"fqTTS"`
+		ProxyURL         string          `json:"proxyUrl"`
+		TikTokRegion     string          `json:"tiktokRegion"`
+		DanmakuBlock     []string        `json:"danmakuBlock"`
+		TTS              json.RawMessage `json:"tts"`
+		FQTTS            json.RawMessage `json:"fqTTS"`
+		PluginMarketURLs []string        `json:"pluginMarketURLs"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return companionDesktopSettings{}, errors.New("电脑设置读不出来")
 	}
 	return companionDesktopSettings{
-		HasSettings:  true,
-		ProxyURL:     d.ProxyURL,
-		TikTokRegion: d.TikTokRegion,
-		DanmakuBlock: d.DanmakuBlock,
-		TTS:          nonNullRawJSON(d.TTS),
-		FQTTS:        nonNullRawJSON(d.FQTTS),
+		HasSettings:      true,
+		ProxyURL:         d.ProxyURL,
+		TikTokRegion:     d.TikTokRegion,
+		DanmakuBlock:     d.DanmakuBlock,
+		TTS:              nonNullRawJSON(d.TTS),
+		FQTTS:            nonNullRawJSON(d.FQTTS),
+		PluginMarketURLs: normalizeMarketSources(d.PluginMarketURLs),
 	}, nil
 }
 

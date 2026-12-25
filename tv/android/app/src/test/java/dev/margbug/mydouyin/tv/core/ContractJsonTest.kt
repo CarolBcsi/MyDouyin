@@ -481,6 +481,7 @@ class ContractJsonTest {
         assertEquals(listOf(0, 100000), s.douyinPickTabs.map { it.pickId })
         assertEquals("wget.la", s.releaseSource)
         assertEquals(listOf("github.com", "wget.la"), s.releaseSources)
+        assertEquals(listOf("https://plugins.example.com/index.json"), s.pluginMarketURLs)
         assertTrue(s.hideDouyinHot)
         assertTrue(s.hideTvboxDisk)
         assertEquals("1080P", s.preferredQuality)

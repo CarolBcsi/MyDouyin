@@ -1541,6 +1541,9 @@
     "backgroundPlayback": true,
     "incognito": true,
     "releaseSource": "wget.la",
+    "pluginMarketURLs": [
+      "https://plugins.example.com/index.json"
+    ],
     "refreshOnEnter": true,
     "biliSponsor": true,
     "biliSponsorServer": "https://bsb.example.com",
