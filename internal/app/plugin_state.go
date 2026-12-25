@@ -1172,7 +1172,7 @@ func (a *app) ensurePlugin(id string) *pluginApp {
 		return existing
 	}
 	p := newPluginApp(id, m, inst, hist, a.proxyURL)
-	a.landInstance(p)
+	a.startInstance(p)
 	p.initImages(a)
 	a.plugins[id] = p
 	return p

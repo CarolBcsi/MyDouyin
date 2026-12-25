@@ -331,6 +331,18 @@ func (a *app) biliLayout() *dockLayout {
 	return &a.biliSidebar
 }
 
+// biliStartRoot is the root B 站 opens on: its 启动页 (#1568), 首页, or the
+// first its sidebar shows when it hides that.
+func (a *app) biliStartRoot() biliRootKind {
+	root := biliRootKind(a.startRoot(modeBili, int(biliRootHome)))
+	for id, sp := range biliDockCatalog.byID {
+		if sp.isPage && biliRootKind(sp.root) == root && a.biliSidebar.hidden[id] {
+			return a.firstBiliRoot()
+		}
+	}
+	return root
+}
+
 func (a *app) firstBiliRoot() biliRootKind {
 	for _, id := range a.biliLayout().ordered() {
 		if sp := biliDockCatalog.byID[id]; sp.isPage && !a.biliSidebar.hidden[id] {

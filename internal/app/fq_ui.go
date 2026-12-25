@@ -1803,6 +1803,7 @@ func (a *app) fqSettingsSection(
 		})
 	}
 	group("番茄小说", func() {
+		a.startPageRow(c, row, modeFanqie)
 		row("正文字体", "跟随界面或使用本机中文字体", func() {
 			choose("fqReaderFont", "正文字体", a.fqReaderFont, fqReaderFonts, func(v string) { a.fqReaderFont = v })
 		})

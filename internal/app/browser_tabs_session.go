@@ -562,9 +562,7 @@ func (a *app) browserEnsureSharedPlugin(id string) *pluginApp {
 func (a *app) browserNewBiliInstance() *biliApp {
 	shared := a.browserEnsureSharedBili()
 	b := newBiliApp(a.biliConfig())
-	if a.biliSidebar.hidden["home"] {
-		b.root = a.firstBiliRoot()
-	}
+	b.root = a.biliStartRoot()
 	if shared != nil {
 		b.svc = shared.svc
 		b.img = shared.img
@@ -583,7 +581,7 @@ func (a *app) browserNewBiliInstance() *biliApp {
 func (a *app) browserNewYTInstance() *ytApp {
 	shared := a.browserEnsureSharedYT()
 	y := newYTApp(a.ytConfig())
-	a.landInstance(y)
+	a.startInstance(y)
 	if shared != nil {
 		y.svc = shared.svc
 		y.img = shared.img
@@ -599,7 +597,7 @@ func (a *app) browserNewYTInstance() *ytApp {
 func (a *app) browserNewHGInstance() *hgApp {
 	shared := a.browserEnsureSharedHG()
 	h := newHGApp(a.hgConfig())
-	a.landInstance(h)
+	a.startInstance(h)
 	if shared != nil {
 		h.svc = shared.svc
 		h.hist = shared.hist
@@ -619,7 +617,7 @@ func (a *app) browserNewHGInstance() *hgApp {
 func (a *app) browserNewFQInstance() *fqApp {
 	shared := a.browserEnsureSharedFQ()
 	f := newFQApp(a.fqConfig())
-	a.landInstance(f)
+	a.startInstance(f)
 	if shared != nil {
 		f.svc = shared.svc
 		f.img = shared.img
@@ -635,7 +633,7 @@ func (a *app) browserNewFQInstance() *fqApp {
 func (a *app) browserNewRRInstance() *rrApp {
 	shared := a.browserEnsureSharedRR()
 	r := newRRApp(a.rrConfig())
-	a.landInstance(r)
+	a.startInstance(r)
 	if shared != nil {
 		r.svc = shared.svc
 		r.img = shared.img
@@ -652,7 +650,7 @@ func (a *app) browserNewTVInstance() *tvApp {
 		return newTVApp(a.tvConfig(), nil, nil)
 	}
 	tv := newTVApp(a.tvConfig(), shared.svc, shared.store)
-	a.landInstance(tv)
+	a.startInstance(tv)
 	tv.img = shared.img
 	tv.activeSub = shared.activeSub
 	tv.activeSubID = shared.activeSubID
@@ -692,7 +690,7 @@ func (a *app) browserNewXMInstance() *xmApp {
 		return newXMApp(a.xmConfig(), nil)
 	}
 	x := newXMApp(a.xmConfig(), shared.svc)
-	a.landInstance(x)
+	a.startInstance(x)
 	x.img = shared.img
 	x.signedIn = shared.signedIn
 	x.session = shared.session
@@ -710,7 +708,7 @@ func (a *app) browserNewPluginInstance(id string) *pluginApp {
 	p.authChecked = shared.authChecked
 	p.authInfo = shared.authInfo
 	p.webSession = shared.webSession
-	a.landInstance(p)
+	a.startInstance(p)
 	return p
 }
 
@@ -732,7 +730,7 @@ func (a *app) browserNewShortSession(m appMode) *shortTabSession {
 		}
 		return &shortTabSession{
 			mode:   modeTikTok,
-			pages:  []*page{a.ttDockPage(feed, feed, follow, live)},
+			pages:  []*page{a.ttStartPage(feed, follow, live)},
 			stacks: map[*page][]*page{},
 			feed:   feed,
 			follow: follow,

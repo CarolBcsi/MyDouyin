@@ -444,14 +444,137 @@ func (a *app) landInstance(inst any) {
 // pluginChannelsRead settles p on a channel its sidebar shows, once the
 // plugin has named its channels and the one it was at is not among them.
 func (a *app) pluginChannelsRead(p *pluginApp, chans []plugin.ChannelSpec, at string) {
-	if len(a.hiddenDocks[p.mode().String()]) == 0 {
+	there := slices.ContainsFunc(chans, func(ch plugin.ChannelSpec) bool { return ch.ID == at })
+	if there && a.startPages[p.mode().String()] == pluginDockChannel+at {
+		a.pluginEnsureLoadedFor(p) // its 启动页, there only now (#1568)
 		return
 	}
-	if slices.ContainsFunc(chans, func(ch plugin.ChannelSpec) bool { return ch.ID == at }) || len(p.stack) > 0 {
+	if len(a.hiddenDocks[p.mode().String()]) == 0 || there || len(p.stack) > 0 {
 		return
 	}
 	a.landInstance(p)
 	a.pluginEnsureLoadedFor(p)
+}
+
+// dockLayoutOf is what m's sidebar can list and what it hides of it: false
+// for a mode without one, and for 抖音, whose pages are not its roots.
+func (a *app) dockLayoutOf(m appMode) (dockLayout, bool) {
+	if m == modeBili {
+		return *a.biliLayout(), true
+	}
+	cat := a.modeDockCatalog(m)
+	if cat == nil {
+		return dockLayout{}, false
+	}
+	return a.modeDockLayout(m, cat), true
+}
+
+// startRoot is the root of m's 启动页 (#1568), or cur when it has none.
+func (a *app) startRoot(m appMode, cur int) int {
+	if l, ok := a.dockLayoutOf(m); ok {
+		if sp, ok := l.catalog.byID[a.startPages[m.String()]]; ok && sp.isPage {
+			return sp.root
+		}
+	}
+	return cur
+}
+
+// startInstance has a mode's new instance start at the mode's 启动页, or at
+// another page its sidebar shows. It loads nothing.
+func (a *app) startInstance(inst any) {
+	switch x := inst.(type) {
+	case *hgApp:
+		x.root = hgRootKind(a.startRoot(modeHongguo, int(x.root)))
+	case *ytApp:
+		x.root = ytRootKind(a.startRoot(modeYouTube, int(x.root)))
+	case *rrApp:
+		x.root = rrRootKind(a.startRoot(modeRenren, int(x.root)))
+	case *tvApp:
+		x.root = tvRootKind(a.startRoot(modeTVBox, int(x.root)))
+	case *fqApp:
+		x.root = fqRootKind(a.startRoot(modeFanqie, int(x.root)))
+	case *xmApp:
+		if i := a.startRoot(modeXimalaya, -1); i >= 0 {
+			x.root, x.subTab = xmRoots[i].root, xmRoots[i].tab
+		}
+	case *liveApp:
+		x.hot.open = a.startRoot(modeLive, liveDockFollows) == liveDockHot
+	case *pluginApp:
+		id := a.startPages[x.mode().String()]
+		sp, known := pluginDockCatalog(x).byID[id]
+		if ch, ok := strings.CutPrefix(id, pluginDockChannel); ok {
+			if pluginIsFeed(x) {
+				x.feed.chanID = ch
+			} else {
+				x.wf.chanID = ch
+			}
+			if !known {
+				return // one there only signed in: pluginChannelsRead settles it
+			}
+		} else if known && sp.isPage {
+			x.root = pluginRootKind(sp.root)
+		}
+	}
+	a.landInstance(inst)
+}
+
+// setStartPage has m open on its page id from the next launch, "" for the one
+// it opens on by itself. The map is never written to: the settings saved
+// share it.
+func (a *app) setStartPage(m appMode, id string) {
+	next := maps.Clone(a.startPages)
+	if next == nil {
+		next = map[string]string{}
+	}
+	next[m.String()] = id
+	a.startPages = parseStartPages(next)
+}
+
+// parseStartPages reads a settings file's start pages, by mode.
+func parseStartPages(saved map[string]string) map[string]string {
+	var out map[string]string
+	for mode, id := range saved {
+		if mode, id = strings.TrimSpace(mode), strings.TrimSpace(id); mode == "" || id == "" {
+			continue
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[mode] = id
+	}
+	return out
+}
+
+// startPageRow is m's 启动页 in 设置: one of the pages its sidebar shows.
+func (a *app) startPageRow(c *ui.Context, row func(string, string, func()), m appMode) {
+	l, ok := a.dockLayoutOf(m)
+	if !ok {
+		return
+	}
+	ids, labels, cur := []string{""}, []string{"默认"}, "默认"
+	for _, id := range l.ordered() {
+		if sp := l.catalog.byID[id]; sp.isPage && !l.isHidden(id, nil) {
+			ids, labels = append(ids, id), append(labels, sp.label)
+			if id == a.startPages[m.String()] {
+				cur = sp.label
+			}
+		}
+	}
+	if len(ids) < 3 {
+		return // a single page leaves nothing to choose
+	}
+	row("启动页", "进入这个频道时先打开的页面，下次启动或新开标签页时生效", func() {
+		if trSelect(c.Key("startPage:"+m.String()), &cur, labels).Width(140).Label(tl("启动页选择")).Changed() {
+			if i := slices.Index(labels, cur); i >= 0 {
+				a.setStartPage(m, ids[i])
+			}
+		}
+	})
+}
+
+// ttStartPage is the one of TikTok's pages it opens on.
+func (a *app) ttStartPage(feed, follow, live *page) *page {
+	return a.ttDockPage([]*page{feed, follow, live}[a.startRoot(modeTikTok, 0)], feed, follow, live)
 }
 
 // ttDockPage is cur, or the first of TikTok's pages its sidebar shows when it

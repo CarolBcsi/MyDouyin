@@ -723,7 +723,12 @@ func (a *app) liveEnsureActiveLoaded() {
 	wasSuspended := l.modeSuspended
 	l.modeSuspended = false
 	if !l.discoverOpen && !l.hot.open {
-		if a.landInstance(l); l.hot.open { // 我的订阅 is hidden
+		if l.initialLoaded {
+			a.landInstance(l)
+		} else {
+			a.startInstance(l)
+		}
+		if l.hot.open { // 启动页, or 我的订阅 is hidden
 			a.liveReloadHot(l)
 		}
 	}
