@@ -20,6 +20,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -100,16 +101,8 @@ func build(out, mirrors, keyFile string) error {
 		x.Mirrors = strings.Split(mirrors, ",")
 	}
 	x.Serial = max(time.Now().Unix(), x.Serial+1)
-	x.Files = map[string]string{}
-	for name, url := range netproxy.ReleaseManifests() {
-		b, _, err := get(url)
-		if err != nil {
-			return fmt.Errorf("%s: %w", url, err)
-		}
-		if strings.HasSuffix(name, ".json") && !json.Valid(b) {
-			return fmt.Errorf("%s: not JSON", url)
-		}
-		x.Files[name] = sum(b)
+	if x.Files, err = manifestSums(); err != nil {
+		return err
 	}
 	raw, err := x.Sign(key)
 	if err != nil {
@@ -123,6 +116,52 @@ func build(out, mirrors, keyFile string) error {
 	}
 	fmt.Printf("%s: serial %d, %d manifests, mirrors %s\n", out, x.Serial, len(x.Files), strings.Join(x.Mirrors, " "))
 	return nil
+}
+
+func manifestSums() (map[string]string, error) {
+	sums := map[string]string{}
+	for name, url := range netproxy.ReleaseManifests() {
+		url, err := atLatestCommit(url)
+		if err != nil {
+			return nil, err
+		}
+		b, _, err := get(url)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", url, err)
+		}
+		if strings.HasSuffix(name, ".json") && !json.Valid(b) {
+			return nil, fmt.Errorf("%s: not JSON", url)
+		}
+		sums[name] = sum(b)
+	}
+	return sums, nil
+}
+
+// atLatestCommit names the branch's newest commit in a raw.githubusercontent.com
+// URL, which serves a branch's old file for minutes after a push. Other URLs
+// stay as they are.
+func atLatestCommit(url string) (string, error) {
+	const host = "https://raw.githubusercontent.com/"
+	rest, ok := strings.CutPrefix(url, host)
+	if !ok {
+		return url, nil
+	}
+	parts := strings.SplitN(rest, "/", 4)
+	if len(parts) != 4 {
+		return "", fmt.Errorf("%s: names no file of a branch", url)
+	}
+	repo := parts[0] + "/" + parts[1]
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "ls-remote", "https://github.com/"+repo+".git", "refs/heads/"+parts[2]).Output()
+	if err != nil {
+		return "", fmt.Errorf("git ls-remote %s: %w", repo, err)
+	}
+	commit, _, ok := strings.Cut(string(out), "\t")
+	if !ok {
+		return "", fmt.Errorf("%s has no branch %s", repo, parts[2])
+	}
+	return host + repo + "/" + commit + "/" + parts[3], nil
 }
 
 func sum(b []byte) string {

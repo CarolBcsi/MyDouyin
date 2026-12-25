@@ -63,9 +63,11 @@ else
   printf 'publish-release-index: not on main: commit %s there, or only the site has it\n' "$file" >&2
 fi
 
-for try in 1 2 3; do
+# GitHub serves the plugins' old index for up to 5 minutes after a push, and
+# the mirrors with it.
+for try in 1 2 3 4 5 6; do
   if "$work/relindex" check -index "$file"; then exit 0; fi
-  if [[ $try -lt 3 ]]; then
+  if [[ $try -lt 6 ]]; then
     printf 'publish-release-index: again in 60 s, mirrors cache for a while\n'
     sleep 60
   fi
