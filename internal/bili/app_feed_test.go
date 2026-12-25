@@ -210,7 +210,7 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 	if !ok || len(signPart) != 32 {
 		t.Fatalf("missing or invalid sign in query %q", gotQuery)
 	}
-	sum := md5.Sum([]byte(baseQuery + appFeedSec))
+	sum := md5.Sum([]byte(baseQuery + tvAuthAppSec))
 	if wantSign := hex.EncodeToString(sum[:]); signPart != wantSign {
 		t.Fatalf("sign = %q, want %q (base=%q)", signPart, wantSign, baseQuery)
 	}
@@ -220,7 +220,7 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 	}
 	wantParams := map[string]string{
 		"access_key":   "AK_APP_1",
-		"appkey":       appFeedKey,
+		"appkey":       tvAuthAppKey,
 		"build":        "9250300",
 		"c_locale":     "zh_CN",
 		"channel":      "master",
@@ -305,7 +305,8 @@ func TestAppRecommendCursorAndFlushProgression(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/x/v2/feed/index":
-			vals := verifySignedQuery(t, r.URL.RawQuery, appFeedKey, appFeedSec)
+			signKey, signSec := appFeedSignKeys(r.URL.Query().Get("access_key"))
+			vals := verifySignedQuery(t, r.URL.RawQuery, signKey, signSec)
 			mu.Lock()
 			idx := step
 			step++

@@ -141,6 +141,17 @@ func signAppParams(params map[string]string, appKey, appSec string) string {
 	return q + "&sign=" + hex.EncodeToString(sum[:])
 }
 
+// appFeedSignKeys returns the appkey/appsec pair used to sign /x/v2/feed/index.
+// Bilibili binds access_key strictly to its issuing appkey: signing a TV-minted
+// access_key under Android appFeedKey causes app.bilibili.com to resolve mid=0
+// and silently serve gateway fallback (pegasus_code=-1200, gateway_fb_*).
+func appFeedSignKeys(ak string) (key, sec string) {
+	if ak != "" {
+		return tvAuthAppKey, tvAuthAppSec
+	}
+	return appFeedKey, appFeedSec
+}
+
 func isAppTokenInvalidCode(code int) bool {
 	switch code {
 	case -101, -2, -658, -663:
@@ -227,8 +238,9 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 			openEvent = ""
 		}
 
+		signKey, signSec := appFeedSignKeys(ak)
 		params := map[string]string{
-			"appkey":       appFeedKey,
+			"appkey":       signKey,
 			"build":        appFeedBuild,
 			"c_locale":     "zh_CN",
 			"channel":      "master",
@@ -259,7 +271,7 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 			params["access_key"] = ak
 		}
 		return feedReqSpec{
-			endpoint: c.appBaseURL + "/x/v2/feed/index?" + signAppParams(params, appFeedKey, appFeedSec),
+			endpoint: c.appBaseURL + "/x/v2/feed/index?" + signAppParams(params, signKey, signSec),
 			mode:     mode,
 			authKey:  curAuthKey,
 			mid:      mid,
@@ -357,7 +369,10 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 	}
 
 	var payload struct {
-		Items []rawAppFeedItem `json:"items"`
+		Items  []rawAppFeedItem `json:"items"`
+		Config struct {
+			PegasusCode int `json:"pegasus_code"`
+		} `json:"config"`
 	}
 	if len(data) == 0 || string(data) == "null" {
 		return nil, nil
@@ -367,12 +382,16 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 	}
 
 	var (
-		maxIdx     int64
-		minIdx     int64
-		bannerHash string
+		maxIdx       int64
+		minIdx       int64
+		bannerHash   string
+		firstTrackID string
 	)
 	out := make([]Video, 0, len(payload.Items))
 	for _, it := range payload.Items {
+		if firstTrackID == "" && strings.TrimSpace(it.TrackID) != "" {
+			firstTrackID = strings.TrimSpace(it.TrackID)
+		}
 		if it.Idx > 0 {
 			iv := int64(it.Idx)
 			if iv > maxIdx {
@@ -392,6 +411,9 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 			continue
 		}
 		out = append(out, v)
+	}
+	if spec.ak != "" && (payload.Config.PegasusCode != 0 || strings.HasPrefix(firstTrackID, "gateway_fb_")) {
+		log.Printf("bili: app feed returned gateway fallback while authenticated (mid=%s pegasus_code=%d track=%s)", spec.mid, payload.Config.PegasusCode, firstTrackID)
 	}
 
 	c.appFeedMu.Lock()
@@ -433,6 +455,7 @@ type rawAppFeedItem struct {
 	Goto            string        `json:"goto"`
 	Idx             flexInt64     `json:"idx"`
 	Hash            string        `json:"hash"`
+	TrackID         string        `json:"track_id"`
 	Param           flexInt64     `json:"param"`
 	BVID            string        `json:"bvid"`
 	Title           string        `json:"title"`

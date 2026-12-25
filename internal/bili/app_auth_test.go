@@ -393,10 +393,10 @@ func TestAppRecommendSignsAccessKeyAndHandlesExpiredTokenGracefully(t *testing.T
 	q0 := queries[0]
 	h0 := headers[0]
 	mu.Unlock()
-	if !strings.HasPrefix(q0, "access_key=AK_PERSONAL_1&appkey="+appFeedKey) {
-		t.Fatalf("expected access_key sorted first before appkey in %q", q0)
+	if !strings.HasPrefix(q0, "access_key=AK_PERSONAL_1&appkey="+tvAuthAppKey) {
+		t.Fatalf("expected access_key sorted first before tvAuthAppKey in %q", q0)
 	}
-	vals0 := verifySignedQuery(t, q0, appFeedKey, appFeedSec)
+	vals0 := verifySignedQuery(t, q0, tvAuthAppKey, tvAuthAppSec)
 	if vals0.Get("access_key") != "AK_PERSONAL_1" {
 		t.Fatalf("access_key = %q", vals0.Get("access_key"))
 	}
@@ -566,7 +566,8 @@ func TestAppAuthCooldownResetAfterCookieRefreshAndExpiredToken(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"code":0,"data":{"token_info":{"mid":1001,"access_token":"` + tok + `","refresh_token":"RT","expires_in":15552000}}}`))
 		case "/x/v2/feed/index":
-			vals := verifySignedQuery(t, r.URL.RawQuery, appFeedKey, appFeedSec)
+			signKey, signSec := appFeedSignKeys(r.URL.Query().Get("access_key"))
+			vals := verifySignedQuery(t, r.URL.RawQuery, signKey, signSec)
 			mu.Lock()
 			feedReqs = append(feedReqs, vals)
 			mu.Unlock()
