@@ -279,6 +279,12 @@ final class ZhihuArticleViewController: UIViewController {
     private var downvoted = false
     private var pendingActions: Set<PlayAction> = []
     private var loadTask: Task<Void, Never>?
+    /// An answer opened by itself lists the others of its question after it, read from that question (#1571).
+    private var siblingsQuestionId: String?
+    private var siblingsTask: Task<Void, Never>?
+    /// Another answer was asked for and is not here yet: nothing of the one before may stand in for it.
+    private var isSwitchingAnswer = false
+    private let answerPan = UIPanGestureRecognizer()
     private var isLoadingBody = true
     private var loadErrorMessage: String?
     private weak var previousPopDelegate: UIGestureRecognizerDelegate?
@@ -286,7 +292,7 @@ final class ZhihuArticleViewController: UIViewController {
     /// The card that upvote / collect / follow / comments act on (the active answer when reading a question).
     private var activeTargetCard: MediaCard {
         if let activeAnswerDetail { return activeAnswerDetail.card }
-        if let itemId = chapter?.itemId, !itemId.isEmpty, !itemId.hasPrefix("guest:"), itemId != card.id {
+        if let itemId = chapter?.itemId ?? switchingAnswerId, !itemId.isEmpty, !itemId.hasPrefix("guest:"), itemId != card.id {
             let base = rootDetail?.card ?? card
             return MediaCard(
                 id: itemId,
@@ -320,7 +326,57 @@ final class ZhihuArticleViewController: UIViewController {
     }
 
     private var displayAuthorCard: MediaCard {
-        activeAnswerDetail?.card ?? rootDetail?.card ?? card
+        if let activeAnswerDetail { return activeAnswerDetail.card }
+        // Till its detail is here, all that is known of another answer's author is the name in the list.
+        if siblingsQuestionId != nil, activeEpisodeIndex > 0, episodes.indices.contains(activeEpisodeIndex) {
+            let name = episodes[activeEpisodeIndex].title.components(separatedBy: " · ").first ?? ""
+            return makeCard(id: answerId(of: episodes[activeEpisodeIndex]), author: name)
+        }
+        return rootDetail?.card ?? card
+    }
+
+    private var switchingAnswerId: String? {
+        guard isSwitchingAnswer, episodes.indices.contains(activeEpisodeIndex) else { return nil }
+        return answerId(of: episodes[activeEpisodeIndex])
+    }
+
+    /// The core's episode ids are `id|token`.
+    private func answerId(of episode: EpisodeItem) -> String {
+        episode.id.components(separatedBy: "|").first ?? episode.id
+    }
+
+    private func makeCard(id: String, author: String = "", extra: [String: JSONValue] = [:]) -> MediaCard {
+        let base = rootDetail?.card ?? card
+        return MediaCard(
+            id: id,
+            source: base.source,
+            title: base.title,
+            subtitle: "",
+            author: author,
+            authorId: "",
+            aspect: .landscape,
+            badge: "",
+            categoryTag: "",
+            score: "",
+            durationSec: 0,
+            progressSec: 0,
+            episode: 0,
+            totalEpisodes: base.totalEpisodes,
+            isLive: false,
+            isVertical: false,
+            viewerCountText: "",
+            likeCountText: "",
+            commentCountText: "",
+            publishedText: "",
+            artworkMood: base.artworkMood,
+            artworkMonogram: base.artworkMonogram,
+            coverURL: nil,
+            extra: extra
+        )
+    }
+
+    private func questionCard(_ qid: String) -> MediaCard {
+        makeCard(id: qid, extra: ["contentKind": .string("question"), "workId": .string(qid)])
     }
 
     private var activeContentKind: String {
@@ -406,6 +462,7 @@ final class ZhihuArticleViewController: UIViewController {
 
     deinit {
         loadTask?.cancel()
+        siblingsTask?.cancel()
     }
 
     // MARK: - Lifecycle
@@ -430,6 +487,10 @@ final class ZhihuArticleViewController: UIViewController {
         if let pop = navigationController?.interactivePopGestureRecognizer, pop.delegate !== self {
             previousPopDelegate = pop.delegate
             pop.delegate = self
+        }
+        if #available(iOS 26.0, *) {
+            // It can begin away from the edge: the answer before this one comes first.
+            navigationController?.interactiveContentPopGestureRecognizer?.require(toFail: answerPan)
         }
     }
 
@@ -501,6 +562,12 @@ final class ZhihuArticleViewController: UIViewController {
         scrollView.delegate = self
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
+
+        answerPan.maximumNumberOfTouches = 1
+        answerPan.delegate = self
+        answerPan.addTarget(self, action: #selector(handleAnswerPan(_:)))
+        scrollView.addGestureRecognizer(answerPan)
+        scrollView.panGestureRecognizer.require(toFail: answerPan)
 
         contentStack.axis = .vertical
         contentStack.alignment = .fill
@@ -766,7 +833,10 @@ final class ZhihuArticleViewController: UIViewController {
         retryButton.configuration = retryCfg
         retryButton.isHidden = true
         retryButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        retryButton.addAction(UIAction { [weak self] _ in self?.loadInitialContent() }, for: .touchUpInside)
+        retryButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if self.isSwitchingAnswer { self.loadEpisode(at: self.activeEpisodeIndex) } else { self.loadInitialContent() }
+        }, for: .touchUpInside)
         contentStack.addArrangedSubview(retryButton)
 
         // 6. Multi-answer pager at bottom of article
@@ -977,7 +1047,10 @@ final class ZhihuArticleViewController: UIViewController {
                 self.isLoadingBody = false
                 self.loadErrorMessage = nil
                 self.renderAll()
-                await self.loadActiveAnswerDetailIfNeeded(chapterItemId: ch.itemId)
+                self.loadSiblingAnswers()
+                if ch.itemId != self.card.id {
+                    await self.loadActiveAnswerDetail(chapterItemId: ch.itemId)
+                }
             case .failure(let error):
                 self.isLoadingBody = false
                 if self.rootDetail?.postBody != nil || !(self.rootDetail?.description.isEmpty ?? true) {
@@ -990,11 +1063,32 @@ final class ZhihuArticleViewController: UIViewController {
         }
     }
 
+    private func loadSiblingAnswers() {
+        guard card.id.hasPrefix("answer:"), episodes.count == 1, siblingsQuestionId == nil, let qid = parentQuestionId else { return }
+        siblingsTask?.cancel()
+        siblingsTask = Task { [weak self] in
+            guard let self, let question = try? await self.store.media().detail(for: self.questionCard(qid)), !Task.isCancelled else { return }
+            let others = (question.routes.first?.episodes ?? []).filter {
+                $0.id.hasPrefix("answer:") && self.answerId(of: $0) != self.card.id
+            }
+            guard !others.isEmpty, self.episodes.count == 1 else { return }
+            self.siblingsQuestionId = qid
+            self.episodes += others
+            self.renderHeader()
+            self.renderAnswerPager()
+        }
+    }
+
     private func loadEpisode(at index: Int) {
         guard episodes.indices.contains(index) else { return }
         let ep = episodes[index]
+        let book = index > 0 ? siblingsQuestionId ?? card.id : card.id
         activeEpisodeIndex = index
         activeAnswerDetail = nil
+        chapter = nil
+        isSwitchingAnswer = true
+        social = NoteSocial()
+        pendingActions = []
         downvoted = false
         isLoadingBody = true
         loadErrorMessage = nil
@@ -1004,14 +1098,15 @@ final class ZhihuArticleViewController: UIViewController {
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let ch = try await self.store.media().chapter(mode: self.card.source, bookId: self.card.id, itemId: ep.id)
+                let ch = try await self.store.media().chapter(mode: self.card.source, bookId: book, itemId: ep.id)
                 guard !Task.isCancelled else { return }
                 self.chapter = ch
+                self.isSwitchingAnswer = false
                 self.isLoadingBody = false
                 self.loadErrorMessage = nil
                 self.scrollView.setContentOffset(CGPoint(x: 0, y: -self.scrollView.adjustedContentInset.top), animated: true)
                 self.renderAll()
-                await self.loadActiveAnswerDetailIfNeeded(chapterItemId: ch.itemId)
+                await self.loadActiveAnswerDetail(chapterItemId: ch.itemId)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.isLoadingBody = false
@@ -1021,37 +1116,10 @@ final class ZhihuArticleViewController: UIViewController {
         }
     }
 
-    private func loadActiveAnswerDetailIfNeeded(chapterItemId: String) async {
+    private func loadActiveAnswerDetail(chapterItemId: String) async {
         let trimmed = chapterItemId.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              !trimmed.hasPrefix("guest:"),
-              trimmed != card.id else { return }
-        let probeCard = MediaCard(
-            id: trimmed,
-            source: card.source,
-            title: rootDetail?.card.title ?? card.title,
-            subtitle: "",
-            author: "",
-            authorId: "",
-            aspect: .landscape,
-            badge: "",
-            categoryTag: "",
-            score: "",
-            durationSec: 0,
-            progressSec: 0,
-            episode: 1,
-            totalEpisodes: 1,
-            isLive: false,
-            isVertical: false,
-            viewerCountText: "",
-            likeCountText: "",
-            commentCountText: "",
-            publishedText: "",
-            artworkMood: card.artworkMood,
-            artworkMonogram: card.artworkMonogram,
-            coverURL: nil
-        )
-        if let ansDetail = try? await store.media().detail(for: probeCard), !Task.isCancelled {
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("guest:") else { return }
+        if let ansDetail = try? await store.media().detail(for: makeCard(id: trimmed)), !Task.isCancelled {
             activeAnswerDetail = ansDetail
             mergeSocial(from: ansDetail)
             renderAll()
@@ -1206,39 +1274,12 @@ final class ZhihuArticleViewController: UIViewController {
     }
 
     private func didTapQuestionMeta() {
-        if episodes.count > 1 {
+        if episodes.count > 1, siblingsQuestionId == nil {
             presentAnswerPicker()
             return
         }
         guard let qid = parentQuestionId else { return }
-        let base = rootDetail?.card ?? card
-        let qCard = MediaCard(
-            id: qid,
-            source: base.source,
-            title: base.title,
-            subtitle: "",
-            author: "",
-            authorId: "",
-            aspect: .landscape,
-            badge: "",
-            categoryTag: "",
-            score: "",
-            durationSec: 0,
-            progressSec: 0,
-            episode: 0,
-            totalEpisodes: base.totalEpisodes,
-            isLive: false,
-            isVertical: false,
-            viewerCountText: "",
-            likeCountText: "",
-            commentCountText: "",
-            publishedText: "",
-            artworkMood: base.artworkMood,
-            artworkMonogram: base.artworkMonogram,
-            coverURL: nil,
-            extra: ["contentKind": .string("question"), "workId": .string(qid)]
-        )
-        router.openDetail(for: qCard, from: self)
+        router.openDetail(for: questionCard(qid), from: self)
     }
 
     private func renderAuthorAndSubMeta() {
@@ -1299,7 +1340,7 @@ final class ZhihuArticleViewController: UIViewController {
         }
 
         let excerptFallback = (card.extra["excerpt"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let (blocks, urls) = ZhihuArticleFormatter.buildBlocks(
+        let (blocks, urls) = isSwitchingAnswer ? ([], []) : ZhihuArticleFormatter.buildBlocks(
             chapter: chapter,
             detail: activeAnswerDetail ?? rootDetail,
             fallbackExcerpt: excerptFallback
@@ -1469,6 +1510,47 @@ final class ZhihuArticleViewController: UIViewController {
         loadEpisode(at: target)
     }
 
+    /// The answers a swipe goes on by: 1 to the next for one to the left, -1 to the one before, nil
+    /// where there is none, or where the swipe scrolls the page or, from its left edge, goes back.
+    func answerStep(for pan: UIPanGestureRecognizer) -> Int? {
+        let velocity = pan.velocity(in: view)
+        guard abs(velocity.x) > abs(velocity.y) * 1.3 else { return nil }
+        let step = velocity.x < 0 ? 1 : -1
+        let startX = pan.location(in: view).x - pan.translation(in: view).x
+        guard episodes.indices.contains(activeEpisodeIndex + step), step > 0 || startX > 32 else { return nil }
+        return step
+    }
+
+    @objc func handleAnswerPan(_ pan: UIPanGestureRecognizer) {
+        let dx = pan.translation(in: view).x
+        let step = dx < 0 ? 1 : -1
+        let hasAnswer = episodes.indices.contains(activeEpisodeIndex + step)
+        switch pan.state {
+        case .changed:
+            scrollView.transform = CGAffineTransform(translationX: hasAnswer ? dx : dx * 0.25, y: 0)
+        case .ended where hasAnswer && (dx + pan.velocity(in: view).x * 0.15) * CGFloat(-step) > view.bounds.width * 0.35:
+            slideToAnswer(by: step)
+        case .ended, .cancelled, .failed:
+            UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut) { self.scrollView.transform = .identity }
+        default:
+            break
+        }
+    }
+
+    private func slideToAnswer(by step: Int) {
+        let away = CGFloat(-step) * view.bounds.width
+        answerPan.isEnabled = false
+        UIView.animate(withDuration: 0.16, delay: 0, options: .curveEaseIn) {
+            self.scrollView.transform = CGAffineTransform(translationX: away, y: 0)
+        } completion: { _ in
+            self.stepAnswer(by: step)
+            self.scrollView.setContentOffset(CGPoint(x: 0, y: -self.scrollView.adjustedContentInset.top), animated: false)
+            self.scrollView.transform = CGAffineTransform(translationX: -away, y: 0)
+            UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut) { self.scrollView.transform = .identity }
+            self.answerPan.isEnabled = true
+        }
+    }
+
     private func toggleUpvote() {
         guard pendingActions.insert(.like).inserted else { return }
         let target = activeTargetCard
@@ -1485,9 +1567,11 @@ final class ZhihuArticleViewController: UIViewController {
             guard let self else { return }
             do {
                 let answer = try await self.store.setLiked(wanted, card: target)
+                guard self.activeTargetCard.id == target.id else { return } // another answer shows now
                 self.social.liked = answer.liked
                 if answer.likeCount > 0 { self.social.likeCount = Int(clamping: answer.likeCount) }
             } catch {
+                guard self.activeTargetCard.id == target.id else { return }
                 (self.social.liked, self.social.likeCount, self.downvoted) = was
                 ToastPresenter.show(PlaybackEngine.interactionFailure(error, source: target.source), in: self)
             }
@@ -1522,9 +1606,11 @@ final class ZhihuArticleViewController: UIViewController {
             guard let self else { return }
             do {
                 let count = try await self.store.setCollectedRemotely(wanted, card: target)
+                guard self.activeTargetCard.id == target.id else { return }
                 if count > 0 { self.social.collectCount = Int(clamping: count) }
                 ToastPresenter.show(wanted ? "已收藏" : "已取消收藏", in: self)
             } catch {
+                guard self.activeTargetCard.id == target.id else { return }
                 (self.social.collected, self.social.collectCount) = was
                 ToastPresenter.show(PlaybackEngine.interactionFailure(error, source: target.source), in: self)
             }
@@ -1549,11 +1635,14 @@ final class ZhihuArticleViewController: UIViewController {
         Task { [weak self] in
             guard let self else { return }
             do {
-                self.social.followed = try await self.store.setFollowing(
+                let followed = try await self.store.setFollowing(
                     wanted, source: author.source, id: author.id, authorId: author.creatorId
                 )
+                guard self.displayAuthorCard.id == author.id else { return }
+                self.social.followed = followed
                 ToastPresenter.show(wanted ? "已关注 \(author.author)" : "已取消关注", in: self)
             } catch {
+                guard self.displayAuthorCard.id == author.id else { return }
                 self.social.followed = !wanted
                 ToastPresenter.show(PlaybackEngine.interactionFailure(error, source: author.source), in: self)
             }
@@ -1583,7 +1672,8 @@ extension ZhihuArticleViewController: UIScrollViewDelegate, UIGestureRecognizerD
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        (navigationController?.viewControllers.count ?? 0) > 1
+        if gestureRecognizer === answerPan { return answerStep(for: answerPan) != nil }
+        return (navigationController?.viewControllers.count ?? 0) > 1
     }
 }
 

@@ -3,11 +3,13 @@ package dev.margbug.mydouyin.tv.ui
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +17,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.ChannelTab
 import dev.margbug.mydouyin.tv.core.ChannelsResponse
@@ -215,6 +221,13 @@ class PhoneZhihu1318Test {
                                             "followerCount" to JsonPrimitive(4520),
                                             "questionDesc" to JsonPrimitive(longQuestionDesc),
                                         ),
+                                    ),
+                                ),
+                                routes = listOf(
+                                    Route(
+                                        id = "auto",
+                                        name = "默认排序",
+                                        episodes = listOf(Episode(index = 0, id = "answer:2001|answer:2001", title = "林知微 · 1.2万 赞同")),
                                     ),
                                 ),
                                 canCollect = true,
@@ -518,5 +531,47 @@ class PhoneZhihu1318Test {
         compose.awaitMain {
             compose.onAllNodes(hasText("第一条回答：强跳过模式和增量重组大幅降低了帧耗时。")).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /** #1571: an answer opened by itself swipes on to the others of its question, and back. */
+    @Test
+    fun swipingAnAnswerGoesThroughItsQuestionsAnswers() {
+        val vm = newViewModel()
+        compose.setContent {
+            CompositionLocalProvider(LocalIsTv provides false) {
+                AppRoot(vm)
+            }
+        }
+        compose.awaitMain { vm.core == CoreUi.Ready && vm.modes.any { it.id == zhihuMode } }
+        val title = "如何评价 2026 年移动端 Compose 性能演进？"
+        compose.runMain { vm.openDetail(MediaCard(source = zhihuMode, id = "answer:2001", title = title, author = "林知微")) }
+        fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        val first = "第一条回答：强跳过模式和增量重组大幅降低了帧耗时。"
+        val second = "第二条回答：从渲染管线角度补充一个关键数据。"
+        // The picker's button is there once the question's other answer has joined the one opened.
+        compose.awaitMain {
+            shown(first) && compose.onAllNodesWithContentDescription("切换回答").fetchSemanticsNodes().isNotEmpty()
+        }
+        val body = compose.onNodeWithTag(ZHIHU_DETAIL_BODY_TAG)
+
+        body.performTouchInput { swipeRight(startX = width * 0.3f) } // nothing before the first
+        compose.idleMain()
+        assertTrue("a swipe right left the first answer", shown(first))
+        body.performTouchInput { swipe(center, center - Offset(width * 0.15f, 0f), durationMillis = 900) }
+        compose.idleMain()
+        assertTrue("a short drag left the first answer", shown(first))
+
+        body.performTouchInput { swipeLeft() }
+        compose.awaitMain { shown(second) && !shown(first) }
+        compose.awaitMain { compose.onAllNodesWithText("15").fetchSemanticsNodes().isNotEmpty() }
+        assertFalse("the first answer's comment count stayed", shown("89"))
+
+        body.performTouchInput { swipeRight(startX = width * 0.3f) }
+        compose.awaitMain { shown(first) && !shown(second) && shown("89") }
+
+        body.performTouchInput { swipeLeft() }
+        compose.awaitMain { shown(second) }
+        body.performTouchInput { swipeRight(startX = 2f) } // from the edge it leaves the page, as everywhere
+        compose.awaitMain { vm.remote != RemoteState.DetailSheet }
     }
 }

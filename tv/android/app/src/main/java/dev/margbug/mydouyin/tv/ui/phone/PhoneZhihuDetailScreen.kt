@@ -1,9 +1,13 @@
 package dev.margbug.mydouyin.tv.ui.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,13 +40,17 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -86,6 +94,7 @@ import dev.margbug.mydouyin.tv.ui.valueOrNull
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -385,6 +394,50 @@ internal object ZhihuArticleFormatter {
 
 // ------------------------------------------------------------------ Composable Screen
 
+/** The core's episode ids are `id|token`. */
+private val Episode.answerId: String get() = id.substringBefore('|')
+
+/**
+ * A swipe across the page drags it along, and slides on to the next answer (left) or the one before
+ * (right); stopping short, or where there is none, it springs back.
+ */
+@Composable
+private fun Modifier.answerSwipe(
+    offset: Animatable<Float, AnimationVector1D>,
+    hasAnswer: (step: Int) -> Boolean,
+    onSlide: suspend (step: Int, width: Float) -> Unit,
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val has by rememberUpdatedState(hasAnswer)
+    val slide by rememberUpdatedState(onSlide)
+    return pointerInput(offset) {
+        val velocity = VelocityTracker()
+        var total = 0f
+        fun step() = if (total < 0) 1 else -1
+        detectHorizontalDragGestures(
+            onDragStart = {
+                total = 0f
+                velocity.resetTracking()
+            },
+            onDragCancel = { scope.launch { offset.animateTo(0f, tween(220)) } },
+            onDragEnd = {
+                val step = step()
+                val reach = (total + velocity.calculateVelocity().x * 0.15f) * -step
+                val width = size.width.toFloat()
+                scope.launch {
+                    if (has(step) && reach > width * 0.35f) slide(step, width) else offset.animateTo(0f, tween(220))
+                }
+            },
+        ) { change, dx ->
+            change.consume()
+            velocity.addPosition(change.uptimeMillis, change.position)
+            total += dx
+            val shown = if (has(step())) total else total * 0.25f
+            scope.launch { offset.snapTo(shown) }
+        }
+    }
+}
+
 private data class ZhihuSocialState(
     val liked: Boolean = false,
     val likeCount: Long = 0L,
@@ -432,7 +485,10 @@ internal fun PhoneZhihuDetailScreen(
 ) {
     val card = ui.card
     val rootDetail = ui.load.valueOrNull
-    val episodes = remember(rootDetail) { rootDetail?.routes?.firstOrNull()?.episodes.orEmpty() }
+    val rootEpisodes = remember(rootDetail) { rootDetail?.routes?.firstOrNull()?.episodes.orEmpty() }
+    // An answer opened by itself lists the others of its question after it, read from that question (#1571).
+    var siblings by remember(card.source.id, card.id) { mutableStateOf<List<Episode>>(emptyList()) }
+    val episodes = remember(rootEpisodes, siblings) { rootEpisodes + siblings }
     val core = vm.client
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -447,6 +503,10 @@ internal fun PhoneZhihuDetailScreen(
     var activeAnswerDetail by remember(card.source.id, card.id) { mutableStateOf<Detail?>(null) }
     var activeEpisodeIndex by remember(card.source.id, card.id) { mutableIntStateOf(0) }
     var isLoadingBody by remember(card.source.id, card.id) { mutableStateOf(true) }
+    // Another answer was asked for and is not here yet: nothing of the one before may stand in for it.
+    var switchingAnswer by remember(card.source.id, card.id) { mutableStateOf(false) }
+    var switchJob by remember(card.source.id, card.id) { mutableStateOf<Job?>(null) }
+    val swipeOffset = remember(card.source.id, card.id) { Animatable(0f) }
     var loadError by remember(card.source.id, card.id) { mutableStateOf<String?>(null) }
     var reloadNonce by remember(card.source.id, card.id) { mutableIntStateOf(0) }
     var isQuestionDescExpanded by remember(card.source.id, card.id) { mutableStateOf(false) }
@@ -486,9 +546,25 @@ internal fun PhoneZhihuDetailScreen(
         if (rootDetail != null) mergeSocial(rootDetail)
     }
 
-    suspend fun fetchAnswerDetailIfNeeded(chapterItemId: String) {
+    val siblingsQuestionId = remember(card, rootDetail) {
+        if (card.id.startsWith("answer:")) ZhihuArticleFormatter.parentQuestionId(card, rootDetail) else null
+    }
+    LaunchedEffect(card.source.id, card.id, siblingsQuestionId, rootEpisodes, core) {
+        if (core == null || siblingsQuestionId == null || rootEpisodes.size != 1 || siblings.isNotEmpty()) return@LaunchedEffect
+        val question = try {
+            core.detail(MediaCard(source = card.source, id = siblingsQuestionId, title = card.title))
+        } catch (err: CancellationException) {
+            throw err
+        } catch (_: Exception) {
+            return@LaunchedEffect // the answer still reads by itself
+        }
+        siblings = question.routes.firstOrNull()?.episodes.orEmpty()
+            .filter { it.id.startsWith("answer:") && it.answerId != card.id }
+    }
+
+    suspend fun fetchAnswerDetail(chapterItemId: String) {
         val trimmed = chapterItemId.trim()
-        if (core == null || trimmed.isEmpty() || trimmed.startsWith("guest:") || trimmed == card.id) return
+        if (core == null || trimmed.isEmpty() || trimmed.startsWith("guest:")) return
         val probe = MediaCard(
             source = card.source,
             id = trimmed,
@@ -513,7 +589,7 @@ internal fun PhoneZhihuDetailScreen(
             activeEpisodeIndex = ch.index.coerceAtLeast(0)
             isLoadingBody = false
             loadError = null
-            fetchAnswerDetailIfNeeded(ch.itemId)
+            if (ch.itemId != card.id) fetchAnswerDetail(ch.itemId)
         }.onFailure { err ->
             if (err is CancellationException) throw err
             isLoadingBody = false
@@ -528,19 +604,27 @@ internal fun PhoneZhihuDetailScreen(
     fun selectEpisode(index: Int) {
         val ep = episodes.getOrNull(index) ?: return
         if (core == null) return
+        val book = siblingsQuestionId?.takeIf { index >= rootEpisodes.size } ?: card.id
         activeEpisodeIndex = index
         activeAnswerDetail = null
-        social = social.copy(downvoted = false)
+        chapter = null
+        switchingAnswer = true
+        social = ZhihuSocialState()
+        pendingLike = false
+        pendingCollect = false
+        pendingFollow = false
         isLoadingBody = true
         loadError = null
-        scope.launch {
-            val result = runCatching { core.readChapter(book = card.id, item = ep.id, source = card.source) }
+        switchJob?.cancel()
+        switchJob = scope.launch {
+            listState.scrollToItem(0)
+            val result = runCatching { core.readChapter(book = book, item = ep.id, source = card.source) }
             result.onSuccess { ch ->
                 chapter = ch
+                switchingAnswer = false
                 isLoadingBody = false
                 loadError = null
-                listState.scrollToItem(0)
-                fetchAnswerDetailIfNeeded(ch.itemId)
+                fetchAnswerDetail(ch.itemId)
             }.onFailure { err ->
                 if (err is CancellationException) throw err
                 isLoadingBody = false
@@ -549,12 +633,21 @@ internal fun PhoneZhihuDetailScreen(
         }
     }
 
-    val activeTargetCard = remember(activeAnswerDetail, chapter, rootDetail, card, activeEpisodeIndex, episodes.size) {
+    /** Slides on by [step] answers from where the finger left the page. */
+    suspend fun slideToAnswer(step: Int, width: Float) {
+        haptics.tap()
+        swipeOffset.animateTo(-step * width, tween(160))
+        selectEpisode(activeEpisodeIndex + step)
+        swipeOffset.snapTo(step * width)
+        swipeOffset.animateTo(0f, tween(220))
+    }
+
+    val activeTargetCard = remember(activeAnswerDetail, chapter, rootDetail, card, activeEpisodeIndex, episodes, switchingAnswer) {
         val ansCard = activeAnswerDetail?.card
         if (ansCard != null) {
             ansCard
         } else {
-            val itemId = chapter?.itemId.orEmpty().trim()
+            val itemId = (chapter?.itemId ?: episodes.getOrNull(activeEpisodeIndex)?.answerId?.takeIf { switchingAnswer }).orEmpty().trim()
             val base = rootDetail?.card ?: card
             if (itemId.isNotEmpty() && !itemId.startsWith("guest:") && itemId != card.id) {
                 base.copy(
@@ -568,7 +661,13 @@ internal fun PhoneZhihuDetailScreen(
         }
     }
 
-    val displayAuthorCard = activeAnswerDetail?.card ?: rootDetail?.card ?: card
+    // Till its detail is here, all that is known of another answer's author is the name in the list.
+    val displayAuthorCard = activeAnswerDetail?.card
+        ?: siblings.getOrNull(activeEpisodeIndex - rootEpisodes.size)?.let {
+            MediaCard(source = card.source, id = it.answerId, title = card.title, author = it.title.substringBefore(" · "))
+        }
+        ?: rootDetail?.card
+        ?: card
     val activeContentKind = remember(activeTargetCard, rootDetail, card) {
         val k = activeTargetCard.extraText("contentKind")
             .ifEmpty { rootDetail?.card?.extraText("contentKind").orEmpty() }
@@ -623,8 +722,8 @@ internal fun PhoneZhihuDetailScreen(
         )
     }
 
-    val (blocks, galleryUrls) = remember(chapter, activeAnswerDetail, rootDetail, card, core) {
-        ZhihuArticleFormatter.buildBlocks(
+    val (blocks, galleryUrls) = remember(chapter, activeAnswerDetail, rootDetail, card, core, switchingAnswer) {
+        if (switchingAnswer) emptyList<ZhihuArticleBlock>() to emptyList<String>() else ZhihuArticleFormatter.buildBlocks(
             chapter = chapter,
             detail = activeAnswerDetail ?: rootDetail,
             fallbackExcerpt = card.extraText("excerpt"),
@@ -662,7 +761,7 @@ internal fun PhoneZhihuDetailScreen(
     }
 
     fun onQuestionMetaClick() {
-        if (episodes.size > 1) {
+        if (episodes.size > 1 && siblings.isEmpty()) {
             haptics.tap()
             answerPickerOpen = true
         } else if (parentQid != null) {
@@ -681,6 +780,7 @@ internal fun PhoneZhihuDetailScreen(
     fun toggleUpvote() {
         if (pendingLike || core == null) return
         val target = activeTargetCard
+        val at = activeEpisodeIndex
         val prev = social
         val wanted = !prev.liked
         pendingLike = true
@@ -694,12 +794,14 @@ internal fun PhoneZhihuDetailScreen(
             runCatching {
                 core.interact(InteractRequest(target.source, target.id, InteractAction.LIKE, wanted, target.creatorAuthorId))
             }.onSuccess { res ->
+                if (activeEpisodeIndex != at) return@launch // another answer shows now
                 social = social.copy(
                     liked = res.liked,
                     likeCount = if (res.likeCount > 0L) res.likeCount else social.likeCount,
                 )
             }.onFailure { err ->
                 if (err is CancellationException) throw err
+                if (activeEpisodeIndex != at) return@launch
                 social = prev
                 showInteractError(err)
             }
@@ -720,6 +822,7 @@ internal fun PhoneZhihuDetailScreen(
     fun toggleCollect() {
         if (pendingCollect || core == null) return
         val target = activeTargetCard
+        val at = activeEpisodeIndex
         val prev = social
         val wanted = !prev.collected
         pendingCollect = true
@@ -732,6 +835,7 @@ internal fun PhoneZhihuDetailScreen(
             runCatching {
                 core.interact(InteractRequest(target.source, target.id, InteractAction.COLLECT, wanted, target.creatorAuthorId))
             }.onSuccess { res ->
+                if (activeEpisodeIndex != at) return@launch // another answer shows now
                 social = social.copy(
                     collected = res.collected,
                     collectCount = if (res.favoriteCount > 0L) res.favoriteCount else social.collectCount,
@@ -739,6 +843,7 @@ internal fun PhoneZhihuDetailScreen(
                 vm.showToast(if (res.collected) "已收藏" else "已取消收藏")
             }.onFailure { err ->
                 if (err is CancellationException) throw err
+                if (activeEpisodeIndex != at) return@launch
                 social = prev
                 showInteractError(err)
             }
@@ -750,6 +855,7 @@ internal fun PhoneZhihuDetailScreen(
         if (pendingFollow || core == null) return
         val authorId = displayAuthorCard.creatorAuthorId.ifBlank { displayAuthorCard.extraText("authorToken") }
         if (authorId.isBlank()) return
+        val at = activeEpisodeIndex
         val prev = social
         val wanted = !prev.followed
         pendingFollow = true
@@ -759,10 +865,12 @@ internal fun PhoneZhihuDetailScreen(
             runCatching {
                 core.interact(InteractRequest(displayAuthorCard.source, displayAuthorCard.id, InteractAction.FOLLOW, wanted, authorId))
             }.onSuccess { res ->
+                if (activeEpisodeIndex != at) return@launch // another answer shows now
                 social = social.copy(followed = res.followed)
                 vm.showToast(if (res.followed) "已关注 $authorName" else "已取消关注")
             }.onFailure { err ->
                 if (err is CancellationException) throw err
+                if (activeEpisodeIndex != at) return@launch
                 social = prev
                 showInteractError(err)
             }
@@ -844,12 +952,19 @@ internal fun PhoneZhihuDetailScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .answerSwipe(
+                        offset = swipeOffset,
+                        // Not while the first one is still on its way: it would land on the next.
+                        hasAnswer = { step -> (chapter != null || switchingAnswer) && activeEpisodeIndex + step in episodes.indices },
+                        onSlide = { step, width -> slideToAnswer(step, width) },
+                    ),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
+                        .graphicsLayer { translationX = swipeOffset.value }
                         .fillMaxSize()
                         .widthIn(max = 720.dp)
                         .testTag(ZHIHU_DETAIL_BODY_TAG),
@@ -1173,7 +1288,9 @@ internal fun PhoneZhihuDetailScreen(
                                     text = "正文加载失败（$loadError），点击重试",
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable(role = Role.Button) { reloadNonce++ }
+                                        .clickable(role = Role.Button) {
+                                            if (switchingAnswer) selectEpisode(activeEpisodeIndex) else reloadNonce++
+                                        }
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     style = PhoneTypography.label,
                                     color = ZhihuBlue,

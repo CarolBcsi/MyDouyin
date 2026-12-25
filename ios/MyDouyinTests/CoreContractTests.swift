@@ -1116,7 +1116,7 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     /// Answers requests to `path` with this reply instead of the default one; `path?cursor=x` answers
-    /// only those for that page, and `path?id=x` only a POST naming that id.
+    /// only those for that page, and `path?id=x` only those naming that id.
     static func route(_ path: String, _ status: Int, _ body: Data) {
         state.withLock { $0.routes[path] = (status, body) }
     }
@@ -1146,7 +1146,8 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
         let path = request.url?.path ?? ""
         let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
         let page = path + "?cursor=" + (query.first { $0.name == "cursor" }?.value ?? "")
-        let named = path + "?id=" + (((try? JSONSerialization.jsonObject(with: body)) as? [String: Any])?["id"] as? String ?? "")
+        let named = path + "?id=" + (((try? JSONSerialization.jsonObject(with: body)) as? [String: Any])?["id"] as? String
+            ?? query.first { $0.name == "id" }?.value ?? "")
         let (status, data, delay) = Self.state.withLock { state -> (Int, Data, TimeInterval) in
             state.captured.append(Captured(request: request, body: body))
             let route = [named, page].first { state.routes[$0] != nil } ?? path
