@@ -82,7 +82,7 @@ internal fun PlaySession.keepingWatchedFrom(previous: PlaySession?): PlaySession
 internal val PlaySession?.needsLegacyHevcWorkaround: Boolean
     get() = this != null && source == Mode.HONGGUO && legacyHevcDecoder &&
         when (videoCodec.trim().lowercase().replace("h.265", "h265").substringBefore('.')) {
-            "bytevc1", "hevc", "h265", "hvc1", "hev1" -> legacyAmlogic || legacyMstar
+            "bytevc1", "hevc", "h265", "hvc1", "hev1" -> legacyAmlogic
             else -> false
         }
 

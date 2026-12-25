@@ -72,6 +72,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -176,27 +177,29 @@ class TvVideoScaleAndApi23SurfaceTest {
         assertEquals(Build.VERSION.SDK_INT <= 23, output is TextureView)
     }
 
-    /** #1422: a Letv X3-55 (MStar, Android 5) drew 红果's HEVC as stripes on a TextureView. */
+    /**
+     * On a TextureView a Letv X3-55 (MStar, Android 5) drew 红果's HEVC as stripes (#1422), and a MiTV3 played
+     * every mode like a slide show (#1559).
+     */
     @Test
     @Config(sdk = [Config.OLDEST_SDK, 26])
-    fun mstarPutsHongguoHevcOnTheDirectSurfaceAndSaysSoInDiagnostics() {
+    fun mstarPutsEveryModeOnTheDirectSurfaceAndSaysSoInDiagnostics1559() {
         val capabilities = MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
-            .setMediaFormat(MediaFormat.createVideoFormat(MimeTypes.VIDEO_H265, 1920, 1080))
+            .setMediaFormat(MediaFormat.createVideoFormat(MimeTypes.VIDEO_H264, 1920, 1080))
             .setColorFormats(intArrayOf(CodecCapabilities.COLOR_FormatYUV420Flexible)).build()
-        ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName("OMX.MS.HEVC.Decoder").setCapabilities(capabilities).build())
+        ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName("OMX.MS.AVC.Decoder").setCapabilities(capabilities).build())
         val pb = controller()
         val drama = PlaySession("ep1", Mode.HONGGUO, "series", streamUrl = "", videoCodec = "bytevc1", isVertical = true, aspectRatio = 9f / 16f)
         compose.setContent { PlayerSurface(pb, Modifier.size(320.dp, 180.dp)) }
         fun outputOf(s: PlaySession) = compose.runMain { pb.applyOpenedState(s, PlayRequest(s.source, s.id)) }.let {
             compose.runMain { compose.activity.window.decorView.allViews.single { it is SurfaceView || it is TextureView } }
         }
-        assertTrue(outputOf(drama) is SurfaceView)
+        val live = PlaySession("live", Mode.BILI, "room", streamUrl = "", streamType = "hls", isLive = true)
+        val first = outputOf(live)
+        assertTrue(first is SurfaceView)
         assertTrue("视频输出  SurfaceView" in pb.diagnostics.report(compose.activity))
-        // Its H.264 and other sources keep the texture that holds a portrait picture's shape (#615).
-        val legacy = Build.VERSION.SDK_INT <= 23
-        assertEquals(legacy, outputOf(drama.copy(videoCodec = "avc1")) is TextureView)
-        assertEquals(legacy, outputOf(portrait) is TextureView)
-        assertEquals(legacy, "视频输出  TextureView" in pb.diagnostics.report(compose.activity))
+        // One view for all of them: going from mode to mode never swaps the decoder's output.
+        for (s in listOf(drama, drama.copy(videoCodec = "avc1"), portrait)) assertSame(first, outputOf(s))
     }
 
     @Test
