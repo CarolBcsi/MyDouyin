@@ -1457,6 +1457,12 @@ func pluginDetectClipboardCookie(m plugin.Manifest, raw string) (cookieStr, summ
 		}
 		return cookieStr, fmt.Sprintf("已识别 %d 项 Cookie", len(pairs)), true
 	}
+	if strings.EqualFold(strings.TrimSpace(m.ID), "reddit") {
+		if pairs["reddit_session"] != "" || pairs["token_v2"] != "" {
+			return cookieStr, fmt.Sprintf("已识别 %d 项 Cookie", len(pairs)), true
+		}
+		return "", "", false
+	}
 	if !structured && len(pairs) < 2 {
 		return "", "", false
 	}

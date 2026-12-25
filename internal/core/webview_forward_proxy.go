@@ -30,6 +30,7 @@ var overseasWebDomains = []string{
 	"ipstatp.com", "muscdn.com", "musical.ly", "sgsnssdk.com", "isnssdk.com", "byteintl.com", "byteintlapi.com", "byted-static.com",
 	"youtube.com", "youtu.be", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "googleapis.com", "ggpht.com",
 	"x.com", "twitter.com", "twimg.com", "t.co", "instagram.com", "cdninstagram.com", "fbcdn.net", "facebook.com", "fbsbx.com",
+	"reddit.com", "redd.it", "redditmedia.com", "redditstatic.com",
 	"recaptcha.net", "hcaptcha.com", "arkoselabs.com", "funcaptcha.com", "cloudflare.com",
 }
 

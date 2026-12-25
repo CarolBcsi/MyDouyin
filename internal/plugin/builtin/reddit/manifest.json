@@ -1,0 +1,157 @@
+{
+  "id": "reddit",
+  "version": "0.1.0",
+  "name": "MyReddit",
+  "label": "Reddit",
+  "aliases": [
+    "reddit",
+    "myreddit",
+    "rd",
+    "红迪",
+    "reddit.com"
+  ],
+  "group": "video_community",
+  "accentColor": "#FF4500",
+  "layout": "timeline",
+  "homePreload": true,
+  "entry": "plugin.ts",
+  "icon": "icon.svg",
+  "iconPng": "icon.png",
+  "searchHint": "搜索帖子、r/社区、u/用户 或粘贴 reddit.com 链接直开…",
+  "network": {
+    "baseUrl": "https://www.reddit.com",
+    "loginUrl": "https://www.reddit.com/login/",
+    "proxyPolicy": "proxy",
+    "imageReferer": "https://www.reddit.com/",
+    "allowedHosts": [
+      "reddit.com",
+      "*.reddit.com",
+      "old.reddit.com",
+      "oauth.reddit.com",
+      "redd.it",
+      "*.redd.it",
+      "i.redd.it",
+      "v.redd.it",
+      "preview.redd.it",
+      "external-preview.redd.it",
+      "*.redditmedia.com",
+      "*.redditstatic.com"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "catalog",
+    "detail",
+    "search",
+    "suggest",
+    "cookie_auth",
+    "comments",
+    "comment_post",
+    "interact",
+    "settings"
+  ],
+  "channels": [
+    {
+      "id": "home",
+      "title": "首页",
+      "kind": "grid",
+      "filters": [
+        {
+          "key": "category",
+          "label": "排序",
+          "options": [
+            { "value": "best", "label": "推荐" },
+            { "value": "hot", "label": "热门" },
+            { "value": "new", "label": "最新" },
+            { "value": "rising", "label": "上升" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "popular",
+      "title": "热门",
+      "kind": "grid",
+      "filters": [
+        {
+          "key": "category",
+          "label": "排序",
+          "options": [
+            { "value": "hot", "label": "热门" },
+            { "value": "top", "label": "精华" },
+            { "value": "new", "label": "最新" },
+            { "value": "rising", "label": "上升" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "explore",
+      "title": "社区",
+      "kind": "grid",
+      "filters": [
+        {
+          "key": "category",
+          "label": "社区",
+          "options": [
+            { "value": "all", "label": "全站" },
+            { "value": "technology", "label": "科技" },
+            { "value": "programming", "label": "编程" },
+            { "value": "LocalLLaMA", "label": "AI" },
+            { "value": "worldnews", "label": "资讯" },
+            { "value": "gaming", "label": "游戏" },
+            { "value": "movies", "label": "影视" },
+            { "value": "AskReddit", "label": "问答" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "title": "视频",
+      "kind": "short_feed"
+    }
+  ],
+  "catalogFilters": [
+    {
+      "key": "sort",
+      "label": "排序",
+      "options": [
+        { "value": "relevance", "label": "相关性" },
+        { "value": "hot", "label": "热门" },
+        { "value": "top", "label": "高赞" },
+        { "value": "new", "label": "最新" }
+      ]
+    },
+    {
+      "key": "t",
+      "label": "时间",
+      "options": [
+        { "value": "all", "label": "全部" },
+        { "value": "day", "label": "今天" },
+        { "value": "week", "label": "本周" },
+        { "value": "month", "label": "本月" },
+        { "value": "year", "label": "今年" }
+      ]
+    }
+  ],
+  "open": {
+    "urlHosts": [
+      "reddit.com",
+      "www.reddit.com",
+      "old.reddit.com",
+      "new.reddit.com",
+      "sh.reddit.com",
+      "m.reddit.com",
+      "redd.it"
+    ],
+    "idPattern": "/comments/([a-z0-9]{5,10})(?:/|$)",
+    "idQueryParams": [
+      "id"
+    ],
+    "searchQueryParams": [
+      "q",
+      "query"
+    ]
+  }
+}

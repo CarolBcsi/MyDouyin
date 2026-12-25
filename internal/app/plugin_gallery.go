@@ -58,6 +58,7 @@ func pluginGalleryAllowsTextOnly(waterfall bool, detail plugin.WorkDetail) bool 
 func (g *pluginGallery) applyDetail(waterfall bool, detail plugin.WorkDetail) {
 	hasText := pluginGalleryAllowsTextOnly(waterfall, detail)
 	g.card.Title = pluginFirstNonEmpty(detail.Card.Title, g.card.Title)
+	g.card.Area = pluginFirstNonEmpty(detail.Card.Area, g.card.Area)
 	g.card.Remarks = pluginFirstNonEmpty(detail.Card.Remarks, g.card.Remarks)
 	g.card.Description = pluginFirstNonEmpty(detail.Description, detail.Card.Description, g.card.Description)
 	if len(g.card.Actors) == 0 && len(detail.Card.Actors) > 0 {
@@ -68,6 +69,12 @@ func (g *pluginGallery) applyDetail(waterfall bool, detail plugin.WorkDetail) {
 	g.card.AuthorToken = pluginFirstNonEmpty(detail.Card.AuthorToken, g.card.AuthorToken)
 	g.card.AuthorHandle = pluginFirstNonEmpty(detail.Card.AuthorHandle, g.card.AuthorHandle)
 	g.card.TimeText = pluginFirstNonEmpty(detail.Card.TimeText, g.card.TimeText)
+	if len(detail.Card.Badges) > 0 {
+		g.card.Badges = detail.Card.Badges
+	}
+	if detail.Card.LinkCard != nil {
+		g.card.LinkCard = detail.Card.LinkCard
+	}
 	if len(g.card.Media) == 0 && len(detail.Card.Media) > 0 {
 		g.card.Media = detail.Card.Media
 	}

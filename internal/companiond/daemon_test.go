@@ -700,8 +700,8 @@ func TestAccountsCookieImportsLogoutAndQRFlows(t *testing.T) {
 		"Content-Type":  "application/json",
 	}
 
-	// Verify GET /admin/api/accounts lists all 10 built-in platforms + all 6 official CapCookieAuth plugins
-	// (dongpian, weread, xhs, zhihu, twitter, ins) initially logged out.
+	// Verify GET /admin/api/accounts lists all 10 built-in platforms + all 7 official CapCookieAuth plugins
+	// (dongpian, weread, xhs, zhihu, twitter, ins, reddit) initially logged out.
 	resp, raw := doAdminReq(t, nil, http.MethodGet, srv.AdminURL()+"/admin/api/accounts", authHdr, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET accounts status=%d body=%s", resp.StatusCode, raw)
@@ -709,14 +709,14 @@ func TestAccountsCookieImportsLogoutAndQRFlows(t *testing.T) {
 	var listResp struct {
 		Accounts []AccountView `json:"accounts"`
 	}
-	if err := json.Unmarshal(raw, &listResp); err != nil || len(listResp.Accounts) != 16 {
+	if err := json.Unmarshal(raw, &listResp); err != nil || len(listResp.Accounts) != 17 {
 		t.Fatalf("accounts count = %d, err=%v", len(listResp.Accounts), err)
 	}
 	havePlatforms := map[string]AccountView{}
 	for _, a := range listResp.Accounts {
 		havePlatforms[a.Platform] = a
 	}
-	for _, wantID := range []string{"dongpian", "weread", "xhs", "zhihu", "twitter", "ins"} {
+	for _, wantID := range []string{"dongpian", "weread", "xhs", "zhihu", "twitter", "ins", "reddit"} {
 		a, ok := havePlatforms[wantID]
 		if !ok || !a.SupportsCookie || a.LoggedIn {
 			t.Fatalf("expected logged-out cookie-auth plugin account %q, got %+v (ok=%v)", wantID, a, ok)
@@ -724,6 +724,31 @@ func TestAccountsCookieImportsLogoutAndQRFlows(t *testing.T) {
 	}
 	if havePlatforms["twitter"].CookieHint == "" {
 		t.Fatal("expected twitter account card to include cookieHint")
+	}
+	if havePlatforms["reddit"].CookieHint == "" {
+		t.Fatal("expected reddit account card to include cookieHint")
+	}
+
+	// Verify Reddit Companion cookie rule: rejects missing session, accepts either reddit_session or token_v2.
+	resp, raw = doAdminReq(t, nil, http.MethodPost, srv.AdminURL()+"/admin/api/accounts/reddit/cookie", authHdr, map[string]string{
+		"cookie": "loid=guest_only_123",
+	})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("reddit missing auth cookie status=%d body=%s, want 400", resp.StatusCode, raw)
+	}
+	for _, ck := range []string{"reddit_session=rd_sess_1; loid=1", "token_v2=rd_tok_2; loid=2"} {
+		var imp struct {
+			OK      bool        `json:"ok"`
+			Account AccountView `json:"account"`
+		}
+		resp, raw = doAdminReq(t, nil, http.MethodPost, srv.AdminURL()+"/admin/api/accounts/reddit/cookie", authHdr, map[string]string{"cookie": ck})
+		if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &imp) != nil || !imp.OK || !imp.Account.LoggedIn {
+			t.Fatalf("reddit cookie import (%q) status=%d body=%s", ck, resp.StatusCode, raw)
+		}
+	}
+	resp, raw = doAdminReq(t, nil, http.MethodDelete, srv.AdminURL()+"/admin/api/accounts/reddit", authHdr, "{}")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("DELETE reddit account status=%d body=%s", resp.StatusCode, raw)
 	}
 
 	// Test pure-Go QR flows (bili, ximalaya, huya, douyu): PNG data URL + poll lifecycle.

@@ -1462,6 +1462,11 @@ func (s *scriptInstance) UserProfile(ctx context.Context, userID string) (UserPr
 	return cloneUserProfile(out), nil
 }
 
+// HasTranslate reports whether the compiled plugin exports a translate hook.
+func (s *scriptInstance) HasTranslate() bool {
+	return s != nil && s.compiled != nil && s.compiled.hooks.translate.ok
+}
+
 // Translate implements Translator when the plugin exports a translate hook.
 func (s *scriptInstance) Translate(ctx context.Context, targetID, destLang string) (PostTranslation, error) {
 	if !s.compiled.hooks.translate.ok {

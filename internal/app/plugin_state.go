@@ -1909,6 +1909,9 @@ func (a *app) pluginSearchFor(p *pluginApp, raw string) {
 	if top := p.top(); top != nil && top.kind == pluginPageSearch && top.list == "" {
 		top.query = q
 		top.title = q
+		if pluginIsTimeline(p) && top.sort == "" {
+			top.sort = pluginTimelineDefaultSearchSort(p)
+		}
 		if top.search == nil {
 			top.search = newPluginCardList()
 		}
@@ -1919,7 +1922,7 @@ func (a *app) pluginSearchFor(p *pluginApp, raw string) {
 		kind:   pluginPageSearch,
 		title:  q,
 		query:  q,
-		sort:   onOff(pluginIsTimeline(p), "Top", ""),
+		sort:   onOff(pluginIsTimeline(p), pluginTimelineDefaultSearchSort(p), ""),
 		search: newPluginCardList(),
 	}
 	p.push(pg)
@@ -1966,7 +1969,11 @@ func (a *app) pluginLoadSearchPage(p *pluginApp, pg *pluginPage, more bool) {
 				bq.Limit = pluginCatalogPageLimit
 			}
 		} else if list != "" {
-			bq = plugin.BrowseQuery{Page: reqPage, Limit: pluginCatalogPageLimit, Filters: map[string]string{"list": list}}
+			listSort := sort
+			if listSort == "" && strings.HasPrefix(list, "sub:") {
+				listSort = "hot"
+			}
+			bq = plugin.BrowseQuery{Sort: listSort, Page: reqPage, Limit: pluginCatalogPageLimit, Filters: map[string]string{"list": list}}
 		}
 		res, err := inst.BrowseCatalog(ctx, bq)
 		cancel()

@@ -333,7 +333,7 @@ func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
 				on := p.listPage() == nil && ch.ID == cur.ID
 				icon := pluginWaterfallChannelIcon(p, ch.ID)
 				if pluginIsTimeline(p) {
-					icon = pluginTimelineDockIcon(ch.ID)
+					icon = pluginTimelineDockIcon(p, ch.ID)
 				}
 				if dockRow(c, prefix+":ch:"+ch.ID, icon, pluginFirstNonEmpty(ch.Title, ch.ID), on, pal.accent, look, "") {
 					a.pluginWaterfallSelect(p, ch.ID)
@@ -470,7 +470,9 @@ func (a *app) pluginTopRight(c *ui.Context, nameW float32) {
 		a.pluginFeedTopRight(c, p)
 	}
 	if pluginIsTimeline(p) {
-		a.pluginTimelineAutoTranslateToggle(c, p, "pl-"+p.id+"-autotrans")
+		if p.supportsTranslate() {
+			a.pluginTimelineAutoTranslateToggle(c, p, "pl-"+p.id+"-autotrans")
+		}
 		a.pluginScaleToggle(c, p, "pl-"+p.id+"-scale")
 	}
 	if p.webSession == nil && !p.hasCap(plugin.CapCookieAuth) {

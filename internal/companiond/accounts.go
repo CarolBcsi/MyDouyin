@@ -93,11 +93,12 @@ type platformSpec struct {
 }
 
 type pluginCookieRule struct {
-	matchDomains   []string
-	persistDomains []string
-	requiredKeys   []string
-	missingHint    string
-	cookieHint     string
+	matchDomains    []string
+	persistDomains  []string
+	requiredKeys    []string
+	anyRequiredKeys []string
+	missingHint     string
+	cookieHint      string
 }
 
 var builtinPluginCookieRules = map[string]pluginCookieRule{
@@ -139,6 +140,13 @@ var builtinPluginCookieRules = map[string]pluginCookieRule{
 	"dongpian": {
 		matchDomains:   []string{"dongpian.ai"},
 		persistDomains: []string{"www.dongpian.ai"},
+	},
+	"reddit": {
+		matchDomains:    []string{"reddit.com"},
+		persistDomains:  []string{"reddit.com"},
+		anyRequiredKeys: []string{"reddit_session", "token_v2"},
+		missingHint:     "未检测到 Reddit 登录凭据（需包含 reddit_session 或 token_v2，请在已登录的 reddit.com 页面复制完整 Cookie）",
+		cookieHint:      "请在已登录的 reddit.com 页面复制完整 Cookie（需包含 reddit_session 或 token_v2），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON、Netscape cookies.txt 或 reddit-session.json。",
 	},
 }
 
@@ -1176,6 +1184,22 @@ func (m *accountManager) importPluginCookie(spec platformSpec, trimmed string) e
 			msg := rule.missingHint
 			if msg == "" {
 				msg = spec.label + " 缺少必需的登录 Cookie：" + reqKey
+			}
+			return errBadInput(msg)
+		}
+	}
+	if len(rule.anyRequiredKeys) > 0 {
+		matched := false
+		for _, reqKey := range rule.anyRequiredKeys {
+			if cookieVal(cs, reqKey) != "" {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			msg := rule.missingHint
+			if msg == "" {
+				msg = spec.label + " 缺少必需的登录 Cookie（至少包含其一）：" + strings.Join(rule.anyRequiredKeys, " / ")
 			}
 			return errBadInput(msg)
 		}

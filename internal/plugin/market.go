@@ -193,6 +193,18 @@ func SeedMarketItems() []MarketItem {
 			}
 		}
 	}
+	var rdPNG []byte
+	var rdCaps []string
+	rdVer := "0.1.0"
+	if sub, err := fs.Sub(builtinFS, "builtin/reddit"); err == nil {
+		if m, merr := readManifestFromFS(sub, true, ""); merr == nil {
+			rdPNG = m.PNGBytes
+			rdCaps = slices.Clone(m.Capabilities)
+			if strings.TrimSpace(m.Version) != "" {
+				rdVer = strings.TrimSpace(m.Version)
+			}
+		}
+	}
 	return []MarketItem{
 		{
 			ID:            "dongpian",
@@ -391,6 +403,24 @@ func SeedMarketItems() []MarketItem {
 			DownloadURL:   "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/dist/jellyfin-" + jfVer + ".mdp",
 			Official:      true,
 			IconPNG:       jfPNG,
+		},
+		{
+			ID:            "reddit",
+			Name:          "MyReddit",
+			Label:         "Reddit",
+			LabelEn:       "Reddit",
+			Version:       rdVer,
+			Author:        "MyDouyin Official",
+			Description:   "Reddit 社区信息流与讨论：首页推荐、全站热门、分类与自选 Subreddit、多图图集、v.redd.it 音视频播放、跨站转发、外链卡片、多级嵌套评论排序与投票收藏互动，支持 Cookie 导入与可选 OAuth Token",
+			DescriptionEn: "Reddit feeds and discussions: Home, Popular, Explore and pinned Subreddits, full image galleries, v.redd.it HLS/MP4 videos, crossposts, link cards, nested comment trees with sorting, voting/saving/commenting, Cookie import and optional OAuth Bearer token",
+			Group:         GroupVideoCommunity,
+			AccentColor:   "#FF4500",
+			Capabilities:  rdCaps,
+			Tags:          []string{"官方精选", "Reddit", "社区讨论", "图集视频", "嵌套评论", "OAuth"},
+			TagsEn:        []string{"Official", "Reddit", "Communities", "Media & Video", "Threads", "OAuth"},
+			DownloadURL:   "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/dist/reddit-" + rdVer + ".mdp",
+			Official:      true,
+			IconPNG:       rdPNG,
 		},
 	}
 }

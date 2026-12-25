@@ -205,6 +205,17 @@ func (a *app) pluginPostComment(p *pluginApp, cm *pluginComments) {
 						cm.items[i].ReplyCount++
 						break
 					}
+					if rootRS := cm.expanded[cm.items[i].ID]; rootRS != nil &&
+						slices.ContainsFunc(rootRS.items, func(r plugin.CommentReplyItem) bool { return r.ID == target }) {
+						rs = rootRS
+						cm.items[i].ReplyCount++
+						break
+					}
+					if slices.ContainsFunc(cm.items[i].Replies, func(r plugin.CommentReplyItem) bool { return r.ID == target }) {
+						rs = cm.openReplies(cm.items[i])
+						cm.items[i].ReplyCount++
+						break
+					}
 				}
 				if rs == nil { // to a reply, which has none of its own shown
 					rs = cm.openReplies(plugin.CommentItem{ID: target})

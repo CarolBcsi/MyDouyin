@@ -160,6 +160,9 @@ func (a *app) linkNamesContent(raw string) bool {
 	m, _ := a.pluginReg.Manifest(id)
 	switch m.Layout {
 	case plugin.LayoutTimeline:
+		if strings.EqualFold(id, "reddit") || hostMatchesDomain(host, "reddit.com") || hostMatchesDomain(host, "redd.it") {
+			return strings.Contains(u.Path, "/comments/") || hostMatchesDomain(host, "redd.it")
+		}
 		return strings.Contains(u.Path, "/status/")
 	case plugin.LayoutWaterfall:
 		return !strings.HasPrefix(u.Path, "/user/")

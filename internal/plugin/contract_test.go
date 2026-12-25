@@ -23,7 +23,7 @@ func TestManifestIsAudio(t *testing.T) {
 		}
 	}
 
-	for id, want := range map[string]bool{"radio": true, "weread": false, "dongpian": false, "xhs": false, "cctv": false, "zhihu": false, "jellyfin": false} {
+	for id, want := range map[string]bool{"radio": true, "weread": false, "dongpian": false, "xhs": false, "cctv": false, "zhihu": false, "jellyfin": false, "reddit": false} {
 		b, ok := BuiltinBundle(id)
 		if !ok {
 			t.Fatalf("builtin %s missing", id)
