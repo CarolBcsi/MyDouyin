@@ -562,8 +562,8 @@ type app struct {
 	defaultSpeeds  [modeCount]float64  // per-mode global default speed (#576); 0 remembers last speed
 	pluginSpeeds   map[string]float64  // per-plugin speeds keyed by plugin ID
 	speedStep      float64             // 调速步进, one of speedSteps; 0 for the default
-	volumeStepPct  int                 // 音量步进 in percent; 0 defaults to 10
-	wheelStepPct   int                 // 滚轮音量步进 in percent (#1000), apart from the keys'; 0 defaults to 10
+	volumeStepPct  int                 // 音量步进 in percent; 0 defaults to 5
+	wheelStepPct   int                 // 滚轮音量步进 in percent (#1000), apart from the keys'; 0 defaults to 5
 	seekStepSec    int                 // 快进 / 快退步进 in seconds (#1046); 0 defaults to 5
 	holdForward    holdForward         // 长按前进键行为 (#1045)
 	volumeBoost    bool                // 超 100% 音量增益: the volume goes up to volumeMaxPct (#922)
@@ -2437,7 +2437,7 @@ func (a *app) setVolumeBoost(on bool, pct int) {
 
 // setVolume sets the sound of every video, muted or at v from 0 to maxVolume.
 func (a *app) setVolume(v float64, muted bool) {
-	a.volume, a.muted = max(0, min(a.maxVolume(), v)), muted
+	a.volume, a.muted = max(0, min(a.maxVolume(), cleanVolume(v))), muted
 	a.refreshTrayMenu()
 	a.videoMuteOn = a.shownVideoMuted()
 	a.videoMuteAppliedKey = a.temporaryMuteKey()

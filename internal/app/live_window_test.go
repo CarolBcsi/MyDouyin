@@ -127,12 +127,12 @@ func TestLiveWindowIndependentPlaybackAndChat(t *testing.T) {
 		t.Fatal("mute leaked across windows")
 	}
 	key(ui.KeyUp)
-	if cell.volume != .1 || cell.muted || !tt.HasText("音量") || !tt.HasText("10%") {
+	if cell.volume != .05 || cell.muted || !tt.HasText("音量") || !tt.HasText("5%") {
 		t.Fatalf("muted, then up: volume %g muted %v, texts %q", cell.volume, cell.muted, tt.Texts())
 	}
 	cell.volume = 1
 	key(ui.KeyDown)
-	if cell.volume != .9 || cell.muted || second.cell.volume != 1 || !a.ml.globalMuted {
+	if cell.volume != .95 || cell.muted || second.cell.volume != 1 || !a.ml.globalMuted {
 		t.Fatal("volume was not local to the window")
 	}
 	key(ui.KeyUp)

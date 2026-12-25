@@ -37,18 +37,18 @@ func TestShortcutRepeat1042HeldVolumeAndSpeed(t *testing.T) {
 		tt := newTesterSized(a, 400, 300)
 		tt.Frame()
 
-		// Pressed at 0 ms, then repeated at 120 and 240 ms: three steps of 10%.
+		// Pressed at 0 ms, then repeated at 120 and 240 ms: three steps of 5%.
 		holdKey(tt, ui.Shift, ui.KeyEqual, 250*time.Millisecond)
-		if got := a.volume; got != 0.5 {
-			t.Fatalf("音量 + held 250 ms: %g, want 0.5", got)
+		if got := a.volume; got != 0.35 {
+			t.Fatalf("音量 + held 250 ms: %g, want 0.35", got)
 		}
 		holdKeyStep(tt, ui.Shift, ui.KeyEqual, 100*time.Millisecond, 2*time.Second)
 		if got := a.volume; got != a.maxVolume() {
 			t.Fatalf("音量 + held 2 s: %g, want the ceiling %g", got, a.maxVolume())
 		}
-		holdKeyStep(tt, ui.Shift, ui.KeyMinus, 100*time.Millisecond, 2*time.Second)
+		holdKeyStep(tt, ui.Shift, ui.KeyMinus, 100*time.Millisecond, 3*time.Second)
 		if got := a.volume; got != 0 {
-			t.Fatalf("音量 - held 2 s: %g, want 0", got)
+			t.Fatalf("音量 - held 3 s: %g, want 0", got)
 		}
 	})
 

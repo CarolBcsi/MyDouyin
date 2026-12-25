@@ -95,11 +95,11 @@ func TestStageWheel972VolumeShowsAndUnmutesTheVideo(t *testing.T) {
 	}
 	e.tt.Wheel(e.left, e.y, 0, -120)
 	e.tt.Frame()
-	if e.a.shownVideoMuted() || e.a.muted || !zoomIs(float32(e.a.volume), 0.6) {
-		t.Fatalf("wheel up: video muted %v, muted %v, volume %v; want its sound back at 60%%", e.a.shownVideoMuted(), e.a.muted, e.a.volume)
+	if e.a.shownVideoMuted() || e.a.muted || !zoomIs(float32(e.a.volume), 0.55) {
+		t.Fatalf("wheel up: video muted %v, muted %v, volume %v; want its sound back at 55%%", e.a.shownVideoMuted(), e.a.muted, e.a.volume)
 	}
-	if !e.tt.HasText("60%") {
-		t.Fatalf("no 60%% shown over the picture: %q", e.tt.Texts())
+	if !e.tt.HasText("55%") {
+		t.Fatalf("no 55%% shown over the picture: %q", e.tt.Texts())
 	}
 	e.tt.Wheel(e.right, e.y, 0, 120)
 	e.tt.Frame()

@@ -87,6 +87,7 @@ type settings struct {
 	BiliDefaultSpeed      float64       `json:"biliDefaultSpeed,omitempty"` // B 站全局默认倍速 (#576); 0 = 记住上次
 	VolumeStepPercent     int           `json:"volumeStepPercent,omitempty"`
 	WheelVolumeStepPct    int           `json:"wheelVolumeStepPct,omitempty"` // 滚轮音量步进 (#1000)
+	VolumeStepsRev        int           `json:"volumeStepsRev,omitempty"`     // volumeStepsRev as the two steps were saved (#1529)
 	SeekStepSec           int           `json:"seekStepSec,omitempty"`        // 快进 / 快退步进 (#1046)
 	VolumeBoost           bool          `json:"volumeBoost,omitempty"`        // 超 100% 音量增益 (#922)
 	VolumeMax             int           `json:"volumeMax,omitempty"`          // its ceiling in percent, one of volumeMaxSteps
@@ -410,6 +411,7 @@ func (s settings) equal(other settings) bool {
 		maps.Equal(normalizePluginThemes(s.PluginThemes), normalizePluginThemes(other.PluginThemes)) &&
 		s.VolumeStepPercent == other.VolumeStepPercent &&
 		s.WheelVolumeStepPct == other.WheelVolumeStepPct &&
+		s.VolumeStepsRev == other.VolumeStepsRev &&
 		s.SeekStepSec == other.SeekStepSec &&
 		s.HoldForward == other.HoldForward &&
 		s.VolumeBoost == other.VolumeBoost &&
@@ -1059,8 +1061,8 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	}
 	a.settingsSave.boostRate = normalizeBoostRate(s.BoostRate)
 	a.applyRate()
-	a.volumeStepPct = s.VolumeStepPercent
-	a.wheelStepPct = s.WheelVolumeStepPct
+	a.volumeStepPct = savedVolumeStep(s.VolumeStepPercent, s.VolumeStepsRev)
+	a.wheelStepPct = savedVolumeStep(s.WheelVolumeStepPct, s.VolumeStepsRev)
 	a.seekStepSec = s.SeekStepSec
 	a.holdForward = onOff(s.HoldForward == holdForwardSeekID, holdSeek, holdBoost)
 	a.speedStep = s.SpeedStep
@@ -1336,6 +1338,7 @@ func (a *app) current() settings {
 		ModeSpeeds:            a.modeSpeeds(),
 		VolumeStepPercent:     a.volumeStep(),
 		WheelVolumeStepPct:    a.wheelVolumeStep(),
+		VolumeStepsRev:        volumeStepsRev,
 		SeekStepSec:           seekStepOf(a.seekStepSec),
 		HoldForward:           onOff(a.holdForward == holdSeek, holdForwardSeekID, ""),
 		VolumeBoost:           a.volumeBoost,

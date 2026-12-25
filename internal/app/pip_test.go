@@ -248,7 +248,7 @@ func TestMyLivePipVolume(t *testing.T) {
 	}
 	pt.HoldModifiers(ui.Alt)
 	pt.Wheel(240, 100, 0, 40)
-	if v := a.ml.cells[0].volume; v != 0.4 || a.volume != 1 {
+	if v := a.ml.cells[0].volume; v != 0.45 || a.volume != 1 {
 		t.Fatalf("Alt+wheel in a single room: cell %g, main %g", v, a.volume)
 	}
 }
@@ -325,7 +325,7 @@ func TestPipWheelAndKeys(t *testing.T) {
 	pt.HoldModifiers(ui.Alt)
 	pt.Wheel(240, 120, 0, 40)
 	pt.HoldModifiers(0)
-	if p.idx != 1 || math.Abs(a.volume-0.4) > 0.001 {
+	if p.idx != 1 || math.Abs(a.volume-0.45) > 0.001 {
 		t.Fatalf("Alt+wheel: index %d, volume %g", p.idx, a.volume)
 	}
 	a.setVolume(0.5, false)

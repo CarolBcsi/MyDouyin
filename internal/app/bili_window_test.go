@@ -410,7 +410,7 @@ func TestBiliMultiWindowSideBySideOpenCloseAndIsolation(t *testing.T) {
 		t.Fatal("missing child volume button")
 	}
 	w1T.Wheel(volume.X+volume.W/2, volume.Y+volume.H/2, 0, 40)
-	if math.Abs(w1.volume-0.7) > 1e-6 || w2.volume != 0.8 || a.volume != 0.8 || !w1T.HasText("70%") {
+	if math.Abs(w1.volume-0.75) > 1e-6 || w2.volume != 0.8 || a.volume != 0.8 || !w1T.HasText("75%") {
 		t.Errorf("wheel volumes: child=%v sibling=%v main=%v", w1.volume, w2.volume, a.volume)
 	}
 	w1T.Move(300, 200) // off the speaker, whose slider closes a moment after (#1296)
@@ -455,19 +455,19 @@ func TestBiliMultiWindowSideBySideOpenCloseAndIsolation(t *testing.T) {
 	w1T.Key(0, ui.KeyDown)
 	w1T.Frame()
 	if w1.muted || math.Abs(w1.volume-0.0) > 1e-6 {
-		// Muted base is 0, Down clamps at 0 and unmutes; then Up raises w1 to 0.1 while w2 stays 0.8.
+		// Muted base is 0, Down clamps at 0 and unmutes; then Up raises w1 to 0.05 while w2 stays 0.8.
 		t.Fatalf("Down from muted in w1: muted=%v vol=%v", w1.muted, w1.volume)
 	}
 	w1T.Key(0, ui.KeyUp)
 	w1T.Frame()
-	if math.Abs(w1.volume-0.1) > 1e-6 || math.Abs(w2.volume-0.8) > 1e-6 || math.Abs(a.volume-0.8) > 1e-6 {
-		t.Fatalf("Up in w1: w1=%v w2=%v main=%v, want (0.1, 0.8, 0.8)", w1.volume, w2.volume, a.volume)
+	if math.Abs(w1.volume-0.05) > 1e-6 || math.Abs(w2.volume-0.8) > 1e-6 || math.Abs(a.volume-0.8) > 1e-6 {
+		t.Fatalf("Up in w1: w1=%v w2=%v main=%v, want (0.05, 0.8, 0.8)", w1.volume, w2.volume, a.volume)
 	}
 
 	a.volumeStepPct = 2
 	w1T.Key(ui.Shift, ui.KeyMinus)
 	w2T.Key(0, ui.KeyUp)
-	if w1.volume != .08 || w2.volume != .82 || a.volume != .8 {
+	if w1.volume != .03 || w2.volume != .82 || a.volume != .8 {
 		t.Fatalf("2%% step: w1=%g w2=%g main=%g", w1.volume, w2.volume, a.volume)
 	}
 

@@ -764,7 +764,7 @@ func (bw *biliWindow) sound() (float64, bool) {
 }
 
 func (bw *biliWindow) setVolume(v float64, muted bool) {
-	bw.volume = max(0, min(bw.app.maxVolume(), v))
+	bw.volume = max(0, min(bw.app.maxVolume(), cleanVolume(v)))
 	bw.muted = muted
 	if bw.player != nil {
 		bw.player.applyVolume(bw.sound())
@@ -777,7 +777,7 @@ func (bw *biliWindow) nudgeVolume(delta float64) {
 	if bw.muted {
 		base = 0
 	}
-	bw.setVolume(nudgedVolume(base, delta), false)
+	bw.setVolume(base+delta, false)
 	bw.indicator = bw.app.volumeIndicator(bw.volume)
 }
 

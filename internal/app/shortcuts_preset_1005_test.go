@@ -76,7 +76,7 @@ func TestShortcut1005SplitPresetKeys(t *testing.T) {
 		{ui.KeyW, func() bool { return p.idx == 0 }, "W steps back to video 0"},
 		{ui.KeyA, func() bool { return a.indicator.label == "快退" && p.idx == 0 }, "A seeks back"},
 		{ui.KeyD, func() bool { return a.indicator.label == "快进" && p.idx == 0 }, "D seeks forward"},
-		{ui.KeyUp, func() bool { return a.volume == 0.6 && p.idx == 0 }, "↑ turns the volume up"},
+		{ui.KeyUp, func() bool { return a.volume == 0.55 && p.idx == 0 }, "↑ turns the volume up"},
 		{ui.KeyDown, func() bool { return a.volume == 0.5 && p.idx == 0 }, "↓ turns it down"},
 		{ui.KeyRight, func() bool { return a.playSpeed() == 1.25 && a.indicator.label == "倍速" }, "→ speeds up"},
 		{ui.KeyLeft, func() bool { return a.playSpeed() == 1 && a.indicator.label == "倍速" }, "← slows down"},

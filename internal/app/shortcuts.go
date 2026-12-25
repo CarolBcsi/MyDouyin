@@ -1777,14 +1777,31 @@ func (a *app) resetSpeed() {
 	a.indicate("倍速", fmt.Sprintf("%gx", a.playSpeed()))
 }
 
-const maxVolumeStep = 25
+const (
+	defaultVolumeStep = 5
+	maxVolumeStep     = 25
+)
 
-// volumeStepOf is a saved 音量步进 in percent within 1–25; 0 is the default 10.
+// volumeStepOf is a saved 音量步进 in percent within 1–25; 0 is the default 5.
 func volumeStepOf(pct int) int {
 	if pct == 0 {
-		return 10
+		return defaultVolumeStep
 	}
 	return min(maxVolumeStep, max(1, pct))
+}
+
+// volumeStepsRev is the settings.VolumeStepsRev written now: 1 since the
+// default step went from 10% to 5% (#1529).
+const volumeStepsRev = 1
+
+// savedVolumeStep is a step read from settings of revision rev. Those before
+// 1 had the default 10 written out whether or not it was chosen, so a 10 of
+// theirs is the default.
+func savedVolumeStep(pct, rev int) int {
+	if rev < 1 && pct == 10 {
+		return 0
+	}
+	return pct
 }
 
 // volumeStep is how far the volume keys turn the sound.
@@ -1840,10 +1857,9 @@ func (a *app) volumeKeys(c *ui.Context, arrows bool, nudge func(float64)) {
 	}
 }
 
-// Remove floating point drift at whole percentages without rounding away
-// the smaller deltas from a trackpad.
-func nudgedVolume(base, delta float64) float64 {
-	v := base + delta
+// cleanVolume removes floating point drift at whole percentages, a step's or
+// a slider's, without rounding away the smaller deltas from a trackpad.
+func cleanVolume(v float64) float64 {
 	if rounded := math.Round(v*100) / 100; math.Abs(v-rounded) < 1e-9 {
 		return rounded
 	}
@@ -1858,7 +1874,7 @@ func (a *app) nudgeVolume(d float64) {
 	if a.muted {
 		base = 0
 	}
-	a.setVolume(nudgedVolume(base, d), false)
+	a.setVolume(base+d, false)
 	a.indicator = a.volumeIndicator(a.volume)
 }
 

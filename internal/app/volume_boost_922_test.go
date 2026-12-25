@@ -90,12 +90,12 @@ func TestVolumeBoostReachesThePlayer(t *testing.T) {
 		defer vp.mu.Unlock()
 		return onOff(vp.muted, 0, vp.volume)
 	}
-	for range 30 {
+	for range 60 {
 		tt.Key(ui.Shift, ui.KeyEqual)
 		tt.Frame()
 	}
 	if a.volume != 3 || gain() != 3 {
-		t.Fatalf("after 30 volume-ups: volume %v, the player's %v; want 3", a.volume, gain())
+		t.Fatalf("after 60 volume-ups: volume %v, the player's %v; want 3", a.volume, gain())
 	}
 	tt.Key(ui.Shift, ui.KeyM)
 	tt.Frame()

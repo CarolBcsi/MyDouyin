@@ -766,7 +766,7 @@ func (a *app) liveNudgeVolume(cell *liveCell, d float64) {
 	if l := a.ml; cell.owner == nil {
 		silent = silent || l.globalMuted || l.soloSlot >= 0 && l.soloSlot != cell.idx
 	}
-	a.liveSetVolumeForCell(cell, nudgedVolume(onOff(silent, 0, cell.volume), d))
+	a.liveSetVolumeForCell(cell, onOff(silent, 0, cell.volume)+d)
 	cell.indicator = a.volumeIndicator(cell.volume)
 }
 
@@ -787,7 +787,7 @@ func (a *app) liveInitialVolume(idx int) float64 {
 }
 
 func (a *app) liveSetVolumeForCell(cell *liveCell, volume float64) {
-	cell.volume = min(liveMaxVolume, max(0, volume))
+	cell.volume = min(liveMaxVolume, max(0, cleanVolume(volume)))
 	if a.liveVolumes == nil {
 		a.liveVolumes = make(map[int]float64)
 	}
@@ -3298,7 +3298,7 @@ func (a *app) liveCellVolumeControl(c *ui.Context, l *liveApp, cell *liveCell, p
 	a.volumeMenu(c, paneKey+"-vmenu", b, &open, nudge, func() {
 		v := onOff(silent, 0, cell.volume)
 		ui.Text(c, fmt.Sprintf("%d%%", int(math.Round(v*100)))).FontSize(12).TextColor(vid.text).AlignSelf(ui.Center).Margin(4, 0)
-		if volumeSlider(c.Key(paneKey+"-vslider"), &v, liveMaxVolume, 0.05, "画面音量", &a.bar().held) {
+		if volumeSlider(c.Key(paneKey+"-vslider"), &v, liveMaxVolume, 0.01, "画面音量", &a.bar().held) {
 			l.focusCell(cell)
 			a.liveSetVolumeForCell(cell, v)
 		}

@@ -46,16 +46,16 @@ func TestMyLiveWheelSaysVolumeOnThePicture(t *testing.T) {
 		t.Fatal("the second room opened with its sound on")
 	}
 	env.tt.Wheel(second.X+60, second.Y+120, 0, -120)
-	at := says(t, env.tt, "音量", "10%")
-	if cells[1].muted || cells[1].volume != 0.1 || cells[0].volume != 1 {
-		t.Fatalf("up a notch: %g and %g (muted %v), want the second at 0.1", cells[0].volume, cells[1].volume, cells[1].muted)
+	at := says(t, env.tt, "音量", "5%")
+	if cells[1].muted || cells[1].volume != 0.05 || cells[0].volume != 1 {
+		t.Fatalf("up a notch: %g and %g (muted %v), want the second at 0.05", cells[0].volume, cells[1].volume, cells[1].muted)
 	}
 	if left, ok := env.tt.Find(cells[0].displayTitle()); !ok || at.X < left.X+left.W || at.Y < second.Y {
 		t.Fatalf("said at %v, want over the second picture, under %v", at, second)
 	}
 	shot(t, env.tt, "live-wheel.png")
 	env.tt.Wheel(second.X+60, second.Y+120, 0, -120)
-	says(t, env.tt, "音量", "20%")
+	says(t, env.tt, "音量", "10%")
 }
 
 // The side pane says its own volume over its picture.
@@ -68,7 +68,7 @@ func TestSidePaneWheelSaysVolumeOnThePicture(t *testing.T) {
 	}
 	s.a.setSideVolume(0.5, false)
 	s.tt.Wheel(stage.X+stage.W/2, stage.Y+stage.H/2, 0, -120)
-	if at := says(t, s.tt, "音量", "60%"); at.X < stage.X {
+	if at := says(t, s.tt, "音量", "55%"); at.X < stage.X {
 		t.Fatalf("said at %v, want over the side's picture at %v", at, stage)
 	}
 	shot(t, s.tt, "side-wheel.png")
@@ -86,9 +86,9 @@ func TestPipWheelSaysVolumeInPip(t *testing.T) {
 	pt.Wheel(240, 120, 0, -120)
 	pt.HoldModifiers(0)
 	tt.Frame()
-	says(t, pt, "音量", "60%")
+	says(t, pt, "音量", "55%")
 	shot(t, pt, "pip-wheel.png")
-	if tt.HasText("60%") || tt.HasText("音量 60%") {
+	if tt.HasText("55%") || tt.HasText("音量 55%") {
 		t.Fatalf("the main window says it too: %q", tt.Texts())
 	}
 }

@@ -1301,10 +1301,10 @@ func TestHGPlayerVolumeSpeedTheaterAndEscape(t *testing.T) {
 		want    float64
 		label   string
 	}{
-		{0, 40, false, 0.25, "25%"},
+		{0, 40, false, 0.30, "30%"},
 		{0, -40, false, 0.35, "35%"},
 		{40, 0, false, 0.35, "35%"},
-		{0, -8, true, 0.37, "37%"},
+		{0, -8, true, 0.36, "36%"},
 	} {
 		if step.precise {
 			tt.Scroll(x, y, step.dx, step.dy)
@@ -1332,14 +1332,14 @@ func TestHGPlayerVolumeSpeedTheaterAndEscape(t *testing.T) {
 	vp.mu.Lock()
 	gotVol = vp.volume
 	vp.mu.Unlock()
-	if math.Abs(gotVol-0.47) > 1e-9 || a.hg.player.epIdx != 0 || !tt.HasText("音量大小") {
+	if math.Abs(gotVol-0.41) > 1e-9 || a.hg.player.epIdx != 0 || !tt.HasText("音量大小") {
 		t.Fatalf("wheel over the open volume slider: volume %v, episode index %d, popup open %v", gotVol, a.hg.player.epIdx, tt.HasText("音量大小"))
 	}
 	tt.ClickAt(sx, slider.Y+slider.H*0.7)
 	vp.mu.Lock()
 	gotVol = vp.volume
 	vp.mu.Unlock()
-	if gotVol >= 0.47 {
+	if gotVol >= 0.41 {
 		t.Fatalf("clicking the lower part of the volume slider left volume at %v", gotVol)
 	}
 	tt.ClickAt(x, y)
@@ -3079,8 +3079,8 @@ func TestHGWheelVolumeAndDrawer(t *testing.T) {
 	tt.Move(300, 200)
 	tt.Advance(250 * time.Millisecond)
 	tt.Wheel(300, 200, 0, -40)
-	if hp.epIdx != 0 || a.volume != 0.6 || !tt.HasText("60%") {
-		t.Fatalf("volume mode: episode %d, volume %v, want first episode and 60%%", hp.epIdx, a.volume)
+	if hp.epIdx != 0 || a.volume != 0.55 || !tt.HasText("55%") {
+		t.Fatalf("volume mode: episode %d, volume %v, want first episode and 55%%", hp.epIdx, a.volume)
 	}
 	for _, label := range []string{"弹幕内容", "第7集"} {
 		r, ok := tt.Find(label)
@@ -3089,7 +3089,7 @@ func TestHGWheelVolumeAndDrawer(t *testing.T) {
 		}
 		tt.Wheel(r.X+r.W/2, r.Y+r.H/2, 0, 40)
 		tt.Advance(300 * time.Millisecond)
-		if hp.epIdx != 0 || a.volume != 0.6 {
+		if hp.epIdx != 0 || a.volume != 0.55 {
 			t.Fatalf("wheel over %s reached picture: episode %d, volume %v", label, hp.epIdx, a.volume)
 		}
 		if after, ok := tt.Find(label); label == "第7集" && ok && after.Y >= r.Y {
@@ -3099,7 +3099,7 @@ func TestHGWheelVolumeAndDrawer(t *testing.T) {
 	tt.HoldModifiers(ui.Alt)
 	tt.Wheel(300, 200, 0, 40)
 	tt.HoldModifiers(0)
-	if hp.epIdx != 1 || a.volume != 0.6 {
+	if hp.epIdx != 1 || a.volume != 0.55 {
 		t.Fatalf("Alt+wheel in volume mode: episode %d, volume %v", hp.epIdx, a.volume)
 	}
 }
@@ -3147,8 +3147,8 @@ func TestHGPictureWheelAndDoubleClick(t *testing.T) {
 	tt.HoldModifiers(ui.Alt)
 	tt.Wheel(x, y, 0, 40)
 	tt.HoldModifiers(0)
-	if hp.epIdx != 0 || a.volume != 0.4 || !tt.HasText("40%") {
-		t.Fatalf("Alt+wheel: episode %d, volume %v, want first episode and 40%%", hp.epIdx, a.volume)
+	if hp.epIdx != 0 || a.volume != 0.45 || !tt.HasText("45%") {
+		t.Fatalf("Alt+wheel: episode %d, volume %v, want first episode and 45%%", hp.epIdx, a.volume)
 	}
 	a.setVolume(0.5, false)
 	tt.Wheel(x, y, 0, 40)

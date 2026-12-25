@@ -71,7 +71,7 @@ func (a *app) toggleSideMute() {
 }
 
 func (a *app) nudgeSideVolume(d float64) {
-	a.setSideVolume(nudgedVolume(onOff(a.split.sideMuted, 0, a.sideVolume()), d), false)
+	a.setSideVolume(onOff(a.split.sideMuted, 0, a.sideVolume())+d, false)
 	a.split.indicator = a.volumeIndicator(a.split.sideVolume)
 }
 

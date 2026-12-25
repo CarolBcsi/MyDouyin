@@ -4223,11 +4223,11 @@ func TestVolumeWheelDoesNotStepFeed(t *testing.T) {
 		t.Fatal("missing volume button")
 	}
 	tt.Wheel(b.X+b.W/2, b.Y+b.H/2, 0, 40)
-	if a.feed.idx != 0 || a.volume != 0.4 {
+	if a.feed.idx != 0 || a.volume != 0.45 {
 		t.Fatalf("wheel over volume: index=%d volume=%v", a.feed.idx, a.volume)
 	}
 	tt.Wheel(650, 300, 0, 40)
-	if a.feed.idx != 1 || a.volume != 0.4 {
+	if a.feed.idx != 1 || a.volume != 0.45 {
 		t.Fatalf("wheel over picture: index=%d volume=%v", a.feed.idx, a.volume)
 	}
 }

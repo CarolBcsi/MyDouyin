@@ -47,10 +47,10 @@ func TestVolumePopup1000WheelTurnsSoundNotVideo(t *testing.T) {
 		dy     float32
 		change float64
 	}{
-		{"the slider, up", slider.X + slider.W/2, slider.Y + slider.H/2, -120, 0.1},
-		{"the reading, down", reading.X + reading.W/2, reading.Y + reading.H/2, 120, -0.1},
-		{"the panel's top edge, down", panel.X + panel.W/2, panel.Y + 2, 120, -0.1},
-		{"the panel's bottom edge, up", panel.X + panel.W/2, panel.Y + panel.H - 2, -120, 0.1},
+		{"the slider, up", slider.X + slider.W/2, slider.Y + slider.H/2, -120, 0.05},
+		{"the reading, down", reading.X + reading.W/2, reading.Y + reading.H/2, 120, -0.05},
+		{"the panel's top edge, down", panel.X + panel.W/2, panel.Y + 2, 120, -0.05},
+		{"the panel's bottom edge, up", panel.X + panel.W/2, panel.Y + panel.H - 2, -120, 0.05},
 	} {
 		tt.Wheel(at.x, at.y, 0, at.dy)
 		tt.Frame()
@@ -129,13 +129,12 @@ func TestWheelVolumeStep1000ApartFromTheKeys(t *testing.T) {
 }
 
 // #1000: 滚轮音量步进 is set in 设置 → 播放与弹幕 beside 音量步进 and kept in
-// settings.json apart from it; with none saved it is 10%, the wheel's step
-// before it could be set, and it stays within 1–25%.
+// settings.json apart from it; with none saved it is 5% (#1529), and it stays within 1–25%.
 func TestWheelVolumeStep1000Setting(t *testing.T) {
 	t.Parallel()
 	a := settingsApp(t, `{}`)
-	if a.wheelVolumeStep() != 10 {
-		t.Fatalf("default wheel step %d; want 10", a.wheelVolumeStep())
+	if a.wheelVolumeStep() != 5 {
+		t.Fatalf("default wheel step %d; want 5", a.wheelVolumeStep())
 	}
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
@@ -146,8 +145,8 @@ func TestWheelVolumeStep1000Setting(t *testing.T) {
 	tvClickScrolled(t, a, tt, "鼠标滚轮音量步进")
 	tt.Key(0, ui.KeyHome)
 	tt.Frame()
-	if a.wheelVolumeStep() != 1 || a.volumeStep() != 10 {
-		t.Fatalf("Home on the wheel step's slider: wheel %d, keys %d; want 1 and 10", a.wheelVolumeStep(), a.volumeStep())
+	if a.wheelVolumeStep() != 1 || a.volumeStep() != 5 {
+		t.Fatalf("Home on the wheel step's slider: wheel %d, keys %d; want 1 and 5", a.wheelVolumeStep(), a.volumeStep())
 	}
 	for range 5 {
 		tt.Key(0, ui.KeyRight)
@@ -159,11 +158,11 @@ func TestWheelVolumeStep1000Setting(t *testing.T) {
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(a.settingsFile)
-	if next.wheelVolumeStep() != 6 || next.volumeStep() != 10 {
-		t.Fatalf("reloaded: wheel step %d, key step %d; want 6 and 10", next.wheelVolumeStep(), next.volumeStep())
+	if next.wheelVolumeStep() != 6 || next.volumeStep() != 5 {
+		t.Fatalf("reloaded: wheel step %d, key step %d; want 6 and 5", next.wheelVolumeStep(), next.volumeStep())
 	}
 
-	for _, tc := range []struct{ raw, want int }{{-1, 1}, {0, 10}, {26, 25}, {7, 7}} {
+	for _, tc := range []struct{ raw, want int }{{-1, 1}, {0, 5}, {26, 25}, {7, 7}} {
 		file := filepath.Join(t.TempDir(), "settings.json")
 		if err := os.WriteFile(file, []byte(fmt.Sprintf(`{"wheelVolumeStepPct":%d,"volumeStepPercent":3}`, tc.raw)), 0o600); err != nil {
 			t.Fatal(err)

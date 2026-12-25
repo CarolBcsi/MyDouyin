@@ -50,15 +50,15 @@ func TestShortcut973ArrowsToVolume(t *testing.T) {
 
 	tt.Key(0, ui.KeyUp)
 	tt.Frame()
-	if p.idx != 0 || a.volume != 0.6 {
-		t.Fatalf("↑: at video %d at volume %g; want 0 at 0.6", p.idx, a.volume)
+	if p.idx != 0 || a.volume != 0.55 {
+		t.Fatalf("↑: at video %d at volume %g; want 0 at 0.55", p.idx, a.volume)
 	}
 	tt.Key(0, ui.KeyDown)
 	tt.Frame()
 	tt.Key(0, ui.KeyDown)
 	tt.Frame()
-	if p.idx != 0 || a.volume != 0.4 {
-		t.Fatalf("↓ twice: at video %d at volume %g; want 0 at 0.4", p.idx, a.volume)
+	if p.idx != 0 || a.volume != 0.45 {
+		t.Fatalf("↓ twice: at video %d at volume %g; want 0 at 0.45", p.idx, a.volume)
 	}
 	tt.Key(0, ui.KeyS)
 	tt.Frame()

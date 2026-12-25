@@ -308,8 +308,8 @@ func TestMute980VideoMuteByID(t *testing.T) {
 
 	press(ui.Shift, ui.KeyM)
 	press(ui.Shift, ui.KeyEqual) // 增大音量
-	if a.videoMutes.has("A") || a.volume != 0.9 || again.volume() != 0.9 {
-		t.Fatalf("volume up over A: muted %v, volume %g, music %g; want forgotten at 0.9", a.videoMutes.has("A"), a.volume, again.volume())
+	if a.videoMutes.has("A") || a.volume != 0.85 || again.volume() != 0.85 {
+		t.Fatalf("volume up over A: muted %v, volume %g, music %g; want forgotten at 0.85", a.videoMutes.has("A"), a.volume, again.volume())
 	}
 }
 

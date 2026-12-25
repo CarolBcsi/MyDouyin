@@ -272,7 +272,7 @@ func TestVolumeStepSetting(t *testing.T) {
 	tt := newTester(a)
 	tt.Frame()
 	tt.Key(ui.Shift, ui.KeyMinus)
-	if a.volume != .9 {
+	if a.volume != .95 {
 		t.Fatalf("default volume down = %g", a.volume)
 	}
 	a.openSettings(settingsWatch)
@@ -288,7 +288,7 @@ func TestVolumeStepSetting(t *testing.T) {
 	for range 7 {
 		tt.Key(ui.Shift, ui.KeyMinus)
 	}
-	if a.volume != .83 || a.indicator.value != "83%" {
+	if a.volume != .88 || a.indicator.value != "88%" {
 		t.Fatalf("seven 1%% steps: volume %g, indicator %q", a.volume, a.indicator.value)
 	}
 	flushTestSettings(t, a)
@@ -297,7 +297,7 @@ func TestVolumeStepSetting(t *testing.T) {
 	tt = newTester(next)
 	tt.Frame()
 	tt.Key(ui.Shift, ui.KeyEqual)
-	if next.volume != .84 {
+	if next.volume != .89 {
 		t.Fatalf("volume up after reload = %g", next.volume)
 	}
 	flushTestSettings(t, next)
@@ -305,7 +305,7 @@ func TestVolumeStepSetting(t *testing.T) {
 
 func TestVolumeStepBounds(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ raw, want int }{{-1, 1}, {0, 10}, {26, 25}} {
+	for _, tc := range []struct{ raw, want int }{{-1, 1}, {0, 5}, {26, 25}} {
 		file := filepath.Join(t.TempDir(), "settings.json")
 		if err := os.WriteFile(file, []byte(fmt.Sprintf(`{"volumeStepPercent":%d}`, tc.raw)), 0o600); err != nil {
 			t.Fatal(err)

@@ -2414,7 +2414,7 @@ func TestBiliPictureWheelSetting(t *testing.T) {
 	a.setVolume(0.5, false)
 	tt.Wheel(420, 320, 0, 40)
 	tt.Frame()
-	if a.volume != 0.4 {
+	if a.volume != 0.45 {
 		t.Fatalf("default wheel volume = %v", a.volume)
 	}
 	a.openSettings(settingsWatch)
@@ -2437,14 +2437,14 @@ func TestBiliPictureWheelSetting(t *testing.T) {
 	tt.Frame()
 	tt.Wheel(420, 320, 0, 40)
 	tt.Frame()
-	if bp.footScroll.Y <= 0 || a.volume != 0.4 {
+	if bp.footScroll.Y <= 0 || a.volume != 0.45 {
 		t.Fatalf("description offset = %v, volume = %v", bp.footScroll.Y, a.volume)
 	}
 	bp.footScroll.Y = bp.footScroll.MaxY
 	tt.Frame()
 	tt.Scroll(420, 320, 0, 400)
 	tt.Frame()
-	if first, _ := bp.comments.list.Visible(); first == 0 || a.volume != 0.4 || a.bili.player != bp {
+	if first, _ := bp.comments.list.Visible(); first == 0 || a.volume != 0.45 || a.bili.player != bp {
 		t.Fatalf("first comment = %d, volume = %v", first, a.volume)
 	}
 }
