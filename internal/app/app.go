@@ -954,6 +954,7 @@ type app struct {
 	edge                  modeDock      // the mode switcher out of the window's left edge
 	edgeModesOpen         bool          // the other modes listed beside a dock at the edge over a video (#890)
 	dockOff               bool          // 边缘浮窗 off: the left edge brings no dock out
+	localFavDockOff       bool          // 本地收藏 is left out of the sidebars localFavDockRow draws it in
 	dragTrack             modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
 	hg                    *hgApp
 	bili                  *biliApp

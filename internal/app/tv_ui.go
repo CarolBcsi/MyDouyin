@@ -376,14 +376,12 @@ func (a *app) tvDock(c *ui.Context, t *tvApp, winH float32) {
 		{"live", iconLive, "直播", tvRootLive},
 		{"mine", iconUser, "我的", tvRootMine},
 	}
-	dock, look := a.dockFrame(c, "tv-dock", winH, len(items)+3, 2) // 历史, 本地收藏, 片源 and their dividers
+	dock, look := a.dockFrame(c, "tv-dock", winH, len(items)+2+a.localFavDockRows(), 2) // 历史, 本地收藏, 片源 and their dividers
 	dock.Children(func() {
 		if dockRow(c, "tv-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "tv-dock:local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubBookmarks()
-		}
+		a.localFavDockRow(c, "tv-dock:local-fav", pal.accent, look)
 		ui.Box(c.Key("tv-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 		for _, it := range items {
 			on := len(t.stack) == 0 && t.root == it.root

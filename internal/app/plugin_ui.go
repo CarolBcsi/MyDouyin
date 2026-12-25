@@ -303,14 +303,12 @@ func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
 	if pluginIsFeed(p) {
 		chans := p.feedChannels()
 		cur, _ := p.feedChannel()
-		dock, look := a.dockFrame(c, prefix, winH, len(chans)+2, 1)
+		dock, look := a.dockFrame(c, prefix, winH, len(chans)+1+a.localFavDockRows(), 1)
 		dock.Children(func() {
 			if dockRow(c, prefix+":hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
 				a.openHubHistory()
 			}
-			if dockRow(c, prefix+":local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.accent, look, "") {
-				a.openHubBookmarks()
-			}
+			a.localFavDockRow(c, prefix+":local-fav", pal.accent, look)
 			ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 			for _, ch := range chans {
 				on := len(p.stack) == 0 && ch.ID == cur.ID
@@ -324,14 +322,12 @@ func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
 	if pluginIsSocialFeed(p) {
 		chans := p.waterfallChannels()
 		cur, _ := p.waterfallChannel()
-		dock, look := a.dockFrame(c, prefix, winH, len(chans)+2, 1)
+		dock, look := a.dockFrame(c, prefix, winH, len(chans)+1+a.localFavDockRows(), 1)
 		dock.Children(func() {
 			if dockRow(c, prefix+":hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
 				a.openHubHistory()
 			}
-			if dockRow(c, prefix+":local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.accent, look, "") {
-				a.openHubBookmarks()
-			}
+			a.localFavDockRow(c, prefix+":local-fav", pal.accent, look)
 			ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 			for _, ch := range chans {
 				on := p.listPage() == nil && ch.ID == cur.ID
@@ -346,14 +342,12 @@ func (a *app) pluginDock(c *ui.Context, p *pluginApp, winH float32) {
 		})
 		return
 	}
-	dock, look := a.dockFrame(c, prefix, winH, len(items)+2, 1)
+	dock, look := a.dockFrame(c, prefix, winH, len(items)+1+a.localFavDockRows(), 1)
 	dock.Children(func() {
 		if dockRow(c, prefix+":hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, prefix+":local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubBookmarks()
-		}
+		a.localFavDockRow(c, prefix+":local-fav", pal.accent, look)
 		ui.Box(c.Key(prefix+"-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 		for _, it := range items {
 			on := len(p.stack) == 0 && p.root == it.root

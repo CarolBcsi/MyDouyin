@@ -117,14 +117,12 @@ func (a *app) hgDock(c *ui.Context, h *hgApp, winH float32) {
 		{key: "track", icon: iconDrama, label: "追剧", root: hgRootTrack},
 	}
 
-	dock, look := a.dockFrame(c, "hg-dock", winH, len(items)+3, 1) // 历史, 本地收藏, 下载列表 and their divider
+	dock, look := a.dockFrame(c, "hg-dock", winH, len(items)+2+a.localFavDockRows(), 1) // 历史, 本地收藏, 下载列表 and their divider
 	dock.Children(func() {
 		if dockRow(c, "hg-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.strong, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "hg-dock:local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.strong, look, "") {
-			a.openHubBookmarks()
-		}
+		a.localFavDockRow(c, "hg-dock:local-fav", pal.strong, look)
 		if dockRow(c, "hg-dock:downloads", iconDownload, "下载列表", a.dl.open, pal.strong, look, "") { // #315
 			a.dl.open = true
 		}

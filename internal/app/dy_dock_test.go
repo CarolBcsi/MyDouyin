@@ -59,7 +59,7 @@ func TestDouyinDockDefaultShowsLikesAndSaves(t *testing.T) {
 		tt := newTesterSized(a, 1280, 900)
 		tt.Frame()
 
-		wantOrder := []string{"历史", "下载列表", "引力场", "精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"}
+		wantOrder := []string{"历史", "本地收藏", "下载列表", "引力场", "精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"}
 		var prevY float32 = -1
 		for _, label := range wantOrder {
 			r, ok := tt.Find(label)
@@ -156,7 +156,7 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 		[]string{"likes", "bogus", "likes", "saves"},
 		[]string{"bogus", dyDockHome, dyDockPicks, dyDockFeed, dyDockApp, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLikes, dyDockSaves, dyDockLocal},
 	)
-	wantOrder := []string{dyDockLikes, dyDockSaves, dyDockHist, dyDockDownloads, dyDockHome, dyDockPicks, dyDockFeed, dyDockApp, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLocal}
+	wantOrder := []string{dyDockLikes, dyDockSaves, dyDockHist, dyDockLocalFav, dyDockDownloads, dyDockHome, dyDockPicks, dyDockFeed, dyDockApp, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLocal}
 	if got := parsed.ordered(); !slices.Equal(got, wantOrder) {
 		t.Fatalf("normalized order = %v, want %v", got, wantOrder)
 	}
@@ -176,17 +176,17 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 		t.Fatal("恢复默认 should not be visible while layout matches default")
 	}
 
-	// Move 我的喜欢 up, and hide 历史 and 下载列表.
+	// Move 我的喜欢 up, and hide 历史, 本地收藏 and 下载列表.
 	clickScrolled(t, tt, "我的喜欢 上移")
 	tt.Frame()
-	if ord := a.dyDock.ordered(); ord[9] != dyDockLikes || ord[10] != dyDockDrama {
+	if ord := a.dyDock.ordered(); ord[10] != dyDockLikes || ord[11] != dyDockDrama {
 		t.Fatalf("expected 我的喜欢 moved above 短剧, got %v", ord)
 	}
 	if !tt.HasText("恢复默认") {
 		t.Fatal("恢复默认 should appear after customizing dock order")
 	}
 
-	for _, label := range []string{"显示 历史", "显示 下载列表"} {
+	for _, label := range []string{"显示 历史", "显示 本地收藏", "显示 下载列表"} {
 		clickScrolled(t, tt, label)
 		tt.Frame()
 	}

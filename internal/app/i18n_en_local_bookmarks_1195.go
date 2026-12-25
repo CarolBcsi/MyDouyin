@@ -2,6 +2,10 @@ package app
 
 var enTextLocalBookmarks1195 = map[string]string{
 	"本地收藏":                      "Local bookmarks",
+	"点星标保存在本机的内容，无需登录":           "What you starred, kept on this computer without signing in",
+	"侧栏显示本地收藏":                  "Local bookmarks in the sidebar",
+	"侧栏显示本地收藏开关":                "Local bookmarks in the sidebar switch",
+	"用于红果、人人、YouTube、MyTV 和插件的左侧栏。抖音和 B 站在各自的侧栏设置里单独显示或隐藏。隐藏后仍可从「历史」里打开本地收藏": "For the sidebars of Hongguo, Renren, YouTube, MyTV and plugins. Douyin and Bilibili show or hide it in their own sidebar settings. When hidden, it still opens from History",
 	"已本地收藏":                     "Bookmarked",
 	"加入本地收藏":                    "Add to local bookmarks",
 	"取消本地收藏":                    "Remove local bookmark",

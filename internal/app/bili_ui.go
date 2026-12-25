@@ -313,6 +313,7 @@ func (a *app) biliWantImmTopBar(c *ui.Context, root ui.Element, b *biliApp) bool
 
 var biliDockCatalog = newDockCatalog([]dockSpec{
 	{id: "hist", icon: iconHistory, label: "历史"},
+	{id: "local-fav", icon: iconStar, label: "本地收藏"},
 	{id: "watchlater", icon: iconLater, label: "稍后再看"},
 	{id: "downloads", icon: iconDownload, label: "下载列表"},
 	{id: "home", icon: iconCompass, label: "首页", isPage: true, root: biliRootHome},
@@ -376,11 +377,7 @@ func (a *app) biliDock(c *ui.Context, b *biliApp, winH float32) {
 	}
 
 	watchLaterActive := len(b.stack) == 0 && b.root == biliRootMine && b.mine != nil && b.mine.tab == biliMineTabWatchLater
-	rows := len(items)
-	if !a.biliSidebar.hidden["hist"] {
-		rows++
-	}
-	dock, look := a.dockFrame(c, "bili-dock", winH, rows, divs)
+	dock, look := a.dockFrame(c, "bili-dock", winH, len(items), divs)
 	dock.Children(func() {
 		for i, it := range items {
 			if i > 0 && items[i-1].isPage != it.isPage {
@@ -391,6 +388,8 @@ func (a *app) biliDock(c *ui.Context, b *biliApp, winH float32) {
 			switch it.id {
 			case "hist":
 				on, click = a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, a.openHubHistory
+			case "local-fav":
+				on, click = a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, a.openHubBookmarks
 			case "watchlater":
 				on, click = watchLaterActive, func() { a.biliOpenMineTab(biliMineTabWatchLater) }
 			case "downloads":
@@ -398,11 +397,6 @@ func (a *app) biliDock(c *ui.Context, b *biliApp, winH float32) {
 			}
 			if dockRow(c, "bili-dock:"+it.id, it.icon, it.label, on, pal.accent, look, "") {
 				click()
-			}
-			if it.id == "hist" {
-				if dockRow(c, "bili-dock:local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.accent, look, "") {
-					a.openHubBookmarks()
-				}
 			}
 		}
 	})

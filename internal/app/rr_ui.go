@@ -98,14 +98,12 @@ func (a *app) rrDock(c *ui.Context, r *rrApp, winH float32) {
 		{key: "mine", icon: iconUser, label: "我的", root: rrRootMine},
 	}
 
-	dock, look := a.dockFrame(c, "rr-dock", winH, len(items)+2, 1) // 历史, 本地收藏 and their divider
+	dock, look := a.dockFrame(c, "rr-dock", winH, len(items)+1+a.localFavDockRows(), 1) // 历史, 本地收藏 and their divider
 	dock.Children(func() {
 		if dockRow(c, "rr-dock:hist", iconHistory, "历史", a.hubUI.open && a.hubUI.mode != hubPanelBookmarks, pal.accent, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "rr-dock:local-fav", iconStar, "本地收藏", a.hubUI.open && a.hubUI.mode == hubPanelBookmarks, pal.accent, look, "") {
-			a.openHubBookmarks()
-		}
+		a.localFavDockRow(c, "rr-dock:local-fav", pal.accent, look)
 		ui.Box(c.Key("rr-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
 		for _, it := range items {
 			on := len(r.stack) == 0 && r.root == it.root
