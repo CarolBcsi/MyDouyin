@@ -1021,6 +1021,7 @@ type app struct {
 	ttAutoTranslate      bool         // TikTok 标题与评论自动翻译 (#1190)
 	ttAutoTransSet       bool         // whether settings supplied tiktokAutoTranslate
 	ttTrans              ttTransState // TikTok auto-translation cache & batch queue (#1190)
+	commentBilingual     bool         // 自动双语 on YouTube's comments and X's replies (#1510)
 	subtitleLang         string
 	subtitleOpen         bool
 	aiSub                aiSubState

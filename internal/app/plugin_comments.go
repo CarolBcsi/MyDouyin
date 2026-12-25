@@ -35,6 +35,7 @@ type pluginComments struct {
 	auto      autoPager // a note's next page of comments loads as its end shows
 	sending   bool
 	postErr   string
+	trans     pluginCommentTrans // 一键翻译 and 自动双语 (comment_bilingual_1510.go)
 }
 
 type pluginReplyState struct {

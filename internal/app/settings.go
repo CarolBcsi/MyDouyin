@@ -144,6 +144,7 @@ type settings struct {
 	ProxyURL              string        `json:"proxyUrl,omitempty"`              // TikTok's proxy, http(s):// or socks5://; "" finds the system's
 	TikTokRegion          string        `json:"tiktokRegion,omitempty"`          // e.g. "US", "JP", "GB"
 	TikTokAutoTranslate   *bool         `json:"tiktokAutoTranslate,omitempty"`   // nil or true auto-translates TikTok captions & comments (#1190)
+	CommentBilingual      bool          `json:"commentBilingual,omitempty"`      // 自动双语: YouTube's comments and X's replies translate by themselves (#1510)
 	Subtitles             *bool         `json:"subtitles,omitempty"`             // nil or true shows WebVTT subtitles on TikTok, a local video and in plugins
 	SubTranslate          *bool         `json:"subTranslate,omitempty"`          // nil or true translates TikTok's non-Chinese subtitles to Chinese
 	SubtitleSize          float32       `json:"subtitleSize,omitempty"`          // 字幕大小, a scale of subSizes; 0 for 标准
@@ -458,6 +459,7 @@ func (s settings) equal(other settings) bool {
 		s.ProxyURL == other.ProxyURL &&
 		s.TikTokRegion == other.TikTokRegion &&
 		eqBoolPtr(s.TikTokAutoTranslate, other.TikTokAutoTranslate, true) &&
+		s.CommentBilingual == other.CommentBilingual &&
 		eqBoolPtr(s.Subtitles, other.Subtitles, true) &&
 		eqBoolPtr(s.SubTranslate, other.SubTranslate, true) &&
 		eqBoolPtr(s.YTSubtitles, other.YTSubtitles, true) &&
@@ -1079,6 +1081,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.ytSubTransOnly = s.YTSubTransOnly
 	a.ttAutoTranslate = s.TikTokAutoTranslate == nil || *s.TikTokAutoTranslate
 	a.ttAutoTransSet = true
+	a.commentBilingual = s.CommentBilingual
 	a.subSize = s.SubtitleSize
 	a.seeThrough = min(maxSeeThrough, max(0, s.SeeThrough))
 	if slices.ContainsFunc(pipShapes, func(p struct{ value, label string }) bool { return p.value == s.PipShape }) {
@@ -1390,6 +1393,7 @@ func (a *app) current() settings {
 		ProxyURL:              a.proxyURL,
 		TikTokRegion:          region,
 		TikTokAutoTranslate:   onOff(!a.ttAutoTransSet || a.ttAutoTranslate, (*bool)(nil), new(false)),
+		CommentBilingual:      a.commentBilingual,
 		Subtitles:             subs,
 		SubTranslate:          subTr,
 		YTSubtitles:           new(!a.ytSubtitlesOff),

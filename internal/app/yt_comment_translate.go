@@ -6,6 +6,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/egoist/mygo/ui"
+
 	"douyin/internal/yt"
 )
 
@@ -48,12 +50,19 @@ func ytCommentNeedsTranslation(text, target string) bool {
 	return false
 }
 
-// ytCommentShown is cm's text as it shows: its translation once asked for.
-func ytCommentShown(yp *ytPlayer, cm yt.Comment) string {
-	if t := yp.comments.trans[cm.ID]; t != nil && t.show && t.text != "" {
-		return t.text
+// ytCommentBody is cm's text: its translation once asked for, in its place or,
+// with 自动双语 on (#1510), under it.
+func (a *app) ytCommentBody(c *ui.Context, yp *ytPlayer, cm yt.Comment, size float32) {
+	t := yp.comments.trans[cm.ID]
+	switch {
+	case t == nil || !t.show || t.text == "":
+		a.ytCommentText(c, cm.Text, size)
+	case a.commentBilingual:
+		a.ytCommentText(c, cm.Text, size)
+		a.ttCommentTranslationBlock(c, cm.ID, cm.Text, t.text, size)
+	default:
+		a.ytCommentText(c, t.text, size)
 	}
-	return cm.Text
 }
 
 // ytCommentTranslateLabel is what cm's button says, "" for none.
@@ -63,11 +72,11 @@ func (a *app) ytCommentTranslateLabel(yp *ytPlayer, cm yt.Comment) string {
 	case t != nil && t.busy:
 		return "翻译中…"
 	case t != nil && t.show:
-		return "原文"
+		return onOff(a.commentBilingual, "隐藏译文", "原文")
 	case t != nil && t.failed:
 		return "翻译失败，重试"
 	case t != nil && t.text != "":
-		return "翻译"
+		return onOff(a.commentBilingual, "显示译文", "翻译")
 	case !ytCommentNeedsTranslation(cm.Text, a.ytCommentTarget()):
 		return ""
 	}

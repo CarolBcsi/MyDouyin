@@ -3068,6 +3068,7 @@ func (a *app) pluginTimelineRepliesStream(c *ui.Context, p *pluginApp, key strin
 			})
 			return
 		}
+		a.pluginReplyTransBar(c, p, key+"-trans", cm)
 		for _, it := range cm.items {
 			a.pluginTimelineCommentThread(c, p, key, cm, it, centerW)
 		}
@@ -3384,7 +3385,7 @@ func (a *app) pluginTimelineReplyItemRow(
 	}
 	card := timelineReplyCard(it)
 	body := strings.TrimSpace(card.Description)
-	tv := pluginTimelineResolveTrans(p, cacheKey, body, it.Translation)
+	tv, under := a.pluginReplyBilingual(p, cacheKey, body, pluginTimelineResolveTrans(p, cacheKey, body, it.Translation))
 	open := func() {
 		if tv.tr != nil {
 			card.Translation = tv.tr
@@ -3460,6 +3461,7 @@ func (a *app) pluginTimelineReplyItemRow(
 					links:      true,
 					selectable: !clickable,
 				})
+				a.ttCommentTranslationBlock(c, it.ID, body, under, tlFont(14.5, s))
 			}
 			mediaW := max(tlPx(200, s), centerW-2*padX-avSz-avGap)
 			a.pluginTimelineMediaBlock(c, p, key+"-media", card, nil, mediaW, true, open)
