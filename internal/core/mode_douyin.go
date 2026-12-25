@@ -111,7 +111,9 @@ const (
 	dyVODStaleTTL            = 10 * time.Minute
 	dyDislikesFile           = "douyin-disliked.json"
 	maxDouyinDislikes        = 500
-	dyFilteredPages          = 3 // pages in a row a feed's filters may empty before it answers with none
+	dyFeedSeenFile           = "douyin-feed-seen.json"
+	maxDouyinFeedSeen        = 3000 // as many as the desktop keeps
+	dyFilteredPages          = 3    // pages in a row a feed's filters may empty before it answers with none
 )
 
 // dyMode is MyDouyin: dy's client, its writes through the broker's page
@@ -140,6 +142,9 @@ type dyMode struct {
 	disliked       []string // newest first, replaced only after a successful write
 	dm             dyDMState
 
+	seenMu   sync.Mutex
+	feedSeen []string // what 推荐 and App 推荐 showed, oldest first
+
 	emojiMu        sync.Mutex
 	emojiList      []dy.Emoji
 	emojiMap       map[string]string
@@ -162,7 +167,12 @@ func newDYMode(e *env) (adapter, error) {
 	if raw, err := os.ReadFile(filepath.Join(e.dataDir, dyDislikesFile)); err == nil && json.Unmarshal(raw, &disliked) != nil {
 		disliked = nil
 	}
+	var seen []string
+	if raw, err := os.ReadFile(filepath.Join(e.dataDir, dyFeedSeenFile)); err == nil && json.Unmarshal(raw, &seen) != nil {
+		seen = nil
+	}
 	return &dyMode{
+		feedSeen:  seen,
 		disliked:  disliked[:min(len(disliked), maxDouyinDislikes)],
 		e:         e,
 		c:         c,
@@ -391,8 +401,19 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	if err != nil {
 		return FeedPage{}, dyErr(err)
 	}
+	var repeats []MediaCard
+	if dyRecommends(q.Channel) {
+		readPage := read
+		read = func(cursor string) ([]dy.Video, []MediaCard, string, error) {
+			vs, cards, next, err := readPage(cursor)
+			fresh, shown := m.takeUnseen(cards)
+			repeats = prependUniqueCards(repeats, shown)
+			return vs, fresh, next, err
+		}
+		items, repeats = m.takeUnseen(items)
+	}
 	// An empty page would end a client's list: read on past one whose every
-	// video is left out, such as a blocked author's (#1373).
+	// video is left out, such as a blocked author's (#1373) or one shown before.
 	for range dyFilteredPages {
 		if len(items) > 0 || len(vs) == 0 || next == "" {
 			break
@@ -402,6 +423,9 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 			break // next still reads that page
 		}
 		vs, items, next = more, cards, cursor
+	}
+	if len(items) == 0 {
+		items = repeats // nothing new in all of them: better seen before than an empty 推荐
 	}
 	if q.Channel == "picks" {
 		for i := range items {
@@ -430,13 +454,58 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	return FeedPage{Items: items, Filters: filters, NextCursor: next, HasMore: next != ""}, nil
 }
 
+// dyRecommends reports whether channel is 推荐 or App 推荐, which follow the same rules.
+func dyRecommends(channel string) bool {
+	return channel == "" || channel == "recommend" || channel == "app"
+}
+
+// takeUnseen parts cards into those 推荐 has not shown before, in this run or
+// an earlier one, which it writes down as shown, and the rest. Douyin leaves
+// out only what it served lately or was told is watched, so a video came back
+// after a refresh or a restart (#1521), as on the desktop (#192). A live room
+// goes on, and may well be worth showing again.
+func (m *dyMode) takeUnseen(cards []MediaCard) (fresh, shown []MediaCard) {
+	m.seenMu.Lock()
+	defer m.seenMu.Unlock()
+	seen := make(map[string]bool, len(m.feedSeen))
+	for _, id := range m.feedSeen {
+		seen[id] = true
+	}
+	before := len(m.feedSeen)
+	for _, card := range cards {
+		if seen[card.ID] {
+			shown = append(shown, card)
+			continue
+		}
+		fresh = append(fresh, card)
+		if !card.IsLive {
+			seen[card.ID] = true
+			m.feedSeen = append(m.feedSeen, card.ID)
+		}
+	}
+	if len(m.feedSeen) == before {
+		return fresh, shown
+	}
+	m.feedSeen = slices.Clone(m.feedSeen[max(0, len(m.feedSeen)-maxDouyinFeedSeen):])
+	if m.e.dataDir != "" {
+		raw, err := json.Marshal(m.feedSeen)
+		if err == nil {
+			err = writeFileAtomic(filepath.Join(m.e.dataDir, dyFeedSeenFile), raw)
+		}
+		if err != nil {
+			log.Printf("dy: keep what 推荐 showed: %v", err)
+		}
+	}
+	return fresh, shown
+}
+
 // feedCards is vs as channel's cards. 推荐, App 推荐 and 精选 leave out 不感兴趣's
 // videos, one by one, and live rooms where 跳过直播 is on. As on the desktop
 // (#908, #909), the first two also leave out 已屏蔽作者's and, where 跳过广告带货
 // is on, ads, which 精选 does only when asked to (#1373). 屏蔽关键词 work in all
 // three (#1479); what the viewer asked for (搜索, 作者主页, 历史...) keeps them.
 func (m *dyMode) feedCards(ctx context.Context, channel string, vs []dy.Video) []MediaCard {
-	feed := channel == "" || channel == "recommend" || channel == "app"
+	feed := dyRecommends(channel)
 	if !feed && channel != "picks" {
 		return m.cards(ctx, vs, false)
 	}

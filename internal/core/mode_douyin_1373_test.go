@@ -57,7 +57,7 @@ func TestDouyinBlockedAuthors(t *testing.T) {
 		t.Fatalf("dislike: HTTP %d", code)
 	}
 	check("recommend", "ad2", "ok")
-	check("app", "ad2")
+	check("app", "ad3") // 推荐 showed ad2 (#1521)
 
 	save(`{"blockedAuthors":[{"secUid":"sec-ad","name":"官方号"}]}`)
 	check("recommend", "ok")
