@@ -164,6 +164,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:$coil")
     implementation("io.coil-kt.coil3:coil-gif:$coil")
     implementation("com.google.zxing:core:3.5.4")
+    // Mainstream TVBox T3 DEX spiders (肥猫, PG, spring.jar, etc.) expect the host APK to provide Gson.
+    implementation("com.google.code.gson:gson:2.11.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

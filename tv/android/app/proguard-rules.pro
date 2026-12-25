@@ -3,6 +3,9 @@
 
 # Downloaded DEX plugins link against these exact class and method names.
 -keep class com.github.catvod.** { *; }
-# Those without an okhttp of their own use the app's, by its real names.
+# Those without okhttp/gson/zxing of their own use the app's, by their real names.
 -keep class okhttp3.** { *; }
 -keep class okio.** { *; }
+-keep class com.google.gson.** { *; }
+-keep class com.google.zxing.** { *; }
+-keepattributes Signature,*Annotation*

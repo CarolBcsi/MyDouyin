@@ -111,7 +111,10 @@ class LocalSpiderTest {
         bridge.setLocalT3(false)
         assertTrue(request("/spider/call").contains("disabled"))
         assertEquals(0, server.requestCount)
-        assertTrue(File("proguard-rules.pro").readLines().contains("-keep class com.github.catvod.** { *; }"))
+        val rules = File("proguard-rules.pro").readLines()
+        assertTrue(rules.contains("-keep class com.github.catvod.** { *; }"))
+        assertTrue(rules.contains("-keep class com.google.gson.** { *; }"))
+        assertTrue(rules.contains("-keep class com.google.zxing.** { *; }"))
     }
 
     object ApplicationInit {
@@ -147,6 +150,8 @@ class LocalSpiderTest {
         val plugin = loaders.single()
         assertTrue(plugin.loadClass("okhttp3.Headers").classLoader === plugin)
         assertTrue(plugin.loadClass("okhttp3.Request").classLoader !== plugin)
+        assertTrue(plugin.loadClass("com.google.gson.Gson").classLoader !== plugin)
+        assertTrue(plugin.loadClass("com.google.zxing.MultiFormatWriter").classLoader !== plugin)
         assertTrue(plugin.loadClass("com.github.catvod.crawler.Spider") === com.github.catvod.crawler.Spider::class.java)
     }
 
