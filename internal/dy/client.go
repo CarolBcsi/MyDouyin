@@ -1820,11 +1820,15 @@ func (c *Client) getJSONOrPageTracked(path, q string, v interface{ code() int })
 	}
 	err = decodeReply(path, b, err, v)
 	if errors.Is(err, ErrNeedLogin) && l.signedIn && !usedPage && c.web != nil {
+		direct := v.code()
 		pb, perr := c.pageGet(path, q)
 		if perr == nil {
 			reflect.ValueOf(v).Elem().SetZero() // nothing of the refusal shows through the page's answer
-			return true, decodeReply(path, pb, nil, v)
+			err = decodeReply(path, pb, nil, v)
+			log.Printf("dy: %s: signed in, but told status %d; the page got status %d", path, direct, v.code())
+			return true, err
 		}
+		log.Printf("dy: %s: signed in, but told status %d; the page got no answer (verification %t)", path, direct, errors.Is(perr, ErrVerify))
 		if v.code() == statusSearchNeedsLogin && errors.Is(perr, ErrVerify) {
 			return true, perr // the page is held back, not signed out: the verification settles it
 		}

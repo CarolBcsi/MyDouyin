@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"slices"
@@ -97,6 +98,9 @@ func (c *Client) Logout() error {
 	c.cookieSaveMu.Lock()
 	defer c.cookieSaveMu.Unlock()
 	c.savedCookies = nil
+	if c.SignedIn() {
+		log.Print("dy: login removed, with cookies.json")
+	}
 	for _, f := range []func() (string, error){c.cookieFilePath, c.guardFilePath} {
 		if p, err := f(); err == nil {
 			if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {

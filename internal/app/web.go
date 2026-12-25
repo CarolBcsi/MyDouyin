@@ -951,6 +951,7 @@ func (a *app) finishLogin(gen int, confirmed bool) {
 			a.toast = "登录没保存：" + err.Error()
 			return
 		}
+		log.Printf("dy: signed in, cookies saved count=%d", len(cs))
 		a.signedIn = true
 		dmLoginChanged(a)
 		a.toast = "已登录"
