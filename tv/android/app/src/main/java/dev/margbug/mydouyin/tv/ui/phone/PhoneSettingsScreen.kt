@@ -251,6 +251,7 @@ internal fun PhoneSettingsScreen(vm: AppViewModel) {
             when (current) {
                 SettingsSubpage.DANMAKU -> PhoneDanmakuSettingsPage(vm, pop, openPicker)
                 SettingsSubpage.PLATFORMS -> PhonePlatformManagementPage(vm, pop)
+                SettingsSubpage.TABS -> PhoneTabsSettingsPage(vm, pop)
                 SettingsSubpage.ACCOUNTS -> PhoneAccountsProxyPage(vm, pop, openPicker)
                 SettingsSubpage.PLUGINS -> PhonePluginMarketScreen(vm, pop)
                 SettingsSubpage.OVERLAY -> PhoneOverlaySettingsPage(vm, pop, openPicker)
@@ -469,6 +470,11 @@ private fun SettingsMainList(
             val configurablePlugins = vm.modes.filter { it.id !in hidden && vm.modeSupportsPluginSettings(it.id) }
             PhoneSectionGroup(title = "平台与账号") {
                 SettingsValueRow(PhoneIcons.Grid, SettingsSubpage.PLATFORMS.title, "$visibleModeCount/${allModes.size}") { push(SettingsSubpage.PLATFORMS) }
+                PhoneHairlineDivider()
+                SettingsValueRow(
+                    PhoneIcons.ListIcon, SettingsSubpage.TABS.title, "",
+                    subtitle = "把常看的标签排到前面，不看的关掉",
+                ) { push(SettingsSubpage.TABS) }
                 PhoneHairlineDivider()
                 SettingsValueRow(PhoneIcons.User, SettingsSubpage.ACCOUNTS.title, "$signedInCount 已登录") { push(SettingsSubpage.ACCOUNTS) }
                 PhoneHairlineDivider()

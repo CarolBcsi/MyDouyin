@@ -60,7 +60,6 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSecondaryButton
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSectionGroup
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneTypography
-import dev.margbug.mydouyin.tv.ui.valueOrNull
 
 /** The four things 「添加订阅/网盘」 adds (iOS `didTapAddSource`): wire kind, drive type, and which fields it asks for. */
 internal enum class SourceFormKind(val label: String, val kind: String, val type: String, val hint: String) {
@@ -131,15 +130,14 @@ internal fun LazyListScope.phoneSourceItems(
 }
 
 private fun activateSource(vm: AppViewModel, entry: SourceEntry, kind: String, inBrowse: Boolean) {
-    val channels = vm.channels.valueOrNull.orEmpty()
     when {
         kind == "sub" -> if (!entry.active) vm.activateSource(entry.id)
         !inBrowse || vm.mode != Mode.TVBOX -> vm.showToast("「${entry.name.ifBlank { entry.url }}」在 MyTV 的${if (kind == "disk") "网盘" else "直播"}频道里浏览")
-        kind == "disk" -> channels.firstOrNull { it.kind == ChannelKind.DISK }?.let {
+        kind == "disk" -> vm.channelOf(ChannelKind.DISK)?.let {
             vm.selectChannel(it)
             vm.openDisk(entry.id, entry.name)
         } ?: vm.showToast("网盘页已隐藏，可在设置里打开「$TVBOX_DISK_TAB_SETTING」")
-        else -> channels.firstOrNull { it.kind == ChannelKind.LIVE }?.let(vm::selectChannel)
+        else -> vm.channelOf(ChannelKind.LIVE)?.let(vm::selectChannel)
     }
 }
 

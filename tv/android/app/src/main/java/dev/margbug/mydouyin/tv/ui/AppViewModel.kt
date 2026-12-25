@@ -1559,8 +1559,26 @@ class AppViewModel internal constructor(
     private var groupMemory by mutableStateOf(
         ModeGroupMemory.decode(modePreferences.all["groupModes"] as? String),
     )
-    var channels by mutableStateOf<Load<List<ChannelTab>>>(Load.Loading)
-        private set
+    /** The mode's tabs as the core lists them. */
+    private var coreChannels by mutableStateOf<Load<List<ChannelTab>>>(Load.Loading)
+    internal val tabLayouts = TabLayouts(modePreferences)
+
+    /** The top bar's tabs, arranged as the user left them (#1494). */
+    val channels: Load<List<ChannelTab>>
+        get() = when (val loaded = coreChannels) {
+            is Load.Ready -> Load.Ready(tabLayouts.of(mode).shown(loaded.value))
+            else -> loaded
+        }
+
+    /** [channels] in the core's order, by which the mode's first page is told apart whatever the user put first. */
+    internal val channelsInCoreOrder: List<ChannelTab>
+        get() {
+            val shown = channels.valueOrNull.orEmpty()
+            return coreChannels.valueOrNull.orEmpty().filter { it in shown }
+        }
+
+    /** The mode's tab of [kind], one hidden from the top bar too: other pages still lead to it. */
+    internal fun channelOf(kind: ChannelKind): ChannelTab? = coreChannels.valueOrNull?.firstOrNull { it.kind == kind }
     var channelId by mutableStateOf<String?>(null)
         private set
     var page by mutableStateOf(Page.FEED)
@@ -2190,7 +2208,7 @@ class AppViewModel internal constructor(
     /** MyTV has no subscription yet (`need_source`): go to its source manager, or the phone remote. */
     fun openSources() {
         leaveOverlays()
-        val tab = channels.valueOrNull?.firstOrNull { it.kind == ChannelKind.SOURCES }
+        val tab = channelOf(ChannelKind.SOURCES)
         if (mode == Mode.TVBOX && tab != null) {
             selectChannel(tab)
             run(Effect.FocusContent)
@@ -2323,11 +2341,11 @@ class AppViewModel internal constructor(
     private fun loadChannels(m: Mode) {
         val c = client ?: return
         channelsJob?.cancel()
-        channels = Load.Loading
+        coreChannels = Load.Loading
         channelsJob = viewModelScope.launch {
             val result = runCatching { c.channels(m) }
             ensureActive()
-            channels = result.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
+            coreChannels = result.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
             val list = channels.valueOrNull.orEmpty()
             if (list.none { it.id == channelId }) {
                 val start = preferredHongguoStart.takeIf { m == Mode.HONGGUO }
@@ -2342,7 +2360,7 @@ class AppViewModel internal constructor(
         }
     }
 
-    fun currentChannel(): ChannelTab? = channels.valueOrNull?.firstOrNull { it.id == channelId }
+    fun currentChannel(): ChannelTab? = coreChannels.valueOrNull?.firstOrNull { it.id == channelId }
 
     fun selectChannel(tab: ChannelTab, showFeed: Boolean = true) {
         channelId = tab.id
@@ -6013,6 +6031,44 @@ class AppViewModel internal constructor(
             return
         }
         updateSettings { it.copy(hiddenDouyinChannels = next) }
+    }
+
+    /** Each mode's tabs in the core's order, hidden ones too, for 顶栏标签 to arrange (#1494). */
+    internal val tabCatalog = mutableStateMapOf<Mode, Load<List<ChannelTab>>>()
+
+    internal fun loadTabCatalog(m: Mode) {
+        val c = client ?: return
+        if (tabCatalog[m] !is Load.Ready) tabCatalog[m] = Load.Loading
+        viewModelScope.launch {
+            val r = runCatching { c.allChannels(m) }
+            if (r.isSuccess || tabCatalog[m] !is Load.Ready) tabCatalog[m] = r.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
+        }
+    }
+
+    /** 抖音's tabs and MyTV's 网盘 are hidden by the core's settings, which other devices share; the rest here. */
+    internal fun tabShown(m: Mode, tab: ChannelTab): Boolean = when {
+        m == Mode.DOUYIN -> tab.id !in settings.hiddenDouyinChannels
+        m == Mode.TVBOX && tab.kind == ChannelKind.DISK -> !settings.hideTvboxDisk
+        else -> tab.id !in tabLayouts.of(m).hidden
+    }
+
+    internal fun toggleTab(m: Mode, tab: ChannelTab) {
+        val shown = tabShown(m, tab)
+        if (shown && tabCatalog[m]?.valueOrNull.orEmpty().none { it.id != tab.id && tabShown(m, it) }) {
+            showToast("至少保留一个顶栏标签", ToastLevel.WARN)
+            return
+        }
+        when {
+            m == Mode.DOUYIN -> updateSettings {
+                it.copy(hiddenDouyinChannels = if (shown) it.hiddenDouyinChannels + tab.id else it.hiddenDouyinChannels - tab.id)
+            }
+            m == Mode.TVBOX && tab.kind == ChannelKind.DISK -> updateSettings { it.copy(hideTvboxDisk = shown) }
+            else -> {
+                tabLayouts.update(m) { it.copy(hidden = if (shown) it.hidden + tab.id else it.hidden - tab.id) }
+                val left = channels.valueOrNull.orEmpty()
+                if (m == mode && left.none { it.id == channelId }) left.firstOrNull()?.let { selectChannel(it, showFeed = false) }
+            }
+        }
     }
 
     fun toggleDouyinPickTab(id: Int) {

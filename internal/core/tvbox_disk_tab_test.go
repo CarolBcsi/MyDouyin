@@ -14,9 +14,13 @@ func TestTVBoxDiskTabFollowsTheSetting(t *testing.T) {
 		t.Helper()
 		var out struct {
 			Channels []ChannelTab `json:"channels"`
+			All      []ChannelTab `json:"all"`
 		}
 		if code := call(t, c, "GET", "/api/v1/modes/tvbox/channels", nil, &out); code != http.StatusOK {
 			t.Fatalf("channels: HTTP %d", code)
+		}
+		if !slices.Equal(out.All, tvboxChannels) {
+			t.Fatalf("设置 is offered %v", out.All)
 		}
 		var ids []string
 		for _, ch := range out.Channels {

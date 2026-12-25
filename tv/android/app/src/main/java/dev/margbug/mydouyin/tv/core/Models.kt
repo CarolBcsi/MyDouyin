@@ -307,7 +307,7 @@ data class ChannelTab(val id: String, val title: String, val kind: ChannelKind =
 @Serializable
 data class ChannelsResponse(
     val channels: List<ChannelTab> = emptyList(),
-    /** Every tab, hidden ones too, for 设置 to offer; only 抖音 sends it (#753). */
+    /** Every tab, hidden ones too, for 设置 to offer; only 抖音 and MyTV, whose core settings hide tabs, send it (#753). */
     val all: List<ChannelTab> = emptyList(),
 )
 

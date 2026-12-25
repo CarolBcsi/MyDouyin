@@ -323,9 +323,12 @@ func (c *Core) channels(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m == ModeDouyin {
-		// Every tab, hidden ones too, for 设置 to offer (#753).
+	// Every tab, hidden ones too, for 设置 to offer (#753, #1494).
+	switch m {
+	case ModeDouyin:
 		return map[string]any{"channels": chs, "all": dyChannels}, nil
+	case ModeTVBox:
+		return map[string]any{"channels": chs, "all": tvboxChannels}, nil
 	}
 	return map[string]any{"channels": chs}, nil
 }

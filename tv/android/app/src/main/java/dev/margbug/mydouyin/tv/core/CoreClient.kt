@@ -213,8 +213,9 @@ class CoreClient(
     suspend fun modes(): List<ModeInfo> = get<ModesResponse>(v1("modes")).modes
     suspend fun channels(mode: Mode): List<ChannelTab> = get<ChannelsResponse>(v1("modes", mode.id, "channels")).channels
 
-    /** Every tab [mode] has, hidden ones too (#753). */
-    suspend fun allChannels(mode: Mode): List<ChannelTab> = get<ChannelsResponse>(v1("modes", mode.id, "channels")).all
+    /** Every tab [mode] has, ones hidden in the core's settings too (#753). */
+    suspend fun allChannels(mode: Mode): List<ChannelTab> =
+        get<ChannelsResponse>(v1("modes", mode.id, "channels")).let { it.all.ifEmpty { it.channels } }
 
     /** 抖音私信 (#703); [refresh] reads the inbox again rather than the last read's. */
     suspend fun dmInbox(refresh: Boolean): DmInbox =

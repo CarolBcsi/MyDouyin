@@ -611,15 +611,17 @@ func historyCard(t *tvboxMode, h tvbox.HistoryEntry) MediaCard {
 
 // --- channels and feeds ---
 
+var tvboxChannels = []ChannelTab{
+	{ID: "discover", Title: "发现", Kind: "shelves"},
+	{ID: "library", Title: "片库", Kind: "grid"},
+	{ID: "disk", Title: "网盘", Kind: "disk"},
+	{ID: "live", Title: "直播", Kind: "live"},
+	{ID: "sources", Title: "片源", Kind: "sources"},
+}
+
 // Channels are MyTV's tabs; 网盘 only while Settings.HideTVBoxDisk is off.
 func (t *tvboxMode) Channels(context.Context) ([]ChannelTab, error) {
-	tabs := []ChannelTab{
-		{ID: "discover", Title: "发现", Kind: "shelves"},
-		{ID: "library", Title: "片库", Kind: "grid"},
-		{ID: "disk", Title: "网盘", Kind: "disk"},
-		{ID: "live", Title: "直播", Kind: "live"},
-		{ID: "sources", Title: "片源", Kind: "sources"},
-	}
+	tabs := slices.Clone(tvboxChannels)
 	if t.e.settings.Get().HideTVBoxDisk {
 		tabs = slices.DeleteFunc(tabs, func(c ChannelTab) bool { return c.ID == "disk" })
 	}
