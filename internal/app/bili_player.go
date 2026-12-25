@@ -1915,9 +1915,9 @@ func (a *app) biliFinish(bp *biliPlayer, at, dur time.Duration) {
 		})
 	} else if bp.hasPlaylist() && bp.playlist.hasNext() {
 		pl := bp.playlist
-		nextPos := pl.pos + 1
+		nextPos := pl.nextPos()
 		a.post(func() {
-			if a.bili == b && b.ownsPlayer(bp) && bp.playlist == pl && pl.pos+1 == nextPos {
+			if a.bili == b && b.ownsPlayer(bp) && bp.playlist == pl && pl.nextPos() == nextPos {
 				a.biliPlayPlaylistAtFor(bp, pl, nextPos)
 			}
 		})

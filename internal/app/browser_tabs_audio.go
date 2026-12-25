@@ -375,7 +375,7 @@ func (a *app) browserTickBackgroundBili(t *browserTab) {
 					} else if bp.partIdx+1 < len(bp.detail.Pages) {
 						a.biliPlayPartFor(bp, bp.partIdx+1)
 					} else if bp.hasPlaylist() && bp.playlist.hasNext() {
-						a.biliPlayPlaylistAtFor(bp, bp.playlist, bp.playlist.pos+1)
+						a.biliPlayPlaylistAtFor(bp, bp.playlist, bp.playlist.nextPos())
 					} else if idx := bp.seasonEpIndex(); idx >= 0 && idx+1 < len(bp.detail.Season.Episodes) {
 						a.biliPlaySeasonEpisodeFor(bp, bp.detail.Season.Episodes[idx+1])
 					} else {

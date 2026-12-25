@@ -680,22 +680,30 @@ func (a *app) biliAddWatchLaterFor(bp *biliPlayer, bvid string) {
 	}()
 }
 
-func (a *app) biliRemoveWatchLater(aid int64) {
-	b := a.bili
-	if b == nil || b.svc == nil || !b.signedIn || aid <= 0 {
+// biliRemoveWatchLater takes v off 稍后再看 and every 播放列表 playing it. bp
+// is the player whose 播放列表 asked, nil for 稍后再看's page: playing v, it
+// goes on to the next one, where there is one (#1530).
+func (a *app) biliRemoveWatchLater(bp *biliPlayer, v bili.Video) {
+	b, aid := a.bili, v.AID
+	if b == nil || b.svc == nil || !b.signedIn || aid <= 0 || b.watchLaterBusy[aid] {
 		return
 	}
+	if b.watchLaterBusy == nil {
+		b.watchLaterBusy = map[int64]bool{}
+	}
+	b.watchLaterBusy[aid] = true
 	svc := b.svc
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), biliRequestTimeout)
 		err := svc.RemoveWatchLater(ctx, aid)
 		cancel()
 		a.post(func() {
+			delete(b.watchLaterBusy, aid)
 			if a.bili != b {
 				return
 			}
 			if err != nil {
-				a.toast = err.Error()
+				a.biliNotify(bp, "移出稍后再看没成功："+err.Error())
 				return
 			}
 			if b.mine != nil {
@@ -707,7 +715,15 @@ func (a *app) biliRemoveWatchLater(aid int64) {
 				}
 				b.mine.watchLater = filtered
 			}
-			a.toast = "已从稍后再看移除"
+			for _, p := range b.allPlayers() {
+				if p.playlist != nil && p.playlist.source == biliPlaylistWatchLater {
+					p.playlist.remove(v.BVID)
+				}
+			}
+			a.biliNotify(bp, "已从稍后再看移除")
+			if b.ownsPlayer(bp) && bp.video.BVID == v.BVID && bp.playlist != nil && bp.playlist.gone && bp.playlist.hasNext() {
+				a.biliPlayPlaylistAtFor(bp, bp.playlist, bp.playlist.nextPos())
+			}
 		})
 	}()
 }
@@ -1012,7 +1028,7 @@ func (a *app) biliMineWatchLaterBody(c *ui.Context, b *biliApp, m *biliMineState
 				},
 				aside: func() {
 					if iconButton(c.Key(fmt.Sprintf("bwl-del:%d", v.AID)), iconClose, 14, pal.muted, "从稍后再看移除").AlignSelf(ui.Start).Clicked() {
-						a.biliRemoveWatchLater(v.AID)
+						a.biliRemoveWatchLater(nil, v)
 					}
 				},
 			}) {

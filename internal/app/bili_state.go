@@ -248,6 +248,8 @@ type biliApp struct {
 	root  biliRootKind
 	stack []*biliPage
 
+	watchLaterBusy map[int64]bool // the videos, by AID, being taken off 稍后再看
+
 	// Original Bilibili homepage: active partition (0 = 推荐, >0 = v2 tid)
 	// and per-partition video lists.
 	partitionID      int
