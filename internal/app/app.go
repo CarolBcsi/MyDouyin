@@ -959,6 +959,8 @@ type app struct {
 	dockOff               bool                // 边缘浮窗 off: the left edge brings no dock out
 	localFavDockOff       bool                // 本地收藏 is left out of the sidebars modeDock draws
 	hiddenDocks           map[string][]string // what modeDock's sidebars hide, by appMode.String (#1540)
+	railFlipped           map[string]bool     // the railButtons not as they are at first (#1570)
+	settingsRailOpen      bool                // their rows, unfolded in 设置
 	startPages            map[string]string   // the dockSpec.id each mode but 抖音 opens on, by appMode.String (#1568)
 	sidebarMode           appMode             // whose sidebar 设置 lists, once sidebarModeSet
 	sidebarModeSet        bool

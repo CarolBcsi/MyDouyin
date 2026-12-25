@@ -5238,6 +5238,10 @@ func (a *app) rail(c *ui.Context, p *page, s *slot, height, alpha float32, activ
 		return false
 	}
 	icon, gap := float32(34), float32(14)
+	local, download := isLocalVideo(s.v), s.v.Live == nil && a.railShows("download")
+	if download && !local {
+		height -= 83 // what a button more takes of it
+	}
 	switch {
 	case height < 410:
 		icon, gap = 19, 2
@@ -5246,7 +5250,7 @@ func (a *app) rail(c *ui.Context, p *page, s *slot, height, alpha float32, activ
 	case height < 618:
 		icon, gap = 28, 8
 	}
-	if isLocalVideo(s.v) {
+	if local {
 		return a.localRail(c, s, icon, gap, alpha, active)
 	}
 	var col ui.Element
@@ -5328,37 +5332,47 @@ func (a *app) rail(c *ui.Context, p *page, s *slot, height, alpha float32, activ
 		}
 		shares := count(s.v.Shares)
 		if s.v.Live == nil { // a room has no counts, nor comments the client reads
-			like := action("like", iconHeartFill, onOff(s.v.Liked, "取消点赞", "点赞"), count(s.v.Likes), onOff(s.v.Liked, vid.accent, white))
-			a.keyBadge(c, like, actLike)
-			if like.Clicked() {
-				a.like(s)
-			}
-			comments := action("comments", iconComment, "评论", count(s.v.Comments), white)
-			a.keyBadge(c, comments, actComments)
-			if comments.Clicked() {
-				a.toggleVideoSheet(s, sheetTabComments)
-			}
-			collect := action("collects", iconStar, onOff(s.v.Saved, "取消收藏", "收藏"), count(s.v.Collects), onOff(s.v.Saved, starColor, white))
-			a.keyBadge(c, collect, actCollect)
-			if s.saving {
-				collect.Opacity(0.55)
-			} else if collect.Clicked() {
-				if m := a.collectFolders; m != nil {
-					m.open, m.hoverUsed = false, true
+			if a.railShows("like") {
+				like := action("like", iconHeartFill, onOff(s.v.Liked, "取消点赞", "点赞"), count(s.v.Likes), onOff(s.v.Liked, vid.accent, white))
+				a.keyBadge(c, like, actLike)
+				if like.Clicked() {
+					a.like(s)
 				}
-				a.collect(s)
 			}
-			if !a.isTikTok() && a.c != nil && s.v.ID != "" {
-				a.collectFolderPicker(c, collect, s, active)
+			if a.railShows("comments") {
+				comments := action("comments", iconComment, "评论", count(s.v.Comments), white)
+				a.keyBadge(c, comments, actComments)
+				if comments.Clicked() {
+					a.toggleVideoSheet(s, sheetTabComments)
+				}
+			}
+			if a.railShows("collects") {
+				collect := action("collects", iconStar, onOff(s.v.Saved, "取消收藏", "收藏"), count(s.v.Collects), onOff(s.v.Saved, starColor, white))
+				a.keyBadge(c, collect, actCollect)
+				if s.saving {
+					collect.Opacity(0.55)
+				} else if collect.Clicked() {
+					if m := a.collectFolders; m != nil {
+						m.open, m.hoverUsed = false, true
+					}
+					a.collect(s)
+				}
+				if !a.isTikTok() && a.c != nil && s.v.ID != "" {
+					a.collectFolderPicker(c, collect, s, active)
+				}
+			} else {
+				a.collectFolders = nil
 			}
 		} else {
 			shares = "分享"
 		}
-		if a.isTikTok() {
+		switch {
+		case !a.railShows("share"):
+		case a.isTikTok():
 			if action("share", iconShare, "分享：复制链接", shares, white).Clicked() {
 				a.copyLink(s.v)
 			}
-		} else {
+		default:
 			share := action("share", iconShare, "分享", shares, onOff(a.shareOpen, vid.accent, white))
 			if share.Clicked() {
 				a.shareOpen, a.shareQuery = !a.shareOpen, ""
@@ -5368,13 +5382,14 @@ func (a *app) rail(c *ui.Context, p *page, s *slot, height, alpha float32, activ
 			}
 			a.sharePanel(c, share, s)
 		}
-		color := white
-		if a.listen {
-			color = vid.accent
+		if download {
+			a.railDownload(c, s, icon)
 		}
-		listenLabel := onOff(a.isTikTok(), "听音频", "听抖音")
-		if action("listen", iconHeadphones, listenLabel, listenLabel, color).Clicked() {
-			a.listen = !a.listen
+		if a.railShows("listen") || a.listen { // on, it is what turns it off
+			listenLabel := onOff(a.isTikTok(), "听音频", "听抖音")
+			if action("listen", iconHeadphones, listenLabel, listenLabel, onOff(a.listen, vid.accent, white)).Clicked() {
+				a.listen = !a.listen
+			}
 		}
 		more := action("more", iconMore, "更多", "", white)
 		if more.Clicked() {

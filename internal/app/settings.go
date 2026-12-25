@@ -327,6 +327,9 @@ type settings struct {
 	// HiddenDocks are the entries hidden in the sidebars of the plugins and of
 	// every mode but 抖音 and B 站, by appMode.String (#1540).
 	HiddenDocks map[string][]string `json:"hiddenDocks,omitempty"`
+	// RailFlipped are the buttons of the video's rail taken off it, and those
+	// put on it that are not there at first, by railButtons' ids (#1570).
+	RailFlipped []string `json:"railFlipped,omitempty"`
 	// StartPages are the sidebar entries the modes but 抖音 open on, by
 	// appMode.String (#1568).
 	StartPages map[string]string `json:"startPages,omitempty"`
@@ -452,6 +455,7 @@ func (s settings) equal(other settings) bool {
 		s.LocalFavDockOff == other.LocalFavDockOff &&
 		maps.EqualFunc(s.HiddenDocks, other.HiddenDocks, slices.Equal[[]string]) &&
 		maps.Equal(s.StartPages, other.StartPages) &&
+		slices.Equal(s.RailFlipped, other.RailFlipped) &&
 		d1 == d2 &&
 		s.HGSignerURL == other.HGSignerURL &&
 		s.HGSignerToken == other.HGSignerToken &&
@@ -953,6 +957,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.localFavDockOff = s.LocalFavDockOff
 	a.hiddenDocks = parseHiddenDocks(s.HiddenDocks)
 	a.startPages = parseStartPages(s.StartPages)
+	a.railFlipped = parseRailFlipped(s.RailFlipped)
 	a.dyDock = parseDyDockLayout(s.DockOrder, s.HiddenDock)
 	a.setHiddenPickTabs(s.HiddenDouyinPickTabs)
 	a.setPickLayout(pickLayout(s.PickLayout))
@@ -1399,6 +1404,7 @@ func (a *app) current() settings {
 		LocalFavDockOff:       a.localFavDockOff,
 		HiddenDocks:           a.hiddenDocks,
 		StartPages:            a.startPages,
+		RailFlipped:           slices.Sorted(maps.Keys(a.railFlipped)),
 		HGDirect:              &hgDirect,
 		HGSignerURL:           strings.TrimSpace(a.hgSignerURL),
 		HGSignerToken:         strings.TrimSpace(a.hgSignerToken),
@@ -2724,6 +2730,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					a.launchPage = launchPages[slices.Index(labels, v)].value
 				})
 			})
+			a.railSettings(s)
 			a.defaultSpeedRow(s, modeDouyin, "douyinDefaultSpeed", "抖音全局倍速选择", "每条视频起播时的默认倍速，临时调速仅对当前视频生效，直播保持原速")
 			s.row("跳过直播间", "推荐与关注流自动跳过直播，直播页不受影响", func() {
 				on := a.skipLive
