@@ -74,6 +74,7 @@ func (s *settings) keepLocal(from settings) {
 	s.HGSignerToken = from.HGSignerToken
 	s.HGSourceReader = from.HGSourceReader
 	s.HGOneEngine = from.HGOneEngine
+	s.PluginSoftDecode = from.PluginSoftDecode
 	s.FQSidecarURL = from.FQSidecarURL
 	s.FQSidecarAllowRemote = from.FQSidecarAllowRemote
 	s.FQSidecarChapterPath = from.FQSidecarChapterPath

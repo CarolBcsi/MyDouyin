@@ -20,6 +20,7 @@ import (
 	"log"
 	"math"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -414,6 +415,17 @@ func openStreamOptions(ctx context.Context, source string, opts StreamOptions, v
 	proxyURL, rel, err := localProxy.registerOptions(ctx, norm, opts, vod)
 	if err != nil {
 		return nil, err
+	}
+	if vod && opts.SoftwareDecode && strings.HasSuffix(proxyURL, ".mp4") {
+		l, err := openSoftwareStream(ctx, proxyURL, rel, opts)
+		if err == nil {
+			return trackLive(l, nil)
+		}
+		if ctx.Err() != nil {
+			rel()
+			return nil, ctx.Err()
+		}
+		log.Printf("software decoding: %s; Media Engine plays the video", strings.ReplaceAll(err.Error(), proxyURL, "<proxy>"))
 	}
 	return trackLive(openWithReaderFallback(ctx, source, proxyURL, rel, vod, opts))
 }

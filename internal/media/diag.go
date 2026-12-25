@@ -36,6 +36,7 @@ func VideoDiagf(format string, args ...any) {
 		var w io.Writer = os.Stderr
 		if f, err := os.OpenFile(filepath.Join(os.TempDir(), "mydouyin-video-diag.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 			w = f
+			log.Printf("MYDOUYIN_VIDEO_DIAG=1: the playback lines are in %s", f.Name())
 		}
 		videoDiag.log = log.New(w, "", log.LstdFlags|log.Lmicroseconds)
 	}

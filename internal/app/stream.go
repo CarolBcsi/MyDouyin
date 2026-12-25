@@ -64,6 +64,7 @@ type streamPlayer struct {
 	// position last moved on.
 	diagReady bool
 	diagMoved time.Time
+	cadence   pictureCadence
 
 	// Upstream byte progress while waiting for a picture (#408).
 	lastBytes  int64
@@ -292,6 +293,10 @@ func (p *streamPlayer) watch(c *ui.Context) {
 	mustAdvance := playing && !e.Muted()
 	if media.VideoDiag() {
 		p.diag(now, ready, buffering, mustAdvance, pos)
+		if line := p.cadence.note(now, ready && playing && !buffering, e.PictureCount(), pos); line != "" {
+			w, h := e.Size()
+			media.VideoDiagf("player cadence %s %dx%d: %s", p.decoderName(), w, h, line)
+		}
 	}
 	p.watchState(now, ready, buffering, mustAdvance, pos, e.PictureCount())
 	p.thaw(now)
@@ -479,6 +484,15 @@ func streamEngineFor(live *media.Live) streamEngine {
 		return vp
 	}
 	return nil
+}
+
+// decoderName is what plays the video, for the diagnostic log. Media Engine
+// does not tell whether the GPU decodes for it.
+func (p *streamPlayer) decoderName() string {
+	if p.live != nil && p.live.UsedSourceReader() {
+		return "Source Reader (CPU decoding)"
+	}
+	return "system engine (GPU decoding where the driver has it)"
 }
 
 func (p *streamPlayer) syncEngine() {

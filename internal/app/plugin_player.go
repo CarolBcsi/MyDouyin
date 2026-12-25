@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -281,6 +282,10 @@ func openPluginAudioPlayers(ctx context.Context, rawURL string, live bool, opts 
 	return players{vp: &pluginAudioPlayer{m: m}}, nil
 }
 
+// pluginSoftDecodeNow is whether plugins' videos decode on the CPU
+// (插件视频软件解码, #1441): read as they open, off the UI thread.
+var pluginSoftDecodeNow atomic.Bool
+
 func (a *app) openPluginResolvedStream(
 	ctx context.Context,
 	rawURL, urlKind string,
@@ -291,6 +296,7 @@ func (a *app) openPluginResolvedStream(
 	live := isLive || plugin.IsLiveURLKind(urlKind)
 	audioOnly := plugin.IsAudioURLKind(urlKind) || (live && isAudioCard)
 	opts = pluginSplitOptions(opts, rawURL, urlKind, live, audioOnly || isAudioCard)
+	opts.SoftwareDecode = pluginSoftDecodeNow.Load() && !live && !audioOnly && !isAudioCard
 	if a.openPluginStream != nil {
 		return a.openPluginStream(ctx, rawURL, opts, native)
 	}

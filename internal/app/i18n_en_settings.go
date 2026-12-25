@@ -862,8 +862,11 @@ var enTextSettings = map[string]string{
 	"滚轮最多缩小和放大到的比例":     "The smallest and largest zoom the wheel goes to",
 	"滚轮最小缩放":            "Smallest wheel zoom",
 	"滚轮最大缩放":            "Largest wheel zoom",
-	"影视剧集自动换线路":         "Switch drama lines automatically",
-	"影视剧集自动换线路开关":       "Switch drama lines automatically toggle",
+	"插件视频软件解码":          "Software decoding for plugin videos",
+	"插件视频软件解码开关":        "Software decoding for plugin videos switch",
+	"Emby 等插件的 MP4 视频画面一顿一顿、掉帧，而外部播放器流畅时可开启：改用 CPU 解码，更费电，开播和拖动进度会慢一点。重新打开视频后生效": "Turn on when MP4 videos from Emby and other plugins stutter or drop frames here but play smoothly in an external player. The CPU decodes them instead, which uses more power and makes starting and seeking a little slower. Takes effect when a video is opened again",
+	"影视剧集自动换线路":   "Switch drama lines automatically",
+	"影视剧集自动换线路开关": "Switch drama lines automatically toggle",
 	"动片等影视插件、人人视频与 MyTV 点播：当前线路解析失败、播放出错，或播放 5 秒仍无画面时，自动按顺序换到下一条线路，每条只试一次；暂停时不计时，手动选线路或选集后重新开始。关闭后线路不通时停在原线路，由你手动切换": "In drama plugins such as Dongpian, Renren and MyTV on demand: when the line fails to resolve, fails to play, or shows no picture after playing 5 seconds, move on to the next line in order, trying each once. Paused time doesn't count, and picking a line or an episode starts over. When off, a failing line stays until you pick another",
 
 	"TikTok 自动加载多语言字幕；本地视频与插件的字幕也跟随此开关":       "Automatically load multi-language subtitles on TikTok; local videos and plugins follow this switch too",

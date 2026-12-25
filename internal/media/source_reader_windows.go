@@ -271,30 +271,89 @@ func releaseSourceFile(path string) {
 	}
 }
 
-func openSourceReaderFile(path string, opts StreamOptions) (*Live, error) {
+// softwareOpenTimeout is how long Source Reader may take to its first picture
+// before Media Engine plays the stream: on some AMD machines a read never
+// returns (#52).
+const softwareOpenTimeout = 15 * time.Second
+
+// openSoftwareStream plays the MP4 at proxyURL through Source Reader without
+// downloading it first. release stays the caller's when it fails.
+func openSoftwareStream(ctx context.Context, proxyURL string, release func(), opts StreamOptions) (*Live, error) {
+	type opened struct {
+		l   *Live
+		err error
+	}
+	stop := context.AfterFunc(ctx, release) // ends the reads under way
+	defer stop()
+	ch := make(chan opened, 1)
+	playback.jobs.Go(func() {
+		runInMTA(func() {
+			vp, _, sound, err := openSourceDecoders(proxyURL)
+			if err != nil {
+				ch <- opened{err: err}
+				return
+			}
+			vp.async = true
+			ch <- opened{l: newSourceReaderLive(vp, sound, opts)}
+		})
+	})
+	timeout := time.NewTimer(softwareOpenTimeout)
+	defer timeout.Stop()
+	var err error
+	select {
+	case o := <-ch:
+		if o.err != nil {
+			return nil, o.err
+		}
+		if err := ctx.Err(); err != nil {
+			o.l.Close()
+			return nil, err
+		}
+		o.l.cancelRoute = release
+		o.l.route = localProxy.routeOf(proxyURL)
+		o.l.subtitleInput.url = proxyURL
+		log.Print("software decoding: Source Reader plays the stream on the CPU")
+		return o.l, nil
+	case <-ctx.Done():
+		err = ctx.Err()
+	case <-timeout.C:
+		err = fmt.Errorf("media: no picture from Source Reader in %v", softwareOpenTimeout)
+	}
+	playback.jobs.Go(func() {
+		if o := <-ch; o.l != nil {
+			o.l.Close()
+		}
+	})
+	return nil, err
+}
+
+// openSourceDecoders opens the picture and sound of path, a file or a
+// loopback URL, as far as the first picture, paused. sound is nil where it
+// has none.
+func openSourceDecoders(path string) (*SourcePlayer, *VideoDecoder, *mp4Sound, error) {
 	start := time.Now()
 	f, err := Open(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	log.Printf("Source Reader: file %dx%d %.0f fps, %v, audio=%v", f.W, f.H, f.fps, f.Duration.Round(time.Millisecond), f.hasAudio)
 	dec, err := f.Video()
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	var sound *mp4Sound
 	if f.hasAudio {
 		a, err := f.Audio()
 		if err != nil {
 			dec.Close()
-			return nil, err
+			return nil, nil, nil, err
 		}
 		first := make([]float32, a.Channels())
 		n, err := a.Read(first)
 		if err != nil || n == 0 {
 			a.Close()
 			dec.Close()
-			return nil, fmt.Errorf("media: Source Reader could not decode the audio track (samples=%d, error=%v)", n, err)
+			return nil, nil, nil, fmt.Errorf("media: Source Reader could not decode the audio track (samples=%d, error=%v)", n, err)
 		}
 		sound = &mp4Sound{AudioDecoder: a, first: first[:n]}
 	}
@@ -327,12 +386,20 @@ func openSourceReaderFile(path string, opts StreamOptions) (*Live, error) {
 		if sound != nil {
 			sound.Close()
 		}
-		return nil, err
+		return nil, nil, nil, err
 	}
 	w, h := vp.Size()
 	log.Printf("Source Reader: first picture %dx%d after %v", w, h, time.Since(start).Round(time.Millisecond))
 	vp.Pause()
 	vp.SetMuted(true)
+	return vp, dec, sound, nil
+}
+
+func openSourceReaderFile(path string, opts StreamOptions) (*Live, error) {
+	vp, dec, sound, err := openSourceDecoders(path)
+	if err != nil {
+		return nil, err
+	}
 	sourceFiles.Lock()
 	sourceFiles.refs[path] = 1
 	if sound != nil {
@@ -344,13 +411,20 @@ func openSourceReaderFile(path string, opts StreamOptions) (*Live, error) {
 		releaseSourceFile(path)
 		finish()
 	}
-	live := newLive(vp, nil, true, opts)
-	live.subtitleInput.url = path
 	if sound != nil {
 		sound.onClose = func() { releaseSourceFile(path) }
+	}
+	live := newSourceReaderLive(vp, sound, opts)
+	live.subtitleInput.url = path
+	return live, nil
+}
+
+func newSourceReaderLive(vp *SourcePlayer, sound *mp4Sound, opts StreamOptions) *Live {
+	live := newLive(vp, nil, true, opts)
+	if sound != nil {
 		live.split = &splitAudio{mp4: sound, p: newAudioPlayer(sound, &live.boost)}
 		live.split.setSpeed(live.speed, live.speed)
 		vp.SetVolume(live.volumeLocked()) // live is not shared yet
 	}
-	return live, nil
+	return live
 }

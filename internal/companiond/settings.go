@@ -341,6 +341,7 @@ var machineLocalSettingsKeys = []string{
 	"fqSidecarChapterPath",
 	"hgSignerToken",
 	"hgSourceReader",
+	"pluginSoftDecode",
 }
 
 // ExportBackupSettings serializes settings.json while stripping machine-local

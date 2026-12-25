@@ -27,10 +27,16 @@ type SourcePlayer struct {
 	pictures             uint64
 	drawn, ended, closed bool
 	err                  error
+	// async has Seek decode on the reader's goroutine: a stream's seek reads
+	// the network and decodes on from the keyframe before, 1 to 2 s for
+	// 1080p HEVC Main 10 with one every 10 s, which would hold the window
+	// (#1441). seeking is until that picture comes.
+	async, seeking bool
 }
 
 type sourceFrame struct {
 	ui.VideoFrame
+	at  time.Duration // where the frame starts, for the first after a seek
 	err error
 }
 
@@ -83,7 +89,9 @@ func NewSourcePlayer(dec ui.VideoSeeker) (*SourcePlayer, error) {
 	return &SourcePlayer{VideoPlayer: vp, dec: d, bitmap: ui.NewBitmap(d.current.Image), pictures: 1, end: d.current.Duration}, nil
 }
 
-func (p *SourcePlayer) start() {
+// start decodes from the reader's next frame, or from seekTo unless it is
+// negative, once the goroutine of before, prev, is done.
+func (p *SourcePlayer) start(prev <-chan struct{}, seekTo time.Duration) {
 	// One queued frame and one in Next. Neither the reader nor a full
 	// channel can block a draw or keep a closed player alive.
 	frames := make(chan sourceFrame, 1)
@@ -92,6 +100,9 @@ func (p *SourcePlayer) start() {
 	dec := p.dec.VideoSeeker
 	go func() {
 		defer close(done)
+		if prev != nil {
+			<-prev
+		}
 		if p.stream != nil {
 			p.stream(stop, frames)
 			return
@@ -102,13 +113,20 @@ func (p *SourcePlayer) start() {
 				return
 			default:
 			}
-			f, err := dec.Next()
+			var f sourceFrame
+			if seekTo >= 0 {
+				f.at, f.err = dec.Seek(seekTo)
+				seekTo = -1
+			}
+			if f.err == nil {
+				f.VideoFrame, f.err = dec.Next()
+			}
 			select {
 			case <-stop:
 				return
-			case frames <- sourceFrame{f, err}:
+			case frames <- f:
 			}
-			if err != nil {
+			if f.err != nil {
 				return
 			}
 		}
@@ -164,12 +182,23 @@ func (p *SourcePlayer) Seek(at time.Duration) {
 	if p.closed {
 		return
 	}
+	prev := p.done
 	if p.stop != nil {
 		close(p.stop)
-		<-p.done
+		if !p.async {
+			<-prev
+		}
 		p.stop, p.frames, p.done = nil, nil, nil
 	}
 	p.last = time.Time{}
+	if p.async {
+		at = max(0, at)
+		p.drawn, p.seeking = true, true // VideoPlayer does not follow
+		p.err, p.ended = nil, false
+		p.pos, p.end = at, at
+		p.start(prev, at)
+		return
+	}
 	p.VideoPlayer.Seek(at)
 	p.err, p.ended = p.VideoPlayer.Err(), p.VideoPlayer.Ended()
 	if p.err == nil {
@@ -202,14 +231,31 @@ func (p *SourcePlayer) CurrentImage() *image.RGBA {
 // leave Position still so the audio synchronizer and watchdog see the stall.
 func (p *SourcePlayer) Draw(c *ui.Context) ui.Element {
 	p.drawn = true
-	if p.Playing() {
+	if p.seeking && !p.closed {
+		select {
+		case f := <-p.frames:
+			p.seeking = false
+			if f.err != nil {
+				p.ended = true
+				if f.err != io.EOF {
+					p.err = f.err
+				}
+				break
+			}
+			p.end = f.at + f.Duration
+			p.show(f.VideoFrame)
+		default:
+			c.After(time.Second / 60)
+		}
+	}
+	if p.Playing() && !p.seeking {
 		now := c.Now()
 		if !p.last.IsZero() {
 			p.pos += time.Duration(float64(max(0, now.Sub(p.last))) * p.Rate())
 		}
 		p.last = now
 		if p.frames == nil {
-			p.start()
+			p.start(nil, -1)
 		}
 		var due ui.VideoFrame
 		for p.pos >= p.end {
@@ -220,8 +266,8 @@ func (p *SourcePlayer) Draw(c *ui.Context) ui.Element {
 						due = ui.VideoFrame{}
 						p.Seek(0)
 						p.last = now
-						if p.Playing() {
-							p.start()
+						if p.Playing() && p.frames == nil {
+							p.start(nil, -1)
 						}
 					} else {
 						p.ended = true
@@ -240,15 +286,19 @@ func (p *SourcePlayer) Draw(c *ui.Context) ui.Element {
 			break
 		}
 		if due.Image != nil {
-			p.dec.current = due
-			p.bitmap.Update(due.Image)
-			p.pictures++
+			p.show(due)
 		}
-		if p.Playing() {
+		if p.Playing() && !p.seeking {
 			c.After(max(time.Second/120, time.Duration(float64(p.end-p.pos)/p.Rate())))
 		}
 	}
 	return ui.Image(c, p.bitmap)
+}
+
+func (p *SourcePlayer) show(f ui.VideoFrame) {
+	p.dec.current = f
+	p.bitmap.Update(f.Image)
+	p.pictures++
 }
 
 func sourceReaderCandidate(vod bool, proxyURL string, opts StreamOptions) bool {

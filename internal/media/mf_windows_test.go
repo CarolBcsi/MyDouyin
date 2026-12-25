@@ -5,6 +5,7 @@ package media
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"image"
 	"io"
 	"net/http"
@@ -866,4 +867,59 @@ func TestWindowsMutedVideoPlaysWithAnimationsOff(t *testing.T) {
 	if v := l.Player().Volume(); v == 0 {
 		t.Fatal("no sound after unmuting")
 	}
+}
+
+// SoftwareDecode plays an MP4 past the 512 MiB a downloaded one may have, as
+// it streams, and seeks in it; what is no MP4 still plays in Media Engine
+// (#1441).
+func TestWindowsSoftwareDecodeStreams(t *testing.T) {
+	isolatePlayback(t)
+	data, err := os.ReadFile("../../testdata/silent.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	size := int64(len(data)) + sourceReaderMaxFile + 1
+	head := []byte{0, 0, 0, 1, 'f', 'r', 'e', 'e', 0, 0, 0, 0, 0, 0, 0, 0} // a 64-bit box to the end
+	binary.BigEndian.PutUint64(head[8:], uint64(size-int64(len(data))))
+	file := io.NewSectionReader(sparseTail{append(data, head...)}, 0, size)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "clip.mp4", time.Time{}, io.NewSectionReader(file, 0, size))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	t.Setenv("TMP", dir)
+	l, err := OpenVideoWithOptions(t.Context(), srv.URL+"/clip.mp4", StreamOptions{SoftwareDecode: true, SplitMP4Audio: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if !l.UsedSourceReader() {
+		t.Fatal("Media Engine plays it")
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("it was downloaded: %v", entries)
+	}
+	p := l.SourcePlayer()
+	tt := ui.NewTester(func(c *ui.Context) { p.Draw(c).Fill() }, 16, 16)
+	seek := 1250 * time.Millisecond
+	l.Seek(seek)
+	l.Sync()
+	tt.Frame()
+	for end := time.Now().Add(5 * time.Second); p.PictureCount() < 2 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		tt.Advance(20 * time.Millisecond)
+	}
+	if pos := l.Position(); p.PictureCount() != 2 || pos != seek || p.Err() != nil {
+		t.Fatalf("sought to %v, %d pictures, %v", pos, p.PictureCount(), p.Err())
+	}
+}
+
+// sparseTail reads as b and zeros past it.
+type sparseTail struct{ b []byte }
+
+func (s sparseTail) ReadAt(p []byte, off int64) (int, error) {
+	clear(p)
+	if off < int64(len(s.b)) {
+		copy(p, s.b[off:])
+	}
+	return len(p), nil
 }

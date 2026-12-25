@@ -74,6 +74,11 @@ type StreamOptions struct {
 	preloadHead   bool // a background MP4 probe must not download past its cached prefix
 	// SourceReader uses the Windows file decoder for a VOD that Media Engine rejects.
 	SourceReader bool
+	// SoftwareDecode plays a Windows VOD MP4 through Source Reader, which has
+	// no GPU to decode with, reading the stream as it plays: for a GPU driver
+	// that drops pictures under Media Engine (#1441). What Source Reader does
+	// not open plays in Media Engine.
+	SoftwareDecode bool
 	// ManualReaderFallback leaves the retry to a caller that also manages
 	// alternative renditions, so the same MP4 isn't downloaded twice.
 	ManualReaderFallback bool
