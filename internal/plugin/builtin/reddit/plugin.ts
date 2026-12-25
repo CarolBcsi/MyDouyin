@@ -5,6 +5,7 @@
 // importCookie / logout / settingsSchema / callAction。
 
 import {
+  ApiError,
   WEB_UA,
   REDDIT_REFERER,
   NormalizedCommentThread,
@@ -677,25 +678,31 @@ function parseUserListSpec(raw: string): { prefix: string; username: string } {
   return { prefix: "", username: "" };
 }
 
-async function fetchVideoFeedListing(after: string) {
-  let res = await fetchListing("/search.json", {
-    q: "site:v.redd.it",
-    sort: "hot",
-    t: "week",
-    include_over_18: getShowNsfw() ? "on" : "off",
-    after,
-  });
-  let playable = res.posts.filter((p) => p.playable && p.videoVariants.length > 0);
-  if (!after && playable.length === 0) {
-    const fb = await fetchListing("/r/popular/hot.json", { limit: "50" }).catch(() => ({
-      posts: [] as NormalizedPost[],
-      commentCards: [] as NormalizedUserCommentCard[],
-      after: "",
-    }));
-    playable = fb.posts.filter((p) => p.playable && p.videoVariants.length > 0);
-    res = fb;
+// 视频流先用搜索；搜索被拦或没有结果时改从热门里挑视频，游标加前缀，后续页接着翻热门。
+const POPULAR_CURSOR = "popular:";
+
+async function fetchVideoFeedListing(cursor: string) {
+  const playable = (posts: NormalizedPost[]) => posts.filter((p) => p.playable && p.videoVariants.length > 0);
+  if (!cursor.startsWith(POPULAR_CURSOR)) {
+    try {
+      const res = await fetchListing("/search.json", {
+        q: "site:v.redd.it",
+        sort: "hot",
+        t: "week",
+        include_over_18: getShowNsfw() ? "on" : "off",
+        after: cursor,
+      });
+      const posts = playable(res.posts);
+      if (cursor || posts.length > 0) return { posts, after: res.after };
+    } catch (err) {
+      if (cursor || !(err instanceof ApiError) || err.status !== 403) throw err;
+    }
   }
-  return { posts: playable, after: res.after };
+  const res = await fetchListing("/r/popular/hot.json", {
+    limit: "100",
+    after: cursor.slice(POPULAR_CURSOR.length),
+  });
+  return { posts: playable(res.posts), after: res.after && POPULAR_CURSOR + res.after };
 }
 
 // ---------- 插件导出 Hooks ----------

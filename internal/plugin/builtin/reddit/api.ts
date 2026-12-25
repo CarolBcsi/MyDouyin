@@ -52,7 +52,7 @@ export interface SessionState {
   mode: "oauth" | "cookie" | "guest";
   oauthToken: string;
   hasRedditSession: boolean;
-  hasTokenV2: boolean;
+  tokenV2: string;
 }
 
 export interface RedditViewer {
@@ -581,15 +581,15 @@ export function getSession(): SessionState {
     }
   }
   const hasRedditSession = Boolean(trimStr(cookies.reddit_session));
-  const hasTokenV2 = Boolean(trimStr(cookies.token_v2));
-  const hasCookie = hasRedditSession || hasTokenV2;
+  const tokenV2 = trimStr(cookies.token_v2);
+  const hasCookie = hasRedditSession || Boolean(tokenV2);
   if (oauthToken) {
     return {
       signedIn: true,
       mode: "oauth",
       oauthToken,
       hasRedditSession,
-      hasTokenV2,
+      tokenV2,
     };
   }
   if (hasCookie) {
@@ -598,7 +598,7 @@ export function getSession(): SessionState {
       mode: "cookie",
       oauthToken: "",
       hasRedditSession,
-      hasTokenV2,
+      tokenV2,
     };
   }
   return {
@@ -606,7 +606,7 @@ export function getSession(): SessionState {
     mode: "guest",
     oauthToken: "",
     hasRedditSession: false,
-    hasTokenV2: false,
+    tokenV2: "",
   };
 }
 
@@ -992,6 +992,33 @@ function looksLikeBlockHtml(text: string): boolean {
   );
 }
 
+// 风控页。另一种「whoa there, pardner … Try logging in」页说的是凭据没被认可，不算在内。
+function isNetworkBlock(text: string): boolean {
+  return /blocked by network security|you've been blocked/i.test(text);
+}
+
+function networkBlockHint(path: string): string {
+  if (path.includes("/search.json")) {
+    return "Reddit 风控拦截了关键词搜索，不是账号问题。可以改搜 r/社区名、u/用户名，或粘贴帖子链接";
+  }
+  if (/\/new\.json/.test(path)) return "Reddit 风控拦截了「最新」排序，不是账号问题，请换其他排序";
+  return "Reddit 风控拦截了这个请求，不是账号问题，请稍后重试";
+}
+
+// 与登录无关的拒绝不提「登录」，免得用户白白重新登录。
+function accessError(session: SessionState, status: number, text: string, path: string): ApiError {
+  if (!session.signedIn) {
+    return new ApiError("Reddit 限制了当前网络的访客访问，请先登录 Reddit 账号后再继续浏览", status);
+  }
+  if (isNetworkBlock(text)) {
+    return new ApiError(`${networkBlockHint(path)} (HTTP ${status})`, status);
+  }
+  if (status === 403 && text.includes('"reason"')) {
+    return new ApiError("Reddit 拒绝访问，这里可能是私密或受限的社区 (HTTP 403)", status);
+  }
+  return new ApiError(`Reddit 登录凭据已失效，请重新登录 Reddit 账号 (HTTP ${status})`, status);
+}
+
 function buildRequestHeaders(session: SessionState, isPost = false, modhash = ""): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: "application/json, text/plain, */*",
@@ -1019,24 +1046,65 @@ function appendRawJson(pathAndQuery: string): string {
   return pathAndQuery + (pathAndQuery.includes("?") ? "&" : "?") + "raw_json=1";
 }
 
-export async function redditGetJson(pathAndQuery: string): Promise<any> {
-  const session = getSession();
-  const base = apiBase(session.mode);
-  const fullPath = pathAndQuery.startsWith("/") ? pathAndQuery : "/" + pathAndQuery;
-  const url = base + appendRawJson(fullPath);
+// www.reddit.com 的风控对已登录会话也拦这几种列表（/best 与评论不拦），
+// oauth.reddit.com 则凭同一会话的 token_v2 放行；评论反而会被后者拦，不能整体切换。
+// 「最新」和搜索两边都拦。
+const TOKEN_LISTING = /^\/(?:r\/[^/?]+\/)?(?:hot|top|rising)\.json(?:\?|$)/;
 
-  const resp = await fetch(url, {
+// token_v2 约一天过期。带着 reddit_session 而不带 token_v2 访问首页，Reddit 会签发新的，
+// 由宿主从 Set-Cookie 存回会话。
+async function renewTokenV2(stale: string): Promise<string> {
+  const base = apiBase("cookie") + "/";
+  const cookie = host
+    .getCookieHeader(base)
+    .split("; ")
+    .filter((pair) => !pair.startsWith("token_v2="))
+    .join("; ");
+  const resp = await fetch(base, {
+    method: "GET",
+    headers: { Accept: "text/html", "User-Agent": WEB_UA, Cookie: cookie },
+  });
+  await resp.text();
+  const next = getSession().tokenV2;
+  return next === stale ? "" : next;
+}
+
+async function sendGet(session: SessionState, fullPath: string) {
+  const resp = await fetch(apiBase(session.mode) + appendRawJson(fullPath), {
     method: "GET",
     headers: buildRequestHeaders(session, false),
   });
-  const text = await resp.text();
+  return { resp, text: await resp.text() };
+}
+
+async function sendListingWithToken(session: SessionState, fullPath: string) {
+  const send = (token: string) => sendGet({ ...session, mode: "oauth", oauthToken: token }, fullPath);
+  const canRenew = session.hasRedditSession;
+  const token = session.tokenV2 || (canRenew ? await renewTokenV2("") : "");
+  if (!token) return sendGet(session, fullPath);
+  const first = await send(token);
+  const refused =
+    first.resp.status === 401 || (first.resp.status === 403 && /whoa there, pardner/i.test(first.text));
+  if (!refused || !canRenew) return first;
+  const renewed = await renewTokenV2(token);
+  return renewed ? send(renewed) : first;
+}
+
+export async function redditGetJson(pathAndQuery: string): Promise<any> {
+  const session = getSession();
+  const fullPath = pathAndQuery.startsWith("/") ? pathAndQuery : "/" + pathAndQuery;
+  // token 只发给 Reddit，不发给用户自设的镜像站。
+  const viaToken =
+    session.mode === "cookie" &&
+    TOKEN_LISTING.test(fullPath) &&
+    (isDefaultRedditBase(configuredBase()) || isLoopbackBase());
+  const { resp, text } = viaToken
+    ? await sendListingWithToken(session, fullPath)
+    : await sendGet(session, fullPath);
   const ct = trimStr(resp.headers?.get?.("content-type")).toLowerCase();
 
   if (resp.status === 401 || resp.status === 403 || ct.includes("text/html") || looksLikeBlockHtml(text)) {
-    if (!session.signedIn) {
-      throw new ApiError("Reddit 限制了当前网络的访客访问，请先登录 Reddit 账号后再继续浏览", resp.status);
-    }
-    throw new ApiError(`Reddit 登录凭据已失效或无权访问，请先登录 Reddit 账号重试 (HTTP ${resp.status})`, resp.status);
+    throw accessError(session, resp.status, text, fullPath);
   }
   if (resp.status === 429) {
     throw new ApiError("Reddit 请求过于频繁，请稍后重试 (HTTP 429)", 429);
@@ -1056,12 +1124,7 @@ export async function redditGetJson(pathAndQuery: string): Promise<any> {
   if (json && typeof json === "object" && !Array.isArray(json)) {
     captureModhash(json);
     if (json.error === 403 || json.error === 401) {
-      throw new ApiError(
-        session.signedIn
-          ? "Reddit 登录凭据已失效，请先登录 Reddit 账号重试"
-          : "Reddit 限制访客访问，请先登录 Reddit 账号",
-        parseNum(json.error),
-      );
+      throw accessError(session, parseNum(json.error), text, fullPath);
     }
   }
   return json;
@@ -1102,6 +1165,7 @@ export async function redditPostForm(path: string, fields: Record<string, string
   });
   const text = await resp.text();
   if (resp.status === 401 || resp.status === 403 || looksLikeBlockHtml(text)) {
+    if (isNetworkBlock(text)) throw accessError(session, resp.status, text, fullPath);
     throw new ApiError(`Reddit 认证失败或无权操作，请先登录 Reddit 账号 (HTTP ${resp.status})`, resp.status);
   }
   if (resp.status === 429) {

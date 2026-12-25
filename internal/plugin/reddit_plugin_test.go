@@ -1125,3 +1125,120 @@ func TestRedditSettingsAndOAuthMode(t *testing.T) {
 		t.Fatalf("AuthStatus after clearing OAuth = %+v err=%v", authGuest, err)
 	}
 }
+
+// Reddit's network security refuses hot/top/rising listings on
+// www.reddit.com to a signed-in session, and serves them to the same session's
+// token_v2 as a Bearer token. It refuses new and search either way.
+func TestRedditSessionTokenReadsListingsWebRefuses(t *testing.T) {
+	t.Parallel()
+	const blockPage = `<!doctype html><html><head><title>Blocked</title></head><body>You've been blocked by network security.</body></html>`
+	var (
+		mu       sync.Mutex
+		issued   int
+		valid    string
+		searches int
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		block := func() {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, blockPage)
+		}
+		bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		switch r.URL.Path {
+		case "/":
+			if ck := r.Header.Get("Cookie"); !strings.Contains(ck, "reddit_session=") || strings.Contains(ck, "token_v2=") {
+				t.Errorf("renewal sent the wrong cookies: %q", ck)
+			}
+			issued++
+			valid = "tok" + string(rune('0'+issued))
+			http.SetCookie(w, &http.Cookie{Name: "token_v2", Value: valid, Path: "/"})
+		case "/best.json":
+			if bearer != "" {
+				block()
+				return
+			}
+			_ = json.NewEncoder(w).Encode(redditListing("", redditPostThing(map[string]any{"id": "best1", "title": "Best", "subreddit": "golang"})))
+		case "/search.json":
+			searches++
+			block()
+		case "/new.json":
+			block()
+		case "/r/secret/hot.json":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"reason":"private","message":"Forbidden","error":403}`)
+		case "/hot.json", "/r/all/hot.json", "/r/popular/hot.json":
+			if bearer == "" {
+				block()
+				return
+			}
+			if bearer != valid {
+				w.Header().Set("Content-Type", "text/html")
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, `<html><body>whoa there, pardner! Your request has been blocked due to a network policy. Try logging in</body></html>`)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(redditListing("t3_next", redditPostThing(map[string]any{
+				"id": "vid" + r.URL.Query().Get("after"), "title": "Listed", "subreddit": "golang", "is_video": true,
+				"secure_media": map[string]any{"reddit_video": map[string]any{"hls_url": "https://v.redd.it/x/HLSPlaylist.m3u8", "height": 720}},
+			})))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	inst := openRedditTestInstance(t, srv.URL)
+	ctx := context.Background()
+	if err := inst.ImportCookie("reddit_session=sess_1; loid=l1"); err != nil {
+		t.Fatalf("ImportCookie: %v", err)
+	}
+	browse := func(q BrowseQuery) (BrowsePage, error) { return inst.BrowseCatalog(ctx, q) }
+	mustList := func(what string, q BrowseQuery) {
+		t.Helper()
+		if page, err := browse(q); err != nil || len(page.Cards) != 1 {
+			t.Fatalf("%s = %d cards, err=%v; want 1 card", what, len(page.Cards), err)
+		}
+	}
+
+	mustList("community", BrowseQuery{Kind: "explore", Page: 1, Filters: map[string]string{"category": "all"}})
+	mustList("home by hot", BrowseQuery{Kind: "home", Page: 1, Filters: map[string]string{"category": "hot"}})
+	mustList("home by best", BrowseQuery{Kind: "home", Page: 1})
+
+	mu.Lock()
+	if issued != 1 {
+		t.Errorf("token renewed %d times while valid, want 1", issued)
+	}
+	valid = "expired-on-the-server"
+	mu.Unlock()
+	mustList("popular after the token expired", BrowseQuery{Kind: "popular", Page: 1})
+
+	mustList("video page 1", BrowseQuery{Kind: "video", Page: 1})
+	mustList("video page 2", BrowseQuery{Kind: "video", Page: 2})
+	mu.Lock()
+	if searches != 1 {
+		t.Errorf("video feed searched %d times, want 1: page 2 goes on in the listing page 1 came from", searches)
+	}
+	renewals := issued
+	mu.Unlock()
+
+	// Signing in again helps with neither of these, so neither may ask for it.
+	for what, q := range map[string]BrowseQuery{
+		"关键词搜索": {Query: "golang", Page: 1},
+		"「最新」":  {Kind: "home", Page: 1, Filters: map[string]string{"category": "new"}},
+		"私密":    {Kind: "explore", Page: 1, Filters: map[string]string{"category": "secret"}},
+	} {
+		_, err := browse(q)
+		if err == nil || !strings.Contains(err.Error(), what) || strings.Contains(err.Error(), "登录") {
+			t.Errorf("error = %v, want one that says %s and not 登录", err, what)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if issued != renewals {
+		t.Errorf("a private community renewed the token")
+	}
+}
