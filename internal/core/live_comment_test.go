@@ -195,8 +195,8 @@ func TestLiveCommentPageReadinessScriptAndDiagnostics(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "直播间暂时无法载入") {
 		t.Fatalf("awaitLiveCommentPage err = %v, want 直播间暂时无法载入", err)
 	}
-	if !strings.Contains(gotScript, "replace(/\\/+$/, '')") || !strings.Contains(gotScript, "document.readyState === 'interactive'") {
-		t.Fatalf("readiness script missing trailing-slash or interactive check: %s", gotScript)
+	if !strings.Contains(gotScript, dy.LivePageCheck("123")) {
+		t.Fatalf("the script doesn't look for a page that can sign: %s", gotScript)
 	}
 	events := c.recentDiagEvents()
 	if len(events) == 0 || events[len(events)-1].Action != "live_comment" || events[len(events)-1].Code != "page_timeout" {

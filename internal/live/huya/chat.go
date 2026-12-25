@@ -240,6 +240,10 @@ func tarsReadBytesMap(buf []byte) map[string][]byte {
 	return out
 }
 
+// statusBindPhone is the status on which Huya's room page asks for a phone
+// number; the answer itself says nothing.
+const statusBindPhone = 905
+
 // sendReply is liveui.sendMessage's answer (SendMessageRsp).
 type sendReply struct {
 	status int
@@ -393,6 +397,9 @@ func (p *Provider) SendChat(ctx context.Context, roomID, text string) (live.Danm
 				return live.DanmakuMsg{}, err
 			}
 		case reply != nil && sentMsg:
+			if reply.status == statusBindPhone && reply.toast == "" {
+				reply.toast = "虎牙要求先绑定手机号，请在虎牙官网或 App 绑定后再发"
+			}
 			if reply.status != 0 {
 				return live.DanmakuMsg{}, &live.ChatRejected{Code: reply.status, Msg: reply.toast}
 			}

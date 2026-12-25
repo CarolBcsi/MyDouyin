@@ -1725,8 +1725,9 @@ func (a *app) liveSendDanmakuForCell(cell *liveCell) {
 	plat, rid := cell.platform, cell.roomID
 
 	go func() {
-		// Douyin may first load its signed-in room page to sign the send.
-		ctx, cancel := context.WithTimeout(l.session, 30*time.Second)
+		// Douyin may first load its signed-in room page (livePageTimeout) to
+		// sign the send, which then has 12 s of its own.
+		ctx, cancel := context.WithTimeout(l.session, 45*time.Second)
 		sent, err := svc.SendDanmaku(ctx, plat, rid, txt)
 		cancel()
 		a.post(func() {

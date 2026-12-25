@@ -330,6 +330,11 @@ var enTextLive = map[string]string{
 	"%s未发出这条弹幕：%s":                "%s didn't send this danmaku: %s",
 	"%s未发出这条弹幕（代码 %d），可能被禁言或发言太快": "%s didn't send this danmaku (code %d). You may be muted or sending too fast",
 	"发送弹幕超时，请检查网络后重试":             "Sending danmaku timed out. Check your network and retry",
+	// 发弹幕失败的原因 (#1564)
+	"内置网页打不开，请重启软件后再试":             "The built-in browser couldn't open. Restart the app and try again",
+	"抖音直播间网页没有加载出来，请检查网络后再试":       "Douyin's live room page didn't load. Check your network and try again",
+	"抖音直播间网页的签名还没就绪，请稍后再试":         "Douyin's live room page isn't ready to sign yet. Try again later",
+	"虎牙要求先绑定手机号，请在虎牙官网或 App 绑定后再发": "Huya wants a phone number first. Link one on Huya's site or app, then send again",
 	// MyLive Twitch 与 AI 字幕 (#797)
 	"Twitch 弹幕只能查看，暂不支持发送": "Twitch chat is read-only here; sending isn't supported",
 	"AI 实时字幕与翻译":           "AI real-time subtitles and translation",

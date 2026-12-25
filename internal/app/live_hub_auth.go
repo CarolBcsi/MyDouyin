@@ -799,6 +799,9 @@ func (a *app) liveSaveCookies(p livepkg.Platform, list []dy.Cookie) error {
 		defer l.douyuPersistMu.Unlock()
 	}
 	header, ok := formatCookiePairs(list)
+	if p == livepkg.PlatformHuya {
+		header, ok = formatCookiePairs(huyaChatCookies(list, time.Now()))
+	}
 	if !ok {
 		return errors.New("空 Cookie")
 	}

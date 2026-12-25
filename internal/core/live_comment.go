@@ -116,10 +116,7 @@ func (e *env) sendDouyinLiveComment(ctx context.Context, room func(context.Conte
 // player meanwhile: the app plays the room, the hidden page only signs.
 func awaitLiveCommentPage(ctx context.Context, e *env, eval func(context.Context, string) (any, error), webRID string) error {
 	check := `document.querySelectorAll('video,audio').forEach(m => { m.muted = true; try { m.pause(); } catch (_) {} });
-const path = location.pathname.replace(/\/+$/, '');
-const ready = location.origin === 'https://live.douyin.com' && path === ` + strconv.Quote("/"+webRID) +
-		` && (document.readyState === 'complete' || document.readyState === 'interactive') && typeof window.bdms === 'object';
-return ready ? 'ready' : ('state=' + document.readyState + ' bdms=' + typeof window.bdms + ' host=' + location.hostname + ' pathMatch=' + (path === ` + strconv.Quote("/"+webRID) + `))`
+` + dy.LivePageCheck(webRID)
 	ready, cancel := context.WithTimeout(ctx, liveCommentReadyTimeout)
 	defer cancel()
 	lastDetail := "no response"

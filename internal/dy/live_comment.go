@@ -14,6 +14,17 @@ import (
 
 const LiveCommentLimit = 50
 
+// LivePageCheck is a script that answers "ready" once webRID's room page can
+// sign a request, else what it lacks. The signer, window.bdms, runs before the
+// document is complete, which waits on every picture of the page: seconds
+// more, or never on a slow line (#864, #1564).
+func LivePageCheck(webRID string) string {
+	return `const path = location.pathname.replace(/\/+$/, '');
+const room = path === ` + strconv.Quote("/"+webRID) + `;
+return location.origin === 'https://live.douyin.com' && room && document.readyState !== 'loading' && typeof window.bdms === 'object'
+  ? 'ready' : 'state=' + document.readyState + ' bdms=' + typeof window.bdms + ' host=' + location.hostname + ' pathMatch=' + room;`
+}
+
 // SendLiveComment submits one plain-text comment through the official room
 // page, whose scripts sign the same-origin request. It never retries a write.
 func SendLiveComment(ctx context.Context, eval func(context.Context, string) (any, error), room Live, text string) (LiveMessage, error) {

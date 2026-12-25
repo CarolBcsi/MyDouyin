@@ -339,6 +339,13 @@ func TestHuyaSendChatFailures(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 	})
+	t.Run("phone not bound", func(t *testing.T) { // #1564: the reply has no words of its own
+		p := newChatProvider(t, &fakeHuyaSocket{status: 905}, chatCookie)
+		_, err := p.SendChat(t.Context(), "10188", "hi")
+		if err == nil || !strings.Contains(err.Error(), "绑定手机号") {
+			t.Fatalf("err = %v", err)
+		}
+	})
 	t.Run("missing status before rejection", func(t *testing.T) {
 		p := newChatProvider(t, &fakeHuyaSocket{sendEmpty: true, status: 5}, chatCookie)
 		_, err := p.SendChat(t.Context(), "10188", "hi")
