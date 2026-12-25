@@ -245,6 +245,7 @@ func (a *app) pluginCreateWebSign(p *pluginApp, loginURL, domain string, gen int
 		if runtime.GOOS == "darwin" {
 			pageOpts.UserAgentSuffix = safariUA
 		}
+		pageOpts = pluginUserAgentPageOptions(pageOpts, p.manifest.Network.UserAgent)
 		var err error
 		v, err = newWebView(a.win, mygo.WebViewOptions{
 			URL:             "about:blank",

@@ -265,7 +265,7 @@ func (a *app) pluginWebDialog(c *ui.Context, p *pluginApp) {
 			return
 		}
 		if win.view == nil {
-			view, err := newWebView(a.win, mygo.WebViewOptions{URL: p.manifest.Network.LoginURL, Page: mygo.PageOptions{Untrusted: true, Session: p.webSession, ZoomFactor: min(1, max(0.4, float64(w)/1100))}})
+			view, err := newWebView(a.win, mygo.WebViewOptions{URL: p.manifest.Network.LoginURL, Page: pluginUserAgentPageOptions(mygo.PageOptions{Untrusted: true, Session: p.webSession, ZoomFactor: min(1, max(0.4, float64(w)/1100))}, p.manifest.Network.UserAgent)})
 			if err != nil {
 				a.toast = tl("无法打开登录页")
 				open = false

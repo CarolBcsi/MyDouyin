@@ -152,7 +152,7 @@ func cloneManifest(m Manifest) Manifest {
 		&out.ID, &out.Version, &out.Name, &out.Label, &out.Group,
 		&out.AccentColor, &out.Layout, &out.CardAspect, &out.Entry, &out.Icon, &out.IconPNG,
 		&out.SearchHint, &out.SourceDir,
-		&out.Network.LoginURL, &out.Network.BaseURL, &out.Network.ProxyPolicy, &out.Network.ImageReferer,
+		&out.Network.LoginURL, &out.Network.BaseURL, &out.Network.ProxyPolicy, &out.Network.ImageReferer, &out.Network.UserAgent,
 		&out.Open.IDPattern,
 	} {
 		*s = strings.Clone(*s)

@@ -1200,6 +1200,13 @@ func (rt *pluginRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 			outReq.Header.Set("Cookie", cookies)
 		}
 	}
+	// Replaces the script's own, see NetworkPolicy.UserAgent.
+	if ua := rt.host.manifest.Network.UserAgent; ua != "" && outReq.Header.Get("User-Agent") != ua {
+		if outReq == req {
+			outReq = req.Clone(req.Context())
+		}
+		outReq.Header.Set("User-Agent", ua)
+	}
 	if outReq.Header.Get("Accept-Encoding") == "" && outReq.Method != http.MethodHead && outReq.Header.Get("Range") == "" {
 		if outReq == req {
 			outReq = req.Clone(req.Context())

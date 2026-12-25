@@ -6,6 +6,8 @@ package plugin
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -81,6 +83,25 @@ type NetworkPolicy struct {
 	AllowedHosts           []string `json:"allowedHosts,omitempty"`
 	AllowConfiguredOrigins bool     `json:"allowConfiguredOrigins,omitempty"`
 	ImageReferer           string   `json:"imageReferer,omitempty"`
+	// UserAgent, when set, is the user agent of the plugin's built-in login
+	// pages and of every request its script makes, replacing one the script
+	// sets: Cloudflare ties cf_clearance to the user agent that earned it.
+	// Streams and covers, which the app loads itself, keep their own.
+	UserAgent string `json:"userAgent,omitempty"`
+}
+
+// UnmarshalJSON refuses a userAgent that is not printable ASCII, which could
+// split a header or reach the site differently from a WebView and from fetch.
+func (n *NetworkPolicy) UnmarshalJSON(raw []byte) error {
+	type plain NetworkPolicy
+	if err := json.Unmarshal(raw, (*plain)(n)); err != nil {
+		return err
+	}
+	n.UserAgent = strings.Trim(n.UserAgent, " ")
+	if strings.ContainsFunc(n.UserAgent, func(r rune) bool { return r < ' ' || r > '~' }) {
+		return errors.New("network.userAgent must be printable ASCII")
+	}
+	return nil
 }
 
 type RouteSpec struct {

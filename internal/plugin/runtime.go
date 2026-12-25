@@ -567,6 +567,9 @@ func (s *scriptInstance) hostGlobals(w *runtimeWorker) map[string]any {
 				"proxyUrl": proxyURL,
 				"direct":   direct,
 			}
+			if ua := s.manifest.Network.UserAgent; ua != "" {
+				cfg["userAgent"] = ua
+			}
 			if !s.legacyHostConfig {
 				cfg["hevcAudioProbe"] = true
 				cfg["cctvH5E"] = media.H5EAvailable()

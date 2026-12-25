@@ -377,10 +377,10 @@ func (a *app) pluginStartWebQR(p *pluginApp) {
 	webSess := a.pluginWebQRSession(p)
 	v, err := newWebView(a.win, mygo.WebViewOptions{
 		URL: initialURL,
-		Page: mygo.PageOptions{
+		Page: pluginUserAgentPageOptions(mygo.PageOptions{
 			Session:         webSess,
 			UserAgentSuffix: safariUA,
-		},
+		}, p.manifest.Network.UserAgent),
 		BackgroundColor: onOff(pal.dark, "#1b1c23", "#ffffff"),
 	})
 	if err != nil {

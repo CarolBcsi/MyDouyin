@@ -116,14 +116,27 @@ func (a *app) pluginDefaultCookieAuthTab() pluginCookieAuthTab {
 // Chrome UA override), Firefox ESR on Windows WebView2 (ytVerifyPageOptions),
 // and no injected preload scripts so Google/Apple OAuth run in a pristine
 // browser context.
-func pluginCookieWebPageOptions(opts mygo.PageOptions, goos string) mygo.PageOptions {
+// A plugin's own userAgent (manifest network.userAgent) replaces both.
+func pluginCookieWebPageOptions(opts mygo.PageOptions, goos, userAgent string) mygo.PageOptions {
 	opts.UserAgent = ""
 	opts.PreloadScript = ""
 	opts.PreloadAllFrames = false
+	if userAgent != "" {
+		return pluginUserAgentPageOptions(opts, userAgent)
+	}
 	if goos == "darwin" {
 		opts.UserAgentSuffix = safariUA
 	}
 	return ytVerifyPageOptions(opts, goos)
+}
+
+// pluginUserAgentPageOptions gives a plugin's login page exactly the user agent
+// of the plugin's requests, when its manifest sets one (network.userAgent).
+func pluginUserAgentPageOptions(opts mygo.PageOptions, userAgent string) mygo.PageOptions {
+	if userAgent != "" {
+		opts.UserAgent, opts.UserAgentSuffix = userAgent, ""
+	}
+	return opts
 }
 
 func (p *pluginApp) closeCookieWebLogin() {
@@ -590,7 +603,7 @@ func (a *app) pluginCreateCookieWebLogin(p *pluginApp, gen int) {
 		webSess = mygo.NewSession("plugin-cookie-login-" + p.id)
 		pageOpts.Session = webSess
 	}
-	pageOpts = pluginCookieWebPageOptions(pageOpts, runtime.GOOS)
+	pageOpts = pluginCookieWebPageOptions(pageOpts, runtime.GOOS, p.manifest.Network.UserAgent)
 	bgColor := onOff(pal.dark, "#16181c", "#ffffff")
 
 	// Create at about:blank first so WebKit attaches webSess's WKWebsiteDataStore

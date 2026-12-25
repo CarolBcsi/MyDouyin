@@ -1420,7 +1420,7 @@ func (a *app) pluginComicWebModalDialog(c *ui.Context, p *pluginApp) {
 						Untrusted:  true,
 						Session:    wm.session,
 						ZoomFactor: min(1, max(0.5, float64(w)/1100)),
-					}, runtime.GOOS)
+					}, runtime.GOOS, p.manifest.Network.UserAgent)
 					bgColor := onOff(pal.dark, "#16181c", "#ffffff")
 					view, err := newWebView(a.win, mygo.WebViewOptions{
 						URL:             startURL,
