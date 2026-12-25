@@ -1,6 +1,6 @@
 {
   "id": "reddit",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": "MyReddit",
   "label": "Reddit",
   "aliases": [
@@ -62,7 +62,6 @@
           "options": [
             { "value": "best", "label": "推荐" },
             { "value": "hot", "label": "热门" },
-            { "value": "new", "label": "最新" },
             { "value": "rising", "label": "上升" }
           ]
         }
@@ -79,7 +78,6 @@
           "options": [
             { "value": "hot", "label": "热门" },
             { "value": "top", "label": "精华" },
-            { "value": "new", "label": "最新" },
             { "value": "rising", "label": "上升" }
           ]
         }

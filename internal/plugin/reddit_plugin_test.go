@@ -825,7 +825,7 @@ func TestRedditAuthenticatedFlowCommentsInteractAndSearch(t *testing.T) {
 		t.Fatalf("home page 1 = %+v err=%v", pg1, err)
 	}
 	pg2, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "home", Filters: map[string]string{"category": "best"}, Page: 2})
-	if err != nil || len(pg2.Cards) != 1 || pg2.Cards[0].ID != "t3_p2" || pg2.HasMore {
+	if err != nil || len(pg2.Cards) != 1 || pg2.Cards[0].ID != "t3_p2" {
 		t.Fatalf("home page 2 = %+v err=%v", pg2, err)
 	}
 
@@ -1418,5 +1418,187 @@ func TestRedditListGoesOnAfterOtherTabs(t *testing.T) {
 	}
 	if n := browse("first", 2); n != 15 {
 		t.Errorf("page 2 of the first tab has %d posts, want 15", n)
+	}
+}
+
+// An account that joined one community gets a home of a few posts, the same by
+// every sort, with no next page. All of Reddit goes in between and after them.
+func TestRedditHomeOfFewCommunitiesGoesOn(t *testing.T) {
+	t.Parallel()
+	var (
+		mu         sync.Mutex
+		many       bool
+		popularReq int
+	)
+	posts := func(prefix string, n int, sub func(i int) string) []map[string]any {
+		out := make([]map[string]any, n)
+		for i := range out {
+			out[i] = redditPostThing(map[string]any{"id": prefix + string(rune('a'+i)), "title": "P", "subreddit": sub(i)})
+		}
+		return out
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		after := r.URL.Query().Get("after")
+		sort := strings.TrimSuffix(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:], ".json")
+		popular := func(i int) string { return "pop" + string(rune('a'+i)) }
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/r/popular/"):
+			popularReq++
+			_ = json.NewEncoder(w).Encode(redditListing("pnext"+after, posts("pop"+sort+after, 5, popular)...))
+		case many:
+			_ = json.NewEncoder(w).Encode(redditListing("hnext", posts("many"+after, 5, popular)...))
+		case sort == "rising":
+			_ = json.NewEncoder(w).Encode(redditListing(""))
+		default:
+			_ = json.NewEncoder(w).Encode(redditListing("", posts("trade", 5, func(int) string { return "Trading" })...))
+		}
+	}))
+	defer srv.Close()
+	inst := openRedditTestInstance(t, srv.URL)
+	ctx := context.Background()
+	if err := inst.ImportCookie("reddit_session=s1; token_v2=tok"); err != nil {
+		t.Fatal(err)
+	}
+	browse := func(sort string, page int) (ids []string, more bool) {
+		t.Helper()
+		p, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "home", Page: page, Filters: map[string]string{"category": sort}})
+		if err != nil {
+			t.Fatalf("%s page %d: %v", sort, page, err)
+		}
+		for _, c := range p.Cards {
+			ids = append(ids, c.ID)
+		}
+		return ids, p.HasMore
+	}
+
+	seen := map[string]bool{}
+	for page := 1; page <= 3; page++ {
+		ids, more := browse("best", page)
+		if len(ids) < 5 || !more {
+			t.Fatalf("page %d has %d posts, more=%v; the list ended", page, len(ids), more)
+		}
+		for _, id := range ids {
+			if seen[id] {
+				t.Errorf("page %d repeats %s", page, id)
+			}
+			seen[id] = true
+		}
+	}
+	best, _ := browse("best", 1)
+	hot, _ := browse("hot", 1)
+	if !slices.Contains(best, "t3_tradea") || !strings.HasPrefix(best[1], "t3_popbest") {
+		t.Errorf("推荐 = %v, want the joined community and others in turn", best)
+	}
+	if slices.Equal(best, hot) || !slices.ContainsFunc(hot, func(id string) bool { return strings.HasPrefix(id, "t3_pophot") }) {
+		t.Errorf("热门 = %v, the same as 推荐", hot)
+	}
+	if ids, more := browse("rising", 1); len(ids) == 0 || !more {
+		t.Errorf("上升 = %v, more=%v; want posts", ids, more)
+	}
+	feed, err := inst.HomeFeed(ctx, "")
+	if err != nil || !feed.HasMore {
+		t.Fatalf("HomeFeed = %+v, err %v; want more", feed, err)
+	}
+	if next, err := inst.HomeFeed(ctx, feed.NextCursor); err != nil || len(next.Sections) == 0 {
+		t.Errorf("HomeFeed's next page = %+v, err %v", next, err)
+	}
+
+	// A home of many communities stays the account's own.
+	mu.Lock()
+	many = true
+	mu.Unlock()
+	browse("best", 1)
+	mu.Lock()
+	popularReq = 0
+	mu.Unlock()
+	for page := 1; page <= 2; page++ {
+		ids, _ := browse("best", page)
+		if slices.ContainsFunc(ids, func(id string) bool { return strings.HasPrefix(id, "t3_pop") }) {
+			t.Errorf("page %d of a full home = %v, has posts from outside it", page, ids)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if popularReq != 0 {
+		t.Errorf("a full home asked for others' posts %d times", popularReq)
+	}
+}
+
+// reddit.com's home recommends from everywhere, whatever the account joined.
+// The JSON API has none of that: it is in the web page's own feed, as HTML.
+func TestRedditHomeRecommends(t *testing.T) {
+	t.Parallel()
+	post := func(id, sub, kind, href, inner string) string {
+		return `<shreddit-post class="block" permalink="/r/` + sub + `/comments/` + id + `/x/" content-href="` + href +
+			`" comment-count="17" created-timestamp="2026-12-24T06:34:38.128000+0000" domain="example.com" id="t3_` + id +
+			`" post-title="Tom &amp; Jerry &#39;` + id + `&#39;" post-type="` + kind + `" score="982" author="alice" subreddit-name="` + sub +
+			`" user-logged-in><img src="https://styles.redditmedia.com/t5_1/styles/communityIcon_` + sub + `.png?width=48&amp;s=1">` + inner + `</shreddit-post>`
+	}
+	next := `/svc/shreddit/feeds/home-feed?after=abc%3D%3D&amp;distance=4&amp;sort=BEST`
+	page1 := `<shreddit-ad-post id="t3_ad" post-title="Buy"></shreddit-ad-post>` +
+		post("text1", "golang", "text", "https://www.reddit.com/r/golang/comments/text1/x/",
+			`<div id="b" property="schema:articleBody" dir="auto"> <p> First &amp; best. </p><ul><li>one</li></ul> </div>`) +
+		post("gal1", "pics", "gallery", "https://www.reddit.com/gallery/gal1",
+			`<div slot="post-media-container"><ul><li slot="page-1"><img src="https://preview.redd.it/a.jpg?width=640" width="860" height="480"><zoomable-img><img src="https://i.redd.it/a.jpg"></zoomable-img></li><li slot="page-2"><img width="100" height="200" data-lazy-src="https://preview.redd.it/b.jpg?width=640&amp;s=2"></li></ul></div>`) +
+		post("vid1", "videos", "video", "https://v.redd.it/v1",
+			`<div slot="post-media-container"><div style="aspect-ratio: 1.76"></div><shreddit-player src="https://v.redd.it/v1/HLSPlaylist.m3u8?a=1&amp;v=1" poster="https://external-preview.redd.it/v1.png?s=1" packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:29,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;dimensions&quot;:{&quot;height&quot;:720,&quot;width&quot;:1280},&quot;url&quot;:&quot;https://packaged-media.redd.it/v1.mp4&quot;}}]}}"></shreddit-player></div>`) +
+		post("link1", "news", "link", "https://example.com/story",
+			`<div slot="thumbnail"><img src="https://external-preview.redd.it/l.jpg?width=140&amp;height=70"></div>`) +
+		post("adult1", "nsfw", "image", "https://i.redd.it/n.jpg", `<i telemetry="{&quot;nsfw&quot;:true}"></i>`) +
+		`<faceplate-partial src="` + next + `"></faceplate-partial>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/svc/shreddit/feeds/home-feed" {
+			t.Errorf("home read %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		switch r.URL.Query().Get("after") {
+		case "":
+			_, _ = io.WriteString(w, page1)
+		case "abc==":
+			_, _ = io.WriteString(w, post("last1", "golang", "text", "", ""))
+		}
+	}))
+	defer srv.Close()
+	inst := openRedditTestInstance(t, srv.URL)
+	ctx := context.Background()
+	if err := inst.ImportCookie("reddit_session=s1; token_v2=tok"); err != nil {
+		t.Fatal(err)
+	}
+	home := func(page int) BrowsePage {
+		t.Helper()
+		p, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: "home", Page: page, Filters: map[string]string{"category": "best"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p1 := home(1)
+	if len(p1.Cards) != 4 || !p1.HasMore {
+		t.Fatalf("page 1 = %d posts, more=%v; want 4 without the ad and the NSFW one", len(p1.Cards), p1.HasMore)
+	}
+	text, gallery, video, link := p1.Cards[0], p1.Cards[1], p1.Cards[2], p1.Cards[3]
+	if text.Title != "Tom & Jerry 'text1'" || text.Area != "r/golang" || text.Description != "First & best.\n\n• one" ||
+		!strings.Contains(text.AvatarURL, "communityIcon_golang.png?width=48&s=1") || text.Social == nil || text.Social.Comments != 17 || text.Social.Likes != 982 {
+		t.Errorf("text post = %+v, social %+v", text, text.Social)
+	}
+	if len(gallery.Media) != 2 || gallery.Media[0].URL != "https://i.redd.it/a.jpg" || gallery.Media[1].URL != "https://preview.redd.it/b.jpg?width=640&s=2" {
+		t.Errorf("gallery = %+v", gallery.Media)
+	}
+	if !video.Playable || video.PosterURL != "https://external-preview.redd.it/v1.png?s=1" {
+		t.Errorf("video = %+v", video)
+	}
+	if s, err := inst.ResolvePlayable(ctx, video.ID, ""); err != nil || s.StreamURL != "https://v.redd.it/v1/HLSPlaylist.m3u8?a=1&v=1" {
+		t.Errorf("video plays %q, err %v", s.StreamURL, err)
+	}
+	if link.LinkCard == nil || link.LinkCard.URL != "https://example.com/story" || link.LinkCard.ImageURL == "" {
+		t.Errorf("link = %+v", link.LinkCard)
+	}
+	if p2 := home(2); len(p2.Cards) != 1 || p2.Cards[0].ID != "t3_last1" || p2.HasMore {
+		t.Errorf("page 2 = %+v", p2)
 	}
 }

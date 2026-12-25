@@ -1092,6 +1092,18 @@ async function sendWithToken(session: SessionState, fullPath: string, signal?: A
   return renewed ? send(renewed) : first;
 }
 
+export async function redditGetFeedHtml(path: string): Promise<string> {
+  const session = getSession();
+  const resp = await fetch(apiBase("cookie") + path, {
+    method: "GET",
+    headers: { Accept: "text/html", "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8", "User-Agent": WEB_UA },
+  });
+  const text = await resp.text();
+  if (resp.status === 401 || resp.status === 403) throw accessError(session, resp.status, text, path);
+  if (!resp.ok) throw new ApiError(`Reddit 首页推荐加载失败 (HTTP ${resp.status})`, resp.status);
+  return text;
+}
+
 export async function redditGetJson(pathAndQuery: string, signal?: AbortSignal): Promise<any> {
   const session = getSession();
   const fullPath = pathAndQuery.startsWith("/") ? pathAndQuery : "/" + pathAndQuery;

@@ -12,6 +12,8 @@ import {
   NormalizedPost,
   NormalizedReply,
   NormalizedUserCommentCard,
+  kvGet,
+  kvSet,
   trimStr,
   formatDurationSec,
   fmtRelativeTime,
@@ -54,6 +56,7 @@ import {
   mutateSubscribe,
   mutateComment,
 } from "./api";
+import { fetchRecommended } from "./home";
 
 // ---------- 契约类型（与 internal/plugin/types.go 对齐） ----------
 
@@ -288,6 +291,7 @@ export interface AuthInfo {
 
 // ---------- 频道定义 ----------
 
+// 没有「最新」：Reddit 的风控对插件一律拦截这个排序。
 const HOME_CHANNEL = {
   id: "home",
   title: "首页",
@@ -299,7 +303,6 @@ const HOME_CHANNEL = {
       options: [
         { value: "best", label: "推荐" },
         { value: "hot", label: "热门" },
-        { value: "new", label: "最新" },
         { value: "rising", label: "上升" },
       ],
     },
@@ -317,7 +320,6 @@ const POPULAR_CHANNEL = {
       options: [
         { value: "hot", label: "热门" },
         { value: "top", label: "精华" },
-        { value: "new", label: "最新" },
         { value: "rising", label: "上升" },
       ],
     },
@@ -707,6 +709,63 @@ async function fetchVideoFeedListing(cursor: string) {
   return { posts: playable(res.posts), after: res.after && POPULAR_CURSOR + res.after };
 }
 
+const HOME_FEED_CURSOR = "feed:";
+const HOME_MIX_CURSOR = "mix:";
+const HOME_MIN_COMMUNITIES = 3;
+const KV_HOME_MIXED = "rd_home_mixed";
+
+// 「推荐」是 reddit.com 首页的个性化推荐，与订阅无关。取不到时，以及其余排序，用 JSON 接口：
+// 它只有订阅社区近一天的帖子，订阅少时几条就到底，各种排序也一个样。
+// 这时与全站同一排序的帖子交替着排，并接着往下翻；订阅够多的首页保持原样。
+// 混排的游标是 mix:<首页 after>:<全站 after>，首页到底后前者为空。
+async function fetchHomeListing(sort: string, cursor: string) {
+  const limit: Record<string, string> = cursor ? {} : { limit: "15" };
+  const popular = (after: string) => fetchListing(`/r/popular/${sort}.json`, { ...limit, after });
+  if (!getSession().signedIn) {
+    return fetchListing(`/r/popular/${sort === "best" ? "hot" : sort}.json`, { ...limit, after: cursor });
+  }
+  if (sort === "best" && (!cursor || cursor.startsWith(HOME_FEED_CURSOR))) {
+    const page = await fetchRecommended(cursor.slice(HOME_FEED_CURSOR.length)).catch((err) => {
+      if (cursor) throw err;
+      return null;
+    });
+    if (cursor || page?.posts.length) return { posts: page!.posts, after: page!.after && HOME_FEED_CURSOR + page!.after };
+  }
+  const mixing = cursor.startsWith(HOME_MIX_CURSOR);
+  const [homeAfter, popularAfter] = mixing ? cursor.slice(HOME_MIX_CURSOR.length).split(":") : [cursor, ""];
+
+  // 上次混排过，这次多半还要，两边同时取。
+  const early = mixing || (!cursor && kvGet(KV_HOME_MIXED) === "1") ? popular(popularAfter) : null;
+  early?.catch(() => {});
+  const home = mixing && !homeAfter
+    ? { posts: [] as NormalizedPost[], after: "" }
+    : await fetchListing(`/${sort}.json`, { ...limit, after: homeAfter });
+  const communities = new Set(home.posts.map((p) => p.subreddit.toLowerCase())).size;
+  const mix = mixing || !home.after || communities < HOME_MIN_COMMUNITIES;
+  if (!cursor) kvSet(KV_HOME_MIXED, mix ? "1" : "");
+  if (!mix) return { posts: home.posts, after: home.after };
+
+  let others: { posts: NormalizedPost[]; after: string };
+  try {
+    others = await (early || popular(popularAfter));
+  } catch (err) {
+    if (home.posts.length === 0) throw err;
+    // 先给订阅的，下一页再试全站的。
+    return { posts: home.posts, after: `${HOME_MIX_CURSOR}${home.after}:${popularAfter}` };
+  }
+  const [first, second] = sort === "best" ? [home.posts, others.posts] : [others.posts, home.posts];
+  const posts: NormalizedPost[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < Math.max(first.length, second.length); i++) {
+    for (const p of [first[i], second[i]]) {
+      if (!p || seen.has(p.bareId)) continue;
+      seen.add(p.bareId);
+      posts.push(p);
+    }
+  }
+  return { posts, after: others.after ? `${HOME_MIX_CURSOR}${home.after}:${others.after}` : home.after };
+}
+
 // ---------- 插件导出 Hooks ----------
 
 export async function channels(): Promise<any[]> {
@@ -719,8 +778,7 @@ export async function channels(): Promise<any[]> {
 
 export async function homeFeed(cursor: string): Promise<HomeFeed> {
   const signedIn = getSession().signedIn;
-  const path = signedIn ? "/best.json" : "/r/popular/hot.json";
-  const res = await fetchListing(path, cursor ? { after: cursor } : {});
+  const res = await fetchHomeListing("best", trimStr(cursor));
   const cards = res.posts.map(postToCard);
   return {
     sections: cards.length
@@ -904,10 +962,11 @@ export async function browseCatalog(q: BrowseQuery): Promise<BrowsePage> {
 
   // 8. 首页频道（home）
   const cat = normalizeHomeSort(trimStr(q?.filters?.category) || "best");
-  const path = signedIn
-    ? `/${cat}.json`
-    : `/r/popular/${cat === "best" ? "hot" : cat}.json`;
-  const res = await pagedListing(`home:${signedIn ? "auth" : "guest"}:${cat}`, page, path);
+  const feedKey = `home:${signedIn ? "auth" : "guest"}:${cat}`;
+  const after = page > 1 ? loadPageCursor(feedKey, page) : "";
+  if (page > 1 && !after) return { cards: [], page, has_more: false };
+  const res = await fetchHomeListing(cat, after);
+  if (res.after) savePageCursor(feedKey, page + 1, res.after);
   const cards = res.posts.map(postToCard);
   return { cards, page, has_more: Boolean(res.after && cards.length > 0) };
 }
