@@ -4,61 +4,66 @@
       <rect x="64" y="64" width="896" height="896" rx="206" />
     </clipPath>
 
-    <linearGradient id="bgGrad" x1="0.15" y1="0" x2="0.85" y2="1">
-      <stop offset="0%" stop-color="#EEF9ED" />
-      <stop offset="50%" stop-color="#DCF4DA" />
-      <stop offset="100%" stop-color="#C4EBC1" />
+    <!-- Unified MyDouyin cool porcelain silver-white squircle base -->
+    <linearGradient id="bgGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#D7E0EC" />
+      <stop offset="42%" stop-color="#EEF2F8" />
+      <stop offset="100%" stop-color="#DCE4F0" />
     </linearGradient>
 
     <linearGradient id="sqRim" x1="0.2" y1="0" x2="0.8" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#52B54B" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.55" />
     </linearGradient>
 
-    <linearGradient id="cushion" x1="0.5" y1="0" x2="0.5" y2="1">
+    <!-- Elevated sculptural pure-white porcelain cushion -->
+    <linearGradient id="porcelain" x1="0.5" y1="0" x2="0.5" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="76%" stop-color="#FCFFFC" />
-      <stop offset="100%" stop-color="#EFFAEF" />
+      <stop offset="74%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#F1F5FB" />
     </linearGradient>
 
-    <linearGradient id="embyMain" x1="0.1" y1="0.05" x2="0.9" y2="0.95">
-      <stop offset="0%" stop-color="#69CC62" />
-      <stop offset="52%" stop-color="#52B54B" />
-      <stop offset="100%" stop-color="#3B9635" />
+    <!-- Deep sculpted obsidian accent matching MyBili, MyFanqie, MyWXRead & MyCCTV -->
+    <linearGradient id="obsidian" gradientUnits="userSpaceOnUse" x1="300" y1="220" x2="720" y2="780">
+      <stop offset="0%" stop-color="#354361" />
+      <stop offset="54%" stop-color="#161D2E" />
+      <stop offset="100%" stop-color="#070A12" />
     </linearGradient>
 
     <filter id="cushionShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#1E521A" flood-opacity="0.16" />
-      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#1E521A" flood-opacity="0.08" />
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.16" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.08" />
     </filter>
 
-    <filter id="emblemShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#3B9635" flood-opacity="0.30" />
+    <filter id="obsShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.20" />
     </filter>
+
+
+    <linearGradient id="emGreen" gradientUnits="userSpaceOnUse" x1="300" y1="290" x2="730" y2="730">
+      <stop offset="0%" stop-color="#6EE067" />
+      <stop offset="52%" stop-color="#52B54B" />
+      <stop offset="100%" stop-color="#318A2B" />
+    </linearGradient>
+    <linearGradient id="emLight" gradientUnits="userSpaceOnUse" x1="290" y1="310" x2="720" y2="710">
+      <stop offset="0%" stop-color="#BBF7B5" />
+      <stop offset="100%" stop-color="#7AD973" />
+    </linearGradient>
+    <filter id="emShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="13" stdDeviation="15" flood-color="#318A2B" flood-opacity="0.28" />
+    </filter>
+
   </defs>
 
   <g clip-path="url(#sqClip)">
     <rect x="64" y="64" width="896" height="896" fill="url(#bgGrad)" />
-
+    <!-- Stepped Emby crystal sculpted directly in pure elevated white porcelain -->
     <g filter="url(#cushionShadow)">
-      <rect x="198" y="198" width="628" height="628" rx="154" fill="url(#cushion)" stroke="#FFFFFF" stroke-width="3" />
+      <path d="M 547.0 232.0 L 687.0 372.0 L 652.0 407.0 L 792.0 547.0 L 652.0 687.0 L 617.0 652.0 L 477.0 792.0 L 337.0 652.0 L 372.0 617.0 L 232.0 477.0 L 372.0 337.0 L 407.0 372.0 Z" fill="url(#porcelain)" stroke="#FFFFFF" stroke-width="24" stroke-linejoin="round" />
     </g>
-
-    <g filter="url(#emblemShadow)">
-      <path
-        d="M 512 276 L 748 512 L 512 748 L 276 512 Z"
-        fill="url(#embyMain)"
-        stroke="#46A63F"
-        stroke-width="18"
-        stroke-linejoin="round"
-      />
-      <path
-        d="M 456 414 L 626 512 L 456 610 Z"
-        fill="#FFFFFF"
-        stroke="#FFFFFF"
-        stroke-width="16"
-        stroke-linejoin="round"
-      />
+    <!-- Luminous emerald play triangle matching MyYouTube's white-cushion + red-play formula -->
+    <g filter="url(#emShadow)">
+      <path d="M 448 414 C 448 399 464 390 477 398 L 626 494 C 639 502 639 522 626 530 L 477 626 C 464 634 448 625 448 610 Z" fill="url(#emGreen)" />
     </g>
   </g>
 

@@ -3,16 +3,11 @@
     <clipPath id="sqClip">
       <rect x="64" y="64" width="896" height="896" rx="206" />
     </clipPath>
-    <clipPath id="cardClip">
-      <rect x="204" y="218" width="616" height="588" rx="140" />
-    </clipPath>
-    <clipPath id="clapperClip">
-      <rect x="274" y="282" width="476" height="106" rx="42" />
-    </clipPath>
 
+    <!-- Unified MyDouyin cool porcelain silver-white squircle base -->
     <linearGradient id="bgGrad" x1="0.5" y1="0" x2="0.5" y2="1">
       <stop offset="0%" stop-color="#D7E0EC" />
-      <stop offset="38%" stop-color="#F2F5FA" />
+      <stop offset="42%" stop-color="#EEF2F8" />
       <stop offset="100%" stop-color="#DCE4F0" />
     </linearGradient>
 
@@ -21,70 +16,67 @@
       <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.55" />
     </linearGradient>
 
-    <!-- Sculpted obsidian cinema chassis -->
-    <linearGradient id="cardBody" x1="0.25" y1="0.1" x2="0.8" y2="0.95">
-      <stop offset="0%" stop-color="#243048" />
-      <stop offset="55%" stop-color="#141B2D" />
-      <stop offset="100%" stop-color="#0B101D" />
-    </linearGradient>
-
-    <radialGradient id="indigoBounce" cx="0.48" cy="0.58" r="0.58">
-      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.34" />
-      <stop offset="55%" stop-color="#8B5CF6" stop-opacity="0.12" />
-      <stop offset="100%" stop-color="#0B101D" stop-opacity="0" />
-    </radialGradient>
-
-    <!-- Distinct MyDongpian indigo-violet (#6366F1 -> #8B5CF6) gradient -->
-    <linearGradient id="indigoViolet" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
-      <stop offset="0%" stop-color="#818CF8" />
-      <stop offset="45%" stop-color="#6366F1" />
-      <stop offset="100%" stop-color="#8B5CF6" />
-    </linearGradient>
-
-    <!-- Warm luminous gold-white AI sparkle gradient -->
-    <radialGradient id="aiGold" cx="0.45" cy="0.42" r="0.65">
+    <!-- Elevated sculptural pure-white porcelain cushion -->
+    <linearGradient id="porcelain" x1="0.5" y1="0" x2="0.5" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="52%" stop-color="#FEF08A" />
-      <stop offset="100%" stop-color="#F59E0B" />
-    </radialGradient>
+      <stop offset="74%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#F1F5FB" />
+    </linearGradient>
 
-    <filter id="cardDrop" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="26" stdDeviation="24" flood-color="#0F172A" flood-opacity="0.26" />
+    <!-- Deep sculpted obsidian accent matching MyBili, MyFanqie, MyWXRead & MyCCTV -->
+    <linearGradient id="obsidian" gradientUnits="userSpaceOnUse" x1="300" y1="220" x2="720" y2="780">
+      <stop offset="0%" stop-color="#354361" />
+      <stop offset="54%" stop-color="#161D2E" />
+      <stop offset="100%" stop-color="#070A12" />
+    </linearGradient>
+
+    <filter id="cushionShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.16" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.08" />
     </filter>
-    <filter id="lensGlow" filterUnits="userSpaceOnUse" x="204" y="218" width="616" height="588">
-      <feGaussianBlur stdDeviation="22" />
+
+    <filter id="obsShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.20" />
     </filter>
+
+
+    <linearGradient id="dpIndigo" gradientUnits="userSpaceOnUse" x1="290" y1="290" x2="730" y2="730">
+      <stop offset="0%" stop-color="#818CF8" />
+      <stop offset="48%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <linearGradient id="dpAmber" gradientUnits="userSpaceOnUse" x1="620" y1="360" x2="740" y2="480">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <clipPath id="dpClapTile">
+      <rect x="304" y="294" width="416" height="96" rx="38" />
+    </clipPath>
+    <clipPath id="dpTopClap">
+      <path d="M 198 352 C 198 267 267 198 352 198 L 672 198 C 757 198 826 267 826 352 L 826 376 L 198 376 Z" />
+    </clipPath>
+    <filter id="dpShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#6366F1" flood-opacity="0.28" />
+    </filter>
+
   </defs>
 
   <g clip-path="url(#sqClip)">
     <rect x="64" y="64" width="896" height="896" fill="url(#bgGrad)" />
-
-    <g filter="url(#cardDrop)">
-      <rect x="204" y="218" width="616" height="588" rx="140" fill="url(#cardBody)" />
-
-      <g clip-path="url(#cardClip)">
-        <rect x="204" y="218" width="616" height="588" fill="url(#indigoBounce)" />
-
-        <!-- Cinema clapperboard header bar with angled pearl stripes -->
-        <g clip-path="url(#clapperClip)">
-          <rect x="274" y="282" width="476" height="106" fill="url(#indigoViolet)" />
-          <g fill="#F8FAFC" fill-opacity="0.92">
-            <polygon points="362,282 410,282 372,388 324,388" />
-            <polygon points="494,282 542,282 504,388 456,388" />
-            <polygon points="626,282 674,282 636,388 588,388" />
-          </g>
-          <circle cx="308" cy="335" r="13" fill="#0F172A" fill-opacity="0.72" />
-        </g>
-
-        <!-- Glowing indigo-violet cinema play lens -->
-        <circle cx="496" cy="574" r="154" fill="#6366F1" opacity="0.32" filter="url(#lensGlow)" />
-        <circle cx="496" cy="574" r="144" fill="url(#indigoViolet)" stroke="#C7D2FE" stroke-opacity="0.58" stroke-width="10" />
-        <path d="M 462 518 Q 462 502 476 510 L 556 560 Q 570 574 556 588 L 476 638 Q 462 646 462 630 Z" fill="#FFFFFF" />
-
-        <!-- Crisp gold/white AI four-point star sparkle + companion star -->
-        <path d="M 694 382 Q 694 456 768 456 Q 694 456 694 530 Q 694 456 620 456 Q 694 456 694 382 Z" fill="url(#aiGold)" />
-        <path d="M 748 532 Q 748 562 778 562 Q 748 562 748 592 Q 748 562 718 562 Q 748 562 748 532 Z" fill="#FEF3C7" />
-      </g>
+    <g filter="url(#cushionShadow)">
+      <rect x="136" y="252" width="752" height="520" rx="148" fill="url(#porcelain)" stroke="#FFFFFF" stroke-width="3" />
+    </g>
+    <g filter="url(#obsShadow)" fill="url(#obsidian)">
+      <rect x="210" y="344" width="36" height="68" rx="14" />
+      <rect x="210" y="478" width="36" height="68" rx="14" />
+      <rect x="210" y="612" width="36" height="68" rx="14" />
+      <rect x="778" y="344" width="36" height="68" rx="14" />
+      <rect x="778" y="478" width="36" height="68" rx="14" />
+      <rect x="778" y="612" width="36" height="68" rx="14" />
+    </g>
+    <g filter="url(#dpShadow)">
+      <circle cx="512" cy="512" r="146" fill="url(#dpIndigo)" />
+      <path d="M 476 452 C 476 438 492 430 504 438 L 588 493 C 600 501 600 523 588 531 L 504 586 C 492 594 476 586 476 572 Z" fill="#FFFFFF" />
     </g>
   </g>
 

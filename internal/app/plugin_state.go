@@ -150,7 +150,7 @@ func decodePluginLogoBitmap(raw []byte) *ui.Bitmap {
 		if existing != nil {
 			return existing
 		}
-		if bmp, err := ui.DecodeBitmap(raw); err == nil && bmp != nil {
+		if bmp, err := ui.DecodeBitmap(plugin.NormalizeIconPNG(raw)); err == nil && bmp != nil {
 			pluginModesMu.Lock()
 			if cur := pluginBitmapsByHash[sum]; cur != nil {
 				pluginModesMu.Unlock()

@@ -1,6 +1,6 @@
 {
   "id": "jellyfin",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "MyJellyfin",
   "label": "Jellyfin",
   "aliases": ["jellyfin", "myjellyfin", "jf"],

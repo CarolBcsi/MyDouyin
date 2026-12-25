@@ -1,6 +1,6 @@
 {
   "id": "zhihu",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "name": "MyZhihu",
   "label": "知乎",
   "aliases": ["zhihu", "myzhihu", "zh", "知乎", "zhuanlan"],

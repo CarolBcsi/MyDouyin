@@ -510,6 +510,10 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 			{b.Max.X - 1, b.Min.Y},
 			{b.Min.X, b.Max.Y - 1},
 			{b.Max.X - 1, b.Max.Y - 1},
+			{b.Min.X + 4, b.Min.Y + 4},
+			{b.Max.X - 5, b.Min.Y + 4},
+			{b.Min.X + 4, b.Max.Y - 5},
+			{b.Max.X - 5, b.Max.Y - 5},
 		}
 		for _, pt := range corners {
 			_, _, _, alpha := img.At(pt[0], pt[1]).RGBA()

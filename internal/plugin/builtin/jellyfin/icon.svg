@@ -4,59 +4,67 @@
       <rect x="64" y="64" width="896" height="896" rx="206" />
     </clipPath>
 
-    <linearGradient id="bgGrad" x1="0.12" y1="0" x2="0.88" y2="1">
-      <stop offset="0%" stop-color="#F4ECFA" />
-      <stop offset="50%" stop-color="#E4F0FB" />
-      <stop offset="100%" stop-color="#CCEAF8" />
+    <!-- Unified MyDouyin cool porcelain silver-white squircle base -->
+    <linearGradient id="bgGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#D7E0EC" />
+      <stop offset="42%" stop-color="#EEF2F8" />
+      <stop offset="100%" stop-color="#DCE4F0" />
     </linearGradient>
 
     <linearGradient id="sqRim" x1="0.2" y1="0" x2="0.8" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#00A4DC" stop-opacity="0.40" />
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.55" />
     </linearGradient>
 
-    <linearGradient id="cushion" x1="0.5" y1="0" x2="0.5" y2="1">
+    <!-- Elevated sculptural pure-white porcelain cushion -->
+    <linearGradient id="porcelain" x1="0.5" y1="0" x2="0.5" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="76%" stop-color="#FCFDFE" />
-      <stop offset="100%" stop-color="#EEF7FC" />
+      <stop offset="74%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#F1F5FB" />
     </linearGradient>
 
-    <linearGradient id="jfMain" x1="0.12" y1="0.06" x2="0.88" y2="0.94">
-      <stop offset="0%" stop-color="#AA5CC3" />
-      <stop offset="50%" stop-color="#5882D0" />
-      <stop offset="100%" stop-color="#00A4DC" />
+    <!-- Deep sculpted obsidian accent matching MyBili, MyFanqie, MyWXRead & MyCCTV -->
+    <linearGradient id="obsidian" gradientUnits="userSpaceOnUse" x1="300" y1="220" x2="720" y2="780">
+      <stop offset="0%" stop-color="#354361" />
+      <stop offset="54%" stop-color="#161D2E" />
+      <stop offset="100%" stop-color="#070A12" />
     </linearGradient>
 
     <filter id="cushionShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#1E355E" flood-opacity="0.16" />
-      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#1E355E" flood-opacity="0.08" />
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.16" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.08" />
     </filter>
 
-    <filter id="emblemShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#4A4E9E" flood-opacity="0.28" />
+    <filter id="obsShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.20" />
     </filter>
+
+
+    <linearGradient id="jfGrad" gradientUnits="userSpaceOnUse" x1="330" y1="290" x2="694" y2="700">
+      <stop offset="0%" stop-color="#AA5CC3" />
+      <stop offset="48%" stop-color="#5882D0" />
+      <stop offset="100%" stop-color="#00A4DC" />
+    </linearGradient>
+    <linearGradient id="jfBright" gradientUnits="userSpaceOnUse" x1="360" y1="320" x2="670" y2="680">
+      <stop offset="0%" stop-color="#C084FC" />
+      <stop offset="50%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+    <filter id="jfShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="13" stdDeviation="15" flood-color="#4A4E9E" flood-opacity="0.28" />
+    </filter>
+
   </defs>
 
   <g clip-path="url(#sqClip)">
     <rect x="64" y="64" width="896" height="896" fill="url(#bgGrad)" />
-
     <g filter="url(#cushionShadow)">
-      <rect x="198" y="198" width="628" height="628" rx="154" fill="url(#cushion)" stroke="#FFFFFF" stroke-width="3" />
+      <rect x="198" y="198" width="628" height="628" rx="154" fill="url(#porcelain)" stroke="#FFFFFF" stroke-width="3" />
     </g>
-
-    <g filter="url(#emblemShadow)">
-      <path
-        d="M 512 272 C 452 272, 274 592, 304 658 C 334 724, 690 724, 720 658 C 750 592, 572 272, 512 272 Z"
-        fill="url(#jfMain)"
-      />
-      <path
-        d="M 512 374 C 474 374, 362 574, 382 616 C 402 658, 622 658, 642 616 C 662 574, 550 374, 512 374 Z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M 512 454 C 491 454, 430 564, 441 588 C 452 612, 572 612, 583 588 C 594 564, 533 454, 512 454 Z"
-        fill="url(#jfMain)"
-      />
+    <g filter="url(#jfShadow)">
+      <path d="M 512 284 C 454 284, 282 590, 312 654 C 342 718, 682 718, 712 654 C 742 590, 570 284, 512 284 Z" fill="url(#jfGrad)" />
+      <path d="M 512 384 C 475 384, 368 574, 387 615 C 406 656, 618 656, 637 615 C 656 574, 549 384, 512 384 Z" fill="#FFFFFF" />
+      <path d="M 512 460 C 492 460, 434 564, 444 587 C 454 610, 570 610, 580 587 C 590 564, 532 460, 512 460 Z" fill="url(#jfGrad)" />
     </g>
   </g>
 

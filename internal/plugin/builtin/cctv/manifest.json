@@ -1,6 +1,6 @@
 {
   "id": "cctv",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "MyCCTV",
   "label": "央视直播",
   "aliases": ["cctv", "tvlive", "央视", "电视直播", "tv", "cntv"],

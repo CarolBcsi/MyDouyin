@@ -3,14 +3,12 @@
     <clipPath id="sqClip">
       <rect x="64" y="64" width="896" height="896" rx="206" />
     </clipPath>
-    <clipPath id="cardClip">
-      <rect x="196" y="196" width="632" height="632" rx="152" />
-    </clipPath>
 
+    <!-- Unified MyDouyin cool porcelain silver-white squircle base -->
     <linearGradient id="bgGrad" x1="0.5" y1="0" x2="0.5" y2="1">
-      <stop offset="0%" stop-color="#D7E3F1" />
-      <stop offset="44%" stop-color="#EEF4FA" />
-      <stop offset="100%" stop-color="#DAE5F2" />
+      <stop offset="0%" stop-color="#D7E0EC" />
+      <stop offset="42%" stop-color="#EEF2F8" />
+      <stop offset="100%" stop-color="#DCE4F0" />
     </linearGradient>
 
     <linearGradient id="sqRim" x1="0.2" y1="0" x2="0.8" y2="1">
@@ -18,57 +16,52 @@
       <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.55" />
     </linearGradient>
 
-    <linearGradient id="obsidianTile" x1="0.2" y1="0.06" x2="0.85" y2="0.95">
-      <stop offset="0%" stop-color="#1E293B" />
-      <stop offset="52%" stop-color="#0F172A" />
-      <stop offset="100%" stop-color="#060A13" />
-    </linearGradient>
-
-    <radialGradient id="xGlow" cx="0.72" cy="0.24" r="0.65">
-      <stop offset="0%" stop-color="#1D9BF0" stop-opacity="0.44" />
-      <stop offset="58%" stop-color="#1D9BF0" stop-opacity="0.10" />
-      <stop offset="100%" stop-color="#060A13" stop-opacity="0" />
-    </radialGradient>
-
-    <linearGradient id="xStroke" x1="0.15" y1="0.1" x2="0.88" y2="0.9">
+    <!-- Elevated sculptural pure-white porcelain cushion -->
+    <linearGradient id="porcelain" x1="0.5" y1="0" x2="0.5" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="72%" stop-color="#F1F5F9" />
-      <stop offset="100%" stop-color="#BAE6FD" />
+      <stop offset="74%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#F1F5FB" />
     </linearGradient>
 
-    <linearGradient id="xAccent" x1="0.2" y1="0" x2="0.8" y2="1">
+    <!-- Deep sculpted obsidian accent matching MyBili, MyFanqie, MyWXRead & MyCCTV -->
+    <linearGradient id="obsidian" gradientUnits="userSpaceOnUse" x1="300" y1="220" x2="720" y2="780">
+      <stop offset="0%" stop-color="#354361" />
+      <stop offset="54%" stop-color="#161D2E" />
+      <stop offset="100%" stop-color="#070A12" />
+    </linearGradient>
+
+    <filter id="cushionShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.16" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+
+    <filter id="obsShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.20" />
+    </filter>
+
+
+    <linearGradient id="twBlue" gradientUnits="userSpaceOnUse" x1="320" y1="320" x2="704" y2="704">
       <stop offset="0%" stop-color="#38BDF8" />
-      <stop offset="55%" stop-color="#1D9BF0" />
+      <stop offset="52%" stop-color="#1D9BF0" />
       <stop offset="100%" stop-color="#0284C7" />
     </linearGradient>
-
-    <filter id="tileShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="24" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.26" />
-      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.12" />
+    <filter id="twBlueShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1D9BF0" flood-opacity="0.28" />
     </filter>
 
-    <filter id="markShadow" filterUnits="userSpaceOnUse" x="196" y="196" width="632" height="632">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1D9BF0" flood-opacity="0.32" />
-    </filter>
   </defs>
 
   <g clip-path="url(#sqClip)">
     <rect x="64" y="64" width="896" height="896" fill="url(#bgGrad)" />
-
-    <g filter="url(#tileShadow)">
-      <rect x="196" y="196" width="632" height="632" rx="152" fill="url(#obsidianTile)" />
-      <g clip-path="url(#cardClip)">
-        <rect x="196" y="196" width="632" height="632" fill="url(#xGlow)" />
-      </g>
-      <rect x="198" y="198" width="628" height="628" rx="150" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="4" />
+    <g filter="url(#cushionShadow)">
+      <rect x="198" y="198" width="628" height="628" rx="154" fill="url(#porcelain)" stroke="#FFFFFF" stroke-width="3" />
     </g>
-
-    <!-- Iconic geometric X monogram centered at (512, 512) -->
-    <g filter="url(#markShadow)">
-      <!-- Forward thin diagonal slash in Twitter blue -->
-      <path d="M 654 334 L 704 334 L 544 516 L 372 690 L 322 690 L 494 504 Z" fill="url(#xAccent)" />
-      <!-- Bold hollow-style primary diagonal bar -->
-      <path d="M 326 334 L 446 334 L 700 690 L 580 690 Z M 392 368 L 598 656 L 634 656 L 428 368 Z" fill="url(#xStroke)" fill-rule="evenodd" />
+    <g filter="url(#twBlueShadow)">
+      <path d="M 642 332 L 698 332 L 382 692 L 326 692 Z" fill="url(#twBlue)" />
+    </g>
+    <path d="M 322 328 L 458 328 L 702 696 L 566 696 Z" fill="url(#porcelain)" />
+    <g filter="url(#obsShadow)">
+      <path d="M 328 332 L 452 332 L 696 692 L 572 692 Z M 397 372 L 587 652 L 627 652 L 437 372 Z" fill="url(#obsidian)" fill-rule="evenodd" />
     </g>
   </g>
 

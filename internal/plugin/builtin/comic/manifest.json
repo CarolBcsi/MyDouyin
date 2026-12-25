@@ -1,6 +1,6 @@
 {
   "id": "comic",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "MyComic",
   "label": "漫画",
   "aliases": ["comic", "mycomic", "manga", "漫画"],

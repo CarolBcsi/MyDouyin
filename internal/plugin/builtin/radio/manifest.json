@@ -1,6 +1,6 @@
 {
   "id": "radio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "MyRadio",
   "label": "网络电台",
   "aliases": ["fm", "myradio", "电台", "广播", "收音机"],

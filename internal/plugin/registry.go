@@ -207,7 +207,8 @@ func readManifestFromFS(fsys fs.FS, builtin bool, sourceDir string) (Manifest, e
 	}
 	if pngPath := strings.TrimSpace(m.IconPNG); pngPath != "" {
 		if clean, err := cleanPluginRelPath(pngPath); err == nil {
-			m.PNGBytes, _ = fs.ReadFile(fsys, clean)
+			rawPNG, _ := fs.ReadFile(fsys, clean)
+			m.PNGBytes = NormalizeIconPNG(rawPNG)
 		}
 	}
 	for _, ch := range m.Channels {

@@ -4,38 +4,68 @@
       <rect x="64" y="64" width="896" height="896" rx="206" />
     </clipPath>
 
-    <!-- Instagram sunset-magenta gradient -->
-    <linearGradient id="igGrad" x1="0.12" y1="0.92" x2="0.88" y2="0.08">
-      <stop offset="0%" stop-color="#F58529" />
-      <stop offset="48%" stop-color="#DD2A7B" />
-      <stop offset="100%" stop-color="#8134AF" />
+    <!-- Unified MyDouyin cool porcelain silver-white squircle base -->
+    <linearGradient id="bgGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#D7E0EC" />
+      <stop offset="42%" stop-color="#EEF2F8" />
+      <stop offset="100%" stop-color="#DCE4F0" />
     </linearGradient>
-
-    <radialGradient id="igGlow" cx="0.24" cy="0.88" r="0.72">
-      <stop offset="0%" stop-color="#FEDA77" stop-opacity="0.72" />
-      <stop offset="45%" stop-color="#F58529" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#8134AF" stop-opacity="0" />
-    </radialGradient>
 
     <linearGradient id="sqRim" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#3B0764" stop-opacity="0.28" />
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.55" />
     </linearGradient>
 
-    <filter id="glyphShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#4A044E" flood-opacity="0.26" />
+    <!-- Elevated sculptural pure-white porcelain cushion -->
+    <linearGradient id="porcelain" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="74%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#F1F5FB" />
+    </linearGradient>
+
+    <!-- Deep sculpted obsidian accent matching MyBili, MyFanqie, MyWXRead & MyCCTV -->
+    <linearGradient id="obsidian" gradientUnits="userSpaceOnUse" x1="300" y1="220" x2="720" y2="780">
+      <stop offset="0%" stop-color="#354361" />
+      <stop offset="54%" stop-color="#161D2E" />
+      <stop offset="100%" stop-color="#070A12" />
+    </linearGradient>
+
+    <filter id="cushionShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.16" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.08" />
     </filter>
+
+    <filter id="obsShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.20" />
+    </filter>
+
+
+    <linearGradient id="igSunset" gradientUnits="userSpaceOnUse" x1="300" y1="724" x2="724" y2="300">
+      <stop offset="0%" stop-color="#FFB33A" />
+      <stop offset="30%" stop-color="#F5692A" />
+      <stop offset="64%" stop-color="#E1306C" />
+      <stop offset="100%" stop-color="#833AB4" />
+    </linearGradient>
+    <radialGradient id="igWarmGlow" gradientUnits="userSpaceOnUse" cx="356" cy="660" r="360">
+      <stop offset="0%" stop-color="#FEDA77" stop-opacity="0.78" />
+      <stop offset="45%" stop-color="#F58529" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#833AB4" stop-opacity="0" />
+    </radialGradient>
+    <filter id="igShadow" filterUnits="userSpaceOnUse" x="64" y="64" width="896" height="896">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#C11F68" flood-opacity="0.26" />
+    </filter>
+
   </defs>
 
   <g clip-path="url(#sqClip)">
-    <rect x="64" y="64" width="896" height="896" fill="url(#igGrad)" />
-    <rect x="64" y="64" width="896" height="896" fill="url(#igGlow)" />
-
-    <!-- Clean white rounded camera frame, lens ring, and viewfinder dot -->
-    <g filter="url(#glyphShadow)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="226" y="226" width="572" height="572" rx="146" stroke-width="56" />
-      <circle cx="512" cy="512" r="134" stroke-width="56" />
-      <circle cx="662" cy="362" r="34" fill="#FFFFFF" stroke="none" />
+    <rect x="64" y="64" width="896" height="896" fill="url(#bgGrad)" />
+    <g filter="url(#cushionShadow)">
+      <rect x="198" y="198" width="628" height="628" rx="154" fill="url(#porcelain)" stroke="#FFFFFF" stroke-width="3" />
+    </g>
+    <g filter="url(#igShadow)">
+      <rect x="310" y="310" width="404" height="404" rx="108" fill="none" stroke="url(#igSunset)" stroke-width="48" />
+      <circle cx="512" cy="512" r="92" fill="none" stroke="url(#igSunset)" stroke-width="48" />
+      <circle cx="632" cy="392" r="26" fill="#AC359E" />
     </g>
   </g>
 
