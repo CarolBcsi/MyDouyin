@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -89,12 +90,12 @@ func TestSpiderPendingOnAnUnsupportedNativeLibrary(t *testing.T) {
 // at 5 s, over and over, and tells failures from timeouts (#1168).
 func TestProbeSitesSharingAColdJar(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		loaded := false
+		var loaded atomic.Bool
 		c := spiderEngine(t, func(r *http.Request, site string) (string, error) {
-			if !loaded {
+			if !loaded.Load() {
 				select { // the engine drops a load whose caller hangs up
 				case <-time.After(20 * time.Second):
-					loaded = true
+					loaded.Store(true)
 				case <-r.Context().Done():
 					return "", r.Context().Err()
 				}
@@ -129,7 +130,7 @@ func TestProbeSitesSharingAColdJar(t *testing.T) {
 		}
 
 		// The test ending early leaves the JAR loading for the next one.
-		loaded = false
+		loaded.Store(false)
 		short, stop := context.WithTimeout(t.Context(), 12*time.Second)
 		defer stop()
 		for _, p := range c.ProbeSites(short, sites[:2], nil) {
@@ -138,7 +139,7 @@ func TestProbeSitesSharingAColdJar(t *testing.T) {
 			}
 		}
 		time.Sleep(9 * time.Second)
-		if !loaded {
+		if !loaded.Load() {
 			t.Error("the JAR stopped loading with the test")
 		}
 	})
