@@ -7353,6 +7353,9 @@ func (a *app) dmPanel(c *ui.Context, d *dms) {
 								}
 								ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 									ui.Text(c, tl(ch.Peer.Name)).FontSize(13.5).FontWeight(600).TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).Grow(1)
+									if ch.Muted {
+										ui.Box(c).Label(tl("免打扰")).Children(func() { ui.Icon(c, iconBellOff).Size(12, 12).TextColor(pal.faint) })
+									}
 									ui.Text(c, tl(ago(m.Time, time.Now()))).FontSize(11).TextColor(pal.faint)
 								})
 								text := m.Text
@@ -7367,8 +7370,12 @@ func (a *app) dmPanel(c *ui.Context, d *dms) {
 							}
 							if w := a.dmWatch; w != nil && w.account == d.account && w.unread[ch.ID] > 0 {
 								n := w.unread[ch.ID]
-								ui.Box(c).MinWidth(18).Height(18).PaddingX(5).Radius(9).Background(pal.accent).Center().Children(func() {
-									ui.Text(c, tl(onOff(n > 99, "99+", fmt.Sprint(n)))).FontSize(11).FontWeight(700).TextColor(white)
+								bg, fg := pal.accent, white
+								if ch.Muted {
+									bg, fg = pal.press, pal.muted
+								}
+								ui.Box(c).MinWidth(18).Height(18).PaddingX(5).Radius(9).Background(bg).Center().Children(func() {
+									ui.Text(c, tl(onOff(n > 99, "99+", fmt.Sprint(n)))).FontSize(11).FontWeight(700).TextColor(fg)
 								})
 							}
 						})
@@ -7886,6 +7893,7 @@ var (
 	iconGlobe          = strokeIcon(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>`)
 	iconChat           = strokeIcon(`<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>`)
 	iconBell           = strokeIcon(`<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>`)
+	iconBellOff        = strokeIcon(`<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>`)
 	iconClose          = strokeIcon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`)
 	iconNext           = strokeIcon(`<path d="m9 18 6-6-6-6"/>`)
 	iconZoomIn         = strokeIcon(`<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/>`)

@@ -30,7 +30,8 @@ const maxDMVideoBytes = 64 << 20
 
 // DMConversation is a conversation as the list shows it. Unread counts the
 // others' messages since the conversation was last opened here, or since
-// the inbox was first read, as desktop counts them.
+// the inbox was first read, as desktop counts them. One muted (免打扰) has
+// none, for the phone's badge adds them up.
 type DMConversation struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -122,6 +123,9 @@ type DouyinShareResult struct {
 }
 
 func (s *dyDMState) unread(ch dy.Chat) int {
+	if ch.Muted {
+		return 0
+	}
 	since := s.baseline
 	if at := s.read[ch.ID]; at.After(since) {
 		since = at

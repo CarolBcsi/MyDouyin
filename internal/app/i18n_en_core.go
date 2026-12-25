@@ -370,6 +370,7 @@ var enTextCore = map[string]string{
 	"返回私信列表":           "Back to messages",
 	"关闭私信":             "Close messages",
 	"没有私信":             "No messages",
+	"免打扰":              "Muted",
 	"查看私信不会标为已读":       "Reading here keeps messages unread",
 	"表情":               "Emoji",
 	"互动表情":             "Interactive",

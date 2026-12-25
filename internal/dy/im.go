@@ -252,6 +252,7 @@ type Chat struct {
 	LastIndex    uint64 // max MessageBody.index_in_conversation seen in this chat
 	LastIndexV2  uint64 // max MessageBody.index_in_conversation_v2 seen in this chat
 	Group        bool
+	Muted        bool // 免打扰: its messages are in no unread total
 	Peer         User
 	Msgs         []Message
 }
@@ -348,6 +349,7 @@ func (c *Client) ChatsWithOwner() ([]Chat, string, error) {
 					chats[i].Ticket = cmp.Or(chats[i].Ticket, ch.Ticket)
 					chats[i].ReadIndex = max(chats[i].ReadIndex, ch.ReadIndex)
 					chats[i].MinIndex = max(chats[i].MinIndex, ch.MinIndex)
+					chats[i].Muted = chats[i].Muted || ch.Muted
 					chats[i].LastIndex = max(chats[i].LastIndex, ch.LastIndex)
 					chats[i].LastIndexV2 = max(chats[i].LastIndexV2, ch.LastIndexV2)
 					chats[i].Msgs = append(chats[i].Msgs, ch.Msgs...)
@@ -849,16 +851,24 @@ func chat(b []byte, mySecUID string) (Chat, error) {
 				ch.InboxType = x.v
 			case 51:
 				setting, _ := fields(x.raw)
+				var mute, push uint64
 				for _, s := range setting {
 					switch s.n {
 					case 4:
 						ch.MinIndex = max(ch.MinIndex, s.v)
 					case 5:
 						ch.ReadIndex = max(ch.ReadIndex, s.v)
+					case 6:
+						mute = s.v
 					case 8:
 						ch.InboxType = cmp.Or(ch.InboxType, s.v)
+					case 30:
+						push = s.v
 					}
 				}
+				// As the web client's isMuted: push_status, 1 allow, 2 disable
+				// and 3 allow in part, stands over the older mute once it is set.
+				ch.Muted = push == 2 || push == 0 && mute == 1
 			}
 		}
 	}
