@@ -275,14 +275,16 @@ func (lw *liveWindow) ensureOSWindow() {
 	}
 	lw.winBg = a.paletteFor(a.orbitIsDark(), modeLive).bgHex
 	r := a.liveWindowBounds(mygo.Screen.DisplayMatching(a.win.Bounds()).WorkArea)
-	w := mygo.NewWindow(mygo.WindowOptions{
+	opts := mygo.WindowOptions{
 		Title:    rawStr(lw.cell.displayTitle()),
 		Position: &mygo.Point{X: r.X, Y: r.Y},
 		Width:    r.Width, Height: r.Height,
 		MinWidth: liveMinWidth, MinHeight: liveMinHeight,
 		BackgroundColor: lw.winBg,
 		Content:         ui.View(lw.view),
-	})
+	}
+	hidePlayerTitleBar(&opts, liveWindowBarH)
+	w := mygo.NewWindow(opts)
 	lw.win = w
 	last := [2]int{r.Width, r.Height}
 	w.OnResize(func() {
@@ -434,8 +436,11 @@ func (lw *liveWindow) shortcuts(c *ui.Context, root ui.Element) {
 	a.appMuteKeys(c)
 }
 
+const liveWindowBarH = 42
+
 func (lw *liveWindow) topBar(c *ui.Context) {
-	ui.Row(c.Key("live-win-title")).Height(42).PaddingX(12).Gap(8).AlignItems(ui.Center).DragWindow().Background(pal.raised).Children(func() {
+	row := ui.Row(c.Key("live-win-title")).Height(liveWindowBarH).Gap(8).AlignItems(ui.Center).Background(pal.raised)
+	playerTitleRow(c, row, 12, 12).Children(func() {
 		livePlatformBadge(c, lw.cell.platform, 18).Tooltip(tl(livePlatformLabel(lw.cell.platform)))
 		rawText(c, lw.cell.displayTitle()).FontSize(13).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if livepkg.IsDesktopOnly(lw.cell.platform) && iconButton(c.Key("live-win-browser"), iconLink, 14, pal.text, "在浏览器中观看").Tooltip(tl("在浏览器中观看")).Clicked() {
@@ -449,7 +454,8 @@ func (lw *liveWindow) topBar(c *ui.Context) {
 		if iconButton(c.Key("live-win-pin"), onOff(lw.pinned, iconPinFilled, iconPin), 15, onOff(lw.pinned, pal.accent, pal.text), label).Tooltip(tl(label)).Clicked() {
 			lw.togglePin()
 		}
-		if iconButton(c.Key("live-win-close"), iconClose, 15, pal.muted, "关闭窗口").Tooltip(tl("关闭窗口")).Clicked() {
+		// Beside the window's own close button at the right, a second would be one too many.
+		if c.TitleBar().Right == 0 && iconButton(c.Key("live-win-close"), iconClose, 15, pal.muted, "关闭窗口").Tooltip(tl("关闭窗口")).Clicked() {
 			lw.close()
 		}
 	})
@@ -474,7 +480,9 @@ func (lw *liveWindow) view(c *ui.Context) {
 		lw.winBg = pal.bgHex
 		_ = lw.win.SetBackgroundColor(pal.bgHex)
 	}
-	c.SetZoom(a.fitZoom())
+	zoom := a.fitZoom()
+	c.SetZoom(zoom)
+	syncPlayerTitleBar(lw.win, liveWindowBarH, zoom, pal.dark)
 	c.SetTheme(&t)
 	key := fmt.Sprintf("live-win-%d", lw.id)
 	root := ui.Column(c.Key(key)).Fill().Font(t.Font)

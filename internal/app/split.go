@@ -785,13 +785,17 @@ func (a *app) sidePane(c *ui.Context, sp sidePlay, playing bool, sideW float32) 
 		}
 		const titleH = 34
 		narrow := !detached && sideW < 440
-		barH := onOff(detached, float32(52), 44)
+		barH := onOff(detached, float32(splitWindowBarH), 44)
 		if narrow {
 			ui.Row(c.Key("split-side-title")).Height(titleH).PaddingX(10).Gap(4).AlignItems(ui.Center).Background(pal.raised).Children(title)
 		}
-		ui.Row(c.Key("split-side-bar")).Height(barH).PaddingX(onOff(detached, float32(16), 10)).Gap(onOff(detached, float32(6), 4)).AlignItems(ui.Center).Justify(ui.End).Background(pal.raised).Children(func() {
+		sideBar := ui.Row(c.Key("split-side-bar")).Height(barH).PaddingX(10).Gap(onOff(detached, float32(6), 4)).AlignItems(ui.Center).Justify(ui.End).Background(pal.raised)
+		if detached {
+			playerTitleRow(c, sideBar, 16, 16)
+		}
+		sideBar.Children(func() {
 			if detached {
-				a.detachedSideHeader(c, sp, book, sideW)
+				a.detachedSideHeader(c, sp, book, sideW-bar.Left-bar.Right)
 				return
 			}
 			if !narrow {

@@ -2683,6 +2683,9 @@ func (a *app) biliStageTopOverlay(c *ui.Context, bp *biliPlayer, alpha float32, 
 	padL, padR := float32(16), float32(16)
 	if bw == nil {
 		padL, padR = a.windowButtonsInset(c, 16)
+	} else if theater { // else the window's own top row holds its buttons
+		bar := c.TitleBar()
+		padL, padR = padL+bar.Left, padR+bar.Right
 	}
 	row := ui.Row(c.Key("bili-stage-top")).Absolute().Top(0).Left(0).Right(0).Padding(14, padR, 28, padL).Gap(10).
 		AlignItems(ui.Center).Opacity(alpha).

@@ -95,16 +95,18 @@ func (a *app) ensureSplitWindow() {
 	}
 	p := a.paletteFor(a.isDarkFor(sideMode), sideMode)
 	a.split.winBg = p.bgHex
-	w := mygo.NewWindow(mygo.WindowOptions{
+	opts := mygo.WindowOptions{
 		Title:           tl(a.splitWindowTitle()),
 		Width:           1024,
 		Height:          640,
-		MinWidth:        420,
+		MinWidth:        splitWindowMinW,
 		MinHeight:       260,
 		StateKey:        "secondary",
 		BackgroundColor: p.bgHex,
 		Content:         ui.View(a.splitWindowView),
-	})
+	}
+	hidePlayerTitleBar(&opts, splitWindowBarH)
+	w := mygo.NewWindow(opts)
 	a.splitWin = w
 	w.SetAlwaysOnTop(a.split.winPinned)
 	w.OnBlur(a.windowBlurred)
@@ -367,7 +369,9 @@ func (a *app) splitWindowView(c *ui.Context) {
 		a.split.winBg = pal.bgHex
 		_ = a.splitWin.SetBackgroundColor(pal.bgHex)
 	}
-	c.SetZoom(a.fitZoom())
+	zoom := a.fitZoom()
+	c.SetZoom(zoom)
+	syncPlayerTitleBar(a.splitWin, splitWindowBarH, zoom, pal.dark)
 	c.SetTheme(&t)
 
 	a.syncAwake()
@@ -485,6 +489,10 @@ func (a *app) splitWindowView(c *ui.Context) {
 		a.toast = ""
 	}
 }
+
+// splitWindowMinW has room for the header's buttons and, beside them, the
+// window's own.
+const splitWindowBarH, splitWindowMinW = 52, 420 + 138
 
 // detachedSideHeader renders the secondary window's top toolbar controls:
 // mode switcher, stream/video title, 切换内容, 与主屏互换, 收回分屏, 置顶, and 全屏.

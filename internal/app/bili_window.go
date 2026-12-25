@@ -357,7 +357,11 @@ func (a *app) biliTheaterSide(c *ui.Context, bw *biliWindow, key string, w float
 		return a.theaterSide(c, key, w, panel)
 	}
 	winW, _ := c.Size()
-	box := ui.Row(c.Key(key)).Padding(16).AlignItems(ui.Stretch)
+	top := float32(16)
+	if bar := c.TitleBar(); bar.Right > 0 || winW-16-w < bar.Left {
+		top = max(top, bar.Bottom+8)
+	}
+	box := ui.Row(c.Key(key)).Padding(top, 16, 16, 16).AlignItems(ui.Stretch)
 	if !panelBeside(winW, w) {
 		box.Absolute().Top(0).Right(0).Bottom(0).ZIndex(40)
 	}
@@ -938,7 +942,7 @@ func (bw *biliWindow) ensureOSWindow() {
 	p := a.paletteFor(a.orbitIsDark(), modeBili)
 	bw.winBg = p.bgHex
 	r := a.biliWindowBounds(mygo.Screen.DisplayMatching(a.win.Bounds()).WorkArea)
-	w := mygo.NewWindow(mygo.WindowOptions{
+	opts := mygo.WindowOptions{
 		Title:           tl(bw.title()),
 		Position:        &mygo.Point{X: r.X, Y: r.Y},
 		Width:           r.Width,
@@ -947,7 +951,9 @@ func (bw *biliWindow) ensureOSWindow() {
 		MinHeight:       biliMinHeight,
 		BackgroundColor: p.bgHex,
 		Content:         ui.View(bw.view),
-	})
+	}
+	hidePlayerTitleBar(&opts, biliWindowBarH)
+	w := mygo.NewWindow(opts)
 	bw.win = w
 	last := [2]int{r.Width, r.Height}
 	w.OnResize(func() {
@@ -1294,9 +1300,12 @@ func (bw *biliWindow) registerShortcuts(c *ui.Context, root ui.Element, blocked 
 	}
 }
 
+const biliWindowBarH = 44
+
 func (bw *biliWindow) topBar(c *ui.Context) {
 	a := bw.app
-	ui.Row(c.Key("bili-win-topbar")).Height(44).Padding(0, 12, 0, 14).Gap(8).AlignItems(ui.Center).DragWindow().Children(func() {
+	row := ui.Row(c.Key("bili-win-topbar")).Height(biliWindowBarH).Gap(8).AlignItems(ui.Center)
+	playerTitleRow(c, row, 12, 14).Children(func() {
 		if !a.commentsBelow {
 			a.biliWatchLayoutToggle(c)
 		}
@@ -1327,7 +1336,9 @@ func (bw *biliWindow) view(c *ui.Context) {
 		bw.winBg = pal.bgHex
 		_ = bw.win.SetBackgroundColor(pal.bgHex)
 	}
-	c.SetZoom(a.fitZoom())
+	zoom := a.fitZoom()
+	c.SetZoom(zoom)
+	syncPlayerTitleBar(bw.win, biliWindowBarH, zoom, pal.dark || bw.theater) // 网页全屏 puts the picture under them
 	c.SetTheme(&t)
 
 	a.syncAwake()
