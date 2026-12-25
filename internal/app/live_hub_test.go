@@ -2413,3 +2413,27 @@ func TestMyLiveStreamRefreshesRefusedAddress(t *testing.T) {
 		t.Fatalf("refreshed %q from %q with quality %q, want the main FLV of a second resolve at quality 0", fresh, opened, req.QualityID)
 	}
 }
+
+// #1508: with every pane taken, a channel picked in the list replaces the
+// pane in focus and leaves the rest playing.
+func TestLiveHubListReplacesTheFocusedPane(t *testing.T) {
+	t.Parallel()
+	env := newMyLiveTestEnv(t)
+	a := env.a
+	a.switchMode(modeLive)
+	for i, room := range []string{"101", "102", "103"} {
+		a.liveOpenRoomInSlot(i, livepkg.PlatformHuya, room, "", "", "", "")
+		env.settle()
+	}
+	l := a.ml
+	kept := []any{l.cells[0].pl.vp, l.cells[1].pl.vp}
+	l.focusCell(l.cells[2])
+	a.livePlayChannelInSlot(l.targetPlaySlot(), livepkg.Channel{Platform: livepkg.PlatformHuya, RoomID: "104"})
+	env.settle()
+	if l.layout != liveLayout1Plus2 || l.cells[2].roomID != "104" || l.focusedSlot != 2 {
+		t.Fatalf("layout %s, pane 2 plays %s, focus %d", l.layout, l.cells[2].roomID, l.focusedSlot)
+	}
+	if any(l.cells[0].pl.vp) != kept[0] || any(l.cells[1].pl.vp) != kept[1] {
+		t.Fatal("the other panes should play on")
+	}
+}

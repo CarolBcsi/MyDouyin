@@ -5102,14 +5102,16 @@ class AppViewModel internal constructor(
         resolve(r, startAtSec = null)
     }
 
-    fun playLiveChannel(index: Int) {
+    /** [keepLive]: the other rooms of a live grid go on playing beside this one (#1508). */
+    fun playLiveChannel(index: Int, keepLive: Boolean = false) {
         val l = liveList ?: return
         val card = l.flat.getOrNull(index) ?: return
         liveList = l.copy(index = index)
         playOrigin = card
         resetLiveRecoveryState()
         playback.resetLiveRecovery()
-        resolve(liveRequestFor(card))
+        val request = liveRequestFor(card)
+        resolve(if (keepLive) request.copy(keepLive = true) else request)
     }
 
     /** ↑↓, CH± or a swipe on live (#352): the channel's name shows at once, before its stream resolves. */

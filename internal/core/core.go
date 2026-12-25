@@ -119,8 +119,9 @@ func maxKeepSessions() int {
 }
 
 // maxMultiLiveSessions is how many live sessions a KeepLive play keeps
-// pulling at once: the iOS app's 1+2 and 2x2 live grids.
-const maxMultiLiveSessions = 4
+// pulling at once: the four rooms of the phone apps' 2x2 live grid, and the
+// one a pane is leaving, which closes only once its next room has come (#1508).
+const maxMultiLiveSessions = 5
 
 // Start starts a core over dataDir and cacheDir. It points the process's
 // config, cache and temp directories there, as the packages find their

@@ -17,8 +17,9 @@ protocol AppRouting: AnyObject {
     /// Opens the drama player at once; without a `detail` it loads the episodes itself (#1148).
     /// `episodeIndex` nil starts at the episode the series was left off at.
     func openDramaBinge(card: MediaCard, detail: MediaDetailData?, episodeIndex: Int?, from presenter: UIViewController)
-    /// `episodeIndex` nil fetches the detail first and starts at its resume episode.
-    func openLongPlayer(card: MediaCard, episodeIndex: Int?, multiLive: Bool, from presenter: UIViewController)
+    /// `episodeIndex` nil fetches the detail first and starts at its resume episode. `liveList` is what a
+    /// live room was opened from: its grid and 频道列表 offer the rooms of it.
+    func openLongPlayer(card: MediaCard, episodeIndex: Int?, multiLive: Bool, liveList: [MediaCard], from presenter: UIViewController)
     func openNovelReader(book: MediaCard, chapterIndex: Int, from presenter: UIViewController)
     func openComicReader(comic: MediaCard, chapterId: String?, detail: MediaDetailData?, from presenter: UIViewController)
     func openComicSources(mode: ModeID, from presenter: UIViewController)
@@ -43,6 +44,10 @@ protocol AppRouting: AnyObject {
 }
 
 extension AppRouting {
+    func openLongPlayer(card: MediaCard, episodeIndex: Int?, multiLive: Bool, from presenter: UIViewController) {
+        openLongPlayer(card: card, episodeIndex: episodeIndex, multiLive: multiLive, liveList: [], from: presenter)
+    }
+
     func openShortFeed(items: [MediaCard], startIndex: Int, from presenter: UIViewController) {
         openShortFeed(items: items, startIndex: startIndex, kind: .shortVideo, from: presenter)
     }
@@ -105,7 +110,7 @@ final class AppRouter: AppRouting {
             let loaded = detail.flatMap { $0.routes.first?.episodes.isEmpty == false ? $0 : nil }
             openDramaBinge(card: card, detail: loaded, episodeIndex: episodeIndex, from: presenter)
         case .longPlayer:
-            openLongPlayer(card: card, episodeIndex: episodeIndex, multiLive: false, from: presenter)
+            openLongPlayer(card: card, episodeIndex: episodeIndex, multiLive: false, liveList: playlist, from: presenter)
         case .reader:
             // Chapter 0 opens where the book was left off.
             openNovelReader(book: card, chapterIndex: episodeIndex ?? 0, from: presenter)
@@ -184,8 +189,8 @@ final class AppRouter: AppRouting {
         presenter.present(vc, animated: true)
     }
 
-    func openLongPlayer(card: MediaCard, episodeIndex: Int?, multiLive: Bool = false, from presenter: UIViewController) {
-        let vc = LongPlayerViewController(card: card, episodeIndex: episodeIndex, multiLive: multiLive, store: store, router: self)
+    func openLongPlayer(card: MediaCard, episodeIndex: Int?, multiLive: Bool, liveList: [MediaCard], from presenter: UIViewController) {
+        let vc = LongPlayerViewController(card: card, episodeIndex: episodeIndex, multiLive: multiLive, liveList: liveList, store: store, router: self)
         activeLongPlayer = vc
         vc.installSlideBackTransition()
         presenter.present(vc, animated: true)

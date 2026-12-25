@@ -18,6 +18,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -103,6 +104,46 @@ class MultiLivePoolTest {
         assertFalse("a room on screen is not opened twice", pool.addRoom(rooms("b").single()))
         pool.release()
         assertEquals(1f, main.volume)
+    }
+
+    // #1508: the channel list changes the room that is heard, not always the first.
+    @Test fun aChannelPickedGoesToTheRoomThatIsHeard() {
+        val pool = pool()
+        val (m, x) = rooms("m", "x")
+        pool.setMode(LiveGridMode.ONE_PLUS_TWO, rooms("a", "b"))
+        waitFor { pool.tiles.all { it.player != null } }
+        val b = pool.tiles[1].player
+
+        assertEquals("the main room is the one heard: it plays the channel itself", x, pool.pick(x, m))
+        pool.focus(1)
+        assertNull(pool.pick(x, m))
+        assertEquals(listOf("x", "b"), pool.tiles.map { it.card.id })
+        waitFor { "sid-a" in closed && pool.tiles[0].player != null }
+        assertEquals("the new room is heard, the others stay silent", listOf(1f, 0f), pool.tiles.map { it.player!!.volume })
+        assertEquals(0f, main.volume)
+        assertTrue(plays.last().let { it.id == "x" && it.keepLive == true })
+        assertTrue("the other room plays on", pool.tiles[1].player === b)
+    }
+
+    @Test fun aChannelAlreadyOnScreenTradesPlaces() {
+        val pool = pool()
+        val (m, b) = rooms("m", "b")
+        pool.setMode(LiveGridMode.ONE_PLUS_TWO, rooms("a", "b"))
+        waitFor { pool.tiles.all { it.player != null } }
+        pool.focus(1)
+
+        assertNull(pool.pick(b, m))
+        assertEquals(listOf("b", "a"), pool.tiles.map { it.card.id })
+        assertEquals("the sound stays where it was picked", listOf(1f, 0f), pool.tiles.map { it.player!!.volume })
+        assertEquals("trading places opens nothing", 2, plays.size)
+        assertNull("the room heard already", pool.pick(b, m))
+
+        // With the main room: the main player takes the other's channel.
+        assertEquals("b", pool.pick(m, m)?.id)
+        assertEquals(listOf("m", "a"), pool.tiles.map { it.card.id })
+        pool.focus(0)
+        assertEquals("m", pool.pick(m, b)?.id)
+        assertEquals(listOf("b", "a"), pool.tiles.map { it.card.id })
     }
 
     @Test fun shrinkingAndSingleReleaseExtraPlayersAndCoreSessions() {

@@ -651,8 +651,8 @@ func TestLivePlayKeepsAGridOnlyWithKeepLive(t *testing.T) {
 		released []string
 	}{
 		{"default", false, 3, []string{"room-1", "room-2"}},
-		{"keepLive grid of 4", true, 4, nil},
-		{"keepLive 5th", true, 5, []string{"room-1"}},
+		{"keepLive grid of 4 with one switching", true, 5, nil},
+		{"keepLive 6th", true, 6, []string{"room-1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := startCore(t, Config{})

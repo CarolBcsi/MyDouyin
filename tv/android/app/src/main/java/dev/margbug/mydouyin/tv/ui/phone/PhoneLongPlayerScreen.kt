@@ -811,7 +811,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 LongSheet.More -> session?.let { MoreSheet(vm, it, card, grid, onOpen = { next -> sheet = next }) { sheet = null } }
                 is LongSheet.Picker -> session?.let { PhoneLongPickerSheet(vm, it, open.tab) { sheet = null } }
                 is LongSheet.Settings -> session?.let { SettingsSheet(vm, it, open.section) { sheet = null } }
-                is LongSheet.Channels -> ChannelsSheet(vm, open.addToGrid, onAddRoom = { pool.addRoom(it) }) { sheet = null }
+                is LongSheet.Channels -> ChannelsSheet(vm, pool, open.addToGrid) { sheet = null }
                 LongSheet.Comments -> comments?.let { PhoneCommentsSheet(it, core, vm::startVerification) { sheet = null } }
             }
         }
@@ -1762,9 +1762,9 @@ internal fun DanmakuSection(vm: AppViewModel) {
     row("不透明度", listOf(0.5f to "50%", 0.85f to "85%", 1f to "100%"), settings.danmakuOpacity) { o -> vm.updateSettings { it.copy(danmakuOpacity = o) } }
 }
 
-/** Live channels: switches the main room, or with [addToGrid] adds one beside it. */
+/** Live channels: switches the room that is heard (#1508), or with [addToGrid] adds one beside the rest. */
 @Composable
-private fun ChannelsSheet(vm: AppViewModel, addToGrid: Boolean, onAddRoom: (MediaCard) -> Boolean, onDismiss: () -> Unit) {
+private fun ChannelsSheet(vm: AppViewModel, pool: MultiLivePlayerPool, addToGrid: Boolean, onDismiss: () -> Unit) {
     val tokens = MyDouyinColors.current
     val live = vm.liveList
     PhoneBottomSheet(onDismiss = onDismiss, detent = 0.65f) {
@@ -1774,7 +1774,12 @@ private fun ChannelsSheet(vm: AppViewModel, addToGrid: Boolean, onAddRoom: (Medi
             PhoneText("没有可切换的直播间", Modifier.padding(16.dp), style = PhoneTypography.caption, color = tokens.textSecondary)
             return@PhoneBottomSheet
         }
-        val currentId = vm.playback.session?.id
+        val main = vm.currentPlayerCard()
+        val grid = pool.mode != LiveGridMode.SINGLE
+        if (grid && !addToGrid) PhoneText(
+            "选中的频道会放进红框窗格（第 ${pool.activeIndex + 1} 格）", Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = PhoneTypography.meta, color = tokens.textTertiary,
+        )
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
             var flat = 0
             live.groups.forEach { (group, cards) ->
@@ -1785,13 +1790,14 @@ private fun ChannelsSheet(vm: AppViewModel, addToGrid: Boolean, onAddRoom: (Medi
                 }
                 itemsIndexed(cards, key = { i, c -> "c:${offset + i}:${c.id}" }) { i, ch ->
                     val index = offset + i
-                    val current = ch.id == currentId
+                    val inMain = main != null && ch.source == main.source && ch.id == main.id
+                    val current = inMain || pool.shows(ch)
                     Row(
                         Modifier.fillMaxWidth().clickable(enabled = !(addToGrid && current)) {
                             if (addToGrid) {
-                                if (!onAddRoom(ch)) vm.showToast("这个直播间已在屏上或没有空位")
-                            } else if (!current) {
-                                vm.playLiveChannel(index)
+                                if (!pool.addRoom(ch)) vm.showToast("这个直播间已在屏上或没有空位")
+                            } else pool.pick(ch, main)?.let { next ->
+                                vm.playLiveChannel(live.flat.indexOfFirst { it.source == next.source && it.id == next.id }, keepLive = grid)
                             }
                             close()
                         }.padding(horizontal = 16.dp, vertical = 10.dp),

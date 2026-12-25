@@ -2667,7 +2667,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             ToastPresenter.show("暂无开播的直播间", in: self)
             return
         }
-        router.openLongPlayer(card: first, episodeIndex: 0, multiLive: true, from: self)
+        router.openLongPlayer(card: first, episodeIndex: 0, multiLive: true, liveList: playlist, from: self)
     }
 
     @objc private func handlePullToRefresh() {

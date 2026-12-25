@@ -88,11 +88,54 @@ class MultiLivePlayerPool(
 
     /** Adds [card] in a free slot; a room already on screen is not opened twice. */
     fun addRoom(card: MediaCard): Boolean {
-        if (!canAdd || tiles.any { it.card.source == card.source && it.card.id == card.id }) return false
+        if (!canAdd || shows(card)) return false
         val tile = LiveTile(card)
         tiles += tile
         open(tile)
         return true
+    }
+
+    /**
+     * Puts [card] in the room that is heard (#1508). One already on screen trades places with it, so
+     * no room plays twice. Returns the room the main player, showing [main], has to play now; null
+     * when it keeps its own.
+     */
+    fun pick(card: MediaCard, main: MediaCard?): MediaCard? {
+        val target = activeIndex
+        val at = if (main != null && main.sameRoom(card)) 0 else tiles.indexOfFirst { it.card.sameRoom(card) } + 1
+        val onScreen = at > 0 || (main != null && main.sameRoom(card))
+        return when {
+            onScreen && at == target -> null
+            target == 0 -> {
+                if (onScreen && main != null) replace(at, main)
+                card
+            }
+            onScreen && at == 0 -> tiles[target - 1].card.also { replace(target, card) }
+            onScreen -> {
+                val other = tiles[at - 1]
+                tiles[at - 1] = tiles[target - 1]
+                tiles[target - 1] = other
+                applyVolumes()
+                null
+            }
+            else -> {
+                replace(target, card)
+                null
+            }
+        }
+    }
+
+    /** Whether [card] plays in one of the extra rooms. */
+    fun shows(card: MediaCard): Boolean = tiles.any { it.card.sameRoom(card) }
+
+    private fun MediaCard.sameRoom(other: MediaCard) = source == other.source && id == other.id
+
+    /** Gives extra room [index] over to [card]; the old room's session closes before the new one opens. */
+    private fun replace(index: Int, card: MediaCard) {
+        val old = tiles[index - 1]
+        val tile = LiveTile(card)
+        tiles[index - 1] = tile
+        open(tile, after = releaseTile(old))
     }
 
     /** Hears room [index] (0 = main) and mutes the rest. */
@@ -122,7 +165,7 @@ class MultiLivePlayerPool(
         mainPlayer()?.volume = 1f
     }
 
-    private fun open(tile: LiveTile) {
+    private fun open(tile: LiveTile, after: Job? = null) {
         val c = core() ?: run {
             tile.error = "直播间暂不可用"
             return
@@ -130,6 +173,7 @@ class MultiLivePlayerPool(
         tile.job?.cancel()
         tile.error = null
         tile.job = scope.launch {
+            after?.join()
             val session = try {
                 withContext(Dispatchers.IO) { c.play(requestFor(tile.card).copy(keepLive = true)) }
             } catch (e: CancellationException) {
@@ -167,13 +211,13 @@ class MultiLivePlayerPool(
         if (tile.retries++ < MAX_RETRIES) open(tile) else tile.error = "直播间连接中断，点击重试"
     }
 
-    private fun releaseTile(tile: LiveTile) {
+    private fun releaseTile(tile: LiveTile): Job? {
         tile.job?.cancel()
         releasePlayer(tile)
         val id = tile.session?.sessionId
         tile.session = null
         val c = core()
-        if (id != null && c != null) closeSession(c, id)
+        return if (id != null && c != null) closeSession(c, id) else null
     }
 
     /** The tile lets go of its player first: a release that times out reports an error to it (#1054). */
@@ -183,9 +227,9 @@ class MultiLivePlayerPool(
         p.release()
     }
 
-    private fun closeSession(c: CoreClient, id: String) {
-        if (id.isBlank()) return
-        scope.launch { runCatching { withContext(Dispatchers.IO) { c.closePlay(id) } } }
+    private fun closeSession(c: CoreClient, id: String): Job? {
+        if (id.isBlank()) return null
+        return scope.launch { runCatching { withContext(Dispatchers.IO) { c.closePlay(id) } } }
     }
 
     companion object {
