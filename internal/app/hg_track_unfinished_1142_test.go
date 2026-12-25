@@ -87,9 +87,9 @@ func TestHGTrackUnfinishedCardSpeaksForSeasonLeft1142(t *testing.T) {
 	}
 }
 
-// #1146: a drama whose seasons followed are all watched through files under
-// 我的追剧 → 已看完 and 有更新, never 未看完, even with a later season begun
-// but not followed and flagged 有新季; its 继续观看 still plays that season.
+// #1146: seasons followed and watched through file under 我的追剧 → 已看完 and
+// 有更新, never 未看完, even with a later season begun but not followed and
+// flagged 有新季: 未看完 has that season alone (#1528), and 继续观看 plays it.
 func TestHGTrackFollowedSeasonsDoneStayOutOfUnfinished1146(t *testing.T) {
 	t.Parallel()
 	for _, waterfall := range []bool{false, true} {
@@ -103,10 +103,10 @@ func TestHGTrackFollowedSeasonsDoneStayOutOfUnfinished1146(t *testing.T) {
 			h.trackRev++
 			tt.Frame()
 			hgClick(t, tt, "我的追剧 (4)")
-			hgShows(t, tt, []string{"全部 (4)", "未看完 (0)", "已看完 (4)", "有更新 (1)"}, nil)
+			hgShows(t, tt, []string{"全部 (4)", "未看完 (1)", "已看完 (4)", "有更新 (1)"}, nil)
 
-			hgClick(t, tt, "未看完 (0)")
-			hgShows(t, tt, []string{"没有未看完的剧集"}, []string{"凡人百世书", "· 已看完"})
+			hgClick(t, tt, "未看完 (1)")
+			hgShows(t, tt, []string{"凡人百世书", "第5季 · 看到第 3 集", "展开 1 季"}, []string{"· 已看完"})
 
 			hgClick(t, tt, "已看完 (4)")
 			hgShows(t, tt, []string{"凡人百世书", "共 4 季", "第4季 · 已看完"}, nil)

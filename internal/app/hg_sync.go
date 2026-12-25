@@ -614,6 +614,12 @@ func (e hgTrackEntry) InHongguo() bool {
 	return e.InLocal || e.InCloud
 }
 
+// followed is false for the season under way that 我的追剧 → 未看完 lists
+// without it being followed (#1528).
+func (e hgTrackEntry) followed() bool {
+	return e.InHongguo() || e.InFanqie
+}
+
 func (e hgTrackEntry) FanqieOnly() bool {
 	return e.InFanqie && !e.InLocal && !e.InCloud
 }

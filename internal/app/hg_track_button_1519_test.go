@@ -57,7 +57,7 @@ func TestHGTrackButtonSaysWatchedAlike1519(t *testing.T) {
 			if got, want := fmt.Sprint(shown()), fmt.Sprint(map[string]string{"墨染江湖": "已看完", "烛九阴": "已看完", "凡人百世书": "继续观看"}); got != want {
 				t.Fatalf("buttons %s, want %s", got, want)
 			}
-			hgShows(t, tt, []string{"新季已预约", "第3季 · 看到第 4 集", "第1季 · 已看完 · 重温第 2 集", "未看完 (0)", "已看完 (6)"}, []string{"已追剧"})
+			hgShows(t, tt, []string{"新季已预约", "第3季 · 看到第 4 集", "第1季 · 已看完 · 重温第 2 集", "未看完 (1)", "已看完 (6)"}, []string{"已追剧"})
 
 			// At its last episode, part way in, the season is watched (#1216).
 			watch(third, 5, 10*time.Second)

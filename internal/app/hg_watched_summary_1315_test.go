@@ -86,7 +86,8 @@ func TestHGWatchedSummaryUnfollowedNextSeasonParity1315(t *testing.T) {
 			tt.Frame()
 
 			// Total followed & finished: 1 + 4 + 2 = 7 dramas/seasons, 100 + 405 + 220 = 725 episodes.
-			hgShows(t, tt, []string{"我的追剧 (7)", "全部 (7)", "未看完 (0)", "已看完 (7)", "已看完：7 部，共 725 集"}, nil)
+			// 未看完 has the two seasons under way not followed, as 最近观看 does (#1528).
+			hgShows(t, tt, []string{"我的追剧 (7)", "全部 (7)", "未看完 (2)", "已看完 (7)", "已看完：7 部，共 725 集"}, nil)
 
 			// 最近观看 has all 9 watched seasons (7 finished + 2 unfollowed unfinished).
 			// Previously the 6 multi-season finished entries vanished, reporting 已看完 (1) / 100 集.
