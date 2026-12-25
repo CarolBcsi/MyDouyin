@@ -630,8 +630,8 @@ class PlaybackController(
         if (player == null || s.isLive || s.source == Mode.XIMALAYA) return false
         // Software decoding was the way to keep the quality (#1030); failing too, the quality goes.
         if (builtSoftwareVideo && s.decodesInSoftware) return softwareDecodeFailed(s, reason, failed)
-        // A format past every decoder's declared profile or level fails the same way on a fresh
-        // player, as High@5.2 AVC on MTK tablets (#930): step down at once instead. Not one that has
+        // A format past every decoder's declared profile or level that none would start on fails the same
+        // way on a fresh player, as High@5.2 AVC on MTK tablets (#930): step down at once instead. Not one that has
         // played here: 红果 declares Level 5.1 at every quality, past what old TV decoders claim, so a
         // single failure between episodes took 1080P to 720P, and the next one to 540P (#1278).
         val beyondDecoders = beyondDevice && failed?.decodeKey !in playedFormats
@@ -856,7 +856,11 @@ class PlaybackController(
             val recovered = when {
                 !s.isLive -> onVodCodecOrFreezeError(
                     s, e.errorCodeName, video?.rendererFormat ?: player?.videoFormat,
-                    beyondDevice = video?.rendererFormatSupport == C.FORMAT_EXCEEDS_CAPABILITIES,
+                    // Only a decoder that would not start proves the declared limit. One that broke while decoding
+                    // had taken the stream: an MTK TV plays HEVC past the level it declares, and a single
+                    // failure there cost playable videos their quality (#1546).
+                    beyondDevice = e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
+                        video?.rendererFormatSupport == C.FORMAT_EXCEEDS_CAPABILITIES,
                 )
                 renderer == null || video != null -> onLiveDecodeFailure(s, e.errorCodeName)
                 else -> false

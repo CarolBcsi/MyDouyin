@@ -1201,6 +1201,7 @@ private fun qualityLinesOf(label: String): Int? {
     return when {
         "8K" in upper -> 4320
         "4K" in upper -> 2160
+        "2K" in upper -> 1440
         else -> null
     }
 }

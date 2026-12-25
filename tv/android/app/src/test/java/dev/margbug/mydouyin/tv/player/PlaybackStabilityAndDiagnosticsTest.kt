@@ -416,6 +416,35 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertEquals("720P", lowerResolutionQuality(douyin, playingLines = 1080)?.id)
         assertEquals("540P", lowerResolutionQuality(douyin, playingLines = 720)?.id)
         assertEquals("720P", lowerResolutionQuality(q("智能", "1080P", "720P", active = "1080P"), playingLines = 2160)?.id)
+        // #1546: 2K names its lines too, so 4K goes to it before 1080P.
+        val uhd = arrayOf("智能", "8K", "4K", "2K", "1080P", "720P")
+        assertEquals("4K", lowerResolutionQuality(q(*uhd, active = "8K"))?.id)
+        assertEquals("2K", lowerResolutionQuality(q(*uhd, active = "4K"))?.id)
+        assertEquals("1080P", lowerResolutionQuality(q(*uhd, active = "2K"))?.id)
+        assertEquals("2K", lowerResolutionQuality(q(*uhd, active = "智能"), playingLines = 2160)?.id)
+    }
+
+    /**
+     * #1546: a BRAVIA's MTK HEVC decoder breaks now and then on a stream past its declared level that it does
+     * play. It took the stream, so a fresh player tries the same quality first; only failing again steps down.
+     */
+    @Test fun aDecoderThatBrokePastItsDeclaredLevelGetsAnotherTryBeforeTheQualityGoes1546() {
+        vm.play(PlayRequest(Mode.DOUYIN, "dy-1", quality = "1080P"), live = false)
+        val pb = vm.playback
+        waitFor { pb.session?.sessionId == "sid-dy-1-1080P" }
+        val broken = pb.player
+        val hevc = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H265).setWidth(1080).setHeight(1920).build()
+        val failure = ExoPlaybackException.createForRenderer(
+            IllegalStateException("Decoder failed: OMX.MTK.VIDEO.DECODER.HEVC"), "MediaCodecVideoRenderer", 0, hevc,
+            C.FORMAT_EXCEEDS_CAPABILITIES, false, PlaybackException.ERROR_CODE_DECODING_FAILED,
+        )
+        pb.handlePlayerError(failure)
+        waitFor { pb.player != null && pb.player !== broken }
+        assertEquals("sid-dy-1-1080P", pb.session?.sessionId)
+        assertNull("no 720P toast", vm.toast)
+        assertTrue("codec_recovery ERROR_CODE_DECODING_FAILED" in pb.diagnostics.report(RuntimeEnvironment.getApplication()))
+        pb.handlePlayerError(failure)
+        waitFor { pb.session?.sessionId == "sid-dy-1-720P" }
     }
 
     @Test fun douyinFeedBeyondEveryDecoderStepsDownAtOnceAndLaterCardsStartAtThePreference() {
@@ -525,7 +554,7 @@ class PlaybackStabilityAndDiagnosticsTest {
         pb.handlePlayerError(
             ExoPlaybackException.createForRenderer(
                 IllegalStateException(), "MediaCodecVideoRenderer", 0, hevc,
-                C.FORMAT_EXCEEDS_CAPABILITIES, false, PlaybackException.ERROR_CODE_DECODING_FAILED,
+                C.FORMAT_EXCEEDS_CAPABILITIES, false, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
             ),
         )
         waitFor { pb.session?.sessionId == "sid-dy-1-1080P" }
@@ -850,16 +879,20 @@ class PlaybackStabilityAndDiagnosticsTest {
         assertEquals("the same stream", listOf("live:1"), plays.toList())
     }
 
-    @Test fun softwareDecodeLagNeedsMostFramesDroppedOverAWindowAndSaysSoOnce() {
+    @Test fun softwareDecodeLagNeedsMostFramesDroppedTwoWindowsRunningAndSaysSoOnce() {
         val lag = SoftwareDecodeLag()
         val w = SoftwareDecodeLag.WINDOW_MS
         assertNull(lag.observe(0, 0, 0))
         // A busy window: 40 dropped against 140 shown.
         assertNull(lag.observe(w, 140, 40))
         assertNull("not before the window ends", lag.observe(w + 1_000, 160, 80))
-        // A slide show: 100 dropped against 40 shown.
-        assertEquals(100 to 40, lag.observe(2 * w, 180, 140))
-        assertNull("once", lag.observe(3 * w, 200, 300))
+        // One hiccup skipped to the next keyframe: 100 dropped against 40 shown, then it keeps up (#1546).
+        assertNull(lag.observe(2 * w, 180, 140))
+        assertNull(lag.observe(3 * w, 340, 145))
+        // A slide show goes on.
+        assertNull(lag.observe(4 * w, 380, 245))
+        assertEquals(90 to 50, lag.observe(5 * w, 430, 335))
+        assertNull("once", lag.observe(6 * w, 450, 500))
         // A new player starts over.
         lag.reset()
         assertNull(lag.observe(0, 0, 0))
