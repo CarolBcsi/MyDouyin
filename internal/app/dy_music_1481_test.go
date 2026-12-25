@@ -178,6 +178,89 @@ func TestDyMusicSavedList1481(t *testing.T) {
 	}
 }
 
+// 单曲循环 plays a music again once it ends, in a list and over a video alike.
+// 上一首 and 下一首 still change it, 顺序播放 goes on to the next, and the
+// choice outlives a restart.
+func TestDyMusicLoop1481(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "settings.json")
+	track := func(id, title string) dy.Music {
+		return dy.Music{ID: id, Title: title, URLs: []string{"https://a.example/" + id + ".mp3"}}
+	}
+	feed := stub("推荐", 1)
+	feed.list[0].v = dy.Video{ID: "1", Author: "作者", Desc: "傍晚的海边", Music: remix1481()}
+	var tr fakeXMAudioTracker
+	a := withRoots(&app{pages: []*page{feed}, posted: make(chan func(), 64), settingsFile: file, openMusicTrack: tr.open})
+	stubOfflineServices(a)
+	t.Cleanup(func() { stopSettingsSave(a) })
+	a.dyMusicState().local = []dy.Music{track("1", "第一首"), track("2", "第二首")}
+	a.setVolume(1, false)
+	tt := newTester(a)
+	plays := func(id string) func() bool {
+		return func() bool {
+			p := tr.last()
+			return p != nil && p.url == "https://a.example/"+id+".mp3" && p.Playing()
+		}
+	}
+	// again ends the music and waits for the same player to start over.
+	again := func() {
+		t.Helper()
+		p := tr.last()
+		p.Seek(30 * time.Second)
+		p.setEnded(true)
+		waitFor(t, a, tt, func() bool { return p.Playing() && !p.Ended() && p.Position() == 0 })
+		if tr.last() != p || p.closed {
+			t.Fatal("another music took over")
+		}
+	}
+
+	a.openLocalMusic()
+	tt.Frame()
+	clickMusic1481(t, tt, "第一首")
+	waitFor(t, a, tt, plays("1"))
+	if !tt.HasText("顺序播放") {
+		t.Fatalf("顺序播放 is not the default: %q", tt.Texts())
+	}
+	clickMusic1481(t, tt, "单曲循环")
+	tt.Frame()
+	if tt.HasText("顺序播放") || !tt.HasText("单曲循环") {
+		t.Fatalf("the bar does not say 单曲循环: %q", tt.Texts())
+	}
+	shotMusic1481(t, tt, "1481-loop")
+	again()
+	again() // and is still watched
+	clickMusic1481(t, tt, "下一首")
+	waitFor(t, a, tt, plays("2"))
+	clickMusic1481(t, tt, "上一首")
+	waitFor(t, a, tt, plays("1"))
+	again()
+	clickMusic1481(t, tt, "单曲循环")
+	tr.last().setEnded(true)
+	waitFor(t, a, tt, plays("2"))
+
+	clickMusic1481(t, tt, "单曲循环")
+	flushTestSettings(t, a)
+	next := &app{}
+	next.loadSettings(file)
+	if !next.dyMusic.loop {
+		t.Fatal("单曲循环 is forgotten by a restart")
+	}
+
+	a.back()
+	tt.Move(500, 400)
+	tt.Frame()
+	clickMusic1481(t, tt, "听配乐")
+	waitFor(t, a, tt, plays("77"))
+	shotMusic1481(t, tt, "1481-video-loop")
+	again()
+	clickMusic1481(t, tt, "单曲循环")
+	tr.last().setEnded(true)
+	waitFor(t, a, tt, func() bool { return a.dyMusic.now == nil })
+	if a.paused {
+		t.Fatal("the video does not go on after its music")
+	}
+}
+
 // Signed out, music is kept on this computer, and the sidebar's 我的收藏 opens it.
 func TestDyMusicVisitor1481(t *testing.T) {
 	t.Parallel()

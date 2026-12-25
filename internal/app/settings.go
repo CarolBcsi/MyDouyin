@@ -124,6 +124,7 @@ type settings struct {
 	HGRankContent         string        `json:"hgRankContent,omitempty"`
 	HGOrbitSource         int           `json:"hgOrbitSource,omitempty"`
 	HGFeedScope           string        `json:"hgFeedScope,omitempty"`           // what 红果刷剧 plays: "" for all, 真人剧 or 漫剧
+	DyMusicLoop           bool          `json:"dyMusicLoop,omitempty"`           // 单曲循环 for 抖音音乐 (#1481)
 	HGFeedEpisodes        bool          `json:"hgFeedEpisodes,omitempty"`        // 刷剧's navigation goes to the next episode, not drama
 	HGWheelAction         string        `json:"hgWheelAction,omitempty"`         // "volume" or "episode" (default)
 	HGNextSeason          *bool         `json:"hgNextSeason,omitempty"`          // nil or true: a season's last episode goes on to the next season's first (#189)
@@ -444,6 +445,7 @@ func (s settings) equal(other settings) bool {
 		s.HGRankContent == other.HGRankContent &&
 		s.HGOrbitSource == other.HGOrbitSource &&
 		s.HGFeedScope == other.HGFeedScope &&
+		s.DyMusicLoop == other.DyMusicLoop &&
 		s.HGFeedEpisodes == other.HGFeedEpisodes &&
 		s.HGWheelAction == other.HGWheelAction &&
 		eqBoolPtr(s.HGNextSeason, other.HGNextSeason, true) &&
@@ -947,6 +949,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	if slices.ContainsFunc(hgFeedScopes, func(sc struct{ label, value string }) bool { return sc.value == s.HGFeedScope }) {
 		a.hgFeedScope = s.HGFeedScope
 	}
+	a.dyMusic.loop = s.DyMusicLoop
 	a.hgFeedEpisodes = s.HGFeedEpisodes
 	a.hgWheelVolume = s.HGWheelAction == "volume"
 	a.hgNextSeasonOff = s.HGNextSeason != nil && !*s.HGNextSeason
@@ -1375,6 +1378,7 @@ func (a *app) current() settings {
 		HGRankContent:         a.settingsSave.hgRankContent,
 		HGOrbitSource:         int(a.settingsSave.hgOrbitSource),
 		HGFeedScope:           a.hgFeedScope,
+		DyMusicLoop:           a.dyMusic.loop,
 		HGFeedEpisodes:        a.hgFeedEpisodes,
 		HGWheelAction:         onOff(a.hgWheelVolume, "volume", "episode"),
 		HGNextSeason:          nextSeason,

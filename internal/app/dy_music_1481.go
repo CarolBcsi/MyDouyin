@@ -37,6 +37,7 @@ type dyMusicState struct {
 	turned map[string]bool // what the user turned in this run, over what the lists say
 	busy   map[string]bool // a write to Douyin is on its way
 	now    *dyMusicPlayer
+	loop   bool // 单曲循环: a music plays again once it ends; else 顺序播放, on to the list's next
 }
 
 // dyMusicPlayer is the one music sounding: a video's, over that video paused,
@@ -261,6 +262,12 @@ func (a *app) watchDyMusic(pl *dyMusicPlayer) {
 				log.Printf("douyin: music %s stopped: %v", pl.music.ID, err)
 				a.stopDyMusic(true)
 				a.toast = "音乐播放中断了，请重新播放"
+			case a.dyMusic.loop:
+				pl.audio.Seek(0)
+				if !pl.paused {
+					pl.audio.Play()
+				}
+				go a.watchDyMusic(pl)
 			case pl.page == nil || !a.stepDyMusic(1):
 				a.stopDyMusic(true)
 			}
@@ -309,6 +316,19 @@ func (a *app) toggleDyMusic() {
 		pl.audio.Pause()
 	default:
 		pl.audio.Play()
+	}
+}
+
+// dyMusicLoopButton turns 单曲循环 on and off, for a list's music and a video's.
+func (a *app) dyMusicLoopButton(b ui.Element) {
+	b.Role(ui.RoleSwitch).Checked(a.dyMusic.loop)
+	if b.Clicked() {
+		a.dyMusic.loop = !a.dyMusic.loop
+		off := "顺序播放：播完接着放下一首"
+		if pl := a.dyMusic.now; pl != nil && pl.page == nil {
+			off = "已关闭单曲循环，播完这一遍就停"
+		}
+		a.toast = onOff(a.dyMusic.loop, "单曲循环：播完重新播放这一首", off)
 	}
 }
 
@@ -384,6 +404,11 @@ func (a *app) musicChip(c *ui.Context, s *slot, hovered *bool) {
 		saved := a.musicSaved(m)
 		star := iconButton(c.Key("music-save"), iconStar, 12, onOff(saved, starColor, white), onOff(saved, "取消收藏音乐", "收藏音乐"))
 		*hovered = *hovered || b.Hovered() || star.Hovered()
+		if playing {
+			loop := iconButton(c.Key("music-loop"), iconRepeatOne, 13, onOff(a.dyMusic.loop, vid.accent, white), "单曲循环")
+			*hovered = *hovered || loop.Hovered()
+			a.dyMusicLoopButton(loop)
+		}
 		switch {
 		case star.Clicked():
 			a.toggleMusicSaved(m)
@@ -583,6 +608,16 @@ func (a *app) dyMusicBar(c *ui.Context, pl *dyMusicPlayer) {
 		if iconButton(c.Key("next"), iconNext, 16, pal.text, "下一首").Clicked() && !a.stepDyMusic(1) {
 			a.toast = "已经是最后一首"
 		}
+		mode := ui.ButtonBase(c.Key("loop")).Height(30).PaddingX(8).Gap(5).Radius(15).AlignItems(ui.Center).Shrink(0).FocusRing(false).Label(tl("单曲循环"))
+		if mode.Hovered() {
+			mode.Background(pal.hover)
+		}
+		mode.Children(func() {
+			color := onOff(a.dyMusic.loop, pal.accent, pal.text)
+			ui.Icon(c, onOff(a.dyMusic.loop, iconRepeatOne, iconTrackList)).Size(15, 15).TextColor(color).Shrink(0)
+			ui.Text(c, tl(onOff(a.dyMusic.loop, "单曲循环", "顺序播放"))).FontSize(12).TextColor(color).SingleLine()
+		})
+		a.dyMusicLoopButton(mode)
 		ui.Text(c, rawStr(clock(at))).FontSize(12).TextColor(pal.muted).SingleLine().Shrink(0)
 		if dur > 0 {
 			pos := min(at, dur).Seconds()
