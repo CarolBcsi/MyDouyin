@@ -776,7 +776,7 @@ func TestPluginRedditSplitPaneFeedDetailSubredditAndResponsive(t *testing.T) {
 	// Assert Reddit-native UI elements and absence of Twitter-only elements.
 	for _, want := range []string{
 		"首页", "热门", "社区", "视频",
-		"登录 Reddit", "热门社区", "r/programming", "r/LocalLLaMA",
+		"热门社区", "r/programming", "r/LocalLLaMA",
 		"Discussion", "OC", "+2", "插件设置", "120%",
 	} {
 		if !env.tt.HasText(want) {
@@ -784,7 +784,7 @@ func TestPluginRedditSplitPaneFeedDetailSubredditAndResponsive(t *testing.T) {
 		}
 	}
 	texts := env.tt.Texts()
-	for _, forbidden := range []string{"登录 X", "有什么新鲜事", "译", "自动翻译", "转发", "查看"} {
+	for _, forbidden := range []string{"有什么新鲜事", "译", "自动翻译", "转发", "查看"} {
 		if slices.Contains(texts, forbidden) {
 			t.Fatalf("reddit wide shell should NOT render X-only %q: %q", forbidden, texts)
 		}
@@ -1673,13 +1673,17 @@ func TestPluginRedditBuiltinEndToEnd(t *testing.T) {
 		t.Fatalf("pluginTimelineAccent(reddit) = %+v, want #FF4500", got)
 	}
 
-	env.wait(t, "guest 403 block renders friendly sign-in prompt and right pane", func() bool {
-		return env.tt.HasText("登录 Reddit") &&
-			env.tt.HasText("热门社区") &&
-			env.tt.HasText("登录后继续浏览更多帖子")
+	env.wait(t, "guest 403 block renders friendly sign-in prompt", func() bool {
+		return env.tt.HasText("登录后浏览帖子")
 	})
+	if p.tl.readerW != 0 || env.tt.HasText("热门社区") {
+		t.Fatalf("communities a guest cannot open should not show: %q", env.tt.Texts())
+	}
+	if _, tiles := pluginTimelineExploreTiles(p); len(tiles) < 2 || tiles[1].meta != "r/technology 等 5 个社区" {
+		t.Fatalf("a topic of several communities should say so: %+v", tiles)
+	}
 	guestTexts := env.tt.Texts()
-	for _, forbidden := range []string{"译", "自动翻译", "登录 X", "有什么新鲜事", "Whoa there, pardner"} {
+	for _, forbidden := range []string{"译", "自动翻译", "有什么新鲜事", "Whoa there, pardner"} {
 		if slices.Contains(guestTexts, forbidden) {
 			t.Fatalf("guest view must NOT contain %q: %q", forbidden, guestTexts)
 		}

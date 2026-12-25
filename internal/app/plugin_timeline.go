@@ -75,6 +75,7 @@ type pluginTimeline struct {
 	selfProf         *pluginUserPage
 	selfProfUser     string
 	wheel            timelineWheel
+	guestFed         bool // a list has shown posts to one signed out
 
 	// How wide the list is, and the post beside it: 0 where the page is too
 	// narrow for both (pluginTimelineMeasure).
@@ -131,10 +132,26 @@ func (a *app) pluginTimelineMeasure(c *ui.Context, p *pluginApp) {
 	winW, _ := a.roomSize(c)
 	avail, s := winW-a.pageLeft(), p.uiScale()
 	p.tl.listW, p.tl.readerW = min(tlPx(timelineColW, s), avail), 0
-	if avail >= timelineSplitMin {
+	if avail >= timelineSplitMin && !p.timelineGuestOnly() {
 		p.tl.listW = min(tlPx(timelineListW, s), max(float32(400), avail*0.42))
 		p.tl.readerW = avail - p.tl.listW
 	}
+}
+
+// timelineGuestOnly is whether the page has nothing for one signed out but the
+// way to sign in, which then has it to itself. Until a site has shown a guest
+// something, a list still loading counts, so that the page does not jump.
+func (p *pluginApp) timelineGuestOnly() bool {
+	ch, ok := p.waterfallChannel()
+	if !ok || !p.authChecked || p.authInfo.SignedIn || p.root != pluginRootTimeline || len(p.stack) > 0 {
+		return false
+	}
+	l := p.waterfallList(ch)
+	if len(l.items) > 0 {
+		p.tl.guestFed = true
+		return false
+	}
+	return pluginGuestRefused(p, l) || !p.tl.guestFed && !l.loaded
 }
 
 // openPost is the ID of the post open on top, "" for none.
@@ -492,17 +509,17 @@ func (a *app) pluginTimelineAutoTranslateToggle(c *ui.Context, p *pluginApp, key
 type timelineTrendItem struct {
 	tab   string
 	title string
-	meta  string
+	meta  string // which communities it is, on Reddit
 }
 
 var timelineTrends = []timelineTrendItem{
-	{tab: "trending", title: "热门趋势", meta: "趋势 · 全球"},
-	{tab: "AI", title: "AI · 科技热门", meta: "科技 · 热门"},
-	{tab: "Technology", title: "Technology · 科技", meta: "科技"},
-	{tab: "News", title: "News · 全球资讯", meta: "资讯"},
-	{tab: "Gaming", title: "Gaming · 游戏", meta: "游戏"},
-	{tab: "Sports", title: "Sports · 体育", meta: "体育"},
-	{tab: "Music", title: "Music · 音乐", meta: "音乐"},
+	{tab: "trending", title: "热门趋势"},
+	{tab: "AI", title: "AI"},
+	{tab: "Technology", title: "科技"},
+	{tab: "News", title: "资讯"},
+	{tab: "Gaming", title: "游戏"},
+	{tab: "Sports", title: "体育"},
+	{tab: "Music", title: "音乐"},
 }
 
 func pluginIsTimeline(p *pluginApp) bool {
@@ -746,10 +763,10 @@ func pluginTimelineExploreTiles(p *pluginApp) (heading string, tiles []timelineT
 		title := pluginFirstNonEmpty(opt.Label, val)
 		meta := pluginFirstNonEmpty(exploreCh.Title, "探索")
 		if pluginIsRedditTimeline(p) {
-			if strings.HasPrefix(val, "r/") {
-				meta = val
-			} else {
-				meta = "r/" + val
+			first, rest, many := strings.Cut(strings.TrimPrefix(val, "r/"), "+")
+			meta = "r/" + first
+			if many {
+				meta = fmt.Sprintf(tl("%s 等 %d 个社区"), meta, 2+strings.Count(rest, "+"))
 			}
 		}
 		tiles = append(tiles, timelineTrendItem{
@@ -1303,80 +1320,48 @@ func timelineCard(card ui.Element, open, hovered bool) ui.Element {
 	return card.Background(onOff(pal.dark, ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.55)))
 }
 
-// pluginTimelineTopics stands beside the list while no post is open: the
-// sign-in, and topics to look into.
+// pluginTimelineTopics stands beside the list while no post is open: topics to
+// look into.
 func (a *app) pluginTimelineTopics(c *ui.Context, p *pluginApp, key string) {
 	s := p.uiScale()
-	accent := pluginTimelineAccent(p)
-	w := min(tlPx(520, s), p.tl.readerW-48)
-	isTwitter := pluginIsTwitterTimeline(p)
+	w := min(tlPx(400, s), p.tl.readerW-48)
 	heading, tiles := pluginTimelineExploreTiles(p)
 	pane := ui.Scroll(c.Key(key)).Width(p.tl.readerW).Shrink(0).MinHeight(0).AlignItems(ui.Center).
 		Padding(tlPx(8, s), 0, tlPx(20, s), 0).TrackScroll(&p.tl.wheel.topics)
 	if p.tl.wheel.topics.MaxY > 0 {
 		p.tl.wheel.reader = pane.Bounds()
 	}
+	if len(tiles) == 0 {
+		return
+	}
 	pane.Children(func() {
-		ui.Column(c).Width(w).Gap(tlPx(14, s)).Children(func() {
-			if !p.authInfo.SignedIn && p.hasCap(plugin.CapCookieAuth) {
-				timelineCard(ui.Column(c.Key(key+"-signin")), false, false).Padding(tlPx(16, s), tlPx(18, s)).Gap(tlPx(10, s)).Children(func() {
-					if isTwitter {
-						ui.Text(c, tl("登录 X")).FontSize(tlFont(17, s)).FontWeight(boldWeight(700)).TextColor(pal.strong)
-						ui.Text(c, tl("登录账号以发帖、回复、点赞并查看正在关注与书签。")).
-							FontSize(tlFont(13.5, s)).LineHeight(1.48).TextColor(pal.muted)
+		ui.Column(c).Width(w).AlignItems(ui.Stretch).Children(func() {
+			ui.Text(c, tl(heading)).FontSize(tlFont(13, s)).TextColor(pal.muted).
+				Padding(tlPx(12, s), tlPx(14, s), tlPx(8, s), tlPx(14, s))
+			for _, it := range tiles {
+				row := ui.ButtonBase(c.Key(key+"-tr:"+it.tab)).Row().Height(tlPx(46, s)).Padding(0, tlPx(14, s)).Gap(tlPx(16, s)).
+					Radius(12).AlignItems(ui.Center).FocusRing(false)
+				_, known := enText[it.title]
+				if known {
+					row.Label(tl(it.title))
+				} else {
+					row.Label(rawStr(it.title))
+				}
+				row.Background(onOff(row.Hovered(), pal.hover, ui.Transparent)).Children(func() {
+					var title ui.Element
+					if known {
+						title = ui.Text(c, tl(it.title))
 					} else {
-						rawText(c, fmt.Sprintf(tl("登录 %s"), p.displayLabel())).FontSize(tlFont(17, s)).FontWeight(boldWeight(700)).TextColor(pal.strong)
-						ui.Text(c, tl("登录账号以查看首页订阅、投票、收藏与发表评论。")).
-							FontSize(tlFont(13.5, s)).LineHeight(1.48).TextColor(pal.muted)
+						title = rawText(c, it.title)
 					}
-					btnH := tlPx(34, s)
-					btn := ui.ButtonBase(c.Key(key + "-signin-btn")).FillWidth().Height(btnH).Radius(btnH / 2).Center().
-						FocusRing(false).Label(tl("登录"))
-					btn.Background(onOff(btn.Hovered(), accent.Alpha(0.88), accent)).Children(func() {
-						ui.Text(c, tl("登录")).FontSize(tlFont(14, s)).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
-					})
-					if btn.Clicked() {
-						a.pluginOpenAuth(p)
+					title.FontSize(tlFont(15, s)).FontWeight(500).TextColor(pal.strong).SingleLine().Grow(1)
+					if it.meta != "" {
+						rawText(c, it.meta).FontSize(tlFont(12.5, s)).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
 					}
 				})
-			}
-			if len(tiles) == 0 {
-				return
-			}
-			ui.Text(c, tl(heading)).FontSize(tlFont(17, s)).FontWeight(boldWeight(700)).TextColor(pal.strong).Padding(tlPx(6, s), 4, 0, 4)
-			for i := 0; i < len(tiles); i += 2 {
-				ui.Row(c.Key(fmt.Sprintf("%s-row:%d", key, i))).Gap(8).Margin(-tlPx(6, s), 0, 0, 0).Children(func() {
-					for _, item := range tiles[i:min(i+2, len(tiles))] {
-						it := item
-						_, titleKnown := enText[it.title]
-						_, metaKnown := enText[it.meta]
-						tile := ui.ButtonBase(c.Key(key+"-tr:"+it.tab)).Column().Grow(1).Basis(0).MinWidth(0).
-							Padding(tlPx(12, s), tlPx(16, s)).Gap(tlPx(3, s)).AlignItems(ui.Start).FocusRing(false)
-						if titleKnown {
-							tile.Label(tl(it.title))
-						} else {
-							tile.Label(rawStr(it.title))
-						}
-						timelineCard(tile, false, tile.Hovered()).Children(func() {
-							if metaKnown {
-								ui.Text(c, tl(it.meta)).FontSize(tlFont(12, s)).TextColor(pal.muted).SingleLine()
-							} else {
-								rawText(c, it.meta).FontSize(tlFont(12, s)).TextColor(pal.muted).SingleLine()
-							}
-							if titleKnown {
-								ui.Text(c, tl(it.title)).FontSize(tlFont(14.5, s)).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
-							} else {
-								rawText(c, it.title).FontSize(tlFont(14.5, s)).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
-							}
-						})
-						if tile.Clicked() {
-							a.pluginTimelineSelectExploreTab(p, it.tab)
-						}
-					}
-					if i+1 == len(tiles) {
-						ui.Box(c).Grow(1).Basis(0).PaddingX(tlPx(16, s))
-					}
-				})
+				if row.Clicked() {
+					a.pluginTimelineSelectExploreTab(p, it.tab)
+				}
 			}
 		})
 	})
@@ -1715,13 +1700,24 @@ func (a *app) pluginTimelinePostTweet(p *pluginApp, ch plugin.ChannelSpec) {
 func (a *app) pluginTimelineFoot(c *ui.Context, p *pluginApp, key string, l *pluginCardList, onMore func()) {
 	s := p.uiScale()
 	if pluginGuestRefused(p, l) {
-		ui.Row(c.Key(key+":login")).Justify(ui.Center).Gap(tlPx(12, s)).AlignItems(ui.Center).Padding(tlPx(20, s), tlPx(18, s)).Children(func() {
-			ui.Text(c, tl("登录后继续浏览更多帖子")).FontSize(tlFont(13.5, s)).TextColor(pal.muted)
-			accent := pluginTimelineAccent(p)
+		empty := len(l.items) == 0
+		box := ui.Column(c.Key(key+":login")).AlignItems(ui.Center).Gap(tlPx(18, s)).Padding(tlPx(20, s), tlPx(18, s))
+		if empty { // a little over the middle of the page
+			_, h := a.roomSize(c)
+			box.Padding(max(tlPx(40, s), h*0.42-tlPx(100, s)), tlPx(18, s), tlPx(20, s), tlPx(18, s))
+		}
+		box.Children(func() {
+			if empty {
+				ui.Text(c, tl("登录后浏览帖子")).FontSize(tlFont(20, s)).FontWeight(boldWeight(600)).TextColor(pal.strong)
+			} else {
+				ui.Text(c, tl("登录后继续浏览更多帖子")).FontSize(tlFont(13.5, s)).TextColor(pal.muted)
+			}
 			btnH := tlPx(34, s)
-			btn := ui.ButtonBase(c.Key(key + ":login-btn")).Height(btnH).PaddingX(tlPx(18, s)).Radius(btnH / 2).Center().FocusRing(false).Label(tl("登录"))
-			btn.Background(onOff(btn.Hovered(), accent.Alpha(0.88), accent)).Children(func() {
-				ui.Text(c, tl("登录")).FontSize(tlFont(13.5, s)).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
+			btn := ui.ButtonBase(c.Key(key + ":login-btn")).Height(btnH).PaddingX(tlPx(24, s)).Radius(btnH / 2).Center().FocusRing(false).Label(tl("登录"))
+			bg := onOff(pal.dark, ui.Hex("#EFF3F4"), ui.Hex("#0F1419"))
+			btn.Background(onOff(btn.Hovered(), bg.Alpha(0.86), bg)).Children(func() {
+				ui.Text(c, tl("登录")).FontSize(tlFont(13.5, s)).FontWeight(boldWeight(600)).
+					TextColor(onOff(pal.dark, ui.Hex("#0F1419"), white)).SingleLine()
 			})
 			if btn.Clicked() {
 				a.pluginOpenAuth(p)
