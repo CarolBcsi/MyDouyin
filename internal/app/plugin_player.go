@@ -183,6 +183,7 @@ type pluginPlayer struct {
 
 	hud            hgStageHUD
 	skip           dramaSkip
+	marks          skipMarks
 	lineOpen       bool
 	audioMenuOpen  bool
 	speedOpen      bool
@@ -3385,6 +3386,9 @@ func (a *app) pluginStage(c *ui.Context, p *pluginApp, pl *pluginPlayer, attachF
 		}
 
 		a.pluginControls(c, p, pl, pl.currentPos(), dur, bounds.W, alpha, wantControls)
+		if !overBar { // the seek bar's preview picture comes up there
+			a.pluginSkipButton(c, p, pl, at, dur)
+		}
 		if !a.clear && pl.pl.vp != nil {
 			a.miniProgress(c, prefix+"-mini-progress", a.fullScreen(), pl.at, dur, !pl.paused, alpha, pal.accent)
 		}
@@ -3757,7 +3761,7 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 				a.pluginSpeedMenu(c, p, pl)
 			}
 			if canSkip {
-				a.dramaSkipMenu(c, show[pluginPlayerBarSkip], prefix+"-skip", &pl.skip, at, dur, 0)
+				a.dramaSkipMenu(c, show[pluginPlayerBarSkip], prefix+"-skip", &pl.skip, at, dur, pl.skipHint(dur))
 			}
 			a.pluginVolumeButton(c, p, pl)
 			a.fitButton(c, prefix+"-fit", fit)

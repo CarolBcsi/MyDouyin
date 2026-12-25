@@ -105,7 +105,7 @@ func (a *app) setDramaSkip(s *dramaSkip, rule tvbox.SkipRule) {
 
 func dramaSkipWidth() float32 { return onOff(uiEnglish.Load(), float32(108), 74) }
 
-func (a *app) dramaSkipMenu(c *ui.Context, inline bool, key string, s *dramaSkip, at, dur, opening time.Duration) {
+func (a *app) dramaSkipMenu(c *ui.Context, inline bool, key string, s *dramaSkip, at, dur time.Duration, hint skipHint) {
 	btn := chip(c.Key(key), "片头片尾", s.IntroSec > 0 || s.OutroSec > 0)
 	if !inline {
 		btn.Absolute().Right(12).Bottom(66).Background(ui.RGBA(0, 0, 0, onOff(btn.Hovered(), float32(0.8), 0.55)))
@@ -150,8 +150,11 @@ func (a *app) dramaSkipMenu(c *ui.Context, inline bool, key string, s *dramaSkip
 				a.setDramaSkip(s, rule)
 			}
 		}
-		if opening >= time.Second {
-			setAt("使用平台片头时长", opening, &rule.IntroSec, true)
+		if hint.intro >= time.Second {
+			setAt(hint.introLabel, hint.intro, &rule.IntroSec, true)
+		}
+		if hint.outro >= time.Second {
+			setAt("使用识别到的片尾", hint.outro, &rule.OutroSec, true)
 		}
 		known := dur > 0 && at >= 0 && at <= dur
 		setAt("以当前进度设为片头", at, &rule.IntroSec, known)

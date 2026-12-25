@@ -2122,7 +2122,7 @@ func (a *app) rrControls(c *ui.Context, r *rrApp, rp *rrPlayer, at, dur time.Dur
 				a.rrSpeedMenu(c, rp)
 			}
 			if canSkip {
-				a.dramaSkipMenu(c, show[rrPlayerBarSkip], "rr-skip", &rp.skip, at, dur, rp.pb.OpeningLength)
+				a.dramaSkipMenu(c, show[rrPlayerBarSkip], "rr-skip", &rp.skip, at, dur, skipHint{introLabel: "使用平台片头时长", intro: rp.pb.OpeningLength})
 			}
 			a.rrVolumeButton(c, rp)
 			a.fitButton(c, "rr-fit", fit)
