@@ -3,10 +3,12 @@ package bili
 import (
 	"context"
 	"crypto/md5"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -16,14 +18,80 @@ import (
 )
 
 const (
-	appFeedKey = "1d8b6e7d45233436"
-	appFeedSec = "560c52ccd288fed045859ed18bffd973"
-	appFeedUA  = "Mozilla/5.0 BiliDroid/8.0.0 (bbcallen@gmail.com) os/android model/Pixel 7 mobi_app/android build/8000300 channel/master innerVer/8000310 osVer/14 network/2"
+	appFeedKey   = "1d8b6e7d45233436"
+	appFeedSec   = "560c52ccd288fed045859ed18bffd973"
+	appFeedBuild = "9250300"
+	appFeedUA    = "Mozilla/5.0 BiliDroid/9.25.0 (bbcallen@gmail.com) os/android model/Pixel 7 mobi_app/android build/9250300 channel/master innerVer/9250310 osVer/14 network/2"
+	auroraEIDKey = "ad1va46a7lza"
 
 	bvXORCode  = int64(23442827791579)
 	bvMaxAID   = int64(1) << 51
 	bvAlphabet = "FcwAPNKTMug3GV5Lj7EJnHpWsx4tb8haYeviqBz6rkCy12mUSDQX9RdoZf"
 )
+
+type appFeedState struct {
+	authKey     string
+	initialized bool
+	topIdx      int64
+	bottomIdx   int64
+	bannerHash  string
+	wasGuest    bool
+}
+
+type appFeedMode int
+
+const (
+	appFeedModeCold appFeedMode = iota
+	appFeedModePullRefresh
+	appFeedModeLoadMore
+)
+
+// auroraEID computes Bilibili Android's x-bili-aurora-eid header from mid
+// using the official s311.java XOR + standard Base64 algorithm.
+func auroraEID(mid string) string {
+	mid = strings.TrimSpace(mid)
+	if mid == "" || mid == "0" {
+		return ""
+	}
+	out := make([]byte, len(mid))
+	for i := 0; i < len(mid); i++ {
+		out[i] = mid[i] ^ auroraEIDKey[i%len(auroraEIDKey)]
+	}
+	return base64.StdEncoding.EncodeToString(out)
+}
+
+func appFeedAuthKey(mid, ak string) string {
+	if ak != "" {
+		if mid == "" {
+			mid = "0"
+		}
+		return mid + "|1"
+	}
+	return "0|0"
+}
+
+func (c *Client) activeAccountMID() string {
+	c.mu.RLock()
+	mid := strings.TrimSpace(c.activeMID)
+	if mid == "" {
+		mid = sessionMID(c.session)
+	}
+	c.mu.RUnlock()
+	if mid == "0" {
+		return ""
+	}
+	return mid
+}
+
+func (c *Client) resetAppFeedState() {
+	c.appFeedMu.Lock()
+	wasGuest := c.appFeed.initialized && c.appFeed.wasGuest
+	c.appFeed = appFeedState{
+		initialized: wasGuest,
+		wasGuest:    wasGuest,
+	}
+	c.appFeedMu.Unlock()
+}
 
 // AVToBV converts a numeric Bilibili archive ID (aid) to its canonical BV1... ID
 // using Bilibili's 64-bit XOR base-58 algorithm.
@@ -83,71 +151,153 @@ func isAppTokenInvalidCode(code int) bool {
 }
 
 // AppRecommend fetches Bilibili's mobile App personalized homepage recommendation
-// feed (GET /x/v2/feed/index), attaching the active access_key (derived from the
-// Web login when missing) and account/device cookies. If an attached access_key
-// is rejected as expired or invalid, only the App token is cleared (Web cookies
-// remain intact) and the request retries once with a newly derived token, or
-// without one, so feed/fallback stays unbroken.
+// feed (GET /x/v2/feed/index), matching official Android 9.25.0 mobile headers,
+// query parameters, Pegasus idx/flush cursor state, and access_key auth (derived
+// from the Web login when missing). If an attached access_key is rejected as
+// expired or invalid, only the App token is cleared (Web cookies remain intact)
+// and the request retries once with a newly derived token, or as guest.
 func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video, error) {
-	cookie := c.cookieHeader(ctx)
-	accessKey := c.ensureAppToken(ctx)
-	nowSec := c.now().Unix()
-	idxVal := int64(idx)
-	if idxVal <= 0 {
-		idxVal = nowSec
-	}
-	flush := "0"
-	if idx > 0 && idx < 1000 {
-		flush = itoa(idx)
-	} else if pull {
-		flush = "1"
-	}
+	accessKey, tokenFreshlyDerived := c.ensureAppToken(ctx)
+	appBuvid, fpLocal, appSessionID := c.ensureAppDevice()
+
 	pullStr := "false"
 	if pull {
 		pullStr = "true"
 	}
-	buildEndpoint := func(ak string) string {
+
+	type feedReqSpec struct {
+		endpoint string
+		mode     appFeedMode
+		authKey  string
+		mid      string
+		ak       string
+		nowSec   int64
+	}
+
+	buildReq := func(ak, mid string) feedReqSpec {
+		nowSec := c.now().Unix()
+		curAuthKey := appFeedAuthKey(mid, ak)
+
+		c.appFeedMu.Lock()
+		state := c.appFeed
+		c.appFeedMu.Unlock()
+
+		var (
+			mode       appFeedMode
+			reqIdx     int64
+			flush      string
+			loginEvent string
+			openEvent  string
+			bannerHash string
+		)
+		if !state.initialized || state.authKey != curAuthKey {
+			mode = appFeedModeCold
+			if idx > 100000 {
+				reqIdx = int64(idx)
+			}
+			if ak != "" {
+				loginEvent = "2"
+			} else {
+				loginEvent = "1"
+			}
+			openEvent = "cold"
+			if state.initialized && state.wasGuest && ak != "" {
+				flush = "21"
+			} else {
+				flush = "0"
+			}
+		} else if pull {
+			mode = appFeedModePullRefresh
+			reqIdx = state.topIdx
+			if idx > 100000 {
+				reqIdx = int64(idx)
+			}
+			flush = "6"
+			loginEvent = "0"
+			openEvent = ""
+			bannerHash = state.bannerHash
+		} else {
+			mode = appFeedModeLoadMore
+			reqIdx = state.bottomIdx
+			if idx > 100000 {
+				reqIdx = int64(idx)
+			}
+			flush = "8"
+			loginEvent = "0"
+			openEvent = ""
+		}
+
 		params := map[string]string{
-			"appkey":   appFeedKey,
-			"build":    "8000300",
-			"c_locale": "zh_CN",
-			"column":   "1", // single-column large cards carry the UP avatar; two-column small ones don't
-			"flush":    flush,
-			"fnval":    "464",
-			"fnver":    "0",
-			"fourk":    "1",
-			"guidance": "0",
-			"idx":      strconv.FormatInt(idxVal, 10),
-			"mobi_app": "android",
-			"network":  "wifi",
-			"platform": "android",
-			"pull":     pullStr,
-			"qn":       "32",
-			"s_locale": "zh_CN",
-			"ts":       strconv.FormatInt(nowSec, 10),
+			"appkey":       appFeedKey,
+			"build":        appFeedBuild,
+			"c_locale":     "zh_CN",
+			"channel":      "master",
+			"column":       "1", // single-column large cards carry the UP avatar; two-column small ones don't
+			"device_name":  "Pixel 7",
+			"disable_rcmd": "0",
+			"flush":        flush,
+			"fnval":        "464",
+			"fnver":        "0",
+			"fourk":        "1",
+			"guidance":     "0",
+			"idx":          strconv.FormatInt(reqIdx, 10),
+			"login_event":  loginEvent,
+			"mobi_app":     "android",
+			"network":      "wifi",
+			"open_event":   openEvent,
+			"platform":     "android",
+			"pull":         pullStr,
+			"qn":           "32",
+			"recsys_mode":  "0",
+			"s_locale":     "zh_CN",
+			"ts":           strconv.FormatInt(nowSec, 10),
+		}
+		if bannerHash != "" {
+			params["banner_hash"] = bannerHash
 		}
 		if ak != "" {
 			params["access_key"] = ak
 		}
-		return c.appBaseURL + "/x/v2/feed/index?" + signAppParams(params, appFeedKey, appFeedSec)
+		return feedReqSpec{
+			endpoint: c.appBaseURL + "/x/v2/feed/index?" + signAppParams(params, appFeedKey, appFeedSec),
+			mode:     mode,
+			authKey:  curAuthKey,
+			mid:      mid,
+			ak:       ak,
+			nowSec:   nowSec,
+		}
 	}
-	endpoint := buildEndpoint(accessKey)
+
+	spec := buildReq(accessKey, c.activeAccountMID())
 
 	var (
 		data         json.RawMessage
 		tokenRetried bool
 	)
 	for attempt := 0; attempt <= 2; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, spec.endpoint, nil)
 		if err != nil {
 			return nil, err
 		}
 		req.Header.Set("User-Agent", appFeedUA)
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-		if cookie != "" {
-			req.Header.Set("Cookie", cookie)
+		req.Header.Set("Buvid", appBuvid)
+		req.Header.Set("fp_local", fpLocal)
+		req.Header.Set("fp_remote", fpLocal)
+		req.Header.Set("Display-ID", appBuvid+"-"+strconv.FormatInt(spec.nowSec, 10))
+		req.Header.Set("session_id", appSessionID)
+		req.Header.Set("APP-KEY", "android64")
+		req.Header.Set("ENV", "prod")
+		if spec.ak != "" && spec.mid != "" {
+			req.Header.Set("x-bili-mid", spec.mid)
+			if eid := auroraEID(spec.mid); eid != "" {
+				req.Header.Set("x-bili-aurora-eid", eid)
+			}
+		} else {
+			req.Header.Set("x-bili-mid", "0")
 		}
+
 		resp, err := c.http.Do(req)
 		if err != nil {
 			return nil, err
@@ -185,9 +335,17 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 		}
 		if env.Code != 0 && accessKey != "" && !tokenRetried && isAppTokenInvalidCode(env.Code) {
 			c.clearAppToken(accessKey)
-			accessKey = c.ensureAppToken(ctx)
+			if !tokenFreshlyDerived {
+				c.resetAppAuthCooldown()
+			}
+			accessKey, tokenFreshlyDerived = c.ensureAppToken(ctx)
+			if accessKey != "" {
+				log.Printf("bili: app feed rejected access_key (code=%d), retrying with newly derived token", env.Code)
+			} else {
+				log.Printf("bili: app feed rejected access_key (code=%d), falling back to guest feed", env.Code)
+			}
 			tokenRetried = true
-			endpoint = buildEndpoint(accessKey)
+			spec = buildReq(accessKey, c.activeAccountMID())
 			attempt--
 			continue
 		}
@@ -207,20 +365,74 @@ func (c *Client) AppRecommend(ctx context.Context, idx int, pull bool) ([]Video,
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, err
 	}
+
+	var (
+		maxIdx     int64
+		minIdx     int64
+		bannerHash string
+	)
 	out := make([]Video, 0, len(payload.Items))
 	for _, it := range payload.Items {
+		if it.Idx > 0 {
+			iv := int64(it.Idx)
+			if iv > maxIdx {
+				maxIdx = iv
+			}
+			if minIdx == 0 || iv < minIdx {
+				minIdx = iv
+			}
+		}
+		if strings.EqualFold(strings.TrimSpace(it.CardGoto), "banner") {
+			if h := strings.TrimSpace(it.Hash); h != "" {
+				bannerHash = h
+			}
+		}
 		v, ok := it.toVideo()
 		if !ok {
 			continue
 		}
 		out = append(out, v)
 	}
+
+	c.appFeedMu.Lock()
+	if spec.mode == appFeedModeCold || !c.appFeed.initialized || c.appFeed.authKey != spec.authKey {
+		c.appFeed.topIdx = maxIdx
+		c.appFeed.bottomIdx = minIdx
+		c.appFeed.bannerHash = bannerHash
+	} else if spec.mode == appFeedModePullRefresh {
+		if maxIdx > c.appFeed.topIdx || c.appFeed.topIdx == 0 {
+			c.appFeed.topIdx = maxIdx
+		}
+		if c.appFeed.bottomIdx == 0 {
+			c.appFeed.bottomIdx = minIdx
+		}
+		if bannerHash != "" {
+			c.appFeed.bannerHash = bannerHash
+		}
+	} else {
+		if minIdx > 0 && (c.appFeed.bottomIdx == 0 || minIdx < c.appFeed.bottomIdx) {
+			c.appFeed.bottomIdx = minIdx
+		}
+		if c.appFeed.topIdx == 0 {
+			c.appFeed.topIdx = maxIdx
+		}
+		if bannerHash != "" {
+			c.appFeed.bannerHash = bannerHash
+		}
+	}
+	c.appFeed.initialized = true
+	c.appFeed.authKey = spec.authKey
+	c.appFeed.wasGuest = (spec.ak == "")
+	c.appFeedMu.Unlock()
+
 	return out, nil
 }
 
 type rawAppFeedItem struct {
 	CardGoto        string        `json:"card_goto"`
 	Goto            string        `json:"goto"`
+	Idx             flexInt64     `json:"idx"`
+	Hash            string        `json:"hash"`
 	Param           flexInt64     `json:"param"`
 	BVID            string        `json:"bvid"`
 	Title           string        `json:"title"`

@@ -436,10 +436,11 @@ func (c *Client) SwitchAccount(mid string) error {
 		return errors.New("bili: empty account mid")
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	found := false
 	for i := range c.accounts {
 		if c.accounts[i].MID == mid {
 			if !sessionValid(c.accounts[i].Session) {
+				c.mu.Unlock()
 				return fmt.Errorf("bili: account %s has no valid session", mid)
 			}
 			c.accounts[i].UpdatedAt = c.now()
@@ -449,10 +450,16 @@ func (c *Client) SwitchAccount(mid string) error {
 			c.wbiAt = time.Time{}
 			c.saveSessionLocked()
 			c.saveAccountsLocked()
-			return nil
+			found = true
+			break
 		}
 	}
-	return fmt.Errorf("bili: account %s not found", mid)
+	c.mu.Unlock()
+	if !found {
+		return fmt.Errorf("bili: account %s not found", mid)
+	}
+	c.resetAppFeedState()
+	return nil
 }
 
 // RemoveAccount removes the saved account mid. If mid is the currently active
@@ -464,9 +471,14 @@ func (c *Client) RemoveAccount(mid string) error {
 		return errors.New("bili: empty account mid")
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.removeAccountLocked(mid) {
+	wasActive := c.activeMID == mid
+	removed := c.removeAccountLocked(mid)
+	c.mu.Unlock()
+	if !removed {
 		return fmt.Errorf("bili: account %s not found", mid)
+	}
+	if wasActive {
+		c.resetAppFeedState()
 	}
 	return nil
 }

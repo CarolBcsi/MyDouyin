@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -138,6 +139,7 @@ func (c *Client) clearSession() {
 	c.saveSessionLocked()
 	c.saveAccountsLocked()
 	c.mu.Unlock()
+	c.resetAppFeedState()
 }
 
 // LoggedIn reports whether a Bilibili user session cookie is currently stored.
@@ -221,6 +223,7 @@ func (c *Client) SetSession(s Session) {
 	c.saveSessionLocked()
 	c.saveAccountsLocked()
 	c.mu.Unlock()
+	c.resetAppFeedState()
 }
 
 // QRGenerate requests a new Web login QR code from passport.bilibili.com.
@@ -319,6 +322,7 @@ func (c *Client) QRPoll(ctx context.Context, key string) (QRPollResult, error) {
 		c.saveSessionLocked()
 		c.saveAccountsLocked()
 		c.mu.Unlock()
+		c.resetAppFeedState()
 
 		acc, _, _ := c.NavAccount(ctx)
 		return QRPollResult{Status: QRSuccess, Message: "登录成功", Account: acc}, nil
@@ -516,7 +520,9 @@ func (c *Client) appQRPoll(ctx context.Context, authCode string, adoptWebCookies
 		}
 
 		needNav := false
+		resetFeed := false
 		c.mu.Lock()
+		prevMID := c.activeMID
 		if adoptWebCookies && cookieSess.SESSDATA != "" {
 			if cookieSess.DedeUserID == "" && midStr != "" {
 				cookieSess.DedeUserID = midStr
@@ -536,6 +542,7 @@ func (c *Client) appQRPoll(ctx context.Context, authCode string, adoptWebCookies
 			c.saveSessionLocked()
 			c.saveAccountsLocked()
 			needNav = true
+			resetFeed = true
 		} else {
 			// Server returned access_key without Web cookies: attach to matching saved or active Web session.
 			matched := false
@@ -590,9 +597,13 @@ func (c *Client) appQRPoll(ctx context.Context, authCode string, adoptWebCookies
 			c.saveSessionLocked()
 			c.saveAccountsLocked()
 			needNav = c.session.Account.Name == ""
+			resetFeed = c.activeMID != prevMID
 		}
 		acc := c.session.Account
 		c.mu.Unlock()
+		if resetFeed {
+			c.resetAppFeedState()
+		}
 
 		if needNav {
 			if navAcc, ok, _ := c.NavAccount(ctx); ok {
@@ -612,33 +623,43 @@ func (c *Client) appQRPoll(ctx context.Context, authCode string, adoptWebCookies
 	}
 }
 
-// ensureAppToken returns the active account's App access_key, deriving one from
-// its Web login when it has none, so a Web login alone opens the personalized
-// App feed. A failed attempt is not repeated for the same account for 10 minutes.
-func (c *Client) ensureAppToken(ctx context.Context) string {
+func (c *Client) resetAppAuthCooldown() {
+	c.appAuthMu.Lock()
+	c.appAuthMID = ""
+	c.appAuthAt = time.Time{}
+	c.appAuthMu.Unlock()
+}
+
+// ensureAppToken returns the active account's App access_key and whether it was
+// freshly derived during this call, deriving one from its Web login when missing
+// so a Web login alone opens the personalized App feed. A failed attempt is not
+// repeated for the same account for 10 minutes.
+func (c *Client) ensureAppToken(ctx context.Context) (string, bool) {
 	if ak := c.appAccessKey(); ak != "" {
-		return ak
+		return ak, false
 	}
 	c.appAuthMu.Lock()
 	defer c.appAuthMu.Unlock()
 	if ak := c.appAccessKey(); ak != "" {
-		return ak
+		return ak, false
 	}
 	c.mu.RLock()
 	sess := c.session
 	c.mu.RUnlock()
 	mid := sessionMID(sess)
 	if !sessionValid(sess) || sess.BiliJCT == "" || mid == "" {
-		return ""
+		return "", false
 	}
 	if mid == c.appAuthMID && c.now().Sub(c.appAuthAt) < 10*time.Minute {
-		return ""
+		return "", false
 	}
 	c.appAuthMID, c.appAuthAt = mid, c.now()
 	if err := c.appAuthWithWeb(ctx, sess); err != nil {
-		return ""
+		log.Printf("bili: app token derivation failed for mid=%s: %v", mid, err)
+		return "", false
 	}
-	return c.appAccessKey()
+	log.Printf("bili: app token derived from web session for mid=%s", mid)
+	return c.appAccessKey(), true
 }
 
 // appAuthWithWeb confirms a fresh TV auth code with sess's Web cookies, the way
@@ -656,6 +677,7 @@ func (c *Client) appAuthWithWeb(ctx context.Context, sess Session) error {
 	req.Header.Set("User-Agent", DefaultUA)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Referer", c.passportURL+"/")
+	req.Header.Set("Origin", c.passportURL)
 	req.Header.Set("Cookie", c.cookieHeaderForSession(ctx, sess))
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -904,20 +926,17 @@ func (c *Client) ImportCookie(ctx context.Context, raw string) (Account, error) 
 	cand.Account = acc
 	cand.DedeUserID = strconv.FormatInt(acc.MID, 10)
 
-	saveDev := false
 	c.mu.Lock()
 	if c.buvid3 == "" && impB3 != "" {
 		c.buvid3 = impB3
 		c.buvid4 = impB4
-		saveDev = true
+		c.saveDeviceLocked()
 	}
 	c.upsertAccountLocked(cand, true)
 	c.saveSessionLocked()
 	c.saveAccountsLocked()
 	c.mu.Unlock()
-	if saveDev {
-		c.saveDevice(impB3, impB4)
-	}
+	c.resetAppFeedState()
 	return acc, nil
 }
 
@@ -1162,6 +1181,7 @@ func (c *Client) CheckAndRefreshCookie(ctx context.Context) (bool, error) {
 	c.saveSessionLocked()
 	c.saveAccountsLocked()
 	c.mu.Unlock()
+	c.resetAppAuthCooldown()
 
 	// Step 4: Confirm refresh with NEW cookie + NEW csrf and OLD refresh_token.
 	confirmForm := url.Values{
@@ -1216,5 +1236,6 @@ func (c *Client) Logout(ctx context.Context) error {
 		c.saveAccountsLocked()
 	}
 	c.mu.Unlock()
+	c.resetAppFeedState()
 	return nil
 }

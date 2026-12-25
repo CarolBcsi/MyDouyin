@@ -3,6 +3,7 @@ package bili
 import (
 	"context"
 	"crypto/md5"
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -28,8 +29,10 @@ var wbiMixinTab = [32]int{
 const wbiTTL = 12 * time.Hour
 
 type deviceFingerprint struct {
-	Buvid3 string `json:"buvid3"`
-	Buvid4 string `json:"buvid4"`
+	Buvid3   string `json:"buvid3"`
+	Buvid4   string `json:"buvid4"`
+	AppBuvid string `json:"app_buvid,omitempty"`
+	FPLocal  string `json:"fp_local,omitempty"`
 }
 
 // wbiMixinKey derives the 32-character WBI mixin key from imgKey and subKey.
@@ -138,19 +141,33 @@ func (c *Client) loadSavedDevice() {
 		return
 	}
 	var fp deviceFingerprint
-	if json.Unmarshal(data, &fp) == nil && fp.Buvid3 != "" {
-		c.buvid3 = fp.Buvid3
-		c.buvid4 = fp.Buvid4
+	if json.Unmarshal(data, &fp) == nil {
+		if fp.Buvid3 != "" {
+			c.buvid3 = fp.Buvid3
+			c.buvid4 = fp.Buvid4
+		}
+		if fp.AppBuvid != "" {
+			c.appBuvid = fp.AppBuvid
+		}
+		if fp.FPLocal != "" {
+			c.fpLocal = fp.FPLocal
+		}
 	}
 }
 
-func (c *Client) saveDevice(b3, b4 string) {
+func (c *Client) saveDeviceLocked() {
 	path := c.deviceFile()
-	if path == "" || b3 == "" {
+	if path == "" || (c.buvid3 == "" && c.appBuvid == "" && c.fpLocal == "") {
 		return
 	}
+	fp := deviceFingerprint{
+		Buvid3:   c.buvid3,
+		Buvid4:   c.buvid4,
+		AppBuvid: c.appBuvid,
+		FPLocal:  c.fpLocal,
+	}
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	raw, err := json.MarshalIndent(deviceFingerprint{Buvid3: b3, Buvid4: b4}, "", "  ")
+	raw, err := json.MarshalIndent(fp, "", "  ")
 	if err != nil {
 		return
 	}
@@ -158,6 +175,48 @@ func (c *Client) saveDevice(b3, b4 string) {
 	if err := os.WriteFile(tmp, raw, 0o600); err == nil {
 		_ = os.Rename(tmp, path)
 	}
+}
+
+func randomHexBytes(n int) string {
+	buf := make([]byte, n)
+	_, _ = rand.Read(buf)
+	return hex.EncodeToString(buf)
+}
+
+func generateAppBuvid() string {
+	return "XY" + strings.ToUpper(randomHexBytes(18)[:35])
+}
+
+// ensureAppDevice returns the client's stable Android AppBuvid ("XY" + 35
+// uppercase hex chars), FPLocal (64 lowercase hex chars), and per-client
+// appSessionID (8 lowercase hex chars), generating and persisting AppBuvid
+// and FPLocal to bilibili-device.json without clobbering buvid3/buvid4.
+func (c *Client) ensureAppDevice() (appBuvid, fpLocal, sessionID string) {
+	c.mu.RLock()
+	appBuvid, fpLocal, sessionID = c.appBuvid, c.fpLocal, c.appSessionID
+	c.mu.RUnlock()
+	if appBuvid != "" && fpLocal != "" && sessionID != "" {
+		return appBuvid, fpLocal, sessionID
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	dirty := false
+	if c.appBuvid == "" {
+		c.appBuvid = generateAppBuvid()
+		dirty = true
+	}
+	if c.fpLocal == "" {
+		c.fpLocal = randomHexBytes(32)
+		dirty = true
+	}
+	if c.appSessionID == "" {
+		c.appSessionID = randomHexBytes(4)
+	}
+	if dirty {
+		c.saveDeviceLocked()
+	}
+	return c.appBuvid, c.fpLocal, c.appSessionID
 }
 
 // ensureBuvid fetches buvid3/buvid4 from /x/frontend/finger/spi at most once
@@ -191,8 +250,8 @@ func (c *Client) ensureBuvid(ctx context.Context) (string, string) {
 		c.mu.Lock()
 		c.buvid3 = resp.Data.B3
 		c.buvid4 = resp.Data.B4
+		c.saveDeviceLocked()
 		c.mu.Unlock()
-		c.saveDevice(resp.Data.B3, resp.Data.B4)
 		return resp.Data.B3, resp.Data.B4
 	}
 	return "", ""

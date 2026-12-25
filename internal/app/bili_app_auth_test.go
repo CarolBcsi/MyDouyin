@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -240,5 +243,196 @@ func TestBiliLoginModalAppAuthTabDirectSignInAndEnglishI18n(t *testing.T) {
 	}
 	if got := tl("扫码开启个性化推荐"); got != "Scan to personalize" {
 		t.Fatalf("English App auth CTA = %q", got)
+	}
+}
+
+type stubAppAuthBiliService struct {
+	*stubBiliService
+	hasAppAuth atomic.Bool
+}
+
+func (s *stubAppAuthBiliService) HasAppAuth() bool {
+	return s.hasAppAuth.Load()
+}
+
+func (s *stubAppAuthBiliService) AppQRGenerate(context.Context) (bili.QRCode, error) {
+	return bili.QRCode{URL: "https://passport.snm0516.aisee.tv/h5/auth?auth_code=STUB", Key: "STUB"}, nil
+}
+
+func (s *stubAppAuthBiliService) AppQRPoll(context.Context, string) (bili.QRPollResult, error) {
+	return bili.QRPollResult{Status: bili.QRWaiting, Message: "等待扫码"}, nil
+}
+
+func makeTestBiliVideos(prefix string, count int, baseID int64, upName string) []bili.Video {
+	out := make([]bili.Video, count)
+	for i := range count {
+		id := baseID + int64(i)
+		out[i] = bili.Video{
+			AID:   id,
+			BVID:  fmt.Sprintf("BV1t%08d", id),
+			CID:   1000 + id,
+			Title: fmt.Sprintf("%s_%d", prefix, i+1),
+			Owner: bili.Author{MID: 55, Name: upName},
+		}
+	}
+	return out
+}
+
+func TestBiliAppRecommendPassesZeroIdxAndPullSemantics(t *testing.T) {
+	t.Parallel()
+	type appRecCall struct {
+		idx  int
+		pull bool
+	}
+	var (
+		mu    sync.Mutex
+		calls []appRecCall
+		seq   int
+	)
+	svc := &stubBiliService{
+		appRecommendFn: func(_ context.Context, idx int, pull bool) ([]bili.Video, error) {
+			mu.Lock()
+			calls = append(calls, appRecCall{idx: idx, pull: pull})
+			seq++
+			n := seq
+			mu.Unlock()
+			return makeTestBiliVideos(fmt.Sprintf("App推荐批次%d", n), 60, int64(n*100), "测试UP"), nil
+		},
+	}
+
+	callSnapshot := func() []appRecCall {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]appRecCall(nil), calls...)
+	}
+
+	a, tt, _ := newBiliTestApp(t, svc)
+	tt.SetSize(1600, 960)
+	a.switchMode(modeBili)
+
+	// 1. Initial load -> idx=0, pull=true
+	waitUntil(t, a, tt, "initial App recommend loaded", func() bool {
+		return tt.HasText("App推荐批次1_1") && !a.bili.homeList(0).loading
+	})
+	afterInit := callSnapshot()
+	if len(afterInit) == 0 || afterInit[0] != (appRecCall{idx: 0, pull: true}) {
+		t.Fatalf("initial AppRecommend call = %+v, want first call {idx:0 pull:true}", afterInit)
+	}
+
+	// 2. Explicit load more -> idx=0, pull=false
+	beforeMore1 := len(a.bili.homeList(0).items)
+	callsBeforeMore1 := len(callSnapshot())
+	a.biliLoadHome(0, false)
+	waitUntil(t, a, tt, "load-more App recommend appended", func() bool {
+		return len(a.bili.homeList(0).items) > beforeMore1 && !a.bili.homeList(0).loading
+	})
+	afterMore1 := callSnapshot()
+	if len(afterMore1) <= callsBeforeMore1 || afterMore1[callsBeforeMore1] != (appRecCall{idx: 0, pull: false}) {
+		t.Fatalf("load-more AppRecommend call = %+v (from %d), want {idx:0 pull:false}", afterMore1, callsBeforeMore1)
+	}
+
+	// 3. Refresh (换一换) -> idx=0, pull=true
+	callsBeforeRefresh := len(callSnapshot())
+	a.biliRefreshHome(0)
+	waitUntil(t, a, tt, "refresh App recommend loaded", func() bool {
+		return !tt.HasText("App推荐批次1_1") && len(a.bili.homeList(0).items) > 0 && !a.bili.homeList(0).loading
+	})
+	afterRefresh := callSnapshot()
+	if len(afterRefresh) <= callsBeforeRefresh || afterRefresh[callsBeforeRefresh] != (appRecCall{idx: 0, pull: true}) {
+		t.Fatalf("refresh AppRecommend call = %+v (from %d), want {idx:0 pull:true}", afterRefresh, callsBeforeRefresh)
+	}
+
+	// 4. Explicit load more after refresh -> idx=0, pull=false
+	beforeMore2 := len(a.bili.homeList(0).items)
+	callsBeforeMore2 := len(callSnapshot())
+	a.biliLoadHome(0, false)
+	waitUntil(t, a, tt, "second load-more App recommend appended", func() bool {
+		return len(a.bili.homeList(0).items) > beforeMore2 && !a.bili.homeList(0).loading
+	})
+	allCalls := callSnapshot()
+	if len(allCalls) <= callsBeforeMore2 || allCalls[callsBeforeMore2] != (appRecCall{idx: 0, pull: false}) {
+		t.Fatalf("second load-more AppRecommend call = %+v (from %d), want {idx:0 pull:false}", allCalls, callsBeforeMore2)
+	}
+	for i, c := range allCalls {
+		if c.idx != 0 {
+			t.Fatalf("AppRecommend call[%d] passed non-zero idx=%d (all=%+v)", i, c.idx, allCalls)
+		}
+	}
+}
+
+func TestBiliStartupCookieRefreshReloadsAppRecommend(t *testing.T) {
+	t.Parallel()
+	type appRecCall struct {
+		idx  int
+		pull bool
+	}
+	var (
+		mu       sync.Mutex
+		calls    []appRecCall
+		rotated  atomic.Bool
+		allowRef = make(chan struct{})
+		once     sync.Once
+	)
+	t.Cleanup(func() { once.Do(func() { close(allowRef) }) })
+
+	base := &stubBiliService{
+		loggedIn: true,
+		account:  bili.Account{MID: 1001, Name: "普通一号"},
+		refreshCookieFn: func(ctx context.Context) (bool, error) {
+			select {
+			case <-allowRef:
+			case <-ctx.Done():
+				return false, ctx.Err()
+			}
+			rotated.Store(true)
+			return true, nil
+		},
+	}
+	svc := &stubAppAuthBiliService{stubBiliService: base}
+	base.appRecommendFn = func(_ context.Context, idx int, pull bool) ([]bili.Video, error) {
+		mu.Lock()
+		calls = append(calls, appRecCall{idx: idx, pull: pull})
+		mu.Unlock()
+		if !rotated.Load() {
+			return makeTestBiliVideos("游客模式初始推荐", 60, 100, "游客UP"), nil
+		}
+		// Simulate AppRecommend deriving access_key once Web cookies are refreshed.
+		svc.hasAppAuth.Store(true)
+		return makeTestBiliVideos("刷新Cookie后个性化推荐", 60, 200, "专属UP"), nil
+	}
+
+	a, tt, _ := newBiliTestApp(t, svc)
+	tt.SetSize(1600, 960)
+	a.switchMode(modeBili)
+
+	waitUntil(t, a, tt, "initial guest feed loaded before cookie refresh", func() bool {
+		return tt.HasText("游客模式初始推荐_1") && tt.HasText("扫码开启个性化推荐") && !a.bili.homeList(0).loading
+	})
+	mu.Lock()
+	callsBeforeRefresh := len(calls)
+	mu.Unlock()
+
+	once.Do(func() { close(allowRef) })
+
+	waitUntil(t, a, tt, "personalized feed auto-reloaded after startup cookie refresh", func() bool {
+		return svc.HasAppAuth() &&
+			tt.HasText("刷新Cookie后个性化推荐_1") &&
+			!tt.HasText("游客模式初始推荐_1") &&
+			!tt.HasText("扫码开启个性化推荐")
+	})
+
+	mu.Lock()
+	got := append([]appRecCall(nil), calls...)
+	mu.Unlock()
+	if callsBeforeRefresh == 0 || len(got) <= callsBeforeRefresh {
+		t.Fatalf("expected post-refresh AppRecommend reload after %d initial calls, got %+v", callsBeforeRefresh, got)
+	}
+	if got[callsBeforeRefresh] != (appRecCall{idx: 0, pull: true}) {
+		t.Fatalf("post-refresh AppRecommend call = %+v, want {idx:0 pull:true} (all=%+v)", got[callsBeforeRefresh], got)
+	}
+	for i, c := range got {
+		if c.idx != 0 {
+			t.Fatalf("AppRecommend call[%d] passed non-zero idx=%d (all=%+v)", i, c.idx, got)
+		}
 	}
 }

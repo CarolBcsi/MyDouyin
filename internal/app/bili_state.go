@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -684,8 +685,9 @@ func (a *app) biliLoadHome(tid int, reset bool) {
 			if tid == 0 {
 				pull := alreadyHave == 0 && tries == 0
 				if recSrc == biliRecSourceApp {
-					raw, pageErr = svc.AppRecommend(ctx, nextPage, pull)
+					raw, pageErr = svc.AppRecommend(ctx, 0, pull)
 					if pageErr != nil || len(raw) == 0 {
+						log.Printf("bili: app recommend fallback to web (err=%v, items=%d)", pageErr, len(raw))
 						webRaw, webErr := svc.Recommend(ctx, nextPage)
 						if webErr == nil && len(webRaw) > 0 {
 							raw, pageErr = webRaw, nil

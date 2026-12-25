@@ -3,10 +3,16 @@ package bili
 import (
 	"context"
 	"crypto/md5"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -32,20 +38,44 @@ func TestAVToBVKnownVectors(t *testing.T) {
 	}
 }
 
+func TestAuroraEIDKnownVectors(t *testing.T) {
+	t.Parallel()
+	if got := auroraEID(""); got != "" {
+		t.Fatalf("auroraEID(\"\") = %q, want empty", got)
+	}
+	if got := auroraEID("0"); got != "" {
+		t.Fatalf("auroraEID(\"0\") = %q, want empty", got)
+	}
+	if got := auroraEID("123456"); got != "UFYCQlQC" {
+		t.Fatalf("auroraEID(\"123456\") = %q, want %q", got, "UFYCQlQC")
+	}
+	if got := auroraEID("1001"); got != "UFQBRw==" {
+		t.Fatalf("auroraEID(\"1001\") = %q, want %q", got, "UFQBRw==")
+	}
+	// Verify wrap-around beyond 12-byte key length against exact s311.java XOR + StdBase64 formula.
+	const key = "ad1va46a7lza"
+	for _, mid := range []string{"546195", "111006506", "12345678901234"} {
+		raw := make([]byte, len(mid))
+		for i := range mid {
+			raw[i] = mid[i] ^ key[i%len(key)]
+		}
+		want := base64.StdEncoding.EncodeToString(raw)
+		if got := auroraEID(mid); got != want {
+			t.Fatalf("auroraEID(%q) = %q, want %q", mid, got, want)
+		}
+	}
+}
+
 func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 	t.Parallel()
 	var (
-		gotUA     string
-		gotCookie string
-		gotQuery  string
+		gotHeaders http.Header
+		gotQuery   string
 	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/x/frontend/finger/spi":
-			_, _ = w.Write([]byte(`{"code":0,"data":{"b_3":"BUVID3_TEST","b_4":"BUVID4_TEST"}}`))
 		case "/x/v2/feed/index":
-			gotUA = r.Header.Get("User-Agent")
-			gotCookie = r.Header.Get("Cookie")
+			gotHeaders = r.Header.Clone()
 			gotQuery = r.URL.RawQuery
 			_, _ = w.Write([]byte(`{
 				"code": 0,
@@ -53,6 +83,8 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 					"items": [
 						{
 							"card_goto": "banner",
+							"idx": 1735689610,
+							"hash": "BANNER_HASH_A",
 							"title": "轮播广告跳过"
 						},
 						{
@@ -64,6 +96,7 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 						{
 							"card_goto": "av",
 							"goto": "av",
+							"idx": 1735689605,
 							"param": "80433022",
 							"title": "App 推荐视频一",
 							"cover": "//i0.hdslb.com/bfs/archive/cover1.jpg",
@@ -97,6 +130,7 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 						},
 						{
 							"goto": "av",
+							"idx": 1735689601,
 							"bvid": "BV1custom0001",
 							"param": "2",
 							"title": "带显式 BVID 视频",
@@ -117,30 +151,58 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 	}))
 	defer srv.Close()
 
+	now := time.Unix(1735689600, 0)
 	c := New(Config{
 		BaseURL:     srv.URL,
 		AppBaseURL:  srv.URL,
 		PassportURL: srv.URL,
 		HTTPClient:  srv.Client(),
 	})
-	c.nowFn = func() time.Time { return time.Unix(1735689600, 0) }
+	c.nowFn = func() time.Time { return now }
 	c.SetSession(Session{
-		SESSDATA:   "SESS_APP_1",
-		BiliJCT:    "CSRF_1",
-		DedeUserID: "9988",
+		SESSDATA:          "SESS_APP_1",
+		BiliJCT:           "CSRF_1",
+		DedeUserID:        "9988",
+		AccessKey:         "AK_APP_1",
+		AppTokenExpiresAt: now.Add(time.Hour),
 	})
 
 	videos, err := c.AppRecommend(context.Background(), 1, true)
 	if err != nil {
 		t.Fatalf("AppRecommend: %v", err)
 	}
-	if !strings.Contains(gotUA, "BiliDroid/8.0.0") {
+	if gotUA := gotHeaders.Get("User-Agent"); gotUA != appFeedUA || !strings.Contains(gotUA, "BiliDroid/9.25.0") {
 		t.Fatalf("unexpected User-Agent: %q", gotUA)
 	}
-	for _, ck := range []string{"buvid3=BUVID3_TEST", "SESSDATA=SESS_APP_1", "DedeUserID=9988"} {
-		if !strings.Contains(gotCookie, ck) {
-			t.Fatalf("Cookie %q missing %q", gotCookie, ck)
-		}
+	if gotCookie := gotHeaders.Get("Cookie"); gotCookie != "" {
+		t.Fatalf("expected no Cookie header on /x/v2/feed/index, got %q", gotCookie)
+	}
+	gotBuvid := gotHeaders.Get("Buvid")
+	if !strings.HasPrefix(gotBuvid, "XY") || len(gotBuvid) != 37 || gotBuvid != strings.ToUpper(gotBuvid) {
+		t.Fatalf("invalid Buvid header: %q", gotBuvid)
+	}
+	gotFP := gotHeaders.Get("fp_local")
+	if len(gotFP) != 64 || gotFP != strings.ToLower(gotFP) {
+		t.Fatalf("invalid fp_local header: %q", gotFP)
+	}
+	if gotHeaders.Get("fp_remote") != gotFP {
+		t.Fatalf("fp_remote = %q, want %q", gotHeaders.Get("fp_remote"), gotFP)
+	}
+	if wantDisp := gotBuvid + "-1735689600"; gotHeaders.Get("Display-ID") != wantDisp {
+		t.Fatalf("Display-ID = %q, want %q", gotHeaders.Get("Display-ID"), wantDisp)
+	}
+	gotSessID := gotHeaders.Get("session_id")
+	if len(gotSessID) != 8 || gotSessID != strings.ToLower(gotSessID) {
+		t.Fatalf("invalid session_id header: %q", gotSessID)
+	}
+	if gotHeaders.Get("APP-KEY") != "android64" || gotHeaders.Get("ENV") != "prod" {
+		t.Fatalf("APP-KEY=%q ENV=%q", gotHeaders.Get("APP-KEY"), gotHeaders.Get("ENV"))
+	}
+	if gotHeaders.Get("x-bili-mid") != "9988" {
+		t.Fatalf("x-bili-mid = %q, want 9988", gotHeaders.Get("x-bili-mid"))
+	}
+	if wantEID := auroraEID("9988"); gotHeaders.Get("x-bili-aurora-eid") != wantEID {
+		t.Fatalf("x-bili-aurora-eid = %q, want %q", gotHeaders.Get("x-bili-aurora-eid"), wantEID)
 	}
 
 	// Verify exact alphabetical parameter sorting and MD5 sign.
@@ -152,18 +214,39 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 	if wantSign := hex.EncodeToString(sum[:]); signPart != wantSign {
 		t.Fatalf("sign = %q, want %q (base=%q)", signPart, wantSign, baseQuery)
 	}
-	for _, wantParam := range []string{
-		"appkey=1d8b6e7d45233436",
-		"build=8000300",
-		"column=1",
-		"fnval=464",
-		"mobi_app=android",
-		"platform=android",
-		"pull=true",
-		"ts=1735689600",
-	} {
-		if !strings.Contains(baseQuery, wantParam) {
-			t.Fatalf("query %q missing %q", baseQuery, wantParam)
+	vals, err := url.ParseQuery(baseQuery)
+	if err != nil {
+		t.Fatalf("ParseQuery: %v", err)
+	}
+	wantParams := map[string]string{
+		"access_key":   "AK_APP_1",
+		"appkey":       appFeedKey,
+		"build":        "9250300",
+		"c_locale":     "zh_CN",
+		"channel":      "master",
+		"column":       "1",
+		"device_name":  "Pixel 7",
+		"disable_rcmd": "0",
+		"flush":        "0",
+		"fnval":        "464",
+		"fnver":        "0",
+		"fourk":        "1",
+		"guidance":     "0",
+		"idx":          "0",
+		"login_event":  "2",
+		"mobi_app":     "android",
+		"network":      "wifi",
+		"open_event":   "cold",
+		"platform":     "android",
+		"pull":         "true",
+		"qn":           "32",
+		"recsys_mode":  "0",
+		"s_locale":     "zh_CN",
+		"ts":           "1735689600",
+	}
+	for k, want := range wantParams {
+		if got := vals.Get(k); got != want {
+			t.Fatalf("query param %s = %q, want %q (raw=%q)", k, got, want, baseQuery)
 		}
 	}
 
@@ -190,6 +273,183 @@ func TestAppRecommendSigningCookiesAndParsing(t *testing.T) {
 	v1 := videos[1]
 	if v1.BVID != "BV1custom0001" || v1.Duration != (4*60+15)*time.Second || v1.Owner.Name != "测试UP" || v1.Stat.View != 8523 || v1.Stat.Danmaku != 0 {
 		t.Fatalf("v1 = %+v", v1)
+	}
+}
+
+func TestAppRecommendCursorAndFlushProgression(t *testing.T) {
+	t.Parallel()
+	type capturedReq struct {
+		vals    url.Values
+		headers http.Header
+	}
+	var (
+		mu   sync.Mutex
+		reqs []capturedReq
+		step int
+	)
+	responses := []string{
+		// 0: authed cold start
+		`{"code":0,"data":{"items":[{"card_goto":"banner","idx":1700000100,"hash":"BANNER_H1"},{"card_goto":"av","goto":"av","idx":1700000090,"param":"80433022","title":"V1","args":{"aid":80433022}},{"card_goto":"av","goto":"av","idx":1700000050,"param":"2","title":"V2","args":{"aid":2}}]}}`,
+		// 1: load more (idx=1700000050)
+		`{"code":0,"data":{"items":[{"card_goto":"av","goto":"av","idx":1700000040,"param":"80433022","title":"V3","args":{"aid":80433022}},{"card_goto":"av","goto":"av","idx":1700000010,"param":"2","title":"V4","args":{"aid":2}}]}}`,
+		// 2: pull refresh (idx=1700000100, banner_hash=BANNER_H1)
+		`{"code":0,"data":{"items":[{"card_goto":"av","goto":"av","idx":1700000200,"param":"80433022","title":"V5","args":{"aid":80433022}}]}}`,
+		// 3: second load more (bottomIdx preserved at 1700000010)
+		`{"code":0,"data":{"items":[{"card_goto":"av","goto":"av","idx":1700000005,"param":"2","title":"V6","args":{"aid":2}}]}}`,
+		// 4: guest cold start after logout
+		`{"code":0,"data":{"items":[{"card_goto":"av","goto":"av","idx":1700000300,"param":"2","title":"Guest1","args":{"aid":2}}]}}`,
+		// 5: guest-to-authed login change (flush=21)
+		`{"code":0,"data":{"items":[{"card_goto":"av","goto":"av","idx":1700000400,"param":"80433022","title":"Authed2","args":{"aid":80433022}}]}}`,
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/x/v2/feed/index":
+			vals := verifySignedQuery(t, r.URL.RawQuery, appFeedKey, appFeedSec)
+			mu.Lock()
+			idx := step
+			step++
+			reqs = append(reqs, capturedReq{vals: vals, headers: r.Header.Clone()})
+			mu.Unlock()
+			_, _ = w.Write([]byte(responses[idx]))
+		case "/login/exit/v2":
+			_, _ = w.Write([]byte(`{"code":0}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	now := time.Unix(1735689600, 0)
+	c := New(Config{
+		BaseURL:     srv.URL,
+		AppBaseURL:  srv.URL,
+		PassportURL: srv.URL,
+		HTTPClient:  srv.Client(),
+	})
+	c.nowFn = func() time.Time { return now }
+	c.SetSession(Session{
+		SESSDATA:          "SESS_1",
+		BiliJCT:           "CSRF_1",
+		DedeUserID:        "1001",
+		AccessKey:         "AK_1001",
+		AppTokenExpiresAt: now.Add(time.Hour),
+	})
+
+	ctx := context.Background()
+	if _, err := c.AppRecommend(ctx, 0, true); err != nil {
+		t.Fatalf("cold start: %v", err)
+	}
+	if _, err := c.AppRecommend(ctx, 0, false); err != nil {
+		t.Fatalf("load more 1: %v", err)
+	}
+	if _, err := c.AppRecommend(ctx, 0, true); err != nil {
+		t.Fatalf("pull refresh: %v", err)
+	}
+	if _, err := c.AppRecommend(ctx, 0, false); err != nil {
+		t.Fatalf("load more 2: %v", err)
+	}
+	if err := c.Logout(ctx); err != nil {
+		t.Fatalf("Logout: %v", err)
+	}
+	if _, err := c.AppRecommend(ctx, 0, true); err != nil {
+		t.Fatalf("guest cold start: %v", err)
+	}
+	c.SetSession(Session{
+		SESSDATA:          "SESS_2",
+		BiliJCT:           "CSRF_2",
+		DedeUserID:        "2002",
+		AccessKey:         "AK_2002",
+		AppTokenExpiresAt: now.Add(time.Hour),
+	})
+	if _, err := c.AppRecommend(ctx, 0, true); err != nil {
+		t.Fatalf("login change: %v", err)
+	}
+
+	if len(reqs) != 6 {
+		t.Fatalf("got %d requests, want 6", len(reqs))
+	}
+
+	check := func(i int, wantIdx, wantPull, wantFlush, wantLogin, wantOpen, wantBanner, wantMID, wantEID string) {
+		t.Helper()
+		v := reqs[i].vals
+		h := reqs[i].headers
+		if v.Get("idx") != wantIdx || v.Get("pull") != wantPull || v.Get("flush") != wantFlush ||
+			v.Get("login_event") != wantLogin || v.Get("open_event") != wantOpen || v.Get("banner_hash") != wantBanner {
+			t.Fatalf("req[%d] params = idx:%q pull:%q flush:%q login_event:%q open_event:%q banner_hash:%q; want idx:%q pull:%q flush:%q login_event:%q open_event:%q banner_hash:%q",
+				i, v.Get("idx"), v.Get("pull"), v.Get("flush"), v.Get("login_event"), v.Get("open_event"), v.Get("banner_hash"),
+				wantIdx, wantPull, wantFlush, wantLogin, wantOpen, wantBanner)
+		}
+		if h.Get("x-bili-mid") != wantMID || h.Get("x-bili-aurora-eid") != wantEID || h.Get("Cookie") != "" {
+			t.Fatalf("req[%d] headers = mid:%q eid:%q cookie:%q; want mid:%q eid:%q cookie:\"\"",
+				i, h.Get("x-bili-mid"), h.Get("x-bili-aurora-eid"), h.Get("Cookie"), wantMID, wantEID)
+		}
+	}
+
+	check(0, "0", "true", "0", "2", "cold", "", "1001", auroraEID("1001"))
+	check(1, "1700000050", "false", "8", "0", "", "", "1001", auroraEID("1001"))
+	check(2, "1700000100", "true", "6", "0", "", "BANNER_H1", "1001", auroraEID("1001"))
+	check(3, "1700000010", "false", "8", "0", "", "", "1001", auroraEID("1001"))
+	check(4, "0", "true", "0", "1", "cold", "", "0", "")
+	check(5, "0", "true", "21", "2", "cold", "", "2002", auroraEID("2002"))
+}
+
+func TestDeviceFingerprintPersistence(t *testing.T) {
+	t.Parallel()
+
+	// 1. Existing bilibili-device.json with only buvid3/buvid4 is preserved when app_buvid/fp_local are added.
+	dir1 := t.TempDir()
+	devFile1 := filepath.Join(dir1, "bilibili-device.json")
+	if err := os.WriteFile(devFile1, []byte(`{"buvid3":"LEGACY_B3","buvid4":"LEGACY_B4"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c1 := New(Config{ProfileDir: dir1})
+	appBuvid1, fp1, sess1 := c1.ensureAppDevice()
+	if !strings.HasPrefix(appBuvid1, "XY") || len(appBuvid1) != 37 || len(fp1) != 64 || len(sess1) != 8 {
+		t.Fatalf("unexpected generated app device: buvid=%q fp=%q sess=%q", appBuvid1, fp1, sess1)
+	}
+
+	raw, err := os.ReadFile(devFile1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fp deviceFingerprint
+	if err := json.Unmarshal(raw, &fp); err != nil {
+		t.Fatal(err)
+	}
+	if fp.Buvid3 != "LEGACY_B3" || fp.Buvid4 != "LEGACY_B4" || fp.AppBuvid != appBuvid1 || fp.FPLocal != fp1 {
+		t.Fatalf("persisted device clobbered fields: %+v", fp)
+	}
+
+	// Reloading from disk preserves app_buvid, fp_local, buvid3, and buvid4.
+	c1Reload := New(Config{ProfileDir: dir1})
+	appBuvid1b, fp1b, _ := c1Reload.ensureAppDevice()
+	if appBuvid1b != appBuvid1 || fp1b != fp1 || c1Reload.buvid3 != "LEGACY_B3" || c1Reload.buvid4 != "LEGACY_B4" {
+		t.Fatalf("reloaded device mismatch: appBuvid=%q fp=%q b3=%q b4=%q", appBuvid1b, fp1b, c1Reload.buvid3, c1Reload.buvid4)
+	}
+
+	// 2. Generating app_buvid/fp_local BEFORE ensureBuvid does not lose them when buvid3/buvid4 arrive.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/x/frontend/finger/spi" {
+			_, _ = w.Write([]byte(`{"code":0,"data":{"b_3":"SPI_B3","b_4":"SPI_B4"}}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	dir2 := t.TempDir()
+	c2 := New(Config{ProfileDir: dir2, BaseURL: srv.URL, HTTPClient: srv.Client()})
+	appBuvid2, fp2, _ := c2.ensureAppDevice()
+	b3, b4 := c2.ensureBuvid(context.Background())
+	if b3 != "SPI_B3" || b4 != "SPI_B4" {
+		t.Fatalf("ensureBuvid = (%q, %q)", b3, b4)
+	}
+
+	c2Reload := New(Config{ProfileDir: dir2})
+	appBuvid2b, fp2b, _ := c2Reload.ensureAppDevice()
+	if appBuvid2b != appBuvid2 || fp2b != fp2 || c2Reload.buvid3 != "SPI_B3" || c2Reload.buvid4 != "SPI_B4" {
+		t.Fatalf("reverse-order persistence clobbered fields: appBuvid=%q fp=%q b3=%q b4=%q", appBuvid2b, fp2b, c2Reload.buvid3, c2Reload.buvid4)
 	}
 }
 

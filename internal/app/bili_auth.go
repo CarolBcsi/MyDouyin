@@ -389,8 +389,18 @@ func (a *app) biliRefreshActiveAccountAsync(b *biliApp) {
 		defer cancel()
 		if refreshed, err := svc.CheckAndRefreshCookie(ctx); err != nil {
 			log.Printf("bili: cookie refresh failed (%s)", authFailure(err))
-		} else if refreshed {
-			verify()
+		} else if refreshed && verify() {
+			a.post(func() {
+				if a.bili != b || b.acctGen != gen || !b.signedIn {
+					return
+				}
+				if a.biliRecSource(b) != biliRecSourceApp || b.hasAppAuth() {
+					return
+				}
+				if l := b.homeLists[0]; l != nil && (l.loaded || l.loading || l.err != "") {
+					a.biliLoadHome(0, true)
+				}
+			})
 		}
 	}()
 }
