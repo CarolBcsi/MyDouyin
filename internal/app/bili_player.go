@@ -2816,6 +2816,11 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 	case inlineDM && !bp.drawerOpen:
 		drawerW = 76
 	}
+	rotation, canRotate := &a.videoRotation, a.canShowRotateButton()
+	if !inMain {
+		rotation, canRotate = &bw.rot, true
+	}
+	canRotate = canRotate && !bp.audioOnly
 	hasAudio := bp.pb.DASH != nil && bp.pb.DASH.Audio != nil && len(bp.pb.AcceptAudioQualities) > 1
 	show, dmInputW := biliBarFit(w-fit.width(), base, [biliBarItems]float32{
 		biliBarNav: onOff(hasMulti, float32(70), 0), biliBarAutoNext: onOff(hasMulti, float32(73), 0), biliBarDrawer: drawerW,
@@ -2826,7 +2831,7 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 		biliBarClear:        73,
 		biliBarSponsor:      onOff(strings.TrimSpace(a.sponsor.server) != "", float32(49), 0),
 		biliBarAccel:        onOff(!bp.audioOnly && bp.pb.DASH != nil, float32(49), 0),
-		biliBarRotate:       onOff(inMain && a.canShowRotateButton(), float32(rotationButtonSize+4), 0),
+		biliBarRotate:       onOff(canRotate, float32(rotationButtonSize+4), 0),
 	}, inlineDM)
 	if !hasAudio || !show[biliBarAudio] {
 		bp.audioOpen = false
@@ -2960,8 +2965,8 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 			if iconButton(c.Key("bili-theater"), onOff(theater && !full, iconUnfill, iconFillWindow), 16, white, onOff(theater && !full, "退出网页全屏", "网页全屏")).Clicked() {
 				a.biliToggleTheater(bw)
 			}
-			if inMain && show[biliBarRotate] {
-				a.rotateVideoButton(c)
+			if show[biliBarRotate] {
+				rotation.button(c, canRotate)
 			}
 			if iconButton(c.Key("bili-full"), onOff(full, iconShrink, iconExpand), 16, white, onOff(full, "退出全屏", "全屏")).Clicked() {
 				a.biliToggleFullScreen(bw)
@@ -3019,20 +3024,20 @@ const (
 	biliBarChapters        // 章节要点 (#513)
 	biliBarQuality
 	biliBarAudio
-	biliBarSplit    // 分屏 (#166)
-	biliBarPip      // 小窗 (#297)
-	biliBarDownload // 下载 (#349)
-	biliBarExt      // 外部播放 (#201)
+	biliBarSplit  // 分屏 (#166)
+	biliBarPip    // 小窗 (#297)
+	biliBarRotate // 旋转画面 (#164); last of all, only a very wide bar had it (#1566)
+	biliBarExt    // 外部播放 (#201)
 	biliBarDanmaku
 	biliBarAccel // 加速 (#453), for a DASH stream
 	biliBarSpeed
 	biliBarSubtitle
 	biliBarDanmakuSet
+	biliBarDownload     // 下载 (#349), also below the stage
 	biliBarDanmakuInput // inline danmaku composer when no footer sits below the stage (#547)
 	biliBarClear
 	biliBarSponsor // 空降 (#278), once a server is set
 	biliBarStealth // 隐身模式 (#370)
-	biliBarRotate
 	biliBarItems
 )
 

@@ -201,8 +201,13 @@ func (a *app) canShowRotateButton() bool {
 }
 
 func (a *app) rotateVideoButton(c *ui.Context) {
-	r := &a.videoRotation
-	if !a.canShowRotateButton() {
+	a.videoRotation.button(c, a.canShowRotateButton())
+}
+
+// button is the bar's 旋转画面 for the video r turns, the main window's or
+// that of a window of its own (#1566); shown says whether there is one to turn.
+func (r *videoRotation) button(c *ui.Context, shown bool) {
+	if !shown {
 		r.pressSince = time.Time{}
 		r.pressFired = false
 		return
