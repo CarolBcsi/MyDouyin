@@ -166,7 +166,7 @@ fun AppRoot(vm: AppViewModel, onExit: () -> Unit = vm::exitForSleep) {
                 vm.tvboxQr?.let { TvboxQrOverlay(it, Modifier.align(Alignment.Center)) }
                 val overDock = compactTouch && vm.remote is RemoteState.Browse && !(vm.immersiveBrowseChrome && vm.page == Page.FEED)
                 ToastHost(
-                    vm.toast,
+                    vm.streamSwitch ?: vm.toast,
                     Modifier.align(Alignment.BottomCenter).then(if (isTv) Modifier else Modifier.safeDrawingPadding()),
                     bottomExtra = if (overDock) PhoneDockBottomClearance - 16.dp else 0.dp,
                 )

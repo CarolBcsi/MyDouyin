@@ -1241,6 +1241,31 @@ func (p *pluginMode) routeIDForProvider(providerID string) string {
 	return specs[0].ID
 }
 
+// activeRouteID is the route to mark as playing: the one asked for while what
+// opened is its line, else the one naming that line, else none. ResolvePlayable
+// goes on to another line when the asked one fails, and a quality picked is a
+// line too: marking the asked route all the same left it, playing nothing of
+// its own, the one a client would not switch to (#1516).
+func (p *pluginMode) activeRouteID(asked plugin.RouteSpec, quality string, res plugin.ResolvedStream) string {
+	specs := p.routeSpecs()
+	// MyCCTV's routes go by names of its own, which no line carries.
+	named := slices.ContainsFunc(specs, func(sp plugin.RouteSpec) bool {
+		return sp.ProviderID == "direct" || sp.ProviderID != "" && slices.ContainsFunc(res.Lines, func(l plugin.LineOption) bool {
+			return strings.EqualFold(sp.ProviderID, l.ProviderID)
+		})
+	})
+	if quality == "" && asked.ProviderID == "" || res.ProviderID == "" || !named {
+		return asked.ID
+	}
+	for _, sp := range append([]plugin.RouteSpec{asked}, specs...) {
+		if sp.ProviderID != "" && strings.EqualFold(sp.ProviderID, res.ProviderID) ||
+			sp.ProviderID == "direct" && isPluginDirectLine(res.ProviderID, res.Lines) {
+			return sp.ID
+		}
+	}
+	return ""
+}
+
 func (p *pluginMode) routeRefs(activeRouteID string) []RouteRef {
 	specs := p.routeSpecs()
 	out := make([]RouteRef, 0, len(specs))
@@ -2288,7 +2313,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 			ResumePositionSec: resumePos,
 			Qualities:         pluginQualities(res),
 			AudioTracks:       pluginAudioTracks(res.AudioTracks, req.AudioTrack),
-			Routes:            p.routeRefs(routeSpec.ID),
+			Routes:            p.routeRefs(p.activeRouteID(routeSpec, strings.TrimSpace(req.Quality), res)),
 			Episodes:          []Episode{},
 			Subtitles:         p.pluginSubtitles(scope, res),
 		}
@@ -2400,7 +2425,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		ResumePositionSec:   resumePos,
 		Qualities:           pluginQualities(res),
 		AudioTracks:         pluginAudioTracks(res.AudioTracks, req.AudioTrack),
-		Routes:              p.routeRefs(routeSpec.ID),
+		Routes:              p.routeRefs(p.activeRouteID(routeSpec, strings.TrimSpace(req.Quality), res)),
 		Episodes:            eps,
 		CurrentEpisodeIndex: idx,
 		Subtitles:           p.pluginSubtitles(scope, res),

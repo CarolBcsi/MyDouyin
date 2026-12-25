@@ -1800,6 +1800,10 @@ class AppViewModel internal constructor(
         private set
     var toast by mutableStateOf<ToastUi?>(null)
         private set
+
+    /** Names the quality or route being opened, up until it plays or fails, as the one before plays on meanwhile (#1516). */
+    var streamSwitch by mutableStateOf<ToastUi?>(null)
+        private set
     /** The netdisk code a MyTV site waits to be scanned, null when none does (#1411). */
     var tvboxQr by mutableStateOf<CoreEvent.TvboxQr?>(null)
         private set
@@ -2979,7 +2983,9 @@ class AppViewModel internal constructor(
      * says it has several or is a plugin's (懂片帝), whose search and feed cards do not count episodes (#979).
      */
     private fun opensAtSeriesResume(card: MediaCard): Boolean = card.episode == 0 &&
-        (card.totalEpisodes > 1 || (card.totalEpisodes == 0 && (card.source == Mode.DONGPIAN || modeInfo(card.source).isPlugin)))
+        (card.totalEpisodes > 1 || (card.totalEpisodes == 0 && isPluginSource(card.source)))
+
+    private fun isPluginSource(source: Mode) = source == Mode.DONGPIAN || modeInfo(source).isPlugin
 
     /** A series card that names no episode resumes where the core's detail says it was left (iOS `startEpisodeIndex == nil`). */
     private fun playSeriesAtResume(card: MediaCard) {
@@ -3847,6 +3853,8 @@ class AppViewModel internal constructor(
         request: PlayRequest,
         startAtSec: Int? = null,
         seekFromEndMs: Long? = null,
+        errorPrefix: String = "",
+        onOpened: ((PlaySession) -> Unit)? = null,
         beforeOpen: (() -> Unit)? = null,
     ) {
         val c = client ?: return
@@ -3887,18 +3895,37 @@ class AppViewModel internal constructor(
                             if (playback.session == null) intent(UiIntent.ClosePlayer)
                         },
                     ) {
-                        resolve(request, startAtSec, seekFromEndMs, beforeOpen)
+                        resolve(request, startAtSec, seekFromEndMs, errorPrefix, onOpened, beforeOpen)
                     }
                     return@launch
                 }
-                showError(e)
+                showError(e, errorPrefix)
                 playback.failSwitch(detail.message)
                 if (playback.session == null) intent(UiIntent.ClosePlayer)
                 return@launch
             }
             if (inShortFeed) beforeOpen?.invoke()
-            onSessionResolved(checkNotNull(pending), request, startAtSec, seekFromEndMs)
+            val opened = checkNotNull(pending)
+            onSessionResolved(opened, request, startAtSec, seekFromEndMs)
+            onOpened?.invoke(opened)
         }
+    }
+
+    /**
+     * Opens the quality or route called [name] in place of the one playing. The core may take many seconds, and a
+     * plugin whose line fails opens another one instead, so both are said: silence read as a tap that did nothing (#1516).
+     */
+    private fun switchStream(request: PlayRequest, resumeSec: Int?, name: String, took: (PlaySession) -> Boolean) {
+        if (client == null) return
+        resolve(request, resumeSec, errorPrefix = "没能切换到「$name」：", onOpened = { s ->
+            val instead = s.qualities.firstOrNull { it.active }?.label
+            if (instead != null && isPluginSource(s.source) && !took(s)) {
+                showToast("「$name」暂时放不了，已换到「$instead」", ToastLevel.WARN)
+            }
+        })
+        val notice = ToastUi("正在切换到「$name」…", ToastLevel.INFO, SystemClock.uptimeMillis())
+        streamSwitch = notice
+        resolveJob?.invokeOnCompletion { if (streamSwitch === notice) streamSwitch = null }
     }
 
     private fun onSessionResolved(
@@ -3945,7 +3972,8 @@ class AppViewModel internal constructor(
         // Later titles follow the pick, not the step down before it (#1278).
         if (!isLive) decodableQualityBySource.remove(r.source)
         val resumeSec = if (isLive) null else (playback.positionMs() / 1000).toInt()
-        resolve(r.copy(quality = id), resumeSec)
+        val name = playback.session?.qualities?.firstOrNull { it.id == id }?.label?.ifEmpty { id } ?: id
+        switchStream(r.copy(quality = id), resumeSec, name) { s -> s.qualities.any { it.active && it.id == id } }
     }
 
     /**
@@ -4009,9 +4037,12 @@ class AppViewModel internal constructor(
                 r.copy(routeId = id, episodeId = current.id)
             s.source == Mode.BILI && current != null && r.routeId == "season" && id != r.routeId ->
                 r.copy(id = current.id, routeId = id, episodeIndex = 0, episodeId = current.ref.toString())
+            // A plugin's qualities are its lines, which the core puts before the route (#1516).
+            isPluginSource(s.source) -> r.copy(routeId = id, quality = "")
             else -> r.copy(routeId = id)
         }
-        resolve(request, resumeSec)
+        val name = s.routes.firstOrNull { it.id == id }?.name?.ifEmpty { id } ?: id
+        switchStream(request, resumeSec, name) { opened -> opened.routes.any { it.active && it.id == id } }
     }
 
     /**
