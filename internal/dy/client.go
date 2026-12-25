@@ -295,8 +295,8 @@ type SubtitleTrack struct {
 	Original bool   // true when this track is the video's original spoken-language caption
 }
 
-// Quality is a video stream with audio. Resolutions above 1080P can use
-// HEVC MP4 when the machine has a decoder (#127).
+// Quality is a video stream with audio, the best Douyin gives of its
+// resolution: HEVC MP4 only when the machine has a decoder (#127).
 type Quality struct {
 	Name       string
 	URL        string
@@ -1251,16 +1251,15 @@ type addr struct {
 }
 
 type qualityClass struct {
-	name      string
-	minShort  int
-	minLong   int
-	allowH265 bool
+	name     string
+	minShort int
+	minLong  int
 }
 
 var qualityClasses = []qualityClass{
-	{name: "8K", minShort: 4320, minLong: 7680, allowH265: true},
-	{name: "4K", minShort: 2000, minLong: 3840, allowH265: true},
-	{name: "2K", minShort: 1400, minLong: 2560, allowH265: true},
+	{name: "8K", minShort: 4320, minLong: 7680},
+	{name: "4K", minShort: 2000, minLong: 3840},
+	{name: "2K", minShort: 1400, minLong: 2560},
 	{name: "1080P", minShort: 1080},
 	{name: "720P", minShort: 720},
 	{name: "540P", minShort: 540},
@@ -1279,11 +1278,13 @@ func matchQualityClass(w, h int) (qualityClass, bool) {
 // playURL is the address of an H.264 stream with audio for 智能, plus the
 // selectable definitions (8K through 540P). The top play_addr can
 // be 1080p and 100 MB+ for a long video, so 智能 picks the smallest H.264 mp4
-// of at least 540p; dash gears have no audio. 2K and up accept muxed H.265 mp4
-// when no H.264 gear exists for that resolution and hevc says this machine
-// decodes it: without a decoder Windows fails it with 0xc00d5212 (#127).
-// The App's gears are H.265 throughout, with play_addr its one H.264 stream:
-// there every definition takes H.265, and play_addr is its own definition.
+// of at least 540p; dash gears have no audio. A definition someone chose is
+// its best gear instead: a low_720_0 has as little as 0.4 of normal_720_0's
+// bitrate, and 50 kbps of sound for its 128 (#1313). That is the largest
+// H.264 one, or a muxed H.265 one that is larger still, or the only one,
+// where hevc says this machine decodes it: without a decoder Windows fails it
+// with 0xc00d5212 (#127). The App's gears are H.265 throughout, with
+// play_addr its one H.264 stream, which is its own definition.
 func playURL(top addr, gears []struct {
 	Name   string `json:"gear_name"`
 	H265   int    `json:"is_h265"`
@@ -1297,12 +1298,6 @@ func playURL(top addr, gears []struct {
 			}
 		}
 		return ""
-	}
-	smaller := func(cand, have addr) bool {
-		if have.Size == 0 {
-			return cand.Size > 0
-		}
-		return cand.Size > 0 && cand.Size < have.Size
 	}
 	onlyHEVC := len(gears) > 0
 	for _, g := range gears {
@@ -1327,11 +1322,11 @@ func playURL(top addr, gears []struct {
 			if bestSize == 0 || (g.Addr.Size > 0 && g.Addr.Size < bestSize) {
 				best, bestSize = g.Addr, g.Addr.Size
 			}
-			if have, exists := h264ByClass[cl.name]; !exists || smaller(g.Addr, have) {
+			if have, exists := h264ByClass[cl.name]; !exists || g.Addr.Size > have.Size {
 				h264ByClass[cl.name] = g.Addr
 			}
-		} else if hevc && (cl.allowH265 || onlyHEVC) && g.Format == "mp4" {
-			if have, exists := h265ByClass[cl.name]; !exists || smaller(g.Addr, have) {
+		} else if hevc && g.Format == "mp4" {
+			if have, exists := h265ByClass[cl.name]; !exists || g.Addr.Size > have.Size {
 				h265ByClass[cl.name] = g.Addr
 			}
 		}
@@ -1343,10 +1338,11 @@ func playURL(top addr, gears []struct {
 		}
 	}
 	for _, cl := range qualityClasses {
-		if a, ok := h264ByClass[cl.name]; ok {
-			pu := find(a)
-			qs = append(qs, Quality{Name: cl.name, URL: pu, Size: a.Size, BackupURLs: playBackupURLs(a, pu)})
-		} else if a, ok := h265ByClass[cl.name]; ok {
+		a, ok := h264ByClass[cl.name]
+		if h265, has := h265ByClass[cl.name]; has && (!ok || h265.Size > a.Size) {
+			a, ok = h265, true
+		}
+		if ok {
 			pu := find(a)
 			qs = append(qs, Quality{Name: cl.name, URL: pu, Size: a.Size, BackupURLs: playBackupURLs(a, pu)})
 		}

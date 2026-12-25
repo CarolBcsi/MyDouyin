@@ -108,8 +108,8 @@ func TestChatStickerDecode(t *testing.T) {
 	}
 }
 
-// A definition is the smallest H.264 mp4 of it, which has the sound: never
-// the dash gear beside it, the picture alone, however small.
+// 智能 is the smallest H.264 mp4 and a definition the largest of it, which
+// have the sound: never the dash gear beside them, the picture alone (#1313).
 func TestPlayURLQualities(t *testing.T) {
 	t.Parallel()
 	type gear = struct {
@@ -123,17 +123,52 @@ func TestPlayURLQualities(t *testing.T) {
 	}
 	u, _, qs := playURL(addr{}, []gear{
 		g("normal_720_0", "mp4", 1280, 720, 40),
+		g("low_720_0", "mp4", 1280, 720, 38),
 		g("low_720_0", "dash", 1280, 720, 39),
+		g("normal_540_0", "dash", 1024, 576, 36),
+		g("low_540_0", "mp4", 1024, 576, 35),
 		g("lower_540_0", "mp4", 1024, 576, 31),
-		g("low_540_0", "dash", 1024, 576, 30),
 		g("adapt_low_540_0", "mp4", 1024, 576, 25),
-		func() gear { x := g("1080_1_1", "mp4", 1920, 1080, 20); x.H265 = 1; return x }(),
 	}, true)
 	if u != "https://x/aweme/v1/play/?lower_540_0mp4" {
 		t.Fatalf("智能 picked %s", u)
 	}
-	if len(qs) != 2 || qs[0].Name != "720P" || qs[0].Size != 40 || qs[1].Name != "540P" || qs[1].Size != 31 {
+	if len(qs) != 2 || qs[0].Name != "720P" || qs[0].Size != 40 || qs[1].Name != "540P" || qs[1].Size != 35 {
 		t.Fatalf("qualities %+v", qs)
+	}
+}
+
+// 1080P as Douyin gave it on 2026-12-25: its H.265 plays where it has more
+// bits than the H.264 or is the only one, and the machine decodes it (#1313).
+func TestPlayURL1080PHEVC(t *testing.T) {
+	t.Parallel()
+	type gear = struct {
+		Name   string `json:"gear_name"`
+		H265   int    `json:"is_h265"`
+		Format string
+		Addr   addr `json:"play_addr"`
+	}
+	g := func(name string, h265, w, h int, size int64) gear {
+		return gear{Name: name, Format: "mp4", H265: h265, Addr: addr{URLs: []string{"https://x/aweme/v1/play/?" + name}, W: w, H: h, Size: size}}
+	}
+	h264 := g("normal_1080_0", 0, 1920, 1080, 93676687)
+	h720 := g("normal_720_0", 0, 1280, 720, 36899683)
+	for _, tc := range []struct {
+		name  string
+		gears []gear
+		hevc  bool
+		want  string
+	}{
+		{"ordinary H.265 is smaller", []gear{h264, g("1080_1_1", 1, 1920, 1080, 60000000)}, true, "1080P normal_1080_0"},
+		{"enhanced H.265 is larger", []gear{g("adapt_lower_1080_1", 1, 1920, 1080, 127417035), h264, g("adapt_lowest_1080_1", 1, 1920, 1080, 78538034)}, true, "1080P adapt_lower_1080_1"},
+		{"no decoder", []gear{g("adapt_lower_1080_1", 1, 1920, 1080, 127417035), h264}, false, "1080P normal_1080_0"},
+		{"H.265 alone", []gear{h720, g("1080_1_1", 1, 1920, 1080, 35996778)}, true, "1080P 1080_1_1"},
+		{"H.265 alone, no decoder", []gear{h720, g("1080_1_1", 1, 1920, 1080, 35996778)}, false, "720P normal_720_0"},
+	} {
+		_, _, qs := playURL(addr{}, tc.gears, tc.hevc)
+		if got := qs[0].Name + " " + strings.TrimPrefix(qs[0].URL, "https://x/aweme/v1/play/?"); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -166,7 +201,7 @@ func TestPlayURLSupports8K4KAnd2K(t *testing.T) {
 		hevc bool
 		want []quality
 	}{
-		{true, []quality{{"8K", 981}, {"4K", 418}, {"2K", 266}, {"1080P", 221}, {"720P", 175}, {"540P", 116}}},
+		{true, []quality{{"8K", 981}, {"4K", 624}, {"2K", 266}, {"1080P", 221}, {"720P", 175}, {"540P", 116}}},
 		// No HEVC decoder (Windows without the extension): 8K, 4K and 2K exist
 		// only as HEVC, so they are not offered at all (#127).
 		{false, []quality{{"1080P", 221}, {"720P", 175}, {"540P", 116}}},
