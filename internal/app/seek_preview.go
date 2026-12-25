@@ -14,6 +14,16 @@ import (
 // for a box at most 200 points wide; every other sheet is smaller and whole.
 const frameSheetEdge = 2400
 
+// seekFrameSize is how large the seek tip shows a picture w×h.
+func seekFrameSize(w, h int) (tw, th float32) {
+	th = 128
+	tw = th * float32(w) / float32(h)
+	if tw > 200 { // a landscape video's frames
+		tw, th = 200, 200*float32(h)/float32(w)
+	}
+	return tw, th
+}
+
 // seekTip is what floats over a progress bar w wide under the pointer, at
 // pointer of it, as bilibili.com's: the frame at t from fr, drawn from im, when
 // the video has preview frames, and text, its time and what is there, below.
@@ -39,11 +49,7 @@ func seekTip(c *ui.Context, im *images, fr *media.Frames, w, pointer float32, t 
 				}
 			}
 			if bmp != nil {
-				th := float32(128)
-				tw := th * float32(fw) / float32(fh)
-				if tw > 200 { // a landscape video's frames
-					tw, th = 200, 200*float32(fh)/float32(fw)
-				}
+				tw, th := seekFrameSize(fw, fh)
 				tx := max(0, min(w-tw, w*pointer-tw/2))
 				ui.Box(c.Key("seek-frame")).Absolute().Bottom(48).Left(tx).Width(tw).Height(th).Radius(6).Clip().
 					Border(1, ui.RGBA(255, 255, 255, 0.6)).PassThrough().Label(tl("预览画面")).Draw(func(p *ui.Painter, r ui.Rect) {

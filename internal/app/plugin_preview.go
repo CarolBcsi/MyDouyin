@@ -35,6 +35,12 @@ type pluginHoverPreview struct {
 	maxLoop time.Duration
 	img     *images
 	release func()
+
+	// The seek bar's (pluginSeekPeek): the stream it shows, "" for a cover's,
+	// the time it last went to, and when the pointer was last on the bar.
+	peek     string
+	peekAt   time.Duration
+	peekUsed time.Time
 }
 
 const dramaHoverDelay = 600 * time.Millisecond
@@ -201,6 +207,11 @@ func (a *app) loadHoverVideo(pv *pluginHoverPreview, open func(context.Context) 
 			pv.release = release
 			pv.player.cancel = nil
 			pv.player.pl = opened
+			if pv.peek != "" { // stands still where the pointer is
+				pv.player.paused = true
+				pv.player.applyVolume(0, true)
+				return
+			}
 			gain, muted := a.sound(pv.mode)
 			pv.player.applyVolume(gain, muted || !pv.sound)
 			pv.player.playMedia(gain, muted || !pv.sound)

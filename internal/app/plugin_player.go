@@ -3346,6 +3346,7 @@ func (a *app) pluginStage(c *ui.Context, p *pluginApp, pl *pluginPlayer, attachF
 		at := pl.at()
 		dur := pl.duration()
 		a.pluginTick(p, pl, at, dur)
+		a.pluginDropSeekPeek(c)
 
 		if pluginHasDanmaku(p, pl) && !a.dmHidden(p.mode()) { // 清屏 leaves danmaku to 弹 (#1438)
 			a.pluginFeedCommentDanmaku(p, pl, dur)
@@ -3858,6 +3859,9 @@ func (a *app) pluginProgress(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 			hoverAt := time.Duration(float64(dur) * float64(pointer))
 			im, fr := a.pluginSeekPreviewFor(p, pl, hoverAt, dur)
 			seekTip(c, im, fr, w, pointer, hoverAt, biliClock(hoverAt))
+			if vp := a.pluginSeekPeek(c, p, pl, hoverAt); vp != nil {
+				seekPeekBox(c, vp, w, pointer)
+			}
 		})
 	}
 }
