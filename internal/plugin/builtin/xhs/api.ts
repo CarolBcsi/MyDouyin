@@ -35,12 +35,29 @@ export const WWW = "https://www.xiaohongshu.com";
 export const PAGES = "https://pages.xiaohongshu.com";
 export const IMAGE_REFERER = "https://www.xiaohongshu.com/";
 
+// 国际版 RedNote（#1563）：国际版账号扫码后网页转到 rednote.com，登录态只在 .rednote.com，
+// xiaohongshu.com 的接口不认。同一套接口、签名和 appId，域名照它的网页版（2026-12-25 实抓
+// xhs-pc-web index.4a2e97c8.js）：业务和搜索都走 webapi，安全域走 as。
+const REDNOTE = "rednote";
+const REDNOTE_HOSTS: Record<string, string> = {
+  [EDITH]: "https://webapi.rednote.com",
+  [SO]: "https://webapi.rednote.com",
+  [AS]: "https://as.rednote.com",
+  [WWW]: "https://www.rednote.com",
+};
+const K_SITE = "sess_site"; // 登录态所在的站点："rednote"，空是小红书
+
+// 登录态所在站点上与 preferred 对应的域名。
+function onSite(preferred: string): string {
+  return host.kvGet(K_SITE) === REDNOTE ? REDNOTE_HOSTS[preferred] || preferred : preferred;
+}
+
 // 测试/伴侣代理：RuntimeConfig.BaseURL 为自定义端点时所有 API 域名改走它。
 export function apiBase(preferred: string): string {
   const b = (host.config().baseUrl || "").trim().replace(/\/+$/, "");
   // manifest 默认 baseUrl=EDITH：只是 EDITH 别名，不能覆盖安全域（AS/WWW/PAGES）；
   // 非默认 baseUrl（测试 mock）对所有域生效。
-  if (!b || b === EDITH) return preferred;
+  if (!b || b === EDITH) return onSite(preferred);
   return b;
 }
 
@@ -380,12 +397,12 @@ export class ApiError extends Error {
 // 顺序在 Go net/http 下按字母序发送，仅保证字段集与值精确）
 function riskHeaders(url: string): Record<string, string> {
   return {
-    Referer: IMAGE_REFERER,
+    Referer: onSite(WWW) + "/",
     "User-Agent": UA,
     Accept: "application/json, text/plain, */*",
     "Accept-Language": ACCEPT_LANGUAGE_BIZ,
     "Accept-Encoding": "gzip, deflate, br",
-    Origin: WWW,
+    Origin: onSite(WWW),
     priority: "u=1, i",
     "sec-fetch-dest": "empty",
     "sec-fetch-mode": "cors",
@@ -398,13 +415,13 @@ function riskHeaders(url: string): Record<string, string> {
 function secHeaders(method: string): Record<string, string> {
   const h: Record<string, string> = {
     "sec-ch-ua-platform": '"Windows"',
-    Referer: WWW + "/",
+    Referer: onSite(WWW) + "/",
     "sec-ch-ua": UA_SEC_CH,
     "sec-ch-ua-mobile": "?0",
     "User-Agent": UA,
     Accept: "application/json, text/plain, */*",
     "Accept-Language": ACCEPT_LANGUAGE_LOGIN,
-    Origin: WWW,
+    Origin: onSite(WWW),
     priority: "u=1, i",
     "sec-fetch-dest": "empty",
     "sec-fetch-mode": "cors",
@@ -667,7 +684,7 @@ async function fetchDsl(force = false): Promise<void> {
     const res = await rawFetch("GET",
       `${apiBase(AS)}/api/sec/v1/ds?appId=${APP_ID}`, {
         "User-Agent": UA,
-        Referer: WWW + "/",
+        Referer: onSite(WWW) + "/",
         Accept: "*/*",
       }, undefined, true);
     const m = /function\s+getdss\s*\(\s*\)\s*\{\s*return\s+'(\d+)'/.exec(res.text)
@@ -696,7 +713,7 @@ async function refreshWebsectiga(): Promise<void> {
         const token = runScriptingProgram(program, {
           userAgent: UA,
           platform: "Win32",
-          pageUrl: WWW + "/explore?channel_id=homefeed_recommend",
+          pageUrl: onSite(WWW) + "/explore?channel_id=homefeed_recommend",
         });
         setCookieKV("websectiga", token, apiBase(EDITH));
         setCookieKV("websectiga", token, apiBase(WWW));
@@ -783,14 +800,14 @@ async function securityChain(): Promise<void> {
   // honeypot：POST /api/p/pj（未签名）
   await rawFetch("POST", apiBase(AS) + "/api/p/pj", {
     "sec-ch-ua-platform": '"Windows"',
-    Referer: WWW + "/",
+    Referer: onSite(WWW) + "/",
     "User-Agent": UA,
     Accept: "application/json, text/plain, */*",
     "sec-ch-ua": UA_SEC_CH,
     "Content-Type": "application/json;charset=UTF-8",
     "sec-ch-ua-mobile": "?0",
     "Accept-Language": ACCEPT_LANGUAGE_LOGIN,
-    Origin: WWW,
+    Origin: onSite(WWW),
     priority: "u=1, i",
     "sec-fetch-dest": "empty",
     "sec-fetch-mode": "cors",
@@ -977,7 +994,7 @@ export async function debugProbe(): Promise<any> {
     const dres = await rawFetch("GET",
       `${apiBase(AS)}/api/sec/v1/ds?appId=${APP_ID}`, {
         "User-Agent": UA,
-        Referer: WWW + "/",
+        Referer: onSite(WWW) + "/",
         Accept: "*/*",
       }).catch((e) => ({ status: -1, text: String(e), headers: {} } as any));
     const m = /function\s+getdss\s*\(\s*\)\s*\{\s*return\s+'(\d+)'/.exec(dres.text || "")
@@ -990,9 +1007,9 @@ export async function debugProbe(): Promise<any> {
     };
   }
   const hone = await rawFetch("POST", apiBase(AS) + "/api/p/pj", {
-    Referer: WWW + "/", "User-Agent": UA,
+    Referer: onSite(WWW) + "/", "User-Agent": UA,
     "Content-Type": "application/json;charset=UTF-8",
-    Origin: WWW,
+    Origin: onSite(WWW),
   }, '{"callFrom":"xhs-pc-web"}').catch((e) => ({ status: -1, text: String(e) } as any));
   out.steps.honeypot = { status: hone.status, body: (hone.text || "").slice(0, 200) };
 
@@ -1083,7 +1100,7 @@ export async function debugProbe(): Promise<any> {
       Referer: IMAGE_REFERER, "User-Agent": UA,
       Accept: "application/json, text/plain, */*",
       "Accept-Language": ACCEPT_LANGUAGE_BIZ,
-      Origin: WWW, priority: "u=1, i",
+      Origin: onSite(WWW), priority: "u=1, i",
       "sec-fetch-dest": "empty", "sec-fetch-mode": "cors", "sec-fetch-site": "same-site",
       "Content-Type": "application/json;charset=UTF-8",
       "x-s": hdr["x-s"], "x-t": hdr["x-t"], "x-s-common": hdr["x-s-common"],
@@ -1174,7 +1191,7 @@ export async function debugProbe(): Promise<any> {
       Referer: IMAGE_REFERER, "User-Agent": UA,
       Accept: "application/json, text/plain, */*",
       "Accept-Language": ACCEPT_LANGUAGE_BIZ,
-      Origin: WWW, priority: "u=1, i",
+      Origin: onSite(WWW), priority: "u=1, i",
       "sec-fetch-dest": "empty", "sec-fetch-mode": "cors", "sec-fetch-site": "same-site",
       "Content-Type": "application/json;charset=UTF-8",
       "x-s": hdr["x-s"], "x-t": hdr["x-t"], "x-s-common": hdr["x-s-common"],
@@ -1644,6 +1661,25 @@ export async function importCookie(raw: string): Promise<void> {
   if (!pairs.some(([name, value]) => name === "web_session" && value)) {
     throw new Error("这段内容里没有 web_session，请在已登录的小红书网页上复制 Cookie 或 cURL");
   }
+  // 内容里写着站点就用那个；只有 k=v 时先试小红书，它不认再试国际版（#1563）。
+  const from = safeJSON(raw)?.url || raw; // 宿主的网页登录给 {url, cookie}
+  if (/\brednote\.com\b/i.test(from)) return importTo(REDNOTE, pairs);
+  if (/\bxiaohongshu\.com\b/i.test(from)) return importTo("", pairs);
+  try {
+    await importTo("", pairs);
+  } catch (e) {
+    if (kvGet(K_FP_READY)) throw e; // 风控挡住核对，Cookie 留着
+    await importTo(REDNOTE, pairs).catch(() => { throw e; });
+  }
+}
+
+// 小红书 App 扫的码只在小红书主站上有效：上次用的是国际版就先退回主站。
+export function leaveRedNote(): void {
+  if (kvGet(K_SITE)) logoutSession();
+}
+
+async function importTo(site: string, pairs: [string, string][]): Promise<void> {
+  kvSet(K_SITE, site || null);
   // 清掉旧访客会话遗留的 webSsk/b1 等签名态，避免用访客 webSsk 给导入的正式 Cookie 签名触发风控。
   for (const k of [K_WEBSSK, K_PRIV, K_B1, K_LOGIN_B1, K_WEBPROFILE_OK]) {
     kvSet(k, null);
@@ -1711,7 +1747,7 @@ export async function notePageCard(noteID: string, xsecToken?: string): Promise<
     "User-Agent": UA,
     Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": ACCEPT_LANGUAGE_BIZ,
-    Referer: WWW + "/",
+    Referer: onSite(WWW) + "/",
   });
   if (/^https?:\/\/[^/?]+\/404\b/.test(res.url)) {
     throw new ApiError("xhs: 笔记不存在或暂时无法浏览", res.status, -510);
@@ -1741,7 +1777,7 @@ export function logoutSession(): void {
   bootPromise = null;
   for (const k of [K_A1, K_LOADTS, K_SEQ, K_SIGN_COUNT, K_WEB_BUILD, K_DSL, K_DSL_TS, K_DSLLT,
     K_B1, K_GID, K_WEBSSK, K_USER_ID, K_NICKNAME, K_PRIV, K_ABID,
-    K_TIGA_TS, K_WEBPROFILE_OK, K_LOGIN_B1, K_FP_READY, "__session_authenticated"]) {
+    K_TIGA_TS, K_WEBPROFILE_OK, K_LOGIN_B1, K_FP_READY, K_SITE, "__session_authenticated"]) {
     kvSet(k, null);
   }
   host.clearCookies();

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
@@ -122,23 +123,23 @@ func (a *app) pluginClearWebQRAuthCookies(p *pluginApp) {
 	if webSess == nil || webSess.IsEphemeral() {
 		return
 	}
-	domain := pluginWebCookieDomain(p.manifest)
-	urls := pluginWebCookieURLs(p.manifest, domain)
-	list, err := pluginReadWebCookiesFn(webSess, urls, domain)
-	if err != nil || len(list) == 0 {
-		return
-	}
-	seen := make(map[string]bool, len(list))
-	for _, ck := range list {
-		if !p.manifest.ShouldClearWebQRCookie(domain, ck.Name, ck.Domain) {
+	seen := map[string]bool{}
+	for _, site := range pluginWebCookieSites(p.manifest) {
+		list, err := pluginReadWebCookiesFn(webSess, site.urls, site.domain)
+		if err != nil {
 			continue
 		}
-		key := ck.Name + "\x00" + ck.Domain + "\x00" + ck.Path
-		if seen[key] {
-			continue
+		for _, ck := range list {
+			if !p.manifest.ShouldClearWebQRCookie(site.domain, ck.Name, ck.Domain) {
+				continue
+			}
+			key := ck.Name + "\x00" + ck.Domain + "\x00" + ck.Path
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			_ = webSess.Cookies.Delete(ck)
 		}
-		seen[key] = true
-		_ = webSess.Cookies.Delete(ck)
 	}
 }
 
@@ -249,6 +250,25 @@ func pluginWebCookieURLs(m plugin.Manifest, domain string) []string {
 		add("https://www." + domain)
 	}
 	return out
+}
+
+// pluginWebCookieSite is one site a web sign-in's cookies are read from.
+type pluginWebCookieSite struct {
+	domain string
+	urls   []string
+}
+
+// pluginWebCookieSites are the login page's own site, then the manifest's
+// auth.cookieDomains.
+func pluginWebCookieSites(m plugin.Manifest) []pluginWebCookieSite {
+	domain := pluginWebCookieDomain(m)
+	sites := []pluginWebCookieSite{{domain, pluginWebCookieURLs(m, domain)}}
+	if m.Auth != nil {
+		for _, d := range m.Auth.CookieDomains {
+			sites = append(sites, pluginWebCookieSite{d, []string{"https://" + d, "https://www." + d}})
+		}
+	}
+	return sites
 }
 
 func readPluginWebCookies(sess *mygo.Session, urls []string, domain string) ([]mygo.Cookie, error) {
@@ -491,39 +511,46 @@ func (a *app) pluginStartWebCookieWatcher(
 ) {
 	inst := p.inst
 	pluginID := p.id
-	domain := pluginWebCookieDomain(p.manifest)
-	urls := pluginWebCookieURLs(p.manifest, domain)
+	sites := pluginWebCookieSites(p.manifest)
 	readCookies := pluginReadWebCookiesFn
 
 	go func() {
 		tk := time.NewTicker(pluginWebPollInterval)
 		defer tk.Stop()
-		var (
-			initialSeen      bool
+		type seen struct {
+			initial          bool
 			initialCookieStr string
 			lastFailedSig    string
-		)
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tk.C:
+		}
+		state := make([]seen, len(sites))
+		for turn := 0; ; turn++ {
+			if turn%len(sites) == 0 {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tk.C:
+				}
 			}
-			list, err := readCookies(webSess, urls, domain)
+			site, st := sites[turn%len(sites)], &state[turn%len(sites)]
+			list, err := readCookies(webSess, site.urls, site.domain)
 			if ctx.Err() != nil {
 				return
 			}
 			if err != nil {
 				continue
 			}
-			cookieStr, vals := pluginExtractWebCookies(list, domain, time.Now())
-			if !initialSeen {
-				initialSeen = true
-				initialCookieStr = cookieStr
+			cookieStr, vals := pluginExtractWebCookies(list, site.domain, time.Now())
+			if !st.initial {
+				st.initial = true
+				st.initialCookieStr = cookieStr
 			}
-			sig, ready := pluginWebCookiesReady(pluginID, domain, cookieStr, initialCookieStr, initialSeen, vals)
-			if !ready || sig == lastFailedSig {
+			sig, ready := pluginWebCookiesReady(pluginID, site.domain, cookieStr, st.initialCookieStr, st.initial, vals)
+			if !ready || sig == st.lastFailedSig {
 				continue
+			}
+			if len(sites) > 1 { // the plugin needs to know whose session it is
+				b, _ := json.Marshal(map[string]string{"url": "https://www." + site.domain + "/", "cookie": cookieStr})
+				cookieStr = string(b)
 			}
 			post(func() {
 				p.qr.webBusy = true
@@ -531,7 +558,7 @@ func (a *app) pluginStartWebCookieWatcher(
 				p.qr.webErr = ""
 			})
 			if ierr := inst.ImportCookie(cookieStr); ierr != nil {
-				lastFailedSig = sig
+				st.lastFailedSig = sig
 				errStr := ierr.Error()
 				// XHS sets a guest web_session immediately on page load; ignore guest-state
 				// rejections quietly so the user isn't shown a red error before scanning.
@@ -564,7 +591,7 @@ func (a *app) pluginStartWebCookieWatcher(
 				})
 				return
 			}
-			lastFailedSig = sig
+			st.lastFailedSig = sig
 			post(func() {
 				p.qr.webBusy = false
 				p.qr.webStatus = "登录凭证验证未通过，请重新扫码登录"

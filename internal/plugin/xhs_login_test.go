@@ -131,7 +131,8 @@ func (s *xhsSite) serve(w http.ResponseWriter, r *http.Request) {
 			io.WriteString(w, `{"success":true,"code":0,"msg":"成功","data":{}}`)
 		}
 	case "/api/sns/web/v2/user/me":
-		if len(sessions) > 0 && sessions[0] == "member" {
+		// "overseas" is an account of the international edition (#1563).
+		if len(sessions) > 0 && sessions[0] == map[bool]string{false: "member", true: "overseas"}[r.Host == "webapi.rednote.com"] {
 			io.WriteString(w, `{"success":true,"code":0,"data":{"user_id":"u1","nickname":"CADxwz"}}`)
 		} else {
 			io.WriteString(w, `{"success":true,"code":0,"data":{"guest":true,"user_id":"g1"}}`)

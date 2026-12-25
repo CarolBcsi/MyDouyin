@@ -6,7 +6,7 @@
 import {
   EDITH, SO, WWW, UA, IMAGE_REFERER,
   signedRequest, ensureSession, ensureQRSession, authStatus as apiAuthStatus,
-  importCookie as apiImportCookie, logoutSession, currentA1, ApiError,
+  importCookie as apiImportCookie, leaveRedNote, logoutSession, currentA1, ApiError,
   qrCreate, qrUserinfo, qrFinalize, debugProbe, notePageCard,
 } from "./api";
 import {
@@ -1188,6 +1188,7 @@ function clearQR(): void {
 }
 
 export async function qrStart(): Promise<{ session_id: string; qr_url: string; expires_in_sec: number; hint: string }> {
+  leaveRedNote();
   await ensureQRSession();
   const qr = await qrCreate().catch((e) => { throw mapErr(e); });
   const sessionID = "xhs-qr-" + host.randomHex(8);

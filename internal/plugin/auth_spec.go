@@ -9,12 +9,15 @@ import (
 // AuthSpec declares plugin-owned authentication behavior in manifest.json so
 // plugins can enable built-in web sign-in, prefer embedded WebView QR login,
 // configure warmup URLs, choose which cookies to clear or ignore as volatile,
-// and allowlist OAuth popup hosts without editing Go host code.
+// and allowlist OAuth popup hosts without editing Go host code. CookieDomains
+// are the other sites its web sign-in may end on: 小红书 sends an account of
+// the international edition to rednote.com (#1563).
 type AuthSpec struct {
 	WebSign         bool     `json:"webSign,omitempty"`
 	PreferWebQR     bool     `json:"preferWebQR,omitempty"`
 	LoginURL        string   `json:"loginUrl,omitempty"`
 	WarmupURL       string   `json:"warmupUrl,omitempty"`
+	CookieDomains   []string `json:"cookieDomains,omitempty"`
 	ClearCookies    []string `json:"clearCookies,omitempty"`
 	VolatileCookies []string `json:"volatileCookies,omitempty"`
 	PopupHosts      []string `json:"popupHosts,omitempty"`
