@@ -196,7 +196,7 @@ func (a *app) tvDanmakuMenu(c *ui.Context, tp *tvPlayer, inline bool) {
 			ui.List(c.Key("tv-dm-matches"), &d.list, len(d.rows), func(i int) {
 				r := d.rows[i]
 				if r.match < 0 {
-					w := ui.Text(c.Key(i), rawStr(r.label)).FontSize(11.5).FontWeight(600).TextColor(vid.muted).Padding(8, 10, 2, 10).SingleLine()
+					w := ui.Text(c.Key(i), rawStr(r.label)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Padding(8, 10, 2, 10).SingleLine()
 					if w.Truncated() {
 						w.Tooltip(rawStr(r.label))
 					}
@@ -277,13 +277,13 @@ func tvDanmakuChoice(c *ui.Context, d *tvDanmaku, row int, label string, on bool
 	if over {
 		b.Background(vid.press)
 	}
-	span := ui.Span{Text: label, Size: size, Weight: onOff(on, 700, 500), Color: onOff(on, vid.accent, vid.text)}
+	span := ui.Span{Text: label, Size: size, Weight: boldWeight(onOff(on, 700, 500)), Color: onOff(on, vid.accent, vid.text)}
 	tw, th := c.MeasureText(0, span)
 	room := b.Bounds().W - 2*padX
 	glide := over && room > 0 && tw > room
 	b.Children(func() {
 		if !glide {
-			ui.Text(c, rawStr(label)).FontSize(size).FontWeight(span.Weight).TextColor(span.Color).SingleLine().Shrink(1).MinWidth(0)
+			ui.Text(c, rawStr(label)).FontSize(size).FontWeight(boldWeight(span.Weight)).TextColor(span.Color).SingleLine().Shrink(1).MinWidth(0)
 			return
 		}
 		reduce := c.Preferences().ReduceMotion

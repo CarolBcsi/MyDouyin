@@ -571,7 +571,7 @@ func (a *app) fqAutoReadBarButton(c *ui.Context, _ *fqApp, rd *fqReaderState, rp
 	b.Children(func() {
 		ui.Icon(c, icon).Size(13.5, 13.5).TextColor(tc)
 		if !compact {
-			ui.Text(c, tl(text)).FontSize(12).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+			ui.Text(c, tl(text)).FontSize(12).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 		}
 	})
 	if b.Clicked() {
@@ -601,7 +601,7 @@ func (a *app) fqReaderAutoReadPopover(c *ui.Context, rd *fqReaderState, rp fqRea
 		Background(rp.popover).Border(1, rp.hairline).Shadow(0, 14, 34, -8, rp.shadow).Children(func() {
 		// Header: title + pause/resume + stop + collapse
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Text(c, tl("自动阅读")).FontSize(14).FontWeight(700).TextColor(rp.strong).Grow(1).SingleLine()
+			ui.Text(c, tl("自动阅读")).FontSize(14).FontWeight(boldWeight(700)).TextColor(rp.strong).Grow(1).SingleLine()
 
 			pauseLbl := onOff(ar.paused, "继续", "暂停")
 			pauseBtn := ui.ButtonBase(c.Key("fq-ar-pause")).Row().Height(26).PaddingX(10).Gap(4).Radius(7).Center().
@@ -609,7 +609,7 @@ func (a *app) fqReaderAutoReadPopover(c *ui.Context, rd *fqReaderState, rp fqRea
 				Label(tl(onOff(ar.paused, "继续自动阅读", "暂停自动阅读")))
 			pauseBtn.Children(func() {
 				ui.Icon(c, onOff(ar.paused, iconPlay, iconPause)).Size(12, 12).TextColor(rp.accent)
-				ui.Text(c, tl(pauseLbl)).FontSize(12).FontWeight(600).TextColor(rp.accent).SingleLine()
+				ui.Text(c, tl(pauseLbl)).FontSize(12).FontWeight(boldWeight(600)).TextColor(rp.accent).SingleLine()
 			})
 			if pauseBtn.Clicked() {
 				a.fqAutoReadTogglePause()
@@ -634,14 +634,14 @@ func (a *app) fqReaderAutoReadPopover(c *ui.Context, rd *fqReaderState, rp fqRea
 		ui.Column(c).Gap(6).FillWidth().Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, tl("阅读速度")).FontSize(12).TextColor(rp.muted).Grow(1).SingleLine()
-				ui.Text(c, tl(fmt.Sprintf("%d 字/分", wpm))).FontSize(12.5).FontWeight(600).TextColor(rp.strong).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("%d 字/分", wpm))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(rp.strong).SingleLine()
 			})
 			ui.Row(c).Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
 				decBtn := ui.ButtonBase(c.Key("fq-ar-dec")).Size(26, 26).Radius(7).Center().FocusRing(false).
 					Border(1, rp.hairline).Label(tl("减速")).Tooltip(tl("减速"))
 				decBtn.Background(onOff(decBtn.Hovered(), rp.hover, rp.chrome))
 				decBtn.Children(func() {
-					rawText(c, "−").FontSize(14).FontWeight(600).TextColor(onOff(wpm <= fqAutoReadMinWPM, rp.faint, rp.strong)).SingleLine()
+					rawText(c, "−").FontSize(14).FontWeight(boldWeight(600)).TextColor(onOff(wpm <= fqAutoReadMinWPM, rp.faint, rp.strong)).SingleLine()
 				})
 				if decBtn.Clicked() && wpm > fqAutoReadMinWPM {
 					a.fqAutoReadSetWPM(fqAutoReadStepWPMDelta(wpm, -1))
@@ -657,7 +657,7 @@ func (a *app) fqReaderAutoReadPopover(c *ui.Context, rd *fqReaderState, rp fqRea
 					Border(1, rp.hairline).Label(tl("加速")).Tooltip(tl("加速"))
 				incBtn.Background(onOff(incBtn.Hovered(), rp.hover, rp.chrome))
 				incBtn.Children(func() {
-					rawText(c, "+").FontSize(14).FontWeight(600).TextColor(onOff(wpm >= fqAutoReadMaxWPM, rp.faint, rp.strong)).SingleLine()
+					rawText(c, "+").FontSize(14).FontWeight(boldWeight(600)).TextColor(onOff(wpm >= fqAutoReadMaxWPM, rp.faint, rp.strong)).SingleLine()
 				})
 				if incBtn.Clicked() && wpm < fqAutoReadMaxWPM {
 					a.fqAutoReadSetWPM(fqAutoReadStepWPMDelta(wpm, +1))
@@ -679,7 +679,7 @@ func (a *app) fqReaderAutoReadPopover(c *ui.Context, rd *fqReaderState, rp fqRea
 					}
 					pb.Children(func() {
 						ui.Text(c, fmt.Sprintf("%s %d", tl(p.label), p.wpm)).FontSize(11).
-							FontWeight(onOff(on, 600, 500)).TextColor(onOff(on, rp.accent, rp.text)).SingleLine()
+							FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, rp.accent, rp.text)).SingleLine()
 					})
 					if pb.Clicked() {
 						a.fqAutoReadSetWPM(p.wpm)

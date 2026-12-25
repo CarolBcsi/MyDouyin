@@ -208,7 +208,7 @@ func (a *app) biliPGCFollowsBody(c *ui.Context, b *biliApp, inset float32) {
 			btn.Background(onOff(on, pal.accent.Alpha(0.14), onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg))).
 				Border(1, onOff(on, pal.accent.Alpha(0.5), pal.pillBorder))
 			btn.Children(func() {
-				ui.Text(c, tl(k.name)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
+				ui.Text(c, tl(k.name)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
 			})
 			if btn.Clicked() && !on {
 				a.biliSelectPGCFollowList(k.list)
@@ -825,7 +825,7 @@ func (a *app) biliPGCFilterRows(c *ui.Context, b *biliApp) {
 			continue
 		}
 		ui.Row(c.Key("bili-pgc-row:" + g.Key)).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl(g.Label)).FontSize(12).FontWeight(600).TextColor(pal.faint).Width(48).SingleLine()
+			ui.Text(c, tl(g.Label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint).Width(48).SingleLine()
 			ui.ScrollHorizontal(c.Key("bili-pgc-options:" + g.Key)).Grow(1).MinWidth(0).Height(30 + barGutter).PaddingBottom(barGutter).Gap(4).AlignItems(ui.Center).Children(func() {
 				for i, o := range g.Options {
 					selected := *v == o.Value || (*v == "" && i == 0)
@@ -955,7 +955,7 @@ func (a *app) biliPGCCard(c *ui.Context, b *biliApp, s bili.PGCSeason) ui.Elemen
 			}
 			if s.Badge != "" {
 				ui.Box(c).Absolute().Top(6).Right(6).Padding(2, 6).Radius(4).Background(pal.accent).Children(func() {
-					ui.Text(c, tl(s.Badge)).FontSize(10).FontWeight(700).TextColor(white).SingleLine()
+					ui.Text(c, tl(s.Badge)).FontSize(10).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
 			}
 			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(20, 8, 6, 8).Gap(6).AlignItems(ui.Center).
@@ -966,7 +966,7 @@ func (a *app) biliPGCCard(c *ui.Context, b *biliApp, s bili.PGCSeason) ui.Elemen
 					ui.Spacer(c)
 				}
 				if s.Score != "" {
-					ui.Text(c, tl(s.Score)).FontSize(12).FontWeight(800).TextColor(ui.Hex("#ffb020")).SingleLine()
+					ui.Text(c, tl(s.Score)).FontSize(12).FontWeight(boldWeight(800)).TextColor(ui.Hex("#ffb020")).SingleLine()
 				}
 			})
 		})

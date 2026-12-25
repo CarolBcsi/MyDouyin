@@ -284,7 +284,7 @@ func (a *app) liveLotteryBadge(c *ui.Context, lottery dy.LiveLottery) {
 	c.After(min(time.Second, left))
 	ui.Column(c.Key("live-lottery")).Absolute().Top(44).Right(16).MaxWidth(200).Padding(6, 10).Gap(3).
 		Radius(8).Background(ui.RGBA(0, 0, 0, 0.72)).PassThrough().Children(func() {
-		ui.Text(c, tl("福袋 · "+clock(left.Round(time.Second)))).FontSize(12).FontWeight(700).TextColor(white)
+		ui.Text(c, tl("福袋 · "+clock(left.Round(time.Second)))).FontSize(12).FontWeight(boldWeight(700)).TextColor(white)
 		if lottery.Prize != "" {
 			ui.Text(c, tl(lottery.Prize)).FontSize(11).TextColor(white).SingleLine()
 		}
@@ -294,7 +294,7 @@ func (a *app) liveLotteryBadge(c *ui.Context, lottery dy.LiveLottery) {
 func (a *app) liveMessagePanel(c *ui.Context, chat *liveRoomView) {
 	a.panelWidth(ui.Column(c.Key("live-messages:"+chat.room.WebRID)), 316).Radius(12).Clip().Background(pal.raised).Children(func() {
 		ui.Row(c).Padding(12, 14).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("直播互动")).FontSize(14).FontWeight(700).Grow(1)
+			ui.Text(c, tl("直播互动")).FontSize(14).FontWeight(boldWeight(700)).Grow(1)
 			if !chat.signedIn {
 				ui.Text(c, tl("登录后可发言和看礼物")).FontSize(11).TextColor(pal.muted)
 			}
@@ -372,7 +372,7 @@ func (a *app) liveMessageLine(c *ui.Context, msg dy.LiveMessage) {
 		case 7:
 			badgeText, background = ui.Hex("#ffcfdf"), ui.Hex("#582f47")
 		}
-		prefix = append(prefix, ui.Span{Text: badge.Label, Size: 11, Weight: 600, Color: badgeText,
+		prefix = append(prefix, ui.Span{Text: badge.Label, Size: 11, Weight: boldWeight(600), Color: badgeText,
 			Background: background, Radius: 4, PaddingX: 4, PaddingY: 1}, ui.Span{Text: " "})
 		label.WriteString(badge.Label)
 		label.WriteByte(' ')

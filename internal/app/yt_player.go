@@ -1759,7 +1759,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 						ui.Column(c).Padding(size*0.38, size*0.85).Gap(3).Radius(8).AlignItems(ui.Center).
 							Background(ui.RGBA(0, 0, 0, 0.72)).PassThrough().Children(func() {
 							if cue.Translated != "" && cue.Translated != cue.Text {
-								ui.Text(c, tl(cue.Translated)).FontSize(size).FontWeight(600).TextColor(white)
+								ui.Text(c, tl(cue.Translated)).FontSize(size).FontWeight(boldWeight(600)).TextColor(white)
 								if !a.ytSubTransOnly { // the original, smaller under it
 									ui.Text(c, tl(cue.Text)).FontSize(size * 0.78).TextColor(ui.RGBA(255, 255, 255, 0.78))
 								}
@@ -1844,7 +1844,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 					if iconButton(c.Key("yt-theater-back"), iconBack, 18, white, "退出剧场模式").Clicked() {
 						a.toggleTheater()
 					}
-					ui.Text(c, tl(ytFirstNonEmpty(yp.detail.Title, yp.video.Title))).FontSize(14).FontWeight(600).TextColor(white).SingleLine().MaxWidth(480).Shrink(1).MinWidth(0)
+					ui.Text(c, tl(ytFirstNonEmpty(yp.detail.Title, yp.video.Title))).FontSize(14).FontWeight(boldWeight(600)).TextColor(white).SingleLine().MaxWidth(480).Shrink(1).MinWidth(0)
 				})
 			}
 			a.ytControlsBar(c, yp, at, dur, alpha)
@@ -2043,7 +2043,7 @@ func ytHudPill(c *ui.Context, key, label string, active bool) ui.Element {
 		bg = ui.RGBA(255, 255, 255, 0.22)
 	}
 	btn.Background(bg).Children(func() {
-		ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})
 	return btn
 }
@@ -2111,7 +2111,7 @@ func (a *app) descRuns(c *ui.Context, desc string, lines int) ui.Element {
 // B 站's (biliWatchHeader).
 func (a *app) ytWatchHeader(c *ui.Context, yp *ytPlayer) {
 	ui.Column(c.Key("yt-watch-head")).Padding(0, 2, 10, 2).Gap(5).Children(func() {
-		ui.Text(c, tl(ytFirstNonEmpty(yp.detail.Title, yp.video.Title, yp.video.ID))).FontSize(18.5).FontWeight(700).
+		ui.Text(c, tl(ytFirstNonEmpty(yp.detail.Title, yp.video.Title, yp.video.ID))).FontSize(18.5).FontWeight(boldWeight(700)).
 			TextColor(pal.strong).SingleLine()
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 			if v := ytFirstNonEmpty(yp.detail.ViewText, yp.video.ViewText); v != "" {
@@ -2189,7 +2189,7 @@ func (a *app) ytDrawer(c *ui.Context, y *ytApp, yp *ytPlayer, width float32) {
 			ch.Children(func() {
 				a.ytAvatar(c, y, yp.detail.AuthorAvatar, name, 34)
 				ui.Column(c).Gap(2).Shrink(1).MinWidth(0).Children(func() {
-					ui.Text(c, tl(name)).FontSize(14).FontWeight(600).
+					ui.Text(c, tl(name)).FontSize(14).FontWeight(boldWeight(600)).
 						TextColor(onOff(ch.Hovered(), pal.accent, pal.strong)).SingleLine()
 					if yp.detail.SubCountText != "" {
 						ui.Text(c, tl(yp.detail.SubCountText)).FontSize(12).TextColor(pal.muted).SingleLine()
@@ -2258,7 +2258,7 @@ func (a *app) ytDrawer(c *ui.Context, y *ytApp, yp *ytPlayer, width float32) {
 			ui.Row(c.Key("yt-queue-controls")).Padding(5, 14).Gap(6).AlignItems(ui.Center).Children(func() {
 				if yp.drawerTab == ytDrawerTabPlaylist {
 					i := yp.trackIndex()
-					ui.Text(c, tl(yp.playlist.Title)).FontSize(13).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					ui.Text(c, tl(yp.playlist.Title)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					if iconButton(c.Key("yt-prev"), iconBack, 15, onOff(i > 0, pal.text, pal.faint), "上一首").Disabled(i <= 0).Clicked() {
 						a.ytStartVideo(yp.playlist.Items[i-1], 0, yp)
 					}
@@ -2414,7 +2414,7 @@ func (a *app) ytCommentItem(c *ui.Context, y *ytApp, yp *ytPlayer, cm yt.Comment
 // pinned.
 func ytCommenterLine(c *ui.Context, yp *ytPlayer, cm yt.Comment, size float32) {
 	ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl(ytFirstNonEmpty(cm.Author, "YouTube 用户"))).FontSize(size).FontWeight(600).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
+		ui.Text(c, tl(ytFirstNonEmpty(cm.Author, "YouTube 用户"))).FontSize(size).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
 		if cm.ChannelID != "" && cm.ChannelID == yp.detail.ChannelID {
 			biliTag(c, "作者", white, pal.accent)
 		}

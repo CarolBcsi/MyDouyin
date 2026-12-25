@@ -931,7 +931,7 @@ func (a *app) sideEmpty(c *ui.Context, sp sidePlay, playing bool) {
 			ui.Text(c, tl("正在打开…")).FontSize(13).TextColor(pal.muted)
 			return
 		}
-		ui.Text(c, tl("副栏还没有内容")).FontSize(15).FontWeight(600).TextColor(pal.strong)
+		ui.Text(c, tl("副栏还没有内容")).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.strong)
 		// A player page has no mode menu at its top left, so the way there
 		// is the player bar's button, the shortcut, or the button below
 		// while the main pane plays (#288).

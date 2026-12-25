@@ -162,10 +162,10 @@ func (a *app) hgInfoAuthorSection(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		btn.Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 				ui.Icon(c, iconUser).Size(13, 13).TextColor(pal.muted)
-				ui.Text(c, tl("作者：")).FontSize(12.5).FontWeight(600).TextColor(pal.muted).SingleLine()
-				rawText(c, author).FontSize(12.5).FontWeight(600).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+				ui.Text(c, tl("作者：")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine()
+				rawText(c, author).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 			})
-			ui.Text(c, tl(toggleText)).FontSize(11.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+			ui.Text(c, tl(toggleText)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 		})
 		if btn.Clicked() {
 			hp.authorWorks.open = !hp.authorWorks.open
@@ -179,7 +179,7 @@ func (a *app) hgInfoAuthorSection(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		}
 		visible := hgVisibleAuthorWorks(hp.authorWorks.items, hp.series, hp.related, hgEffectivePlayerNovel(hp))
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("同作者其他剧集")).FontSize(13).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("同作者其他剧集")).FontSize(13).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			if hp.authorWorks.loaded && len(visible) > 0 {
 				ui.Text(c, tl(fmt.Sprintf("共 %d 部", len(visible)))).FontSize(11.5).TextColor(pal.muted)
 			}
@@ -215,7 +215,7 @@ func (a *app) hgDetailAuthorPill(c *ui.Context, _ *hgApp, p *hgPage) {
 		return
 	}
 	ui.Row(c.Key("hg-detail-author")).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("作者")).FontSize(12).FontWeight(600).TextColor(pal.faint)
+		ui.Text(c, tl("作者")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint)
 		ab := ui.ButtonBase(c.Key("author:" + author)).Height(26).PaddingX(10).Radius(13).Gap(4).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("作者：" + author))
 		ab.Background(onOff(ab.Hovered() || p.authorWorks.open, pal.pillHoverBg, pal.pillBg)).
@@ -250,10 +250,10 @@ func (a *app) hgDetailAuthorSection(c *ui.Context, h *hgApp, p *hgPage) {
 			Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).FocusRing(false).Label(tl("同作者其他剧集"))
 		hdr.Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl("同作者其他剧集")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("同作者其他剧集")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				rawText(c, author).FontSize(12.5).TextColor(pal.muted).SingleLine()
 			})
-			ui.Text(c, tl(toggleText)).FontSize(12).FontWeight(600).TextColor(pal.accent).SingleLine()
+			ui.Text(c, tl(toggleText)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 		})
 		if hdr.Clicked() {
 			p.authorWorks.open = !p.authorWorks.open

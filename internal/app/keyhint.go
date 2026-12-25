@@ -130,7 +130,7 @@ func keyBadgeText(c *ui.Context, el ui.Element, key, text string) {
 	ui.Row(c.Key("keyhint:"+key)).AttachTo(el, ui.AnchorTopRight, ui.AnchorCenter).PassThrough().ZIndex(80).
 		Height(18).PaddingX(6).Radius(5).AlignItems(ui.Center).
 		Background(ui.RGBA(18, 20, 28, 0.9)).Border(1, vid.accent.Alpha(0.85)).Children(func() {
-		ui.Text(c, tl(text)).FontSize(11).FontWeight(700).TextColor(white).SingleLine().PassThrough()
+		ui.Text(c, tl(text)).FontSize(11).FontWeight(boldWeight(700)).TextColor(white).SingleLine().PassThrough()
 	})
 }
 
@@ -156,7 +156,7 @@ func (a *app) keyHintCard(c *ui.Context) {
 		ui.Row(c.Key("keyhint-card")).Gap(10).Padding(8, 8, 8, 14).Radius(12).AlignItems(ui.Center).MaxWidth(820).Wrap().
 			Background(ui.RGBA(18, 20, 28, 0.92)).Border(1, white.Alpha(0.14)).Shadow(0, 8, 24, -6, ui.RGBA(0, 0, 0, 0.45)).
 			Role(ui.RoleStatus).Label(tl("快捷键提示")).Children(func() {
-			ui.Text(c, tl("快捷键提示")).FontSize(12.5).FontWeight(700).TextColor(white).SingleLine()
+			ui.Text(c, tl("快捷键提示")).FontSize(12.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 			for _, l := range keyHintLegend {
 				keys := a.bound(l.id).combos
 				if len(keys) == 0 {
@@ -164,7 +164,7 @@ func (a *app) keyHintCard(c *ui.Context) {
 				}
 				ui.Row(c.Key("keyhint-legend:" + keyActions[l.id].id)).Gap(4).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, tl(l.name)).FontSize(11.5).TextColor(white.Alpha(0.7)).SingleLine()
-					ui.Text(c, tl(keyBadgeLabel(keys))).FontSize(11.5).FontWeight(700).TextColor(white).SingleLine()
+					ui.Text(c, tl(keyBadgeLabel(keys))).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
 			}
 			ui.Text(c, tl("松开即收起")).FontSize(11.5).TextColor(white.Alpha(0.55)).SingleLine()

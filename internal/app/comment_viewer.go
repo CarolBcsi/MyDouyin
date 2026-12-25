@@ -226,7 +226,7 @@ func (a *app) picViewerDialogFor(c *ui.Context, v *picViewer, parent *mygo.Windo
 			if len(v.pics) > 1 {
 				title = fmt.Sprintf("%d / %d", v.idx+1, len(v.pics))
 			}
-			ui.Text(c, tl(title)).FontSize(13).FontWeight(600).TextColor(vid.text).Grow(1)
+			ui.Text(c, tl(title)).FontSize(13).FontWeight(boldWeight(600)).TextColor(vid.text).Grow(1)
 
 			toolBtn := func(key string, icon *ui.SVG, label string) bool {
 				b := ui.ButtonBase(c.Key(key)).Size(28, 28).Radius(7).Center().FocusRing(false).Label(tl(label))

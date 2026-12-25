@@ -291,7 +291,7 @@ func (a *app) pluginGalleryImageActions(c *ui.Context, p *pluginApp, g *pluginGa
 			if icon != nil {
 				ui.Icon(c, icon).Size(13, 13).TextColor(white)
 			}
-			ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 		})
 		return b.Clicked()
 	}

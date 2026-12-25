@@ -238,7 +238,7 @@ func (a *app) biliAccelMenu(c *ui.Context, bp *biliPlayer) {
 				return
 			}
 			for i, line := range biliAccelLines(x.handle.Stats()) {
-				ui.Text(c, tl(line)).FontSize(onOff[float32](i == 0, 12, 11.5)).FontWeight(onOff(i == 0, 600, 500)).
+				ui.Text(c, tl(line)).FontSize(onOff[float32](i == 0, 12, 11.5)).FontWeight(boldWeight(onOff(i == 0, 600, 500))).
 					TextColor(onOff(i == 0, vid.text, vid.faint)).SingleLine()
 			}
 			c.After(500 * time.Millisecond)

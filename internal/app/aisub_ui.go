@@ -263,7 +263,7 @@ func (a *app) aiSubRows(c *ui.Context, row func(string, string, func())) {
 					Label(tl("填入 "+p.Name+" 模板")).Border(1, onOff(active, pal.accent, pal.hairline))
 				b.Background(onOff(active, pal.accent.Alpha(0.14), onOff(b.Hovered() || b.FocusVisible(), pal.press, pal.pillBg)))
 				b.Children(func() {
-					ui.Text(c, tl(p.Name)).FontSize(12).FontWeight(onOff(active, 600, 400)).TextColor(onOff(active, pal.accent, pal.text)).SingleLine()
+					ui.Text(c, tl(p.Name)).FontSize(12).FontWeight(boldWeight(onOff(active, 600, 400))).TextColor(onOff(active, pal.accent, pal.text)).SingleLine()
 				})
 				if b.Clicked() {
 					*baseURL = p.BaseURL
@@ -586,7 +586,7 @@ func (a *app) drawAISubCue(c *ui.Context, keyPrefix string, cue aisub.Cue, detai
 		size := a.subtitleFont(stageH)
 		ui.Column(c.Key(keyPrefix+"-ai-sub-pill")).MaxWidth(size*44).Padding(size*0.38, size*0.85).Gap(3).Radius(10).
 			AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.72)).PassThrough().Children(func() {
-			ui.Text(c, tl(primary)).FontSize(size).FontWeight(600).TextColor(white).TextAlign(ui.Center).MaxLines(3).PassThrough()
+			ui.Text(c, tl(primary)).FontSize(size).FontWeight(boldWeight(600)).TextColor(white).TextAlign(ui.Center).MaxLines(3).PassThrough()
 			if secondary != "" {
 				ui.Text(c, tl(secondary)).FontSize(size * 0.78).TextColor(ui.RGBA(255, 255, 255, 0.78)).TextAlign(ui.Center).MaxLines(2).PassThrough()
 			}

@@ -669,7 +669,7 @@ func (a *app) biliDrawerDownloadPills(c *ui.Context, bp *biliPlayer, src biliDow
 	}
 	allBtn.Children(func() {
 		ui.Icon(c, iconDownload).Size(11, 11).TextColor(onOff(running, pal.accent, pal.muted))
-		ui.Text(c, tl(allLabel)).FontSize(11).FontWeight(600).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
+		ui.Text(c, tl(allLabel)).FontSize(11).FontWeight(boldWeight(600)).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
 	})
 	if allBtn.Clicked() {
 		if running {
@@ -742,7 +742,7 @@ func (a *app) biliDownloadPickerDialogFor(c *ui.Context, b *biliApp, bp *biliPla
 
 		ui.Row(c.Key("bili-dl-picker-head")).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl(heading)).FontSize(16).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl(heading)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				if title != "" {
 					ui.Text(c, tl(title)).FontSize(12).TextColor(pal.muted).SingleLine()
 				}
@@ -761,7 +761,7 @@ func (a *app) biliDownloadPickerDialogFor(c *ui.Context, b *biliApp, bp *biliPla
 
 		curQN := biliGetPickerQN(b)
 		ui.Row(c.Key("bili-dl-picker-quality")).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, tl("画质")).FontSize(12).FontWeight(600).TextColor(pal.muted).Shrink(0)
+			ui.Text(c, tl("画质")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Shrink(0)
 			for _, opt := range biliDLQualityOptions {
 				if a.biliPill(c, fmt.Sprintf("bili-dl-qn:%d", opt.qn), opt.label, curQN == opt.qn) {
 					biliSetPickerQN(b, opt.qn)
@@ -842,12 +842,12 @@ func (a *app) biliDownloadPickerDialogFor(c *ui.Context, b *biliApp, bp *biliPla
 					} else {
 						box.Border(1.5, pal.faint)
 					}
-					ui.Text(c, tl(item.rowLabel)).FontSize(13).FontWeight(onOff(checked || item.isCurrent, 600, 500)).
+					ui.Text(c, tl(item.rowLabel)).FontSize(13).FontWeight(boldWeight(onOff(checked || item.isCurrent, 600, 500))).
 						TextColor(pal.text).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					if item.isCurrent {
 						ui.Row(c).Height(19).PaddingX(6).Radius(4).AlignItems(ui.Center).Shrink(0).
 							Background(pal.accent.Alpha(0.16)).Children(func() {
-							ui.Text(c, tl("当前播放")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+							ui.Text(c, tl("当前播放")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 						})
 					}
 					if stateTag != "" {

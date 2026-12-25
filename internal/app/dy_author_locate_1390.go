@@ -155,6 +155,6 @@ func (a *app) worksAboveBar(c *ui.Context, p *page) {
 func cameFromMark(c *ui.Context) {
 	ui.Column(c.Key("came-from")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(10).PassThrough().
 		Background(workPlayingShade).Border(2, pal.accent).Center().Children(func() {
-		ui.Text(c, tl("刚刚看过")).FontSize(13).FontWeight(600).TextColor(white).SingleLine()
+		ui.Text(c, tl("刚刚看过")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})
 }

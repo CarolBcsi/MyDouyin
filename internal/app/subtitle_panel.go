@@ -144,7 +144,7 @@ func (a *app) subtitlePanel(c *ui.Context, key string) {
 		b.Children(func() {
 			ui.Text(c, tl(clock(cue.Start))).FontSize(12).TextColor(onOff(on, pal.accent, pal.faint)).Shrink(0)
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, rawStr(cue.Text)).FontSize(13).FontWeight(onOff(on, 600, 400)).TextColor(onOff(on, pal.strong, pal.text))
+				ui.Text(c, rawStr(cue.Text)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 400))).TextColor(onOff(on, pal.strong, pal.text))
 				if t := strings.TrimSpace(cue.Trans); t != "" && t != cue.Text {
 					ui.Text(c, rawStr(t)).FontSize(12).TextColor(pal.muted)
 				}
@@ -174,7 +174,7 @@ func (a *app) subExportRow(c *ui.Context, key string, menu bool, title string, c
 		}
 		b.Children(func() {
 			color := onOff(on, onOff(menu, vid.accent, pal.accent), onOff(menu, vid.text, pal.muted))
-			ui.Text(c, tl(label)).FontSize(11.5).FontWeight(onOff(on, 700, 500)).TextColor(color).SingleLine()
+			ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(color).SingleLine()
 		})
 		return b.Clicked()
 	}

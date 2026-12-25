@@ -155,7 +155,7 @@ func (a *app) liveTag(c *ui.Context, size float32) {
 	ui.Row(c.Key("live-tag")).Absolute().Top(-h / 2).Left(-6).Width(size + 12).Justify(ui.Center).PassThrough().Children(func() {
 		ui.Row(c).Height(h).PaddingX(5).Gap(3).Radius(h/2).AlignItems(ui.Center).Background(vid.accent).Border(1, white).Children(func() {
 			a.beatingBars(c, "live-tag-bars", 8, 8, 2)
-			ui.Text(c, tl("直播")).FontSize(9.5).FontWeight(700).TextColor(white).SingleLine()
+			ui.Text(c, tl("直播")).FontSize(9.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 		})
 	})
 }

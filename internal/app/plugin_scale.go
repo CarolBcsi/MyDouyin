@@ -128,7 +128,7 @@ func (a *app) pluginScaleToggle(c *ui.Context, p *pluginApp, key string) {
 	b := ui.ButtonBase(c.Key(key)).Height(h).PaddingX(tlPx(9, s)).Radius(h / 2).
 		Center().FocusRing(false).Label(tl("显示大小"))
 	b.Background(onOff(b.Hovered(), pal.hover, pal.pillBg)).Border(1, pal.hairline).Children(func() {
-		rawText(c, lbl).FontSize(tlFont(11.5, s)).FontWeight(700).TextColor(pal.strong).SingleLine()
+		rawText(c, lbl).FontSize(tlFont(11.5, s)).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 	})
 	if b.Clicked() {
 		next := pluginScalePresets[0]

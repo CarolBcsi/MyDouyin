@@ -97,7 +97,7 @@ func (a *app) hgShareButton(c *ui.Context, key string, s hg.Series, episode int)
 		AlignItems(ui.Center).FocusRing(false).Label(tl("分享"))
 	btn.Background(onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
 		ui.Icon(c, iconShare).Size(13, 13).TextColor(pal.text)
-		ui.Text(c, tl("分享")).FontSize(onOff[float32](compact, 12, 13.5)).FontWeight(600).TextColor(pal.text).SingleLine()
+		ui.Text(c, tl("分享")).FontSize(onOff[float32](compact, 12, 13.5)).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 	})
 	if btn.Clicked() {
 		a.hgOpenShare(s, episode)
@@ -117,7 +117,7 @@ func (a *app) hgShareDialog(c *ui.Context, h *hgApp) {
 			Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("分享"))
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Text(c, rawStr(p.title)).FontSize(17).FontWeight(700).TextColor(pal.strong).MaxLines(2)
+				ui.Text(c, rawStr(p.title)).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).MaxLines(2)
 				if p.status != "" {
 					ui.Text(c, rawStr(p.status)).FontSize(13).TextColor(pal.muted)
 				}
@@ -128,7 +128,7 @@ func (a *app) hgShareDialog(c *ui.Context, h *hgApp) {
 		})
 		copyBtn := ui.ButtonBase(c.Key("hg-share-copy")).Height(38).Radius(10).Center().Label(tl("复制分享文案"))
 		copyBtn.Background(onOff(copyBtn.Hovered(), pal.accent.Alpha(0.9), pal.accent)).Children(func() {
-			ui.Text(c, tl("复制分享文案")).FontSize(14).FontWeight(600).TextColor(white)
+			ui.Text(c, tl("复制分享文案")).FontSize(14).FontWeight(boldWeight(600)).TextColor(white)
 		})
 		if copyBtn.Clicked() {
 			if err := copyText(p.text); err != nil {
@@ -141,7 +141,7 @@ func (a *app) hgShareDialog(c *ui.Context, h *hgApp) {
 			ui.Text(c, tl("在抖音模式登录账号后，可一键私信分享给抖音好友")).FontSize(13).TextColor(pal.muted)
 			return
 		}
-		ui.Text(c, tl("私信分享给抖音好友")).FontSize(13).FontWeight(600).TextColor(pal.text)
+		ui.Text(c, tl("私信分享给抖音好友")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text)
 		if p.notice != "" {
 			ui.Text(c, tl(p.notice)).FontSize(13).TextColor(pal.accent)
 		}

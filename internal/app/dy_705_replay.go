@@ -91,7 +91,7 @@ func (a *app) replayList(c *ui.Context, p *page) {
 		v := p.list[i].v
 		ui.Column(c.Key(v.ID)).Padding(0, barGutter, 8, 24).Children(func() {
 			if i == 0 || replayDate(p.list[i-1].v) != replayDate(v) {
-				ui.Text(c, tl(replayDate(v))).FontSize(15).FontWeight(700).TextColor(pal.strong).Margin(10, 0, 8, 0)
+				ui.Text(c, tl(replayDate(v))).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).Margin(10, 0, 8, 0)
 			}
 			b := ui.ButtonBase(c.Key("play")).Row().Label(rawStr(v.Desc)).AlignItems(ui.Center).Justify(ui.Start).Gap(14).Padding(8).Radius(12)
 			if b.Hovered() {
@@ -107,7 +107,7 @@ func (a *app) replayList(c *ui.Context, p *page) {
 					})
 				})
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-					ui.Text(c, rawStr(v.Desc)).FontSize(14).FontWeight(600).TextColor(pal.strong).MaxLines(2)
+					ui.Text(c, rawStr(v.Desc)).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).MaxLines(2)
 					if !v.Created.IsZero() {
 						ui.Text(c, rawStr(v.Created.Format("15:04"))).FontSize(12).TextColor(pal.muted)
 					}

@@ -122,7 +122,7 @@ func (a *app) dramaSkipMenu(c *ui.Context, inline bool, key string, s *dramaSkip
 			{"片头", &rule.IntroSec}, {"片尾", &rule.OutroSec},
 		} {
 			ui.Row(c.Key(key + "-row:" + row.name)).Height(30).PaddingX(6).Gap(2).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl(row.name+onOff(*row.sec > 0, " "+tvClock(tvSec(*row.sec)), ""))).FontSize(12.5).FontWeight(600).TextColor(vid.text).Width(80).SingleLine()
+				ui.Text(c, tl(row.name+onOff(*row.sec > 0, " "+tvClock(tvSec(*row.sec)), ""))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(vid.text).Width(80).SingleLine()
 				for _, sec := range []int{0, 30, 60, 90, 120} {
 					label := onOff(sec == 0, "关", strconv.Itoa(sec)+"s")
 					b := ui.ButtonBase(c.Key(key + ":" + row.name + ":" + label)).Height(24).PaddingX(6).Radius(6).Center().
@@ -131,7 +131,7 @@ func (a *app) dramaSkipMenu(c *ui.Context, inline bool, key string, s *dramaSkip
 						b.Background(vid.press)
 					}
 					b.Children(func() {
-						ui.Text(c, tl(label)).FontSize(12).FontWeight(onOff(sec == *row.sec, 700, 500)).TextColor(onOff(sec == *row.sec, vid.accent, vid.text)).SingleLine()
+						ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(onOff(sec == *row.sec, 700, 500))).TextColor(onOff(sec == *row.sec, vid.accent, vid.text)).SingleLine()
 					})
 					if b.Clicked() {
 						*row.sec = sec

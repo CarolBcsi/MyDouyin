@@ -147,13 +147,13 @@ func renderRadioProceduralCover(c *ui.Context, key string, card plugin.CatalogCa
 		ui.Box(c).Absolute().Size(ringInner, ringInner).Radius(ringInner/2).
 			Border(1, cp.accent.Alpha(0.24)).PassThrough()
 		ui.Column(c).Center().Gap(onOff(compact, float32(2), 4)).PaddingX(8).PassThrough().Children(func() {
-			rawText(c, mono).FontSize(fontSize).FontWeight(800).TextColor(white).SingleLine().PassThrough()
+			rawText(c, mono).FontSize(fontSize).FontWeight(boldWeight(800)).TextColor(white).SingleLine().PassThrough()
 			if !compact {
 				sub := strings.TrimSpace(card.Area)
 				if sub != "" && len([]rune(sub)) <= 8 {
-					rawText(c, sub).FontSize(10.5).FontWeight(600).TextColor(cp.accent.Alpha(0.92)).SingleLine().PassThrough()
+					rawText(c, sub).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(cp.accent.Alpha(0.92)).SingleLine().PassThrough()
 				} else {
-					ui.Text(c, tl("FM · LIVE")).FontSize(10.5).FontWeight(600).TextColor(cp.accent.Alpha(0.92)).SingleLine().PassThrough()
+					ui.Text(c, tl("FM · LIVE")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(cp.accent.Alpha(0.92)).SingleLine().PassThrough()
 				}
 			}
 		})
@@ -308,7 +308,7 @@ func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {
 					a.pluginPopFor(p)
 				}
 				if top.kind != pluginPagePlayer && top.title != "" {
-					rawText(c, top.title).FontSize(15).FontWeight(600).TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(220)
+					rawText(c, top.title).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(220)
 				}
 			} else {
 				a.brandSwitcher(c)
@@ -368,7 +368,7 @@ func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {
 				goBtn.Children(func() {
 					ui.Icon(c, iconSearch).Size(13.5, 13.5).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text))
 					if fieldW >= searchIconW+40 {
-						ui.Text(c, tl("搜索")).FontSize(12.5).FontWeight(600).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text)).SingleLine()
+						ui.Text(c, tl("搜索")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text)).SingleLine()
 					}
 				})
 				if goBtn.Clicked() {
@@ -383,7 +383,7 @@ func (a *app) pluginTopBar(c *ui.Context, p *pluginApp) {
 				aiBtn.Children(func() {
 					ui.Icon(c, iconSpark).Size(13, 13).TextColor(pal.accent)
 					if fieldW >= searchIconW {
-						ui.Text(c, tl("AI 智能找片")).FontSize(12).FontWeight(600).TextColor(pal.accent).SingleLine()
+						ui.Text(c, tl("AI 智能找片")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 					}
 				})
 				if aiBtn.Clicked() {
@@ -431,11 +431,11 @@ func (a *app) pluginTopRight(c *ui.Context, nameW float32) {
 		} else if p.webSession != nil && !p.logoutBusy && webLogoutPending(p.webSession) {
 			ui.Text(c, tl("重试退出")).FontSize(12.5).TextColor(pal.accent).SingleLine()
 		} else if signedIn && strings.TrimSpace(p.authInfo.Nickname) != "" {
-			rawText(c, p.authInfo.Nickname).FontSize(12.5).FontWeight(600).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+			rawText(c, p.authInfo.Nickname).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 		} else if p.webSession != nil {
 			ui.Text(c, tl(onOff(signedIn, "已登录", "扫码登录"))).FontSize(12.5).FontWeight(500).TextColor(pal.text).SingleLine()
 		} else if signedIn {
-			ui.Text(c, tl(onOff(pluginQRCapable(p) || pluginWebSignCapable(p) || pluginSupportsCookieWebLogin(p.manifest), "已登录", "已导入会话"))).FontSize(12.5).FontWeight(600).TextColor(pal.text).SingleLine()
+			ui.Text(c, tl(onOff(pluginQRCapable(p) || pluginWebSignCapable(p) || pluginSupportsCookieWebLogin(p.manifest), "已登录", "已导入会话"))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 		} else {
 			// Quota is a session-bound plugin's (懂片帝), not a sign-in's.
 			ui.Text(c, tl(onOff(p.authInfo.QuotaMax > 0, "会话 / 额度", "登录"))).FontSize(12.5).FontWeight(500).TextColor(pal.text).SingleLine()
@@ -528,7 +528,7 @@ func (a *app) pluginDialogs(c *ui.Context) {
 		ui.Themed(c, &dlgTheme).FillWidth().Background(ui.Transparent).Children(func() {
 			ui.Column(c).Gap(12).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl(dlgTitle)).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+					ui.Text(c, tl(dlgTitle)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 					if iconButton(c.Key(prefix+"-auth-close"), iconClose, 15, pal.muted, "关闭").Clicked() {
 						p.authOpen = false
 					}
@@ -542,7 +542,7 @@ func (a *app) pluginDialogs(c *ui.Context) {
 					if p.authInfo.SignedIn {
 						status = "当前状态：已导入会话 Cookie"
 					}
-					ui.Text(c, tl(status)).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+					ui.Text(c, tl(status)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text)
 					if p.authInfo.SignedIn && strings.TrimSpace(p.authInfo.Nickname) != "" {
 						rawText(c, p.authInfo.Nickname).FontSize(12).TextColor(pal.muted)
 					}
@@ -583,7 +583,7 @@ func (a *app) pluginCookieFields(c *ui.Context, p *pluginApp, prefix string, mor
 		ui.Row(c.Key(prefix+"-clip-banner")).Padding(10, 12).Gap(10).Radius(10).AlignItems(ui.Center).
 			Background(pal.accent.Alpha(0.10)).Border(1, pal.accent.Alpha(0.35)).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, tl("检测到剪贴板中已有可用登录凭证")).FontSize(12.5).FontWeight(600).TextColor(pal.strong)
+				ui.Text(c, tl("检测到剪贴板中已有可用登录凭证")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 				if p.cookieWeb.clipSummary != "" {
 					ui.Text(c, tl(p.cookieWeb.clipSummary)).FontSize(11.5).TextColor(pal.accent)
 				}
@@ -694,7 +694,7 @@ func (a *app) pluginSearchList(c *ui.Context) {
 				})
 				aiRow.Children(func() {
 					ui.Icon(c, iconSpark).Size(13, 13).TextColor(pal.accent)
-					ui.Text(c, tl("用 AI 智能找片深度检索")).FontSize(13).FontWeight(600).TextColor(pal.accent).SingleLine()
+					ui.Text(c, tl("用 AI 智能找片深度检索")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 				})
 			}
 
@@ -733,7 +733,7 @@ func (a *app) pluginSettingsEmptyState(c *ui.Context, p *pluginApp, key string) 
 		ui.Box(c).Size(46, 46).Radius(23).Center().Background(pal.accent.Alpha(0.14)).Children(func() {
 			ui.Icon(c, iconSettings).Size(22, 22).TextColor(pal.accent)
 		})
-		ui.Text(c, tl("请先完成插件配置")).FontSize(16).FontWeight(700).TextColor(pal.strong)
+		ui.Text(c, tl("请先完成插件配置")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Text(c, tl("当前暂无可浏览内容，打开插件设置填写服务器地址或偏好后即可加载。")).
 			FontSize(12.5).LineHeight(1.5).TextColor(pal.muted).TextAlign(ui.Center).MaxWidth(420)
 		btn := ui.ButtonBase(c.Key(key + "-open")).Height(36).PaddingX(18).Gap(6).Radius(9).
@@ -741,7 +741,7 @@ func (a *app) pluginSettingsEmptyState(c *ui.Context, p *pluginApp, key string) 
 		btn.Background(onOff(btn.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 		btn.Children(func() {
 			ui.Icon(c, iconSettings).Size(14, 14).TextColor(white)
-			ui.Text(c, tl("打开插件设置")).FontSize(13).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, tl("打开插件设置")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 		})
 		if btn.Clicked() {
 			a.pluginOpenSettings(p)
@@ -763,7 +763,7 @@ func (a *app) pluginPill(c *ui.Context, key, label string, active bool) bool {
 		btn.Border(1, pal.pillBorder)
 	}
 	btn.Background(bg).Children(func() {
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 	})
 	return btn.Clicked()
 }
@@ -963,7 +963,7 @@ func (a *app) pluginPosterCardWithAspect(
 			if kindLbl := pluginCardKindLabel(card); kindLbl != "" {
 				ui.Row(c).Absolute().Top(8).Left(8).Height(20).PaddingX(7).Radius(5).
 					AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).Children(func() {
-					ui.Text(c, tl(kindLbl)).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl(kindLbl)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 			}
 			scoreStr := strings.TrimSpace(card.Score)
@@ -973,13 +973,13 @@ func (a *app) pluginPosterCardWithAspect(
 					if card.Watched {
 						ui.Row(c.Key(key+":watched")).Height(20).PaddingX(6).Radius(5).
 							AlignItems(ui.Center).Background(ui.Hex("#10B981").Alpha(0.88)).Children(func() {
-							ui.Text(c, tl("已看")).FontSize(10.5).FontWeight(700).TextColor(white).SingleLine()
+							ui.Text(c, tl("已看")).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 						})
 					}
 					if hasScore {
 						ui.Row(c).Height(20).PaddingX(6).Radius(5).
 							AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {
-							rawText(c, scoreStr).FontSize(11).FontWeight(700).TextColor(ui.Hex("#ffd166")).SingleLine()
+							rawText(c, scoreStr).FontSize(11).FontWeight(boldWeight(700)).TextColor(ui.Hex("#ffd166")).SingleLine()
 						})
 					}
 				})
@@ -1009,10 +1009,10 @@ func (a *app) pluginPosterCardWithAspect(
 				ui.Column(c).Absolute().Left(0).Right(0).Bottom(remBottom).Padding(16, 8, 7, 8).Gap(2).
 					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.82), 180).AlignItems(ui.Stretch).Children(func() {
 					if release != "" {
-						rawText(c, release).FontSize(11).FontWeight(600).TextColor(white).SingleLine()
+						rawText(c, release).FontSize(11).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					}
 					if remark != "" {
-						rawText(c, remark).FontSize(11).FontWeight(600).TextColor(white).SingleLine().MinWidth(0)
+						rawText(c, remark).FontSize(11).FontWeight(boldWeight(600)).TextColor(white).SingleLine().MinWidth(0)
 					}
 				})
 			}
@@ -1030,7 +1030,7 @@ func (a *app) pluginPosterCardWithAspect(
 			a.pluginCardHoverPreview(c, p, poster, card)
 		})
 
-		rawText(c, title).FontSize(13.5).FontWeight(600).
+		rawText(c, title).FontSize(13.5).FontWeight(boldWeight(600)).
 			TextColor(onOff(hovered, pal.accent, pal.strong)).MaxLines(1)
 
 		var subParts []string
@@ -1158,7 +1158,7 @@ func (a *app) pluginHomeView(c *ui.Context, p *pluginApp) {
 			default:
 				ui.Column(c.Key(key)).Gap(12).Children(func() {
 					ui.Column(c).Gap(2).Children(func() {
-						rawText(c, pluginFirstNonEmpty(sec.Title, sec.ID)).FontSize(16.5).FontWeight(700).TextColor(pal.strong)
+						rawText(c, pluginFirstNonEmpty(sec.Title, sec.ID)).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 						if strings.TrimSpace(sec.Subtitle) != "" {
 							rawText(c, sec.Subtitle).FontSize(12).TextColor(pal.muted)
 						}
@@ -1210,12 +1210,12 @@ func (a *app) pluginHomeHead(c *ui.Context, p *pluginApp) {
 			sub = "热播电影、剧集、动漫、短剧与你的续看片单"
 		}
 		ui.Column(c).Gap(2).Grow(1).Children(func() {
-			ui.Text(c, tl(title)).FontSize(20).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl(title)).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl(sub)).FontSize(12.5).TextColor(pal.muted)
 		})
 		if p.dramaPosters() && !a.incognito {
 			works, episodes := p.hist.WatchedSummary()
-			ui.Text(c, tl(fmt.Sprintf("已看完：%d 部，合计：%d 集", works, episodes))).FontSize(13).FontWeight(600).TextColor(pal.muted).SingleLine().Margin(0, 8, 0, 8)
+			ui.Text(c, tl(fmt.Sprintf("已看完：%d 部，合计：%d 集", works, episodes))).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine().Margin(0, 8, 0, 8)
 		}
 		if p.manifest.HomePreload && p.homePreload.stalled {
 			a.pluginRefreshBtn(c, prefix+"-home-refresh", p.homeLoading, func() { a.pluginLoadHomeFor(p, false) })
@@ -1241,7 +1241,7 @@ func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []
 	railTitle := onOff(isRadioPlugin(p), "最近收听", "继续观看")
 	ui.Column(c.Key(prefix + "-continue-rail")).Gap(10).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl(railTitle)).FontSize(16.5).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl(railTitle)).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if pages > 1 {
 				if p.historyPage > 0 && a.pluginPill(c, prefix+"-cont-prev", "上一页", false) {
 					p.historyPage--
@@ -1314,7 +1314,7 @@ func (a *app) pluginCatalogView(c *ui.Context, p *pluginApp) {
 		bar.Children(func() {
 			if len(dynChs) > 0 {
 				ui.Row(c.Key(barPrefix+"-cat-channels")).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-					ui.Text(c, tl("媒体库")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+					ui.Text(c, tl("媒体库")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 					for _, ch := range dynChs {
 						chItem := ch
 						lbl := pluginFirstNonEmpty(chItem.Title, chItem.ID)
@@ -1332,7 +1332,7 @@ func (a *app) pluginCatalogView(c *ui.Context, p *pluginApp) {
 				group := fg
 				curVal := p.catFilters[group.Key]
 				ui.Row(c.Key(fmt.Sprintf("%s-fg:%s", barPrefix, group.Key))).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-					ui.Text(c, tl(pluginFirstNonEmpty(group.Label, group.Key))).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+					ui.Text(c, tl(pluginFirstNonEmpty(group.Label, group.Key))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 					for _, opt := range group.Options {
 						o := opt
 						if a.pluginPill(c, fmt.Sprintf("%s-fopt:%s:%s", barPrefix, group.Key, o.Value), o.Label, curVal == o.Value) && curVal != o.Value {
@@ -1412,7 +1412,7 @@ func (a *app) pluginShortDramaView(c *ui.Context, p *pluginApp) {
 		TrackScroll(&p.shortScroll).Children(func() {
 		ui.Row(c.Key(prefix + "-short-head")).AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Column(c).Gap(2).Grow(1).Children(func() {
-				ui.Text(c, tl("竖屏短剧")).FontSize(20).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("竖屏短剧")).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				ui.Text(c, tl("点击任意短剧即刻直达第 1 集播放，支持自动连播与选集")).FontSize(12.5).TextColor(pal.muted)
 			})
 			for _, opt := range p.shortSortOptions() {
@@ -1467,7 +1467,7 @@ func (a *app) pluginCalendarView(c *ui.Context, p *pluginApp) {
 		ui.Column(c.Key(prefix+"-cal-filters")).Padding(14, 16).Gap(10).Radius(12).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Text(c, tl("类型")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+				ui.Text(c, tl("类型")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 				for _, opt := range p.calendarKindOptions() {
 					o := opt
 					if a.pluginPill(c, prefix+"-cal-kind:"+o.Value, o.Label, p.calKind == o.Value) && p.calKind != o.Value {
@@ -1477,7 +1477,7 @@ func (a *app) pluginCalendarView(c *ui.Context, p *pluginApp) {
 				}
 			})
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Text(c, tl("星期")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+				ui.Text(c, tl("星期")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 				for _, wd := range pluginWeekdayOptions {
 					dayOpt := wd
 					if a.pluginPill(c, prefix+"-cal-day:"+dayOpt, dayOpt, p.calDay == dayOpt) {
@@ -1511,11 +1511,11 @@ func (a *app) pluginCalendarView(c *ui.Context, p *pluginApp) {
 					if strings.TrimSpace(day.Day) != "" {
 						ui.Row(c).Height(24).PaddingX(9).Radius(6).AlignItems(ui.Center).
 							Background(pal.accent.Alpha(0.14)).Children(func() {
-							rawText(c, day.Day).FontSize(12).FontWeight(700).TextColor(pal.accent).SingleLine()
+							rawText(c, day.Day).FontSize(12).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 						})
 					}
 					if heading != "" && heading != day.Day {
-						rawText(c, heading).FontSize(16).FontWeight(700).TextColor(pal.strong)
+						rawText(c, heading).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 					}
 					ui.Text(c, tl(fmt.Sprintf("共 %d 部", len(day.Cards)))).FontSize(12).TextColor(pal.muted)
 				})
@@ -1540,7 +1540,7 @@ func (a *app) pluginAISearchView(c *ui.Context, p *pluginApp) {
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, iconSpark).Size(18, 18).TextColor(pal.accent)
-				ui.Text(c, tl("AI 智能找片")).FontSize(18.5).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("AI 智能找片")).FontSize(18.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			})
 			ui.Text(c, tl("描述剧情片段、人物设定、经典台词或此刻的观影心情，AI 将实时为你检索并推荐可直接播放的影视与短剧。")).
 				FontSize(13).LineHeight(1.45).TextColor(pal.muted)
@@ -1561,7 +1561,7 @@ func (a *app) pluginAISearchView(c *ui.Context, p *pluginApp) {
 						Background(pal.accent)
 					goBtn.Children(func() {
 						ui.Icon(c, iconSpark).Size(14, 14).TextColor(white)
-						ui.Text(c, tl("开始 AI 找片")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+						ui.Text(c, tl("开始 AI 找片")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					})
 					if goBtn.Clicked() {
 						a.pluginRunAISearchFor(p, p.ai.promptDraft)
@@ -1594,7 +1594,7 @@ func (a *app) pluginAISearchView(c *ui.Context, p *pluginApp) {
 			ui.Column(c.Key(prefix+"-ai-answer-card")).Padding(16, 20).Gap(10).Radius(14).
 				Background(pal.raised).Border(1, pal.accent.Alpha(0.28)).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("AI 推荐解读")).FontSize(14.5).FontWeight(700).TextColor(pal.accent)
+					ui.Text(c, tl("AI 推荐解读")).FontSize(14.5).FontWeight(boldWeight(700)).TextColor(pal.accent)
 					if p.ai.activePrompt != "" {
 						rawText(c, p.ai.activePrompt).FontSize(12).TextColor(pal.faint).SingleLine().Shrink(1).MinWidth(0)
 					}
@@ -1612,7 +1612,7 @@ func (a *app) pluginAISearchView(c *ui.Context, p *pluginApp) {
 		if len(p.ai.cards) > 0 {
 			ui.Column(c.Key(prefix + "-ai-results")).Gap(12).Children(func() {
 				ui.Text(c, tl(fmt.Sprintf("为你匹配 %d 部可播影视", len(p.ai.cards)))).
-					FontSize(16).FontWeight(700).TextColor(pal.strong)
+					FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				a.pluginCardGrid(c, p, prefix+"-ai-grid", p.ai.cards, cols, cardW)
 			})
 		} else if p.ai.loaded && !p.ai.loading && p.ai.err == "" && p.ai.answer == "" {
@@ -1642,11 +1642,11 @@ func (a *app) pluginSearchView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 	ui.Scroll(c.Key(prefix+"-search-scroll:"+pg.query+pg.list)).Grow(1).Padding(8, inset+barGutter, 28, inset).Gap(16).
 		TrackScroll(&l.scroll).Children(func() {
 		ui.Row(c.Key(prefix + "-search-head")).AlignItems(ui.Center).Gap(10).Children(func() {
-			rawText(c, onOff(pg.list != "", pg.title, pg.query)).FontSize(18.5).FontWeight(700).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+			rawText(c, onOff(pg.list != "", pg.title, pg.query)).FontSize(18.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 			if pg.browse != nil && pg.browse.Kind == "category" && strings.HasPrefix(pg.list, "category:") {
 				ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).
 					Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.35)).Children(func() {
-					ui.Text(c, tl("标签分类")).FontSize(11.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+					ui.Text(c, tl("标签分类")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 				})
 			}
 			if l.loaded && pg.list == "" {
@@ -1671,7 +1671,7 @@ func (a *app) pluginSearchView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 					Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.35))
 				aiBtn.Children(func() {
 					ui.Icon(c, iconSpark).Size(13, 13).TextColor(pal.accent)
-					ui.Text(c, tl("改用 AI 智能找片")).FontSize(12.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+					ui.Text(c, tl("改用 AI 智能找片")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 				})
 				if aiBtn.Clicked() {
 					a.pluginRunAISearchFor(p, pg.query)

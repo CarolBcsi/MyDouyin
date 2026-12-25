@@ -36,7 +36,7 @@ func (a *app) pluginReaderHero(c *ui.Context, p *pluginApp, innerW float32) {
 			if bmp := defaultPluginLogo(p.id); bmp != nil {
 				ui.Image(c, bmp).Width(40).Height(40).Radius(10)
 			}
-			rawText(c, p.manifest.Label).FontSize(28).FontWeight(700).TextColor(pal.strong)
+			rawText(c, p.manifest.Label).FontSize(28).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		})
 
 		focused := c.Focused(p.heroBox)
@@ -124,7 +124,7 @@ func (a *app) pluginChipRow(c *ui.Context, p *pluginApp, key string, sec plugin.
 func (a *app) pluginSectionHead(c *ui.Context, key, title, action string) bool {
 	clicked := false
 	ui.Row(c.Key(key)).AlignItems(ui.Center).Padding(0, 4).Children(func() {
-		rawText(c, title).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
+		rawText(c, title).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 		if action == "" {
 			return
 		}
@@ -208,7 +208,7 @@ func (a *app) pluginTile(c *ui.Context, p *pluginApp, key string, card plugin.Ca
 	tile.Background(onOff(hovered, pal.hover, pal.raised)).Border(1, pal.cardBorder).Children(func() {
 		a.pluginSmallCover(c, p, card.PosterURL, 42, 58)
 		ui.Column(c).Gap(6).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			rawText(c, title).FontSize(14.5).FontWeight(600).TextColor(onOff(hovered, pal.accent, pal.strong)).SingleLine()
+			rawText(c, title).FontSize(14.5).FontWeight(boldWeight(600)).TextColor(onOff(hovered, pal.accent, pal.strong)).SingleLine()
 			if sub := pluginCardSubline(card); sub != "" {
 				rawText(c, sub).FontSize(12.5).TextColor(pal.muted).SingleLine()
 			}
@@ -501,7 +501,7 @@ func (a *app) pluginRankPanel(c *ui.Context, p *pluginApp, key string, sec plugi
 	ui.Column(c.Key(key)).Width(w).Padding(18, padX, 10, padX).Gap(2).Radius(14).
 		Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 		ui.Column(c).Gap(4).Padding(0, 4, 10, 4).Children(func() {
-			rawText(c, pluginFirstNonEmpty(sec.Title, sec.ID)).FontSize(17).FontWeight(700).TextColor(pal.accent)
+			rawText(c, pluginFirstNonEmpty(sec.Title, sec.ID)).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.accent)
 			if s := strings.TrimSpace(sec.Subtitle); s != "" {
 				rawText(c, s).FontSize(12).TextColor(pal.muted).SingleLine()
 			}
@@ -537,7 +537,7 @@ func (a *app) pluginRankItem(c *ui.Context, p *pluginApp, key string, rank int, 
 	row.Background(onOff(hovered, pal.hover, ui.Transparent)).Children(func() {
 		a.pluginSmallCover(c, p, card.PosterURL, 52, 74)
 		ui.Column(c).Gap(5).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			rawText(c, strconv.Itoa(rank)+"  "+title).FontSize(14).FontWeight(600).
+			rawText(c, strconv.Itoa(rank)+"  "+title).FontSize(14).FontWeight(boldWeight(600)).
 				TextColor(onOff(hovered, pal.accent, pal.strong)).SingleLine()
 			if len(card.Actors) > 0 && strings.TrimSpace(card.Actors[0]) != "" {
 				rawText(c, card.Actors[0]).FontSize(12).TextColor(pal.muted).SingleLine()

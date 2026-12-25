@@ -115,7 +115,7 @@ func (a *app) browserQuickPanelOverlay(c *ui.Context) {
 	}
 	panel.Children(func() {
 		ui.Row(c.Key("browser-quick-head")).Height(headH).Shrink(0).Padding(4, 14, 0, 14).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("快速打开频道")).FontSize(11.5).FontWeight(600).TextColor(pal.muted).SingleLine()
+			ui.Text(c, tl("快速打开频道")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine()
 		})
 		ui.Scroll(c.Key("browser-quick-list")).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
 			ui.Column(c.Key("browser-quick-rows")).FillWidth().Padding(0, 6, padH, 6).Children(func() {

@@ -361,7 +361,7 @@ func (a *app) ytDownloadDialogs(c *ui.Context) {
 		ui.DialogBase(c.Key("yt-download-options"), &y.downloadOptionsOpen, func(back, panel ui.Element) {
 			back.Background(ui.RGBA(0, 0, 0, 0.5))
 			panel.Width(min(400, w-32)).Radius(16).Padding(20).Background(pal.popover).Gap(12).Label(tl("下载选项"))
-			ui.Text(c, tl("下载选项")).FontSize(17).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("下载选项")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl(ytFirstNonEmpty(o.player.detail.Title, o.player.video.Title))).TextColor(pal.text).MaxLines(2)
 			trSelect(c.Key("yt-download-quality"), &o.quality, labels).Label(tl("画质"))
 			ui.Checkbox(c, &o.cover, tl("同时下载封面"))
@@ -386,7 +386,7 @@ func (a *app) ytDownloadDialogs(c *ui.Context) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
 		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
 		ui.Row(c.Key("yt-downloads-head")).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if slices.ContainsFunc(y.downloads, func(j *ytDownloadJob) bool { return j.cancel == nil }) &&
 				ui.Button(c.Key("yt-downloads-clear"), tl("清除记录")).Tooltip(tl("清除已结束的下载记录，已下载的文件仍保留在磁盘上")).Clicked() {
 				a.ytForgetDownloads(func(*ytDownloadJob) bool { return true })

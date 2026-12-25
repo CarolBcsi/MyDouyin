@@ -502,7 +502,7 @@ func (a *app) sidePickerTVLive(c *ui.Context, playing bool, w float32) {
 	pad := onOff(wide, float32(20), 14)
 
 	ui.Row(c.Key("split-tv-live-head")).Padding(onOff(wide, float32(14), 10), pad+barGutter, 6, pad).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("直播")).FontSize(onOff(wide, float32(16), 14.5)).FontWeight(700).TextColor(pal.strong).Grow(1).SingleLine()
+		ui.Text(c, tl("直播")).FontSize(onOff(wide, float32(16), 14.5)).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).SingleLine()
 		if t.loaded != nil && t.liveLoaded && len(t.liveGroups) > 0 {
 			filterW := onOff(wide, float32(190), min(160, max(110, w*0.38)))
 			tvField(c, "split-tv-live-filter", &t.liveFilter, &a.split.picker.searchBox, "筛选频道").Width(filterW).Shrink(0)
@@ -623,14 +623,14 @@ func (a *app) sideTVLiveChannelCard(c *ui.Context, key string, t *tvApp, ch tvbo
 			ui.Icon(c, iconLive).Size(14, 14).TextColor(pal.accent)
 		})
 		ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			ui.Text(c, tl(ch.Name)).FontSize(13).FontWeight(600).TextColor(onOff(active || b.Hovered(), pal.accent, pal.text)).SingleLine()
+			ui.Text(c, tl(ch.Name)).FontSize(13).FontWeight(boldWeight(600)).TextColor(onOff(active || b.Hovered(), pal.accent, pal.text)).SingleLine()
 			if showGroup && ch.Group != "" {
 				ui.Text(c, tl(ch.Group)).FontSize(11).TextColor(pal.faint).SingleLine()
 			}
 		})
 		if len(ch.URLs) > 1 {
 			ui.Row(c).Height(18).PaddingX(6).Radius(9).AlignItems(ui.Center).Background(pal.pillBg).Shrink(0).Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("%d 线", len(ch.URLs)))).FontSize(10.5).FontWeight(600).TextColor(pal.muted).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("%d 线", len(ch.URLs)))).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine()
 			})
 		}
 	})
@@ -668,7 +668,7 @@ func (a *app) sidePickerTVMine(c *ui.Context, playing bool, w float32) {
 	wide := w >= splitWideThreshold
 	pad := onOff(wide, float32(20), 14)
 	ui.Row(c.Key("split-tv-mine-head")).Padding(onOff(wide, float32(14), 10), pad+barGutter, 6, pad).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("我的")).FontSize(onOff(wide, float32(16), 14.5)).FontWeight(700).TextColor(pal.strong).Grow(1).SingleLine()
+		ui.Text(c, tl("我的")).FontSize(onOff(wide, float32(16), 14.5)).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).SingleLine()
 		if playing && ui.Button(c.Key("split-picker-back"), tl("返回播放")).Clicked() {
 			a.split.picker.open = false
 		}
@@ -776,7 +776,7 @@ func (a *app) sidePickerHome(c *ui.Context, m appMode, w float32) {
 		}
 		b.Children(func() {
 			ui.Image(c, a.modeLogo(a.mode)).Size(20, 20)
-			ui.Text(c, tl("把主栏的 "+mainTitle+" 放到副栏")).FontSize(13).FontWeight(600).TextColor(pal.text).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+			ui.Text(c, tl("把主栏的 "+mainTitle+" 放到副栏")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 			if k := a.splitKeyName(); k != "" {
 				ui.Text(c, tl("分屏快捷键："+k)).FontSize(11.5).TextColor(pal.faint).SingleLine()
 			}
@@ -828,7 +828,7 @@ func (a *app) sideModeSwitcher(c *ui.Context) {
 			logoSize := onOff(detached, float32(22), 20)
 			ui.Image(c, a.modeLogo(side)).Size(logoSize, logoSize)
 		}
-		ui.Text(c, tl(onOff(side == modeNone, "选择模式", a.modeTitle(side)))).FontSize(onOff(detached, float32(15.5), 13)).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl(onOff(side == modeNone, "选择模式", a.modeTitle(side)))).FontSize(onOff(detached, float32(15.5), 13)).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		chevSize := onOff(detached, float32(13), 12)
 		ui.Icon(c, iconChevronDown).Size(chevSize, chevSize).TextColor(onOff(openNow || b.Hovered(), pal.text, pal.muted))
 	})
@@ -949,7 +949,7 @@ func (a *app) sideModeGroupItems(c *ui.Context, modes []appMode) {
 		}
 		b.Children(func() {
 			ui.Image(c, a.modeLogo(m)).Size(20, 20).Opacity(onOff(idle, float32(0.45), 1))
-			ui.Text(c, tl(a.modeAboutOf(m).short)).FontSize(12.5).FontWeight(onOff(beside, 700, 600)).
+			ui.Text(c, tl(a.modeAboutOf(m).short)).FontSize(12.5).FontWeight(boldWeight(onOff(beside, 700, 600))).
 				TextColor(onOff(idle, pal.faint, onOff(beside, pal.strong, pal.text))).SingleLine()
 			if beside {
 				ui.Icon(c, iconCheck).Size(12, 12).TextColor(pal.accent)
@@ -975,7 +975,7 @@ func (a *app) sideModeItem(c *ui.Context, m appMode) {
 	b.Children(func() {
 		ui.Image(c, a.modeLogo(m)).Size(26, 26).Opacity(onOff(idle, float32(0.45), 1))
 		ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			ui.Text(c, tl(title)).FontSize(13).FontWeight(onOff(beside, 700, 600)).
+			ui.Text(c, tl(title)).FontSize(13).FontWeight(boldWeight(onOff(beside, 700, 600))).
 				TextColor(onOff(idle, pal.faint, onOff(beside, pal.strong, pal.text))).SingleLine()
 			ui.Text(c, tl(sub)).FontSize(11.5).TextColor(onOff(idle, pal.faint, pal.muted)).SingleLine()
 		})
@@ -993,7 +993,7 @@ func (a *app) sideModeItem(c *ui.Context, m appMode) {
 
 func sidePickerHead(c *ui.Context, st splitPickStyle, title, note string) {
 	ui.Row(c.Key("split-picker-sec:"+title)).Padding(onOff(st.wide, float32(18), 12), st.pad+barGutter, onOff(st.wide, float32(10), 6), st.pad).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl(title)).FontSize(st.headSize).FontWeight(700).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+		ui.Text(c, tl(title)).FontSize(st.headSize).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 		if note != "" {
 			ui.Text(c, tl(note)).FontSize(12.5).TextColor(pal.faint).SingleLine().Shrink(1).MinWidth(0)
 		}
@@ -1116,14 +1116,16 @@ func (a *app) sidePickerTile(c *ui.Context, section string, it hub.Item, st spli
 				} else {
 					pill.Bottom(6).Right(6)
 				}
-				pill.Children(func() { ui.Text(c, tl(badge)).FontSize(st.badgeSize).FontWeight(600).TextColor(white).SingleLine() })
+				pill.Children(func() {
+					ui.Text(c, tl(badge)).FontSize(st.badgeSize).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
+				})
 			}
 			if it.Progress > 0 && it.Duration > 0 {
 				frac := min(1, float32(it.Progress)/float32(it.Duration))
 				ui.Box(c).Absolute().Left(0).Bottom(0).Height(3).Width(w * frac).Background(a.hubSourceColor(it.Source))
 			}
 		})
-		ui.Text(c, tl(title)).FontSize(st.titleSize).FontWeight(600).TextColor(onOff(hot, pal.strong, pal.text)).TextAlign(ui.Start).MaxLines(2)
+		ui.Text(c, tl(title)).FontSize(st.titleSize).FontWeight(boldWeight(600)).TextColor(onOff(hot, pal.strong, pal.text)).TextAlign(ui.Start).MaxLines(2)
 		if s := splitTileSub(it, portrait); s != "" {
 			ui.Text(c, tl(s)).FontSize(st.subSize).TextColor(pal.muted).TextAlign(ui.Start).SingleLine()
 		}
@@ -1155,7 +1157,7 @@ func (a *app) sidePickerCard(c *ui.Context, section string, it hub.Item) {
 			}
 		})
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Text(c, tl(title)).FontSize(13).FontWeight(600).TextColor(pal.text).MaxLines(2)
+			ui.Text(c, tl(title)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).MaxLines(2)
 			meta := hubProgressText(it)
 			if meta == "" && it.Duration > 0 {
 				meta = clock(it.Duration)

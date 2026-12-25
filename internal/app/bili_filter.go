@@ -571,7 +571,7 @@ func (a *app) biliRecSourceToggle(c *ui.Context, b *biliApp, scope string) {
 				btn.Background(pal.pillHoverBg)
 			}
 			btn.Children(func() {
-				ui.Text(c, tl(opt.label)).FontSize(12).FontWeight(onOff(active, 600, 500)).
+				ui.Text(c, tl(opt.label)).FontSize(12).FontWeight(boldWeight(onOff(active, 600, 500))).
 					TextColor(onOff(active, pal.accent, onOff(btn.Hovered(), pal.text, pal.muted))).SingleLine()
 			})
 			if btn.Clicked() {
@@ -620,7 +620,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 		ui.Row(c.Key("bili-set-rec-row")).Padding(10, 12).Radius(10).AlignItems(ui.Center).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl("首页推荐源")).FontSize(13.5).FontWeight(600).TextColor(pal.strong)
+				ui.Text(c, tl("首页推荐源")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 				ui.Text(c, tl("默认优先使用个性化更强的 App 推荐，异常时自动回退网页推荐")).FontSize(11.5).TextColor(pal.muted).MaxLines(2)
 			})
 			a.biliRecSourceToggle(c, b, "settings")
@@ -630,7 +630,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 		ui.Column(c.Key("bili-set-blocked-ups")).Padding(12).Gap(8).Radius(10).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("已拉黑 UP 主 (%d)", len(f.BlockedAuthors)))).FontSize(13.5).FontWeight(600).TextColor(pal.strong).Grow(1)
+				ui.Text(c, tl(fmt.Sprintf("已拉黑 UP 主 (%d)", len(f.BlockedAuthors)))).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
 				if b.signedIn {
 					ui.Text(c, tl("已开启账号黑名单同步")).FontSize(11.5).TextColor(pal.accent)
 				}
@@ -666,7 +666,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 		// Muted topics / partitions / tags
 		ui.Column(c.Key("bili-set-muted-topics")).Padding(12).Gap(8).Radius(10).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
-			ui.Text(c, tl(fmt.Sprintf("减少推荐的内容 (%d)", len(f.MutedTopics)))).FontSize(13.5).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl(fmt.Sprintf("减少推荐的内容 (%d)", len(f.MutedTopics)))).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			if len(f.MutedTopics) == 0 {
 				ui.Text(c, tl("暂无减少推荐的分区或标签")).FontSize(12.5).TextColor(pal.faint)
 			} else {
@@ -711,7 +711,7 @@ func (a *app) biliFilterDialog(c *ui.Context) {
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("推荐与屏蔽管理"))
 		ui.Row(c.Key("bili-filter-dlg-head")).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("推荐与屏蔽管理")).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("推荐与屏蔽管理")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key("bili-filter-dlg-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				b.filterOpen = false
 			}

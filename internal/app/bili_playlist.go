@@ -463,7 +463,7 @@ func (a *app) biliPlaylistActionBarWithExtra(c *ui.Context, key string, inset fl
 		playAll.Background(onOff(playAll.Hovered(), pal.accent.Alpha(0.9), pal.accent))
 		playAll.Children(func() {
 			ui.Icon(c, iconPlay).Size(12, 12).TextColor(white)
-			ui.Text(c, tl("播放全部")).FontSize(13).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, tl("播放全部")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 		})
 		if playAll.Clicked() {
 			onPlay(biliPlayOrderSeq)
@@ -529,9 +529,9 @@ func (a *app) biliPlaylistDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) 
 
 	ui.Column(c.Key("bili-pl-drawer-head")).Padding(10, 14, 8, 14).Gap(8).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl(pl.headerTitle())).FontSize(13).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+			ui.Text(c, tl(pl.headerTitle())).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			ui.Row(c).Height(20).PaddingX(7).Radius(10).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
-				ui.Text(c, tl(pl.progressText())).FontSize(11).FontWeight(600).TextColor(pal.muted).FontFeatures(digitFeatures(c)).SingleLine()
+				ui.Text(c, tl(pl.progressText())).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.muted).FontFeatures(digitFeatures(c)).SingleLine()
 			})
 		})
 
@@ -546,7 +546,7 @@ func (a *app) biliPlaylistDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) 
 					btn.Background(onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.cardBorder)
 				}
 				btn.Children(func() {
-					ui.Text(c, tl(ord.label())).FontSize(11.5).FontWeight(onOff(active, 600, 500)).
+					ui.Text(c, tl(ord.label())).FontSize(11.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 						TextColor(onOff(active, white, pal.text)).SingleLine()
 				})
 				if btn.Clicked() {

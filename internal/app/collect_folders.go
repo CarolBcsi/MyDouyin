@@ -85,7 +85,7 @@ func (a *app) collectFolderPicker(c *ui.Context, anchor ui.Element, s *slot, act
 			return
 		}
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("选择收藏夹")).Grow(1).FontSize(14).FontWeight(600).TextColor(vid.text)
+			ui.Text(c, tl("选择收藏夹")).Grow(1).FontSize(14).FontWeight(boldWeight(600)).TextColor(vid.text)
 			if a.signedIn && !errors.Is(m.loadErr, dy.ErrNeedLogin) {
 				b := menuItem(c, iconPlus, "新建").Disabled(m.loading || m.loadErr != nil || m.saving || m.creating)
 				if b.Clicked() {
@@ -187,13 +187,13 @@ func collectFolderSubmit(c *ui.Context, label string, disabled bool) bool {
 	b := ui.ButtonBase(c).Label(tl(label)).Disabled(disabled).Height(36).Radius(8).Center().
 		Background(onOff(disabled, vid.raised, vid.accent))
 	b.Children(func() {
-		ui.Text(c, tl(label)).FontSize(13).FontWeight(600).TextColor(onOff(disabled, vid.muted, white))
+		ui.Text(c, tl(label)).FontSize(13).FontWeight(boldWeight(600)).TextColor(onOff(disabled, vid.muted, white))
 	})
 	return b.Clicked()
 }
 
 func (a *app) collectFolderCreateForm(c *ui.Context, m *collectFolderMenu) {
-	ui.Text(c, tl("新建收藏夹")).FontSize(14).FontWeight(600).TextColor(vid.text)
+	ui.Text(c, tl("新建收藏夹")).FontSize(14).FontWeight(boldWeight(600)).TextColor(vid.text)
 	ui.TextInputBase(c.Key("folder-name"), &m.name).AutoFocus().Disabled(m.creating).
 		Label(tl("收藏夹名称")).Placeholder(tl("输入收藏夹名称（最多 15 个字）")).MaxLength(15).
 		Height(36).PaddingX(8).Radius(7).Background(vid.raised).TextColor(vid.text).PlaceholderColor(vid.muted)

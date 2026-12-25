@@ -50,7 +50,7 @@ func (a *app) subtitleSizeRow(c *ui.Context, key string) {
 				b.Background(vid.press)
 			}
 			b.Children(func() {
-				ui.Text(c, tl(s.label)).FontSize(12).FontWeight(onOff(on, 700, 500)).TextColor(onOff(on, vid.accent, vid.text)).SingleLine()
+				ui.Text(c, tl(s.label)).FontSize(12).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(onOff(on, vid.accent, vid.text)).SingleLine()
 			})
 			if b.Clicked() {
 				a.subSize = s.scale
@@ -407,7 +407,7 @@ func (a *app) subtitleOverlay(c *ui.Context, s *slot, at time.Duration, bottomIn
 		size := a.subtitleFont(stageH)
 		ui.Box(c.Key("subtitle-pill")).MaxWidth(size*42).Padding(size*0.38, size*0.85).Radius(10).
 			Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
-			ui.Text(c, tl(text)).FontSize(size).FontWeight(600).TextColor(white).MaxLines(3).PassThrough()
+			ui.Text(c, tl(text)).FontSize(size).FontWeight(boldWeight(600)).TextColor(white).MaxLines(3).PassThrough()
 		})
 	})
 }

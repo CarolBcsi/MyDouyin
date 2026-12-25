@@ -112,7 +112,7 @@ func (a *app) liveChatDrawer(c *ui.Context, spec liveChatDrawerSpec) {
 				closeLabel = "收起互动栏"
 			}
 			ui.Row(c.Key(key + "-head")).Height(44).PaddingX(14).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl(title)).FontSize(14).FontWeight(700).TextColor(pal.strong).SingleLine()
+				ui.Text(c, tl(title)).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 				ui.Box(c).Size(6, 6).Radius(3).Background(dotColor)
 				ui.Text(c, tl(statusText)).FontSize(11.5).TextColor(pal.faint).SingleLine()
 				if spec.OnlineLabel != "" {
@@ -186,7 +186,7 @@ func (a *app) liveChatDrawer(c *ui.Context, spec liveChatDrawerSpec) {
 					sendBtn.Background(onOff(sendBtn.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 				}
 				sendBtn.Children(func() {
-					ui.Text(c, tl(onOff(spec.Sending, "…", "发送"))).FontSize(12.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl(onOff(spec.Sending, "…", "发送"))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if sendBtn.Clicked() {
 					spec.OnSend()
@@ -229,8 +229,8 @@ func liveChatRow(c *ui.Context, m liveChatItem) {
 			}
 			ui.Column(c).Padding(8, 10).Gap(3).Radius(8).Background(scColor.Alpha(0.18)).Border(1, scColor.Alpha(0.5)).Children(func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl(m.User)).FontSize(12).FontWeight(700).TextColor(pal.strong).SingleLine().Grow(1)
-					ui.Text(c, tl(tag)).FontSize(11).FontWeight(700).TextColor(scColor).SingleLine()
+					ui.Text(c, tl(m.User)).FontSize(12).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().Grow(1)
+					ui.Text(c, tl(tag)).FontSize(11).FontWeight(boldWeight(700)).TextColor(scColor).SingleLine()
 				})
 				ui.Text(c, tl(body)).FontSize(12.5).TextColor(pal.text).MaxLines(4)
 			})
@@ -240,7 +240,7 @@ func liveChatRow(c *ui.Context, m liveChatItem) {
 				notice = fmt.Sprintf("%s 投喂了 %s ×%d", m.User, m.GiftName, max(1, m.GiftNum))
 			}
 			ui.Row(c).Padding(5, 8).Radius(6).Background(pal.accent.Alpha(0.12)).Children(func() {
-				ui.Text(c, tl(notice)).FontSize(12).FontWeight(600).TextColor(pal.accent).MaxLines(2)
+				ui.Text(c, tl(notice)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).MaxLines(2)
 			})
 		case liveChatNotice:
 			ui.Text(c, tl(strings.TrimSpace(m.User+" "+body))).FontSize(11.5).TextColor(pal.faint).MaxLines(2)
@@ -264,7 +264,7 @@ func liveChatRow(c *ui.Context, m liveChatItem) {
 					ui.Span{
 						Text:       badgeTxt,
 						Size:       11,
-						Weight:     700,
+						Weight:     boldWeight(700),
 						Color:      bc,
 						Background: bc.Alpha(0.16),
 						Radius:     4,
@@ -280,7 +280,7 @@ func liveChatRow(c *ui.Context, m liveChatItem) {
 				userTxt := tl(m.User + "：")
 				spans = append(spans, ui.Span{
 					Text:   userTxt,
-					Weight: onOff(userColor != 0, 600, 500),
+					Weight: boldWeight(onOff(userColor != 0, 600, 500)),
 					Color:  liveChatRGB(userColor, pal.text),
 				})
 				label.WriteString(userTxt)

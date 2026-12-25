@@ -273,7 +273,7 @@ func (a *app) scaleMenu(c *ui.Context, w float32, live bool) {
 		color = white
 	}
 	b.Children(func() {
-		ui.Text(c, tl(shown)).FontSize(12.5).FontWeight(600).TextColor(color).SingleLine()
+		ui.Text(c, tl(shown)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(color).SingleLine()
 	})
 	if b.Clicked() {
 		a.scaleOpen = !a.scaleOpen

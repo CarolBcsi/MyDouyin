@@ -119,7 +119,7 @@ func (a *app) threeColPanel(c *ui.Context, sh *sheet, w float32) {
 				label := sheetTabs[lt].label
 				b := ui.ButtonBase(c.Key(lt)).FocusRing(false).Label(tl(label)).Cursor(ui.CursorPointer)
 				b.Children(func() {
-					ui.Text(c, tl(label)).FontSize(13.5).FontWeight(onOff(on, 700, 500)).
+					ui.Text(c, tl(label)).FontSize(13.5).FontWeight(boldWeight(onOff(on, 700, 500))).
 						TextColor(onOff(on, pal.strong, onOff(b.Hovered(), pal.text, pal.muted))).SingleLine()
 				})
 				if b.Clicked() {

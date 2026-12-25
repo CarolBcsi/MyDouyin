@@ -25,7 +25,7 @@ func (a *app) hgAccountCapsule(c *ui.Context, nameW float32) {
 			Border(1, onOff(on, pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
 			a.hgAvatar(c, h, au.account.AvatarURL, name, 22)
 			if nameW > 0 {
-				ui.Text(c, tl(name)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+				ui.Text(c, tl(name)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 			}
 		})
 		if btn.Clicked() {
@@ -60,7 +60,7 @@ func (a *app) hgLoginDialog(c *ui.Context) {
 				if hongguoLogo != nil {
 					ui.Image(c, hongguoLogo).Size(22, 22).Radius(6).Fit(ui.Cover)
 				}
-				ui.Text(c, tl("登录红果短剧")).FontSize(15.5).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("登录红果短剧")).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			})
 			if iconButton(c.Key("hg-login-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				a.hgCloseLogin()
@@ -78,7 +78,7 @@ func (a *app) hgLoginDialog(c *ui.Context) {
 					btn.Background(pal.press)
 				}
 				btn.Children(func() {
-					ui.Text(c, tl(label)).FontSize(12.5).FontWeight(onOff(active, 600, 500)).
+					ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 						TextColor(onOff(active, pal.accent, pal.muted)).SingleLine()
 				})
 				if btn.Clicked() {
@@ -151,7 +151,7 @@ func (a *app) hgQRLoginBody(c *ui.Context, au *hgAuth) {
 			if au.qrStatus == hg.QRExpired {
 				ui.Column(c.Key("hg-qr-expired")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
 					Background(ui.RGBA(0, 0, 0, 0.74)).Center().Gap(10).Padding(12).Children(func() {
-					ui.Text(c, tl(hgFirstNonEmpty(au.qrErr, "二维码已过期"))).FontSize(13).FontWeight(600).TextColor(white).TextAlign(ui.Center).MaxLines(4)
+					ui.Text(c, tl(hgFirstNonEmpty(au.qrErr, "二维码已过期"))).FontSize(13).FontWeight(boldWeight(600)).TextColor(white).TextAlign(ui.Center).MaxLines(4)
 					if ui.Button(c.Key("hg-qr-refresh"), tl("刷新二维码")).Clicked() {
 						a.hgStartQR()
 					}
@@ -167,7 +167,7 @@ func (a *app) hgQRLoginBody(c *ui.Context, au *hgAuth) {
 		case hg.QRExpired:
 			col = ui.Hex("#ff9f43")
 		}
-		ui.Text(c, tl(au.qrMsg)).FontSize(13).FontWeight(onOff(au.qrStatus == hg.QRScanned, 600, 500)).TextColor(col).TextAlign(ui.Center)
+		ui.Text(c, tl(au.qrMsg)).FontSize(13).FontWeight(boldWeight(onOff(au.qrStatus == hg.QRScanned, 600, 500))).TextColor(col).TextAlign(ui.Center)
 	}
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 		if ui.Button(c.Key("hg-qr-reload"), tl("刷新二维码")).Disabled(au.qrLoading || au.qrStatus == hg.QRConfirmed).Clicked() {
@@ -195,7 +195,7 @@ func (a *app) hgAccountDialog(c *ui.Context) {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 			a.hgAvatar(c, h, au.account.AvatarURL, name, 48)
 			ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl(name)).FontSize(15.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+				ui.Text(c, tl(name)).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 				ui.Text(c, tl(hgCloudSummary(au))).FontSize(12).TextColor(pal.faint).SingleLine()
 			})
 			if iconButton(c.Key("hg-acc-close"), iconClose, 16, pal.muted, "关闭").Clicked() {

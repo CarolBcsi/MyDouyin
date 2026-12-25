@@ -115,7 +115,7 @@ func parseEpisodeRanges(s string) (out [][2]int, ok bool) {
 func episodePickPill(c *ui.Context) bool {
 	b := ui.ButtonBase(c).Height(26).PaddingX(10).Radius(13).Center().FocusRing(false).Label(tl("选集下载"))
 	b.Background(onOff(b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
-		ui.Text(c, tl("选集下载")).FontSize(12).FontWeight(600).TextColor(pal.text).SingleLine()
+		ui.Text(c, tl("选集下载")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 	})
 	return b.Clicked()
 }
@@ -180,7 +180,7 @@ func (a *app) episodePickDialog(c *ui.Context) {
 
 		ui.Row(c.Key("ep-pick-head")).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl("选择要下载的集数")).FontSize(16).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("选择要下载的集数")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				ui.Text(c, rawStr(e.title)).FontSize(12).TextColor(pal.muted).SingleLine()
 			})
 			if iconButton(c.Key("ep-pick-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
@@ -271,7 +271,7 @@ func (e *episodePick) tile(c *ui.Context, i int, w float32) {
 		case it.state != "":
 			ui.Icon(c, iconDownload).Size(11, 11).TextColor(pal.faint)
 		}
-		ui.Text(c, strconv.Itoa(it.num)).FontSize(13).FontWeight(onOff(on, 700, 500)).TextColor(tc).SingleLine()
+		ui.Text(c, strconv.Itoa(it.num)).FontSize(13).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(tc).SingleLine()
 	})
 	if b.Clicked() {
 		e.chosen[i] = !on

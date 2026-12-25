@@ -139,7 +139,7 @@ func (a *app) drawChaptersControl(c *ui.Context, cfg chapterMenuConfig) {
 			leftColor = white
 		}
 		leftBtn.Children(func() {
-			rawText(c, leftLabel).FontSize(12.5).FontWeight(600).TextColor(leftColor).
+			rawText(c, leftLabel).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(leftColor).
 				SingleLine().Shrink(1).MinWidth(0)
 		})
 		if leftBtn.Clicked() {
@@ -159,7 +159,7 @@ func (a *app) drawChaptersControl(c *ui.Context, cfg chapterMenuConfig) {
 		}
 		nextColor := onOff(hasNext, white, ui.RGBA(255, 255, 255, 0.35))
 		nextBtn.Children(func() {
-			ui.Text(c, tl("下一章")).FontSize(12.5).FontWeight(600).TextColor(nextColor).SingleLine().Shrink(0)
+			ui.Text(c, tl("下一章")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(nextColor).SingleLine().Shrink(0)
 			ui.Icon(c, iconNext).Size(12, 12).TextColor(nextColor).Shrink(0)
 		})
 		if hasNext && nextBtn.Clicked() {
@@ -176,7 +176,7 @@ func (a *app) drawChaptersControl(c *ui.Context, cfg chapterMenuConfig) {
 	}
 	a.barMenu(c, cfg.menuKey, pill, cfg.open, menuW, func() {
 		ui.Row(c.Key(cfg.keyPrefix+"-chapters-head")).Padding(4, 4, 6, 8).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("章节要点")).FontSize(12.5).FontWeight(700).TextColor(white).SingleLine()
+			ui.Text(c, tl("章节要点")).FontSize(12.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 			ui.Text(c, tl(fmt.Sprintf("共 %d 章", len(cfg.items)))).FontSize(11.5).TextColor(vid.muted).SingleLine().Grow(1)
 			closeBtn := ui.ButtonBase(c.Key(cfg.keyPrefix+"-chapters-close")).Size(24, 24).Radius(6).
 				Center().FocusRing(false).Label(tl("关闭章节列表")).Tooltip(tl("关闭章节列表"))
@@ -211,9 +211,9 @@ func (a *app) drawChaptersControl(c *ui.Context, cfg chapterMenuConfig) {
 				}
 				row.Children(func() {
 					ui.Box(c).Size(5, 5).Radius(3).Background(onOff(active, vid.accent, ui.RGBA(255, 255, 255, 0.25))).Shrink(0)
-					rawText(c, ts).FontSize(12).FontWeight(onOff(active, 700, 500)).FontFeatures(digitFeatures(c)).
+					rawText(c, ts).FontSize(12).FontWeight(boldWeight(onOff(active, 700, 500))).FontFeatures(digitFeatures(c)).
 						TextColor(onOff(active, vid.accent, vid.muted)).SingleLine().Shrink(0)
-					rawText(c, title).FontSize(12.5).FontWeight(onOff(active, 600, 500)).
+					rawText(c, title).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 						TextColor(onOff(active, white, vid.text)).MaxLines(2).Grow(1).Shrink(1).MinWidth(0)
 				})
 				if active && cfg.reveal != nil && *cfg.reveal {

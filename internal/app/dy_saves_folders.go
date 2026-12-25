@@ -203,7 +203,7 @@ func savesFolderPill(c *ui.Context, key, name string, total int, active bool) bo
 		bg, tc = pal.pillHoverBg, pal.text
 	}
 	btn.Background(bg).Children(func() {
-		ui.Text(c, rawStr(name)).FontSize(12.5).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+		ui.Text(c, rawStr(name)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 		if total > 0 {
 			countColor := onOff(active, pal.accent.Alpha(0.75), pal.faint)
 			ui.Text(c, strconv.Itoa(total)).FontSize(11.5).TextColor(countColor).SingleLine()

@@ -1099,7 +1099,7 @@ func (a *app) liveDialogs(c *ui.Context) {
 			ui.Column(c).Fill().Children(func() {
 				// Top dialog header
 				ui.Row(c.Key("live-auth-head")).Height(46).PaddingX(16).Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("直播平台账号")).FontSize(14.5).FontWeight(600).TextColor(pal.strong)
+					ui.Text(c, tl("直播平台账号")).FontSize(14.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 					ui.Text(c, tl("管理直播平台登录状态")).FontSize(12).TextColor(pal.muted).Grow(1).SingleLine()
 					if iconButton(c.Key("live-auth-close"), iconClose, 15, pal.muted, "关闭").Clicked() {
 						a.liveCloseAuthDialog()
@@ -1128,7 +1128,7 @@ func (a *app) liveDialogs(c *ui.Context) {
 							}
 							btn.Children(func() {
 								livePlatformBadge(c, itemPlat, 26)
-								ui.Text(c, tl(livePlatformLabel(itemPlat))).FontSize(13).FontWeight(onOff(selected, 600, 500)).
+								ui.Text(c, tl(livePlatformLabel(itemPlat))).FontSize(13).FontWeight(boldWeight(onOff(selected, 600, 500))).
 									TextColor(onOff(selected, pal.strong, pal.text)).Grow(1).SingleLine()
 								ui.Box(c).Size(7, 7).Radius(3.5).Shrink(0).
 									Background(onOff(logged, ui.Hex("#10b981"), pal.faint.Alpha(0.45)))
@@ -1175,7 +1175,7 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 			livePlatformBadge(c, plat, 48)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(8, 8).Radius(4).Background(ui.Hex("#10b981"))
-				ui.Text(c, tl(livePlatformLabel(plat)+" 已登录")).FontSize(15).FontWeight(600).TextColor(pal.strong)
+				ui.Text(c, tl(livePlatformLabel(plat)+" 已登录")).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			})
 			desc := "已自动解锁该平台高码率原画直播流"
 			if plat == livepkg.PlatformBili {
@@ -1207,7 +1207,7 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 	// 2. Manual Cookie Paste Subview (Huya / Douyu secondary option)
 	if l.auth.pasteOpen && (plat == livepkg.PlatformHuya || plat == livepkg.PlatformDouyu) {
 		ui.Column(c.Key("live-auth-paste-panel")).Fill().Center().Padding(24).Gap(12).Children(func() {
-			ui.Text(c, tl("粘贴 "+livePlatformLabel(plat)+" Cookie")).FontSize(14.5).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl("粘贴 "+livePlatformLabel(plat)+" Cookie")).FontSize(14.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			ui.Text(c, tl("支持浏览器 Cookie 键值对、Copy as cURL 或 Cookie-Editor JSON")).
 				FontSize(12).TextColor(pal.muted).TextAlign(ui.Center)
 			ui.Row(c).FillWidth().Height(34).PaddingX(10).Radius(8).AlignItems(ui.Center).
@@ -1377,7 +1377,7 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 		// Header pill with official platform icon
 		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 			livePlatformBadge(c, plat, 19)
-			ui.Text(c, tl(livePlatformLabel(plat)+" 扫码登录")).FontSize(14).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl(livePlatformLabel(plat)+" 扫码登录")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong)
 		})
 
 		// Pure white 212x212 QR container
@@ -1389,7 +1389,7 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 				if expired {
 					ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).
 						Background(ui.RGBA(255, 255, 255, 0.86)).Children(func() {
-						ui.Text(c, tl("二维码已过期")).FontSize(12.5).FontWeight(600).TextColor(ui.Hex("#111827"))
+						ui.Text(c, tl("二维码已过期")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(ui.Hex("#111827"))
 						if ui.Button(c.Key("auth-qr-exp-btn:"+string(plat)), tl("刷新二维码")).Clicked() && onRefresh != nil {
 							onRefresh()
 						}
@@ -1397,7 +1397,7 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 				} else if scanned {
 					ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(6).
 						Background(ui.RGBA(255, 255, 255, 0.86)).Children(func() {
-						ui.Text(c, tl("扫码成功")).FontSize(13.5).FontWeight(600).TextColor(ui.Hex("#059669"))
+						ui.Text(c, tl("扫码成功")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(ui.Hex("#059669"))
 						ui.Text(c, tl("请在手机上点击确认")).FontSize(11.5).TextColor(ui.Hex("#374151"))
 					})
 				}
@@ -1413,7 +1413,7 @@ func (a *app) liveAuthRightPane(c *ui.Context, l *liveApp, plat livepkg.Platform
 			}
 		})
 
-		ui.Text(c, tl(statusTxt)).FontSize(12.5).FontWeight(onOff(scanned, 600, 400)).
+		ui.Text(c, tl(statusTxt)).FontSize(12.5).FontWeight(boldWeight(onOff(scanned, 600, 400))).
 			TextColor(onOff(scanned, ui.Hex("#10b981"), pal.muted)).TextAlign(ui.Center).MaxLines(2)
 
 		// Quiet secondary action row

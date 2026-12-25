@@ -409,7 +409,7 @@ func biliStagePill(c *ui.Context, key, label string, accent bool) bool {
 	b := ui.ButtonBase(c.Key(key)).Row().Height(32).PaddingX(12).Gap(6).Radius(8).AlignItems(ui.Center).FocusRing(false).Label(tl(label))
 	b.Background(onOff(b.Hovered(), ui.RGBA(0, 0, 0, 0.86), ui.RGBA(0, 0, 0, 0.7))).Border(1, onOff(accent, pal.accent.Alpha(0.7), ui.RGBA(255, 255, 255, 0.16)))
 	b.Children(func() {
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(600).TextColor(onOff(accent && b.Hovered(), pal.accent, white)).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(accent && b.Hovered(), pal.accent, white)).SingleLine()
 	})
 	return b.Clicked()
 }
@@ -483,7 +483,7 @@ func (a *app) biliSponsorBadges(c *ui.Context, bp *biliPlayer) {
 		ui.Row(c.Key("bili-sponsor-full:" + sg.UUID)).Height(22).PaddingX(8).Gap(5).Radius(6).AlignItems(ui.Center).Shrink(0).
 			Background(cat.color.Alpha(0.14)).Tooltip(tl("空降助手：整个视频都是这一类")).Children(func() {
 			ui.Box(c).Size(6, 6).Radius(3).Background(cat.color)
-			ui.Text(c, tl(fmt.Sprintf("整片 · %s", tl(cat.name)))).FontSize(11.5).FontWeight(600).TextColor(pal.text).SingleLine()
+			ui.Text(c, tl(fmt.Sprintf("整片 · %s", tl(cat.name)))).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 		})
 	}
 }

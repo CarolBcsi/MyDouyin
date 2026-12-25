@@ -100,6 +100,7 @@ type fqBookLayoutKey struct {
 	totalChapters int
 	ttsOpen       bool
 	langEn        bool
+	boldMax       int32
 	lead          bool // the chapter starts on a right page, with the one before's last on its left
 	flows         bool // the next chapter follows on the page after the last
 }
@@ -225,11 +226,11 @@ func fqDualMeasureHeaderHeight(ch *fq.ChapterContent, eyebrow, wordLabel, custom
 		items++
 	}
 	if eyebrow != "" {
-		_, eh := ui.ShapeText(tl(eyebrow), ui.Font{Size: 11.5, Weight: 600}, textW).Size()
+		_, eh := ui.ShapeText(tl(eyebrow), ui.Font{Size: 11.5, Weight: boldWeight(600)}, textW).Size()
 		addItem(max(15, eh))
 	}
 	if title := strings.TrimSpace(ch.Title); title != "" {
-		_, th := ui.ShapeText(title, ui.Font{Family: customFont, Size: fontSize + 7, Weight: 700, LineHeight: 1.32}, textW).Size()
+		_, th := ui.ShapeText(title, ui.Font{Family: customFont, Size: fontSize + 7, Weight: boldWeight(700), LineHeight: 1.32}, textW).Size()
 		addItem(max(fontSize+9, th))
 	}
 	var metaParts []string
@@ -717,6 +718,7 @@ func (a *app) fqReaderSyncDualLayout(c *ui.Context, f *fqApp, rd *fqReaderState,
 			totalChapters: nb.totalChapters,
 			ttsOpen:       ttsBarOpen,
 			langEn:        uiEnglish.Load(),
+			boldMax:       uiBoldMax.Load(),
 			lead:          lead,
 			flows:         flows,
 		}
@@ -1154,10 +1156,10 @@ func (a *app) fqReaderDualLeaf(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 func (a *app) fqReaderDualHeader(c *ui.Context, rd *fqReaderState, rp fqReaderPalette, nb fqNeighborInfo, ch *fq.ChapterContent, bubbleGutter, fontSize float32) {
 	ui.Column(c.Key("fq-rd-hdr")).Padding(6, bubbleGutter, 16, 0).Gap(8).Children(func() {
 		if eyebrow := rd.chapterOrderLabel(rd.order, nb.totalChapters); eyebrow != "" {
-			ui.Text(c, tl(eyebrow)).FontSize(11.5).FontWeight(600).TextColor(rp.accent).SingleLine()
+			ui.Text(c, tl(eyebrow)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(rp.accent).SingleLine()
 		}
 		if strings.TrimSpace(ch.Title) != "" {
-			t := rawText(c, ch.Title).FontSize(fontSize + 7).FontWeight(700).TextColor(rp.strong).LineHeight(1.32)
+			t := rawText(c, ch.Title).FontSize(fontSize + 7).FontWeight(boldWeight(700)).TextColor(rp.strong).LineHeight(1.32)
 			if family := a.fqBodyFont(rd); family != "" {
 				t.Font(family)
 			}
@@ -1195,7 +1197,7 @@ func (a *app) fqReaderDualLockedCard(c *ui.Context, rd *fqReaderState, rp fqRead
 		ui.Box(c).Size(32, 32).Radius(16).Center().Background(rp.accent.Alpha(0.12)).Children(func() {
 			ui.Icon(c, fqIconLock).Size(15, 15).TextColor(rp.accent)
 		})
-		ui.Text(c, tl(title)).FontSize(14).FontWeight(700).TextColor(rp.strong)
+		ui.Text(c, tl(title)).FontSize(14).FontWeight(boldWeight(700)).TextColor(rp.strong)
 		ui.Text(c, tl(body)).FontSize(12).LineHeight(1.48).TextColor(rp.muted).TextAlign(ui.Center).MaxWidth(420)
 		ui.Row(c).Gap(8).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
 			a.fqLockedActions(c, rd, rp, isPaid)

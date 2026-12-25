@@ -238,7 +238,7 @@ func hgSegmented(c *ui.Context, key, name string, labels []string, sel int, comp
 				b.Background(ui.RGBA(255, 255, 255, 0.14))
 			}
 			b.Children(func() {
-				ui.Text(c, tl(hgSegmentText(label, compact))).FontSize(12).FontWeight(600).TextColor(onOff(on, ui.RGB(20, 20, 20), ui.RGBA(255, 255, 255, 0.78))).SingleLine()
+				ui.Text(c, tl(hgSegmentText(label, compact))).FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(on, ui.RGB(20, 20, 20), ui.RGBA(255, 255, 255, 0.78))).SingleLine()
 			})
 			hovered = hovered || b.Hovered()
 			if b.Clicked() {
@@ -270,7 +270,7 @@ func hgSegmentText(label string, compact bool) string {
 // texts in the UI font, which on Linux may be far wider than macOS's.
 func hgFeedBarW(c *ui.Context) float32 {
 	text := func(s string) float32 {
-		w, _ := c.MeasureText(0, ui.Span{Text: tl(s), Size: 12, Weight: 600})
+		w, _ := c.MeasureText(0, ui.Span{Text: tl(s), Size: 12, Weight: boldWeight(600)})
 		return w
 	}
 	w := float32(4 + 4 + 20 + 25 + 3*5) // both segmented's ends, 看完整's padding, 追剧's icon, the gaps
@@ -309,7 +309,7 @@ func (a *app) hgFeedBar(c *ui.Context, compact bool) bool {
 		FocusRing(false).Label(tl("看完整"))
 	whole.Background(onOff(whole.Hovered(), ui.RGBA(255, 255, 255, 0.22), ui.RGBA(255, 255, 255, 0.12)))
 	whole.Children(func() {
-		ui.Text(c, tl("看完整")).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+		ui.Text(c, tl("看完整")).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})
 	if whole.Clicked() {
 		a.hgFeedWatchWhole()

@@ -229,7 +229,7 @@ func (a *app) pluginBoardPicker(c *ui.Context, p *pluginApp, key, workID string,
 	ui.Column(c.Key(key)).Padding(10, 12).Gap(8).Radius(12).
 		Background(pal.popover).Border(1, pal.cardBorder).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("选择收藏夹")).FontSize(12.5).FontWeight(600).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("选择收藏夹")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
 			refBtn := ui.ButtonBase(c.Key(key+"-refresh")).Height(24).PaddingX(8).Radius(6).Center().
 				FocusRing(false).Disabled(p.wf.boardsBusy).Background(pal.pillBg).Border(1, pal.pillBorder).Label(tl("刷新收藏夹"))
 			refBtn.Children(func() {
@@ -251,7 +251,7 @@ func (a *app) pluginBoardPicker(c *ui.Context, p *pluginApp, key, workID string,
 			defBtn := ui.ButtonBase(c.Key(key+"-default")).Height(28).PaddingX(10).Radius(8).Center().
 				FocusRing(false).Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.45)).Label(tl("默认收藏"))
 			defBtn.Children(func() {
-				ui.Text(c, tl("默认收藏")).FontSize(12).FontWeight(600).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl("默认收藏")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			})
 			if defBtn.Clicked() {
 				a.pluginCollectToBoard(p, st, workID, "", "")
@@ -540,7 +540,7 @@ func (a *app) pluginNotePanel(c *ui.Context, p *pluginApp, key string, card plug
 					b.Background(onOff(b.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 				}
 				b.Children(func() {
-					ui.Text(c, tl(label)).FontSize(15).FontWeight(600).TextColor(onOff(following, pal.muted, white))
+					ui.Text(c, tl(label)).FontSize(15).FontWeight(boldWeight(600)).TextColor(onOff(following, pal.muted, white))
 				})
 				if b.Clicked() {
 					a.pluginInteract(p, st, card.ID, plugin.InteractFollow)
@@ -724,7 +724,7 @@ func (a *app) pluginNoteCommentBody(c *ui.Context, p *pluginApp, cm *pluginComme
 		})
 		if it.IsAuthor {
 			ui.Box(c).Radius(8).PaddingX(6).Height(16).Center().Background(pal.accent.Alpha(0.12)).Children(func() {
-				ui.Text(c, tl("作者")).FontSize(10.5).FontWeight(600).TextColor(pal.accent)
+				ui.Text(c, tl("作者")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent)
 			})
 		}
 	})
@@ -968,7 +968,7 @@ func (a *app) pluginNoteComposer(c *ui.Context, p *pluginApp, key string, cm *pl
 		send := ui.ButtonBase(c.Key(key + "-send")).Height(40).PaddingX(18).Radius(20).Center().FocusRing(false).
 			Label(tl("发送")).Disabled(cm.sending || strings.TrimSpace(cm.draft) == "")
 		send.Background(onOff(strings.TrimSpace(cm.draft) == "", pal.accent.Alpha(0.45), pal.accent)).Children(func() {
-			ui.Text(c, tl(onOff(cm.sending, "…", "发送"))).FontSize(14).FontWeight(600).TextColor(white)
+			ui.Text(c, tl(onOff(cm.sending, "…", "发送"))).FontSize(14).FontWeight(boldWeight(600)).TextColor(white)
 		})
 		if send.Clicked() {
 			a.pluginPostComment(p, cm)

@@ -171,14 +171,14 @@ func (a *app) pluginComicEmptyState(c *ui.Context, p *pluginApp) {
 	ui.Column(c.Key(prefix)).Padding(28, 28).Gap(12).Radius(14).AlignItems(ui.Center).
 		Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 		ui.Icon(c, iconLayers).Size(28, 28).TextColor(pal.accent)
-		ui.Text(c, tl(title)).FontSize(17).FontWeight(700).TextColor(pal.strong)
+		ui.Text(c, tl(title)).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Text(c, tl("添加 Venera 漫源仓库（index.json）或直接安装 .js 漫源脚本，即可聚合搜索、追更与阅读漫画。")).
 			FontSize(13).LineHeight(1.5).TextColor(pal.muted)
 		cta := ui.ButtonBase(c.Key(prefix+"-cta")).Height(36).PaddingX(18).Gap(6).Radius(10).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("打开漫源管理")).Background(pal.accent)
 		cta.Children(func() {
 			ui.Icon(c, iconPlus).Size(14, 14).TextColor(white)
-			ui.Text(c, tl("打开漫源管理")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, tl("打开漫源管理")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 		})
 		if cta.Clicked() {
 			p.comic.sourcesOpen = true
@@ -621,7 +621,7 @@ func (a *app) pluginComicSourcesDialog(c *ui.Context, p *pluginApp) {
 
 			// Dialog header.
 			ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-				ui.Text(c, tl("漫源管理")).FontSize(17).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("漫源管理")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				ui.Text(c, tl(fmt.Sprintf("已安装 %d 个漫源", len(sources)))).FontSize(12).TextColor(pal.muted).Grow(1)
 				if ui.Button(c.Key(prefix+"-check-upd"), tl(onOff(p.comic.checkingUpdates, "检查中…", "检查书架更新"))).
 					Disabled(p.comic.checkingUpdates || mgr == nil).Clicked() {
@@ -654,7 +654,7 @@ func (a *app) pluginComicSourcesDialog(c *ui.Context, p *pluginApp) {
 				// 1. Subscribed repositories (index.json).
 				ui.Column(c.Key(prefix+"-repos-sec")).Padding(14, 16).Gap(10).Radius(12).
 					Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
-					ui.Text(c, tl("订阅漫源仓库 (index.json)")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+					ui.Text(c, tl("订阅漫源仓库 (index.json)")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 						in := ui.TextInput(c.Key(prefix+"-repo-url"), &st.repoURLDraft).Bind(&st.repoURLBox).
 							Grow(1).Height(34).Placeholder(tl("输入 Venera 仓库 index.json 地址…")).Label(tl("漫源仓库地址"))
@@ -676,7 +676,7 @@ func (a *app) pluginComicSourcesDialog(c *ui.Context, p *pluginApp) {
 							ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 								ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
 									ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-										rawText(c, pluginFirstNonEmpty(rp.Name, rp.URL)).FontSize(13.5).FontWeight(600).TextColor(pal.strong).SingleLine()
+										rawText(c, pluginFirstNonEmpty(rp.Name, rp.URL)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 										ui.Text(c, tl(fmt.Sprintf("%d 个漫源", len(rp.Sources)))).FontSize(11.5).TextColor(pal.muted).SingleLine()
 									})
 									rawText(c, rp.URL).FontSize(11.5).TextColor(pal.faint).SingleLine()
@@ -707,7 +707,7 @@ func (a *app) pluginComicSourcesDialog(c *ui.Context, p *pluginApp) {
 											Background(pal.popover).Border(1, pal.hairline).Children(func() {
 											ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
 												ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-													rawText(c, pluginFirstNonEmpty(ent.Name, ent.Key)).FontSize(13).FontWeight(600).TextColor(pal.text).SingleLine()
+													rawText(c, pluginFirstNonEmpty(ent.Name, ent.Key)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 													if ent.Version != "" {
 														rawText(c, "v"+ent.Version).FontSize(11).TextColor(pal.faint).SingleLine()
 													}
@@ -737,7 +737,7 @@ func (a *app) pluginComicSourcesDialog(c *ui.Context, p *pluginApp) {
 				// 2. Direct .js script install.
 				ui.Column(c.Key(prefix+"-js-sec")).Padding(14, 16).Gap(10).Radius(12).
 					Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
-					ui.Text(c, tl("直接安装 .js 漫源脚本")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+					ui.Text(c, tl("直接安装 .js 漫源脚本")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 						in := ui.TextInput(c.Key(prefix+"-js-url"), &st.jsURLDraft).Bind(&st.jsURLBox).
 							Grow(1).Height(34).Placeholder(tl("输入 .js 漫源脚本地址…")).Label(tl("漫源脚本地址"))
@@ -756,7 +756,7 @@ func (a *app) pluginComicSourcesDialog(c *ui.Context, p *pluginApp) {
 				// 3. Installed comic sources list.
 				ui.Column(c.Key(prefix+"-installed-sec")).Padding(14, 16).Gap(10).Radius(12).
 					Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
-					ui.Text(c, tl("已安装漫源")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+					ui.Text(c, tl("已安装漫源")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 					if len(sources) == 0 {
 						ui.Text(c, tl("暂未安装任何漫源，请先订阅仓库或输入 .js 脚本地址安装")).FontSize(12.5).TextColor(pal.muted)
 					}
@@ -786,13 +786,13 @@ func (a *app) pluginComicInstalledSourceCard(
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(140).Gap(2).Children(func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					rawText(c, pluginFirstNonEmpty(s.Name, s.Key)).FontSize(14).FontWeight(700).TextColor(pal.strong).SingleLine()
+					rawText(c, pluginFirstNonEmpty(s.Name, s.Key)).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 					if s.Version != "" {
 						rawText(c, "v"+s.Version).FontSize(11).TextColor(pal.faint).SingleLine()
 					}
 					if s.SignedIn {
 						ui.Row(c).Height(18).PaddingX(6).Radius(9).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-							ui.Text(c, tl("已登录")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+							ui.Text(c, tl("已登录")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 						})
 					}
 				})
@@ -880,7 +880,7 @@ func (a *app) pluginComicSourceSettingsForm(
 		// Per-source network routing configuration (top of settings panel).
 		curNetMode := comicSourceDisplayNetworkMode(s, st.netCustomEditing[s.Key])
 		ui.Column(c.Key(cardKey+"-net")).Gap(8).Children(func() {
-			ui.Text(c, tl("网络路由")).FontSize(13).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("网络路由")).FontSize(13).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Row(c).Gap(6).Wrap().Children(func() {
 				for _, opt := range []struct {
 					mode  string
@@ -935,7 +935,7 @@ func (a *app) pluginComicSourceSettingsForm(
 			return
 		}
 		ui.Box(c).FillWidth().Height(1).Background(pal.hairline)
-		ui.Text(c, tl("漫源设置")).FontSize(13).FontWeight(700).TextColor(pal.strong)
+		ui.Text(c, tl("漫源设置")).FontSize(13).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		for fi, field := range s.SettingsSchema {
 			f := field
 			fKey := fmt.Sprintf("%s-sf:%d:%s", cardKey, fi, f.Key)
@@ -965,7 +965,7 @@ func (a *app) pluginComicSourceSettingsForm(
 					curStr = ""
 				}
 				ui.Column(c.Key(fKey)).Gap(6).Children(func() {
-					rawText(c, label).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+					rawText(c, label).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text)
 					ui.Row(c).Gap(6).Wrap().Children(func() {
 						for oi, opt := range f.Options {
 							o := opt
@@ -976,7 +976,7 @@ func (a *app) pluginComicSourceSettingsForm(
 								Background(onOff(active, pal.accent.Alpha(0.16), pal.pillBg)).
 								Border(1, onOff(active, pal.accent.Alpha(0.45), pal.pillBorder))
 							btn.Children(func() {
-								rawText(c, optText).FontSize(12).FontWeight(onOff(active, 600, 500)).
+								rawText(c, optText).FontSize(12).FontWeight(boldWeight(onOff(active, 600, 500))).
 									TextColor(onOff(active, pal.accent, pal.muted)).SingleLine()
 							})
 							if btn.Clicked() {
@@ -1072,7 +1072,7 @@ func (a *app) pluginComicSourceAuthForm(
 		if s.HasAccount {
 			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 				ui.Text(c, tl(onOff(s.SignedIn, "当前账号状态：已登录", "当前账号状态：未登录"))).
-					FontSize(12.5).FontWeight(600).TextColor(onOff(s.SignedIn, pal.accent, pal.text)).Grow(1)
+					FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(s.SignedIn, pal.accent, pal.text)).Grow(1)
 				if s.SignedIn {
 					if ui.Button(c.Key(cardKey+"-logout"), tl("退出账号")).Disabled(st.authBusy).Clicked() {
 						a.pluginComicSourceLogout(p, s.Key)
@@ -1368,7 +1368,7 @@ func (a *app) pluginComicWebModalDialog(c *ui.Context, p *pluginApp) {
 				// Top address & action bar.
 				ui.Row(c).FillWidth().Height(52).PaddingX(14).Gap(8).AlignItems(ui.Center).
 					Border(1, pal.hairline).Children(func() {
-					rawText(c, wm.sourceName).FontSize(13.5).FontWeight(700).TextColor(pal.strong).SingleLine().MaxWidth(150)
+					rawText(c, wm.sourceName).FontSize(13.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().MaxWidth(150)
 
 					in := ui.TextInput(c.Key(key+"-url"), &wm.urlDraft).Bind(&wm.urlBox).
 						Grow(1).MinWidth(140).Height(32).
@@ -1687,9 +1687,9 @@ func (a *app) pluginComicPromptDialog(c *ui.Context, p *pluginApp, mgr *comic.Ma
 				// Header row.
 				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 					if title != "" {
-						rawText(c, title).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0)
+						rawText(c, title).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0)
 					} else {
-						ui.Text(c, tl("漫源交互")).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+						ui.Text(c, tl("漫源交互")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 					}
 					if srcName := strings.TrimSpace(req.SourceName); srcName != "" {
 						rawText(c, srcName).FontSize(11.5).TextColor(pal.muted).SingleLine()
@@ -1736,7 +1736,7 @@ func (a *app) pluginComicPromptDialog(c *ui.Context, p *pluginApp, mgr *comic.Ma
 								Background(onOff(active, pal.accent.Alpha(0.16), pal.pillBg)).
 								Border(1, onOff(active, pal.accent.Alpha(0.45), pal.pillBorder))
 							btn.Children(func() {
-								rawText(c, optLbl).FontSize(13).FontWeight(onOff(active, 600, 500)).
+								rawText(c, optLbl).FontSize(13).FontWeight(boldWeight(onOff(active, 600, 500))).
 									TextColor(onOff(active, pal.accent, pal.text)).SingleLine().Shrink(1).MinWidth(0)
 							})
 							if btn.Clicked() {

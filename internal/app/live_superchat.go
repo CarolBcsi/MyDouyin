@@ -68,9 +68,9 @@ func (a *app) liveCellSuperChatOverlay(c *ui.Context, l *liveApp, cell *liveCell
 			Background(headCol.Alpha(0.88)).Border(1, ui.RGBA(255, 255, 255, 0.25)).
 			Label(tl("展开醒目留言")).Tooltip(tl("点击查看当前生效的醒目留言 (SC)"))
 		pill.Children(func() {
-			rawText(c, badgeLbl).FontSize(11).FontWeight(700).TextColor(white).SingleLine().Shrink(0)
+			rawText(c, badgeLbl).FontSize(11).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Shrink(0)
 			if priceLbl != "SC" && stageW >= 240 {
-				rawText(c, priceLbl).FontSize(11).FontWeight(700).TextColor(ui.Hex("#fef08a")).SingleLine().Shrink(0)
+				rawText(c, priceLbl).FontSize(11).FontWeight(boldWeight(700)).TextColor(ui.Hex("#fef08a")).SingleLine().Shrink(0)
 			}
 			if stageW >= 300 && preview != "" {
 				rawText(c, preview).FontSize(11).TextColor(ui.RGBA(255, 255, 255, 0.92)).SingleLine().Shrink(1).MinWidth(0)
@@ -91,7 +91,7 @@ func (a *app) liveCellSuperChatOverlay(c *ui.Context, l *liveApp, cell *liveCell
 		Border(1, ui.RGBA(255, 255, 255, 0.16)).Shadow(0, 10, 24, -6, ui.RGBA(0, 0, 0, 0.45)).Children(func() {
 		ui.Row(c.Key(paneKey + "-sc-head")).Height(34).PaddingX(10).Gap(6).AlignItems(ui.Center).
 			Background(ui.RGBA(255, 255, 255, 0.06)).Children(func() {
-			ui.Text(c, tl(fmt.Sprintf("醒目留言 (%d)", len(items)))).FontSize(12).FontWeight(700).
+			ui.Text(c, tl(fmt.Sprintf("醒目留言 (%d)", len(items)))).FontSize(12).FontWeight(boldWeight(700)).
 				TextColor(white).SingleLine().Grow(1)
 
 			clearBtn := ui.ButtonBase(c.Key(paneKey + "-sc-clear")).Height(22).PaddingX(7).Radius(5).Center().
@@ -133,8 +133,8 @@ func (a *app) liveCellSuperChatOverlay(c *ui.Context, l *liveApp, cell *liveCell
 			ui.Column(c.Key(paneKey+"-sc-card-"+it.ID)).Margin(4, 8).Radius(8).Clip().
 				Border(1, ui.RGBA(255, 255, 255, 0.14)).Children(func() {
 				ui.Row(c).Padding(4, 8).Gap(6).AlignItems(ui.Center).Background(hCol).Children(func() {
-					rawText(c, user).FontSize(11.5).FontWeight(700).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-					rawText(c, livepkg.FormatSuperChatPrice(it.PriceCNY)).FontSize(11).FontWeight(700).
+					rawText(c, user).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					rawText(c, livepkg.FormatSuperChatPrice(it.PriceCNY)).FontSize(11).FontWeight(boldWeight(700)).
 						TextColor(ui.Hex("#fef08a")).SingleLine().Shrink(0)
 					ui.Text(c, tl(formatSCRemaining(it.ExpiresAt, now))).FontSize(10.5).
 						TextColor(ui.RGBA(255, 255, 255, 0.86)).SingleLine().Shrink(0)

@@ -577,7 +577,7 @@ func downloadAllPill(c *ui.Context, label string, done, n int, running bool) boo
 	}
 	b.Children(func() {
 		ui.Icon(c, iconDownload).Size(12, 12).TextColor(onOff(running, pal.accent, pal.muted))
-		ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
 	})
 	return b.Clicked()
 }
@@ -693,7 +693,7 @@ func (a *app) downloadsDialog(c *ui.Context) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
 		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
 		ui.Row(c.Key("dy-downloads-head")).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			active := func(j *dyDownloadJob) bool { return j.cancel != nil || j.queued }
 			if (d.batch != nil || slices.ContainsFunc(d.jobs, active)) && ui.Button(c.Key("dy-downloads-stop"), tl("全部取消")).Clicked() {
 				a.stopBatch("")

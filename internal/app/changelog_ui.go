@@ -373,7 +373,7 @@ func (a *app) changelogSettingsView(c *ui.Context) {
 				a.upd.changelogOpen = false
 			}
 
-			ui.Text(c, tl("历史更新日志")).FontSize(15).FontWeight(700).TextColor(pal.strong).SingleLine()
+			ui.Text(c, tl("历史更新日志")).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 			if len(all) > 0 {
 				ui.Row(c).Height(21).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(pal.press).Children(func() {
 					ui.Text(c, tl(fmt.Sprintf("%d 个版本", len(all)))).FontSize(11).FontWeight(500).TextColor(pal.muted).SingleLine()
@@ -423,7 +423,7 @@ func (a *app) changelogSettingsView(c *ui.Context) {
 				}
 				allBtn.Children(func() {
 					ui.Box(c).Width(3).Height(15).Radius(2).Background(onOff(allOn, pal.accent, ui.Transparent))
-					ui.Text(c, tl("全部版本")).FontSize(12.5).FontWeight(onOff(allOn, 600, 500)).
+					ui.Text(c, tl("全部版本")).FontSize(12.5).FontWeight(boldWeight(onOff(allOn, 600, 500))).
 						TextColor(onOff(allOn, pal.strong, pal.muted)).Grow(1).SingleLine()
 					rawText(c, fmt.Sprint(len(sidebarReleases))).FontSize(11).TextColor(pal.faint).SingleLine()
 				})
@@ -447,7 +447,7 @@ func (a *app) changelogSettingsView(c *ui.Context) {
 						}
 						vb.Children(func() {
 							ui.Box(c).Width(3).Height(14).Radius(2).Background(onOff(on, pal.accent, ui.Transparent))
-							rawText(c, verText).FontSize(12.5).FontWeight(onOff(on, 600, 500)).
+							rawText(c, verText).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 								TextColor(onOff(on, pal.strong, pal.text)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 							if curVer != "" && rel.Version == curVer {
 								ui.Box(c).Size(6, 6).Radius(3).Background(pal.accent)
@@ -506,14 +506,14 @@ func (a *app) changelogReleaseCard(c *ui.Context, rel changelogRelease, isCurren
 		// Card header: version badge + optional date + current tag
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Height(24).PaddingX(9).Radius(7).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-				rawText(c, "v"+rel.Version).FontSize(13).FontWeight(700).TextColor(pal.accent).SingleLine()
+				rawText(c, "v"+rel.Version).FontSize(13).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 			})
 			if rel.Date != "" {
 				rawText(c, rel.Date).FontSize(12).TextColor(pal.muted).SingleLine()
 			}
 			if isCurrent {
 				ui.Row(c).Height(20).PaddingX(7).Radius(5).AlignItems(ui.Center).Background(tvOKColor.Alpha(0.14)).Children(func() {
-					ui.Text(c, tl("当前版本")).FontSize(11).FontWeight(600).TextColor(tvOKColor).SingleLine()
+					ui.Text(c, tl("当前版本")).FontSize(11).FontWeight(boldWeight(600)).TextColor(tvOKColor).SingleLine()
 				})
 			}
 			ui.Spacer(c)
@@ -529,7 +529,7 @@ func (a *app) changelogReleaseCard(c *ui.Context, rel changelogRelease, isCurren
 					ui.Box(c).Size(6, 6).Radius(3).Background(pal.accent).Margin(6, 0, 0, 0).Shrink(0)
 					if lead != "" && body != "" {
 						ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-							rawText(c, lead).FontSize(13).FontWeight(600).TextColor(pal.strong)
+							rawText(c, lead).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong)
 							rawText(c, body).FontSize(12.5).TextColor(pal.text)
 						})
 					} else {
@@ -537,7 +537,7 @@ func (a *app) changelogReleaseCard(c *ui.Context, rel changelogRelease, isCurren
 						if lead != "" {
 							txt = lead
 						}
-						rawText(c, txt).FontSize(13).FontWeight(onOff(len(it.Details) > 0, 600, 400)).TextColor(onOff(len(it.Details) > 0, pal.strong, pal.text)).Grow(1).Shrink(1).MinWidth(0)
+						rawText(c, txt).FontSize(13).FontWeight(boldWeight(onOff(len(it.Details) > 0, 600, 400))).TextColor(onOff(len(it.Details) > 0, pal.strong, pal.text)).Grow(1).Shrink(1).MinWidth(0)
 					}
 				})
 				for j, det := range it.Details {
@@ -546,7 +546,7 @@ func (a *app) changelogReleaseCard(c *ui.Context, rel changelogRelease, isCurren
 						ui.Box(c).Size(4, 4).Radius(2).Background(pal.faint).Margin(7, 0, 0, 0).Shrink(0)
 						if dLead != "" && dBody != "" {
 							ui.Column(c).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-								rawText(c, dLead).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+								rawText(c, dLead).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text)
 								rawText(c, dBody).FontSize(12).TextColor(pal.muted)
 							})
 						} else {

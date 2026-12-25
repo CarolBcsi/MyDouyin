@@ -236,7 +236,7 @@ func (a *app) hgDetailRelatedSection(c *ui.Context, h *hgApp, p *hgPage) {
 
 	ui.Column(c.Key("hg-related-section:" + p.seriesID)).Gap(14).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("相关作品")).FontSize(15).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("相关作品")).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			if len(adaptations) > 0 {
 				ui.Text(c, tl(fmt.Sprintf("共 %d 部改编", len(adaptations)))).FontSize(12).TextColor(pal.muted)
 			}
@@ -249,7 +249,7 @@ func (a *app) hgDetailRelatedSection(c *ui.Context, h *hgApp, p *hgPage) {
 			}
 			ui.Column(c.Key("hg-adapt-card:"+p.seriesID)).FillWidth().Padding(16).Gap(12).Radius(14).
 				Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
-				ui.Text(c, tl(heading)).FontSize(13.5).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl(heading)).FontSize(13.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 
 				if novel != nil {
 					a.hgRelatedNovelBanner(c, h, "detail", novel, p.series.Title, false)
@@ -268,7 +268,7 @@ func (a *app) hgDetailRelatedSection(c *ui.Context, h *hgApp, p *hgPage) {
 		if len(comicRecs) > 0 {
 			ui.Column(c.Key("hg-comic-recs:" + p.seriesID)).Gap(10).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("同类型漫剧推荐")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+					ui.Text(c, tl("同类型漫剧推荐")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 					if genre := hgComicSearchKeyword(p.series); genre != "" {
 						hgSoftTag(c, genre)
 					}
@@ -311,7 +311,7 @@ func (a *app) hgRelatedNovelBanner(c *ui.Context, h *hgApp, scope string, novel 
 		ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				hgTag(c, "番茄原著", fanqieAccent)
-				rawText(c, displayTitle).FontSize(onOff(compact, float32(13), 14)).FontWeight(700).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+				rawText(c, displayTitle).FontSize(onOff(compact, float32(13), 14)).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 			})
 			var metaParts []string
 			if st := hgNovelStatusText(novel.Status); st != "" {
@@ -338,7 +338,7 @@ func (a *app) hgRelatedNovelBanner(c *ui.Context, h *hgApp, scope string, novel 
 			nb.Background(onOff(nb.Hovered(), fanqieAccent.Alpha(0.18), fanqieAccent.Alpha(0.1))).Border(1, fanqieAccent.Alpha(0.35))
 			nb.Children(func() {
 				ui.Icon(c, fqIconBookOpen).Size(13, 13).TextColor(fanqieAccent)
-				ui.Text(c, tl("阅读原著")).FontSize(12).FontWeight(600).TextColor(fanqieAccent).SingleLine()
+				ui.Text(c, tl("阅读原著")).FontSize(12).FontWeight(boldWeight(600)).TextColor(fanqieAccent).SingleLine()
 			})
 			if nb.Clicked() {
 				a.fqOpenBookByID(fq.BuiltinSourceID, bookID, fullTitle, novel.CoverURL)
@@ -386,7 +386,7 @@ func (a *app) hgAdaptationRow(c *ui.Context, h *hgApp, scope string, idx int, ad
 				if ad.Current || btn.Hovered() {
 					titleColor = pal.strong
 				}
-				rawText(c, title).FontSize(onOff(compact, float32(13), 13.5)).FontWeight(600).TextColor(titleColor).SingleLine().Shrink(1).MinWidth(0)
+				rawText(c, title).FontSize(onOff(compact, float32(13), 13.5)).FontWeight(boldWeight(600)).TextColor(titleColor).SingleLine().Shrink(1).MinWidth(0)
 				if ad.Current {
 					hgTag(c, "正在观看", pal.accent)
 				}
@@ -400,7 +400,7 @@ func (a *app) hgAdaptationRow(c *ui.Context, h *hgApp, scope string, idx int, ad
 					ui.Text(c, tl(status)).FontSize(11.5).TextColor(pal.muted).SingleLine()
 				}
 				if score := strings.TrimSpace(s.Score); score != "" {
-					ui.Text(c, tl(score)).FontSize(11.5).FontWeight(600).TextColor(hgHeatTextColor).SingleLine()
+					ui.Text(c, tl(score)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(hgHeatTextColor).SingleLine()
 				}
 				if len(s.Actors) > 0 {
 					actors := strings.Join(s.Actors[:min(3, len(s.Actors))], " / ")
@@ -409,7 +409,7 @@ func (a *app) hgAdaptationRow(c *ui.Context, h *hgApp, scope string, idx int, ad
 			})
 		})
 		if !ad.Current && !compact {
-			ui.Text(c, tl("查看")).FontSize(12).FontWeight(600).TextColor(onOff(btn.Hovered(), pal.accent, pal.muted)).SingleLine()
+			ui.Text(c, tl("查看")).FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(btn.Hovered(), pal.accent, pal.muted)).SingleLine()
 		}
 	})
 	if !ad.Current && btn.Clicked() && onSelect != nil {
@@ -445,7 +445,7 @@ func (a *app) hgInfoRelatedSection(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		}
 		ui.Column(c.Key("hg-drawer-adapt")).Gap(8).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl(heading)).FontSize(14).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl(heading)).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				ui.Text(c, tl(fmt.Sprintf("共 %d 部改编", len(adaptations)))).FontSize(11.5).TextColor(pal.muted)
 			})
 			if novel != nil {
@@ -461,7 +461,7 @@ func (a *app) hgInfoRelatedSection(c *ui.Context, h *hgApp, hp *hgPlayer) {
 
 	if len(comicRecs) > 0 {
 		ui.Column(c.Key("hg-drawer-comics")).Gap(8).Children(func() {
-			ui.Text(c, tl("同类型漫剧推荐")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("同类型漫剧推荐")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			for i, rec := range comicRecs {
 				a.hgDrawerRelatedSeriesRow(c, h, "comic", i, rec)
 			}
@@ -470,7 +470,7 @@ func (a *app) hgInfoRelatedSection(c *ui.Context, h *hgApp, hp *hgPlayer) {
 
 	if len(recs) > 0 {
 		ui.Column(c.Key("hg-drawer-recs")).Gap(8).Children(func() {
-			ui.Text(c, tl("相关推荐")).FontSize(14).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("相关推荐")).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			for i, rec := range recs {
 				a.hgDrawerRelatedSeriesRow(c, h, "rec", i, rec)
 			}
@@ -492,13 +492,13 @@ func (a *app) hgDrawerRelatedSeriesRow(c *ui.Context, h *hgApp, group string, id
 			}
 		})
 		ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			rawText(c, title).FontSize(12.5).FontWeight(600).TextColor(onOff(btn.Hovered(), pal.strong, pal.text)).SingleLine()
+			rawText(c, title).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(btn.Hovered(), pal.strong, pal.text)).SingleLine()
 			ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
 				if status := s.DisplayStatus(); status != "" {
 					ui.Text(c, tl(status)).FontSize(11).TextColor(pal.muted).SingleLine()
 				}
 				if score := strings.TrimSpace(s.Score); score != "" {
-					ui.Text(c, tl(score)).FontSize(11).FontWeight(600).TextColor(hgHeatTextColor).SingleLine()
+					ui.Text(c, tl(score)).FontSize(11).FontWeight(boldWeight(600)).TextColor(hgHeatTextColor).SingleLine()
 				}
 			})
 		})

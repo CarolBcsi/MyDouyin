@@ -137,7 +137,7 @@ func (a *app) commentShareDialog(c *ui.Context) {
 		panel.Width(360).Padding(14, 0, 0, 0).Gap(8).Radius(14).Background(ui.Hex("#252632")).
 			Border(0.5, ui.RGBA(255, 255, 255, 0.12)).Shadow(0, 10, 30, -6, ui.RGBA(0, 0, 0, 0.5)).Label(tl("分享评论"))
 		ui.Row(c).PaddingX(16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("分享评论")).FontSize(15).FontWeight(700).TextColor(vid.text).Grow(1)
+			ui.Text(c, tl("分享评论")).FontSize(15).FontWeight(boldWeight(700)).TextColor(vid.text).Grow(1)
 			if iconButton(c.Key("comment-share-close"), iconClose, 16, vid.faint, "关闭分享评论").Clicked() {
 				open = false
 			}
@@ -183,7 +183,7 @@ func (a *app) commentShareDialog(c *ui.Context) {
 						bg = ui.Hex("#ff4d6d")
 					}
 					b.Background(bg).Children(func() {
-						ui.Text(c, tl(label)).FontSize(13).FontWeight(600).TextColor(white)
+						ui.Text(c, tl(label)).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 					})
 					if state != "" {
 						b.Disabled(true)

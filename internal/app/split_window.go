@@ -512,7 +512,7 @@ func (a *app) detachedSideHeader(c *ui.Context, sp sidePlay, book bool, sideW fl
 		b.Children(func() {
 			ui.Icon(c, icon).Size(14, 14).TextColor(ink)
 			if wide {
-				ui.Text(c, tl(text)).FontSize(12.5).FontWeight(600).TextColor(ink).SingleLine()
+				ui.Text(c, tl(text)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(ink).SingleLine()
 			}
 		})
 		return b.Clicked()

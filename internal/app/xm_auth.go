@@ -135,11 +135,11 @@ func (a *app) xmTopRight(c *ui.Context, nameW float32) {
 			Border(1, onOff(on || x.session.IsVIP, pal.accent.Alpha(0.55), pal.pillBorder)).Children(func() {
 			a.xmAvatar(c, x, x.session.AvatarURL, nick, 22)
 			if nameW > 0 {
-				rawText(c, nick).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+				rawText(c, nick).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 			}
 			if x.session.IsVIP {
 				ui.Row(c).Height(16).PaddingX(5).Radius(4).AlignItems(ui.Center).Background(pal.accent.Alpha(0.16)).Children(func() {
-					ui.Text(c, "VIP").FontSize(9.5).FontWeight(700).TextColor(pal.accent).SingleLine()
+					ui.Text(c, "VIP").FontSize(9.5).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 				})
 			}
 		})
@@ -632,7 +632,7 @@ func (a *app) xmLoginDialog(c *ui.Context) {
 				if ximalayaLogo != nil {
 					ui.Image(c, ximalayaLogo).Size(22, 22).Radius(6).Fit(ui.Cover)
 				}
-				ui.Text(c, tl("登录喜马拉雅")).FontSize(15.5).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("登录喜马拉雅")).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			})
 			if iconButton(c.Key("xm-login-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				a.xmCloseLogin()
@@ -662,7 +662,7 @@ func (a *app) xmLoginDialog(c *ui.Context) {
 					b.Background(pal.hover)
 				}
 				b.Children(func() {
-					ui.Text(c, tl(tb.label)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).
+					ui.Text(c, tl(tb.label)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 						TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 				})
 				if b.Clicked() {
@@ -707,7 +707,7 @@ func (a *app) xmLoginQRBody(c *ui.Context, au *xmAuthState) {
 				if au.qrStatus == xm.QRExpired {
 					ui.Column(c.Key("xm-qr-expired")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
 						Background(ui.RGBA(0, 0, 0, 0.74)).Center().Gap(10).Children(func() {
-						ui.Text(c, tl("二维码已过期")).FontSize(13).FontWeight(600).TextColor(white)
+						ui.Text(c, tl("二维码已过期")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 						if ui.Button(c.Key("xm-qr-refresh"), tl("点击刷新")).Clicked() {
 							a.xmStartQR()
 						}
@@ -811,11 +811,11 @@ func (a *app) xmAccountDialog(c *ui.Context) {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 			a.xmAvatar(c, x, sess.AvatarURL, nick, 48)
 			ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				rawText(c, nick).FontSize(15.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+				rawText(c, nick).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					if sess.IsVIP {
 						ui.Row(c).Height(19).PaddingX(7).Radius(5).AlignItems(ui.Center).Background(pal.accent.Alpha(0.16)).Children(func() {
-							ui.Text(c, tl("VIP 会员")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+							ui.Text(c, tl("VIP 会员")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 						})
 					} else {
 						ui.Text(c, tl("普通账号")).FontSize(11.5).TextColor(pal.muted).SingleLine()

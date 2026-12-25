@@ -632,7 +632,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 				if d.sending {
 					label = "发送中…"
 				}
-				ui.Text(c, tl(label)).FontSize(12.5).FontWeight(600).TextColor(onOff(canSend, white, pal.faint))
+				ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(canSend, white, pal.faint))
 			})
 			if sendBtn.Clicked() {
 				a.sendComment(sh)
@@ -757,7 +757,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 							b.Background(pal.hover)
 						}
 						b.Children(func() {
-							ui.Text(c, tl(label)).FontSize(12.5).FontWeight(600).TextColor(onOff(selected, pal.accent, pal.muted))
+							ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(selected, pal.accent, pal.muted))
 						})
 						if b.Clicked() {
 							d.favorites = i == 1

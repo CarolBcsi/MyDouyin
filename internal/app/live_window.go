@@ -442,7 +442,7 @@ func (lw *liveWindow) topBar(c *ui.Context) {
 	row := ui.Row(c.Key("live-win-title")).Height(liveWindowBarH).Gap(8).AlignItems(ui.Center).Background(pal.raised)
 	playerTitleRow(c, row, 12, 12).Children(func() {
 		livePlatformBadge(c, lw.cell.platform, 18).Tooltip(tl(livePlatformLabel(lw.cell.platform)))
-		rawText(c, lw.cell.displayTitle()).FontSize(13).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+		rawText(c, lw.cell.displayTitle()).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if livepkg.IsDesktopOnly(lw.cell.platform) && iconButton(c.Key("live-win-browser"), iconLink, 14, pal.text, "在浏览器中观看").Tooltip(tl("在浏览器中观看")).Clicked() {
 			lw.app.liveOpenBrowser(lw.cell)
 		}

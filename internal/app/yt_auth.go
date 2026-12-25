@@ -231,7 +231,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 					if youtubeLogo != nil {
 						ui.Image(c, youtubeLogo).Size(24, 24).Radius(6).Fit(ui.Cover)
 					}
-					ui.Text(c, tl("登录 YouTube")).FontSize(15.5).FontWeight(700).TextColor(pal.strong)
+					ui.Text(c, tl("登录 YouTube")).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				})
 				if iconButton(c.Key("yt-login-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 					open = false
@@ -254,7 +254,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 			openBtn.Children(func() {
 				ui.Icon(c, iconGlobe).Size(15, 15).TextColor(onOff(ready, white, pal.faint))
 				ui.Text(c, tl(onOff(y.authBrowserOpened, "再次打开浏览器授权页", "一键前往浏览器登录"))).
-					FontSize(13.5).FontWeight(600).TextColor(onOff(ready, white, pal.faint))
+					FontSize(13.5).FontWeight(boldWeight(600)).TextColor(onOff(ready, white, pal.faint))
 			})
 			if openBtn.Clicked() && ready {
 				urlToOpen := y.authActivateURL
@@ -307,7 +307,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 						ui.Column(c.Key("yt-qr-expired")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
 							Background(ui.RGBA(0, 0, 0, 0.76)).Center().Gap(10).Children(func() {
 							lbl := onOff(y.authStatus == yt.DeviceAuthDenied, "授权已取消", "授权码已过期")
-							ui.Text(c, tl(lbl)).FontSize(13).FontWeight(600).TextColor(white)
+							ui.Text(c, tl(lbl)).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 							if ui.Button(c.Key("yt-qr-refresh"), tl("点击刷新")).Clicked() {
 								a.ytStartDeviceAuth()
 							}
@@ -323,7 +323,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 				ui.Row(c.Key("yt-code-pill")).Padding(6, 12).Gap(10).Radius(10).AlignItems(ui.Center).
 					Background(pal.hover).Border(1, pal.hairline).Children(func() {
 					ui.Text(c, tl("授权码")).FontSize(11.5).TextColor(pal.faint)
-					ui.Text(c, tl(strings.TrimSpace(y.authUserCode))).FontSize(14).FontWeight(700).TextColor(pal.strong)
+					ui.Text(c, tl(strings.TrimSpace(y.authUserCode))).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
 					if iconButton(c.Key("yt-code-copy"), iconCopy, 13, pal.muted, "复制授权码").Clicked() {
 						if a.win != nil {
 							mygo.Clipboard.WriteText(y.authUserCode)
@@ -342,7 +342,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 				} else if y.authStatus == yt.DeviceAuthExpired || y.authStatus == yt.DeviceAuthDenied {
 					col = ui.Hex("#ff9f43")
 				}
-				ui.Text(c, tl(y.authMsg)).FontSize(12.5).FontWeight(weight).TextColor(col).TextAlign(ui.Center)
+				ui.Text(c, tl(y.authMsg)).FontSize(12.5).FontWeight(boldWeight(weight)).TextColor(col).TextAlign(ui.Center)
 			}
 
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -381,7 +381,7 @@ func (a *app) ytAccountDialog(c *ui.Context) {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				a.ytAvatar(c, y, acc.Avatar, acc.Name, 48)
 				ui.Column(c).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					ui.Text(c, tl(ytFirstNonEmpty(acc.Name, "YouTube 账号"))).FontSize(15.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+					ui.Text(c, tl(ytFirstNonEmpty(acc.Name, "YouTube 账号"))).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 					if acc.Handle != "" {
 						ui.Text(c, tl(acc.Handle)).FontSize(12).TextColor(pal.muted).SingleLine()
 					}
@@ -525,7 +525,7 @@ func (a *app) ytVerifyDialog(c *ui.Context) {
 			Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("登录 YouTube 完成验证"))
 		ui.Row(c).Height(52).PaddingX(18).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("登录 YouTube 账号完成验证，登录后自动继续播放")).FontSize(14).FontWeight(600).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("登录 YouTube 账号完成验证，登录后自动继续播放")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
 			if ui.Button(c.Key("yt-verify-close"), tl("以后再说")).Clicked() {
 				open = false
 			}

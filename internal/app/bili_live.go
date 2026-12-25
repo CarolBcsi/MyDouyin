@@ -731,7 +731,7 @@ func (a *app) biliLiveLobbyView(c *ui.Context, b *biliApp) {
 	winW, _ := a.roomSize(c)
 	inset := biliFeedMargin(winW - a.pageLeft())
 	ui.Row(c.Key("bili-live-bar")).Height(48).Padding(4, inset+barGutter, 4, inset).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl(title)).FontSize(17).FontWeight(700).TextColor(pal.strong)
+		ui.Text(c, tl(title)).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Text(c, tl(subtitle)).FontSize(12.5).TextColor(pal.faint).Grow(1).SingleLine()
 		rb := ui.ButtonBase(c.Key("bili-live-refresh")).Height(30).PaddingX(12).Gap(5).Radius(6).
 			AlignItems(ui.Center).FocusRing(false).Label(tl(action))
@@ -828,7 +828,7 @@ func (a *app) biliLiveCard(c *ui.Context, b *biliApp, r bili.LiveRoom) ui.Elemen
 				// Top-left LIVE pill
 				ui.Row(c).Absolute().Top(6).Left(6).Padding(2, 6).Gap(4).Radius(4).AlignItems(ui.Center).Background(pal.accent).Children(func() {
 					ui.Box(c).Size(5, 5).Radius(3).Background(white)
-					ui.Text(c, "LIVE").FontSize(9.5).FontWeight(800).TextColor(white).SingleLine()
+					ui.Text(c, "LIVE").FontSize(9.5).FontWeight(boldWeight(800)).TextColor(white).SingleLine()
 				})
 				ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(22, 8, 6, 8).Gap(8).AlignItems(ui.Center).
 					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.72), 180).Children(func() {
@@ -838,7 +838,7 @@ func (a *app) biliLiveCard(c *ui.Context, b *biliApp, r bili.LiveRoom) ui.Elemen
 						ui.Spacer(c)
 					}
 					if r.Online > 0 {
-						ui.Text(c, tl("人气 "+biliCount(r.Online))).FontSize(11).FontWeight(600).TextColor(white).SingleLine()
+						ui.Text(c, tl("人气 "+biliCount(r.Online))).FontSize(11).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					}
 				})
 			})
@@ -939,7 +939,7 @@ func (a *app) biliLiveFollowButton(c *ui.Context, b *biliApp, lp *biliLivePlayer
 		fb.Background(onOff(fb.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 	}
 	fb.Children(func() {
-		ui.Text(c, tl(lbl)).FontSize(12.5).FontWeight(600).TextColor(onOff(lp.following, pal.muted, white)).SingleLine()
+		ui.Text(c, tl(lbl)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(lp.following, pal.muted, white)).SingleLine()
 	})
 	if fb.Clicked() {
 		a.biliToggleLiveFollow(lp)
@@ -992,9 +992,9 @@ func (a *app) biliLiveHeaderBar(c *ui.Context, b *biliApp, lp *biliLivePlayer) {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Row(c).Height(20).PaddingX(7).Gap(4).Radius(4).AlignItems(ui.Center).Background(pal.accent).Children(func() {
 					ui.Box(c).Size(5, 5).Radius(3).Background(white)
-					ui.Text(c, tl("直播中")).FontSize(10.5).FontWeight(700).TextColor(white).SingleLine()
+					ui.Text(c, tl("直播中")).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
-				ui.Text(c, tl(biliFirstNonEmpty(lp.room.Title, fmt.Sprintf("直播间 %d", lp.room.RoomID)))).FontSize(16.5).FontWeight(700).
+				ui.Text(c, tl(biliFirstNonEmpty(lp.room.Title, fmt.Sprintf("直播间 %d", lp.room.RoomID)))).FontSize(16.5).FontWeight(boldWeight(700)).
 					TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			})
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
@@ -1149,9 +1149,9 @@ func (a *app) biliLiveStage(c *ui.Context, b *biliApp, lp *biliLivePlayer, attac
 			topHUD.Children(func() {
 				ui.Row(c).Height(22).PaddingX(7).Gap(5).Radius(11).AlignItems(ui.Center).Background(pal.accent).Children(func() {
 					ui.Box(c).Size(6, 6).Radius(3).Background(white)
-					ui.Text(c, tl("直播中")).FontSize(11).FontWeight(700).TextColor(white).SingleLine()
+					ui.Text(c, tl("直播中")).FontSize(11).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
-				ui.Text(c, tl(lp.room.Title)).FontSize(15).FontWeight(700).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
+				ui.Text(c, tl(lp.room.Title)).FontSize(15).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
 				if lp.room.AreaName != "" {
 					ui.Text(c, tl(lp.room.AreaName)).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.78)).SingleLine()
 				}
@@ -1343,7 +1343,7 @@ func (a *app) biliLiveDrawer(c *ui.Context, b *biliApp, lp *biliLivePlayer, show
 				upBtn.Children(func() {
 					a.biliAvatar(c, b, lp.room.Face, lp.room.UName, 34)
 					ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-						ui.Text(c, tl(biliFirstNonEmpty(lp.room.UName, fmt.Sprintf("房间 %d", lp.room.RoomID)))).FontSize(13.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+						ui.Text(c, tl(biliFirstNonEmpty(lp.room.UName, fmt.Sprintf("房间 %d", lp.room.RoomID)))).FontSize(13.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 						meta := fmt.Sprintf("人气 %s", biliCount(lp.room.Online))
 						if lp.wsOnline {
 							meta += " · 弹幕已连接"

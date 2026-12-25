@@ -225,14 +225,14 @@ func (a *app) fqTopBar(c *ui.Context, f *fqApp) {
 					switch top.kind {
 					case fqPageDetail:
 						if top.detail != nil && top.detail.currentSummary().Title != "" {
-							rawText(c, top.detail.currentSummary().Title).FontSize(15).FontWeight(600).
+							rawText(c, top.detail.currentSummary().Title).FontSize(15).FontWeight(boldWeight(600)).
 								TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 						} else {
-							ui.Text(c, tl("书籍详情")).FontSize(15).FontWeight(600).
+							ui.Text(c, tl("书籍详情")).FontSize(15).FontWeight(boldWeight(600)).
 								TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 						}
 					default:
-						ui.Text(c, tl(top.title)).FontSize(15).FontWeight(600).
+						ui.Text(c, tl(top.title)).FontSize(15).FontWeight(boldWeight(600)).
 							TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 					}
 				}
@@ -298,7 +298,7 @@ func (a *app) fqSearchField(c *ui.Context, f *fqApp, field ui.Element, label boo
 		goBtn.Children(func() {
 			ui.Icon(c, iconSearch).Size(14, 14).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text))
 			if label {
-				ui.Text(c, tl("搜索")).FontSize(13).FontWeight(600).
+				ui.Text(c, tl("搜索")).FontSize(13).FontWeight(boldWeight(600)).
 					TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text)).SingleLine()
 			}
 		})
@@ -340,7 +340,7 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 	inset := fqPageInset(winW)
 
 	ui.Row(c.Key("fq-shelf-hdr")).Padding(10, inset+barGutter, 10, inset).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("我的书架")).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("我的书架")).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		novelsLabel := "小说"
 		if len(f.shelf) > 0 {
 			novelsLabel = fmt.Sprintf("小说 (%d)", len(f.shelf))
@@ -394,7 +394,7 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 			ui.Box(c).Size(64, 64).Radius(20).Center().Background(pal.accent.Alpha(0.12)).Children(func() {
 				ui.Icon(c, fqIconBookOpen).Size(28, 28).TextColor(pal.accent)
 			})
-			ui.Text(c, tl("书架还是空的")).FontSize(16.5).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("书架还是空的")).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl("去书城发现好书，或使用顶部搜索框查找想看的小说")).FontSize(13).TextColor(pal.muted).TextAlign(ui.Center)
 			cta := ui.ButtonBase(c.Key("fq-shelf-empty-cta")).Row().Height(36).PaddingX(18).Gap(7).Radius(18).
 				AlignItems(ui.Center).FocusRing(false).Background(pal.accent).Label(tl("逛逛书城"))
@@ -403,7 +403,7 @@ func (a *app) fqShelfView(c *ui.Context, f *fqApp) {
 			}
 			cta.Children(func() {
 				ui.Icon(c, iconCompass).Size(15, 15).TextColor(white)
-				ui.Text(c, tl("逛逛书城")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+				ui.Text(c, tl("逛逛书城")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 			if cta.Clicked() {
 				a.fqSelectRoot(fqRootMall)
@@ -488,7 +488,7 @@ func (a *app) fqShelfCard(c *ui.Context, f *fqApp, it fq.ShelfItem) ui.Element {
 				a.fqCoverImage(c, f, it.CoverURL, it.Title, coverEdge)
 				if fqNormSource(it.SourceID) != fq.BuiltinSourceID {
 					ui.Box(c).Absolute().Top(6).Left(6).Padding(2, 6).Radius(5).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {
-						rawText(c, f.sourceLabel(it.SourceID)).FontSize(9.5).FontWeight(600).TextColor(white).SingleLine()
+						rawText(c, f.sourceLabel(it.SourceID)).FontSize(9.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					})
 				}
 				if it.HasUpdate {
@@ -502,14 +502,14 @@ func (a *app) fqShelfCard(c *ui.Context, f *fqApp, it fq.ShelfItem) ui.Element {
 				}
 				ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(24, 8, 7, 8).Gap(4).AlignItems(ui.Center).
 					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.80), 180).Children(func() {
-					ui.Text(c, tl(badge)).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					ui.Text(c, tl(badge)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					if score := fq.NormalizeBookScore(it.Score); score != "" {
-						ui.Text(c, fmt.Sprintf("★ %s", score)).FontSize(11).FontWeight(700).TextColor(ui.Hex("#ffd166")).SingleLine()
+						ui.Text(c, fmt.Sprintf("★ %s", score)).FontSize(11).FontWeight(boldWeight(700)).TextColor(ui.Hex("#ffd166")).SingleLine()
 					}
 				})
 			})
 			ui.Column(c).Gap(2).Children(func() {
-				rawText(c, fqFirstNonEmpty(it.Title, it.BookID)).FontSize(13.5).FontWeight(600).LineHeight(1.32).
+				rawText(c, fqFirstNonEmpty(it.Title, it.BookID)).FontSize(13.5).FontWeight(boldWeight(600)).LineHeight(1.32).
 					TextColor(onOff(hovered, pal.accent, pal.text)).MaxLines(2)
 				if it.Author != "" {
 					rawText(c, it.Author).FontSize(11.5).TextColor(pal.muted).SingleLine()
@@ -535,7 +535,7 @@ func (a *app) fqShelfCard(c *ui.Context, f *fqApp, it fq.ShelfItem) ui.Element {
 				FocusRing(false).Label(tl(ctaLabel))
 			resume.Background(onOff(resume.Hovered(), pal.accent.Alpha(0.20), pal.accent.Alpha(0.11)))
 			resume.Children(func() {
-				ui.Text(c, tl(ctaLabel)).FontSize(11.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl(ctaLabel)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			})
 			if resume.Clicked() {
 				a.fqResumeShelfItem(it)
@@ -569,14 +569,14 @@ func (a *app) fqVideoShelfView(c *ui.Context, f *fqApp, winW, inset float32) {
 			})
 			switch {
 			case !signedIn:
-				ui.Text(c, tl("登录番茄小说账号后可同步云端漫剧收藏")).FontSize(15).FontWeight(600).TextColor(pal.strong).TextAlign(ui.Center)
+				ui.Text(c, tl("登录番茄小说账号后可同步云端漫剧收藏")).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.strong).TextAlign(ui.Center)
 				cta := ui.ButtonBase(c.Key("fq-video-shelf-login")).Row().Height(36).PaddingX(18).Gap(7).Radius(18).
 					AlignItems(ui.Center).FocusRing(false).Background(pal.accent).Label(tl("登录账号"))
 				if cta.Hovered() {
 					cta.Opacity(0.92)
 				}
 				cta.Children(func() {
-					ui.Text(c, tl("登录账号")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl("登录账号")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if cta.Clicked() {
 					a.fqOpenAuthDialog()
@@ -584,7 +584,7 @@ func (a *app) fqVideoShelfView(c *ui.Context, f *fqApp, winW, inset float32) {
 			case f.shelfSync.syncing:
 				ui.Text(c, tl("正在同步番茄漫剧收藏…")).FontSize(14).TextColor(pal.muted).TextAlign(ui.Center)
 			default:
-				ui.Text(c, tl("暂无番茄漫剧收藏")).FontSize(16).FontWeight(700).TextColor(pal.strong).TextAlign(ui.Center)
+				ui.Text(c, tl("暂无番茄漫剧收藏")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).TextAlign(ui.Center)
 				cta := ui.ButtonBase(c.Key("fq-video-shelf-hg")).Row().Height(36).PaddingX(18).Gap(7).Radius(18).
 					AlignItems(ui.Center).FocusRing(false).Background(pal.accent).Label(tl("去红果看漫剧"))
 				if cta.Hovered() {
@@ -592,7 +592,7 @@ func (a *app) fqVideoShelfView(c *ui.Context, f *fqApp, winW, inset float32) {
 				}
 				cta.Children(func() {
 					ui.Icon(c, iconDrama).Size(15, 15).TextColor(white)
-					ui.Text(c, tl("去红果看漫剧")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl("去红果看漫剧")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if cta.Clicked() {
 					a.fqOpenHongguoComics()
@@ -651,7 +651,7 @@ func (a *app) fqVideoShelfCard(c *ui.Context, f *fqApp, vf fq.CloudVideoFavorite
 				a.fqVideoCoverImage(c, f, h, vf.CoverURL, vf.Title, coverEdge)
 				kindLabel := onOff(vf.IsComic(), "漫剧", "短剧")
 				ui.Box(c).Absolute().Top(6).Left(6).Padding(2, 6).Radius(5).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {
-					ui.Text(c, tl(kindLabel)).FontSize(9.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl(kindLabel)).FontSize(9.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				badge := "番茄收藏"
 				switch {
@@ -662,10 +662,10 @@ func (a *app) fqVideoShelfCard(c *ui.Context, f *fqApp, vf fq.CloudVideoFavorite
 				}
 				ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(24, 8, 7, 8).Gap(4).AlignItems(ui.Center).
 					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.80), 180).Children(func() {
-					ui.Text(c, tl(badge)).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					ui.Text(c, tl(badge)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				})
 			})
-			rawText(c, title).FontSize(13.5).FontWeight(600).LineHeight(1.32).
+			rawText(c, title).FontSize(13.5).FontWeight(boldWeight(600)).LineHeight(1.32).
 				TextColor(onOff(hovered, pal.accent, pal.text)).MaxLines(2)
 		})
 		if open.Clicked() {
@@ -677,7 +677,7 @@ func (a *app) fqVideoShelfCard(c *ui.Context, f *fqApp, vf fq.CloudVideoFavorite
 			FocusRing(false).Label(tl(ctaLabel))
 		btn.Background(onOff(btn.Hovered(), pal.accent.Alpha(0.20), pal.accent.Alpha(0.11)))
 		btn.Children(func() {
-			ui.Text(c, tl(ctaLabel)).FontSize(11.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+			ui.Text(c, tl(ctaLabel)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 		})
 		if btn.Clicked() {
 			a.fqOpenVideoInHongguo(vf, hasProgress)
@@ -918,10 +918,10 @@ func (a *app) fqRecentView(c *ui.Context, f *fqApp) {
 	}
 
 	ui.Row(c.Key("fq-recent-hdr")).Padding(10, inset+barGutter, 10, inset).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("阅读历史")).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("阅读历史")).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		if len(recent) > 0 {
 			ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).Background(pal.hover).Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("%d 本", len(recent)))).FontSize(11.5).FontWeight(600).TextColor(pal.muted).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("%d 本", len(recent)))).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine()
 			})
 		}
 		ui.Spacer(c)
@@ -935,7 +935,7 @@ func (a *app) fqRecentView(c *ui.Context, f *fqApp) {
 			ui.Box(c).Size(60, 60).Radius(18).Center().Background(pal.hover).Children(func() {
 				ui.Icon(c, iconHistory).Size(26, 26).TextColor(pal.muted)
 			})
-			ui.Text(c, tl(onOff(a.incognito, "无痕模式已开启", "还没有阅读记录"))).FontSize(15.5).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl(onOff(a.incognito, "无痕模式已开启", "还没有阅读记录"))).FontSize(15.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			ui.Text(c, tl(onOff(a.incognito, "不再记录阅读进度，已有记录暂时隐藏，在设置 → 观看记录里关闭后恢复显示。",
 				"读过的小说与章节进度会保存在本地"))).FontSize(12.5).TextColor(pal.muted)
 			if ui.Button(c.Key("fq-recent-mall"), tl("逛逛书城")).Clicked() {
@@ -965,11 +965,11 @@ func (a *app) fqRecentView(c *ui.Context, f *fqApp) {
 				})
 				ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						rawText(c, fqFirstNonEmpty(it.Title, it.BookID)).FontSize(14.5).FontWeight(600).
+						rawText(c, fqFirstNonEmpty(it.Title, it.BookID)).FontSize(14.5).FontWeight(boldWeight(600)).
 							TextColor(onOff(row.Hovered(), pal.accent, pal.strong)).SingleLine().Shrink(1).MinWidth(0)
 						if score := fq.NormalizeBookScore(it.Score); score != "" {
 							ui.Row(c).Height(20).PaddingX(6).Radius(5).AlignItems(ui.Center).Background(ui.Hex("#e6a23c").Alpha(0.14)).Children(func() {
-								ui.Text(c, tl(fmt.Sprintf("★ %s 分", score))).FontSize(11).FontWeight(700).TextColor(ui.Hex("#e6a23c")).SingleLine()
+								ui.Text(c, tl(fmt.Sprintf("★ %s 分", score))).FontSize(11).FontWeight(boldWeight(700)).TextColor(ui.Hex("#e6a23c")).SingleLine()
 							})
 						}
 						if fqNormSource(it.SourceID) != fq.BuiltinSourceID {
@@ -1223,14 +1223,14 @@ func (a *app) fqDetailHero(c *ui.Context, f *fqApp, d *fqDetailState, sum fq.Boo
 			ui.Column(c).Gap(10).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 				// Title + status pill
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
-					rawText(c, fqFirstNonEmpty(sum.Title, d.bookID)).FontSize(22).FontWeight(700).
+					rawText(c, fqFirstNonEmpty(sum.Title, d.bookID)).FontSize(22).FontWeight(boldWeight(700)).
 						TextColor(pal.strong).LineHeight(1.25).Shrink(1).MinWidth(0)
 					if status != "" {
 						isDone := status == "已完结"
 						bg := onOff(isDone, tvOKColor.Alpha(0.14), pal.accent.Alpha(0.14))
 						fg := onOff(isDone, tvOKColor, pal.accent)
 						ui.Row(c).Height(22).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(bg).Children(func() {
-							ui.Text(c, tl(status)).FontSize(11).FontWeight(600).TextColor(fg).SingleLine()
+							ui.Text(c, tl(status)).FontSize(11).FontWeight(boldWeight(600)).TextColor(fg).SingleLine()
 						})
 					}
 					if fqNormSource(d.sourceID) != fq.BuiltinSourceID {
@@ -1252,7 +1252,7 @@ func (a *app) fqDetailHero(c *ui.Context, f *fqApp, d *fqDetailState, sum fq.Boo
 					}
 					if score := fq.NormalizeBookScore(sum.Score); score != "" {
 						ui.Row(c).Height(24).PaddingX(9).Radius(6).AlignItems(ui.Center).Background(ui.Hex("#e6a23c").Alpha(0.16)).Children(func() {
-							ui.Text(c, tl(fmt.Sprintf("★ %s 分", score))).FontSize(12.5).FontWeight(700).TextColor(ui.Hex("#e6a23c")).SingleLine()
+							ui.Text(c, tl(fmt.Sprintf("★ %s 分", score))).FontSize(12.5).FontWeight(boldWeight(700)).TextColor(ui.Hex("#e6a23c")).SingleLine()
 						})
 						scoreCount := d.reviews.scoreCount
 						if scoreCount <= 0 && d.detail != nil {
@@ -1319,7 +1319,7 @@ func (a *app) fqDetailHero(c *ui.Context, f *fqApp, d *fqDetailState, sum fq.Boo
 					}
 					primary.Children(func() {
 						ui.Icon(c, fqIconBookOpen).Size(15, 15).TextColor(white)
-						ui.Text(c, tl(readLabel)).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+						ui.Text(c, tl(readLabel)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					})
 					if primary.Clicked() {
 						a.fqStartOrResume(d)
@@ -1352,7 +1352,7 @@ func (a *app) fqDetailHero(c *ui.Context, f *fqApp, d *fqDetailState, sum fq.Boo
 func (a *app) fqDetailTOCBar(c *ui.Context, d *fqDetailState, inset float32) {
 	ui.Row(c.Key("fq-toc-bar")).Padding(6, inset+barGutter, 10, inset).Gap(10).AlignItems(ui.Center).Children(func() {
 		ui.Box(c).Width(3.5).Height(16).Radius(2).Background(pal.accent)
-		ui.Text(c, tl("目录")).FontSize(16.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("目录")).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		if len(d.volumes) > 1 {
 			ui.Text(c, tl(fmt.Sprintf("%d 卷 · %d 章", len(d.volumes), len(d.chapters)))).FontSize(12.5).TextColor(pal.muted).SingleLine()
 		} else if len(d.chapters) > 0 {
@@ -1426,10 +1426,10 @@ func (a *app) fqTOCRowView(c *ui.Context, d *fqDetailState, r fqTOCRow, shelfIte
 			b.Children(func() {
 				ui.Icon(c, onOff(r.volExpanded, iconChevronDown, iconNext)).Size(13, 13).TextColor(pal.muted)
 				if r.volName != "" {
-					rawText(c, r.volName).FontSize(13.5).FontWeight(600).TextColor(pal.strong).
+					rawText(c, r.volName).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).
 						SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				} else {
-					ui.Text(c, tl("正文")).FontSize(13.5).FontWeight(600).TextColor(pal.strong).
+					ui.Text(c, tl("正文")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).
 						SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				}
 				ui.Text(c, tl(fmt.Sprintf("%d 章", r.volCount))).FontSize(11.5).TextColor(pal.faint).SingleLine()
@@ -1469,11 +1469,11 @@ func (a *app) fqTOCRowView(c *ui.Context, d *fqDetailState, r fqTOCRow, shelfIte
 				titleColor = pal.muted
 			}
 			rawText(c, fqFirstNonEmpty(ch.Title, ch.ItemID)).FontSize(13.5).
-				FontWeight(onOff(isCurrent, 600, 400)).TextColor(titleColor).
+				FontWeight(boldWeight(onOff(isCurrent, 600, 400))).TextColor(titleColor).
 				SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			if isCurrent {
 				ui.Row(c).Height(20).PaddingX(7).Radius(5).AlignItems(ui.Center).Background(pal.accent.Alpha(0.16)).Children(func() {
-					ui.Text(c, tl("上次读到")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+					ui.Text(c, tl("上次读到")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 				})
 			}
 			if isLocked {
@@ -1560,18 +1560,18 @@ func (a *app) fqPosterCard(c *ui.Context, f *fqApp, b fq.BookSummary) ui.Element
 				ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(22, 8, 6, 8).Gap(4).AlignItems(ui.Center).
 					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.78), 180).Children(func() {
 					if status != "" {
-						ui.Text(c, tl(status)).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+						ui.Text(c, tl(status)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					} else {
 						ui.Spacer(c)
 					}
 					if score != "" {
-						ui.Text(c, fmt.Sprintf("★ %s", score)).FontSize(11.5).FontWeight(700).TextColor(ui.Hex("#ffd166")).SingleLine()
+						ui.Text(c, fmt.Sprintf("★ %s", score)).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(ui.Hex("#ffd166")).SingleLine()
 					}
 				})
 			}
 		})
 		ui.Column(c).Gap(2).Children(func() {
-			rawText(c, fqFirstNonEmpty(b.Title, b.BookID)).FontSize(13.5).FontWeight(600).LineHeight(1.32).
+			rawText(c, fqFirstNonEmpty(b.Title, b.BookID)).FontSize(13.5).FontWeight(boldWeight(600)).LineHeight(1.32).
 				TextColor(onOff(hovered, pal.accent, pal.text)).MaxLines(2)
 			meta := b.Author
 			if meta == "" {
@@ -1615,7 +1615,7 @@ func (a *app) fqWideBookCard(c *ui.Context, f *fqApp, b fq.BookSummary, rankNum 
 			}
 			ui.Box(c).Width(28).Padding(4, 0, 0, 0).Center().Shrink(0).Children(func() {
 				ui.Text(c, fmt.Sprintf("%d", rankNum)).FontSize(onOff[float32](rankNum <= 3, 18, 14.5)).
-					FontWeight(700).TextColor(col).SingleLine()
+					FontWeight(boldWeight(700)).TextColor(col).SingleLine()
 			})
 		}
 		cov := ui.Box(c).Width(74).Height(99).Radius(8).Clip().Background(pal.well).
@@ -1625,11 +1625,11 @@ func (a *app) fqWideBookCard(c *ui.Context, f *fqApp, b fq.BookSummary, rankNum 
 		})
 		ui.Column(c).Gap(5).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				rawText(c, fqFirstNonEmpty(b.Title, b.BookID)).FontSize(15).FontWeight(700).
+				rawText(c, fqFirstNonEmpty(b.Title, b.BookID)).FontSize(15).FontWeight(boldWeight(700)).
 					TextColor(onOff(hovered, pal.accent, pal.strong)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if score := fq.NormalizeBookScore(b.Score); score != "" {
 					ui.Row(c).Height(21).PaddingX(7).Radius(5).AlignItems(ui.Center).Background(ui.Hex("#e6a23c").Alpha(0.14)).Shrink(0).Children(func() {
-						ui.Text(c, tl(fmt.Sprintf("★ %s 分", score))).FontSize(11.5).FontWeight(700).TextColor(ui.Hex("#e6a23c")).SingleLine()
+						ui.Text(c, tl(fmt.Sprintf("★ %s 分", score))).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(ui.Hex("#e6a23c")).SingleLine()
 					})
 				}
 			})
@@ -1751,9 +1751,9 @@ func fqFilterChip(c *ui.Context, key, label string, active, raw bool) ui.Element
 	tc := onOff(active, pal.accent, onOff(b.Hovered(), pal.text, pal.muted))
 	b.Children(func() {
 		if raw {
-			rawText(c, label).FontSize(12.5).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+			rawText(c, label).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 		} else {
-			ui.Text(c, tl(label)).FontSize(12.5).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+			ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 		}
 	})
 	return b
@@ -1773,7 +1773,7 @@ func fqActionPill(c *ui.Context, key string, icon *ui.SVG, label string, active 
 	tc := onOff(active, pal.accent, pal.text)
 	b.Children(func() {
 		ui.Icon(c, icon).Size(13.5, 13.5).TextColor(tc)
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 	})
 	return b
 }

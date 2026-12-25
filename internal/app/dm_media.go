@@ -77,7 +77,7 @@ func (a *app) dmEmojiPicker(c *ui.Context, d *dms, id string, wrap, smile, input
 					b.Background(pal.hover)
 				}
 				b.Children(func() {
-					ui.Text(c, tl(label)).FontSize(12.5).FontWeight(600).TextColor(onOff(d.tab == tab, pal.accent, pal.muted))
+					ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(d.tab == tab, pal.accent, pal.muted))
 				})
 				if b.Clicked() {
 					d.tab = tab

@@ -59,7 +59,7 @@ func (a *app) biliDrawerTabButton(c *ui.Context, key, label string, active, comp
 		tc = pal.text
 	}
 	btn.Children(func() {
-		ui.Text(c, tl(label)).FontSize(fontSize).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+		ui.Text(c, tl(label)).FontSize(fontSize).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 		bar := ui.Box(c).Width(barW).Height(2.5).Radius(2)
 		if active {
 			bar.Background(pal.accent)
@@ -265,7 +265,7 @@ func (a *app) biliSummaryDrawerBody(c *ui.Context, _ *biliApp, bp *biliPlayer) {
 			if isAI {
 				ui.Icon(c, iconSpark).Size(12, 12).TextColor(pal.accent)
 			}
-			ui.Text(c, tl(badgeText)).FontSize(11.5).FontWeight(600).
+			ui.Text(c, tl(badgeText)).FontSize(11.5).FontWeight(boldWeight(600)).
 				TextColor(onOff(isAI, pal.accent, pal.muted)).SingleLine()
 		})
 
@@ -327,7 +327,7 @@ func (a *app) biliSummaryDrawerBody(c *ui.Context, _ *biliApp, bp *biliPlayer) {
 				Center().FocusRing(false).Label(tl("重新获取"))
 			retry.Background(onOff(retry.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 			retry.Children(func() {
-				ui.Text(c, tl("重新获取")).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+				ui.Text(c, tl("重新获取")).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 			if retry.Clicked() {
 				a.biliEnsureSummary(bp, true)
@@ -344,14 +344,14 @@ func (a *app) biliSummaryDrawerBody(c *ui.Context, _ *biliApp, bp *biliPlayer) {
 		if strings.TrimSpace(data.Summary) != "" {
 			ui.Column(c.Key("bili-sum-overview")).Padding(12, 14).Gap(6).Radius(10).
 				Background(pal.pillBg).Border(1, pal.cardBorder).AlignItems(ui.Stretch).Children(func() {
-				ui.Text(c, tl("内容摘要")).FontSize(11.5).FontWeight(600).TextColor(pal.faint).SingleLine()
+				ui.Text(c, tl("内容摘要")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.faint).SingleLine()
 				ui.Text(c, tl(data.Summary)).FontSize(13).LineHeight(1.52).TextColor(pal.text).Selectable()
 			})
 		}
 
 		if len(data.Outline) > 0 {
 			ui.Column(c.Key("bili-sum-outline")).Gap(8).AlignItems(ui.Stretch).Children(func() {
-				ui.Text(c, tl("分段要点")).FontSize(12).FontWeight(600).TextColor(pal.faint).SingleLine()
+				ui.Text(c, tl("分段要点")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint).SingleLine()
 				for i, sec := range data.Outline {
 					a.biliSummarySectionCard(c, bp, s, "out", i, sec, i == activeSec, onOff(i == activeSec, activePt, -1))
 				}
@@ -361,7 +361,7 @@ func (a *app) biliSummaryDrawerBody(c *ui.Context, _ *biliApp, bp *biliPlayer) {
 		if len(data.Subtitle) > 0 {
 			subSec, subPt := biliSummaryActiveIndices(data.Subtitle, at)
 			ui.Column(c.Key("bili-sum-sub-outline")).Gap(8).AlignItems(ui.Stretch).Children(func() {
-				ui.Text(c, tl("字幕要点")).FontSize(12).FontWeight(600).TextColor(pal.faint).SingleLine()
+				ui.Text(c, tl("字幕要点")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint).SingleLine()
 				for i, sec := range data.Subtitle {
 					a.biliSummarySectionCard(c, bp, s, "sub", i, sec, i == subSec, onOff(i == subSec, subPt, -1))
 				}
@@ -389,7 +389,7 @@ func (a *app) biliSummarySectionCard(c *ui.Context, bp *biliPlayer, s *biliSumma
 				Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).
 				Label(tl(biliFirstNonEmpty(sec.Title, biliClock(sec.At))))
 			titleBtn.Children(func() {
-				ui.Text(c, tl(biliFirstNonEmpty(sec.Title, biliClock(sec.At)))).FontSize(13).FontWeight(600).
+				ui.Text(c, tl(biliFirstNonEmpty(sec.Title, biliClock(sec.At)))).FontSize(13).FontWeight(boldWeight(600)).
 					LineHeight(1.35).TextColor(onOff(secActive || titleBtn.Hovered(), pal.accent, pal.strong)).MaxLines(2)
 			})
 			if titleBtn.Clicked() {
@@ -456,7 +456,7 @@ func (a *app) biliSummaryTimePill(c *ui.Context, bp *biliPlayer, key string, at 
 		btn.Background(pal.accent.Alpha(0.13)).Border(1, pal.accent.Alpha(0.28))
 	}
 	btn.Children(func() {
-		ui.Text(c, tl(clock)).FontSize(11).FontWeight(600).
+		ui.Text(c, tl(clock)).FontSize(11).FontWeight(boldWeight(600)).
 			TextColor(onOff(active, white, pal.accent)).SingleLine()
 	})
 	if btn.Clicked() {
@@ -468,7 +468,7 @@ func (a *app) biliSummaryTimeChipVisual(c *ui.Context, at time.Duration, active 
 	clock := biliClock(at)
 	ui.Row(c).Height(20).PaddingX(6).Radius(10).MarginTop(1).Shrink(0).AlignItems(ui.Center).
 		Background(onOff(active, pal.accent, pal.accent.Alpha(0.12))).Children(func() {
-		ui.Text(c, tl(clock)).FontSize(10.5).FontWeight(600).
+		ui.Text(c, tl(clock)).FontSize(10.5).FontWeight(boldWeight(600)).
 			TextColor(onOff(active, white, pal.accent)).SingleLine()
 	})
 }

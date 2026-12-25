@@ -84,7 +84,7 @@ func (a *app) pluginUserView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 	ui.Scroll(c.Key(prefix+"-scroll")).Grow(1).Padding(8, inset+barGutter, 28, inset).Gap(22).TrackScroll(&l.scroll).Children(func() {
 		a.pluginUserHead(c, p, prefix, up)
 		ui.Column(c).Gap(6).Children(func() {
-			ui.Text(c, tl("笔记")).FontSize(16).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl("笔记")).FontSize(16).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			ui.Box(c).Width(28).Height(2).Radius(1).Background(pal.accent)
 		})
 		a.pluginErrorBanner(c, prefix+":notes", onOff(pluginGuestRefused(p, l), "", l.err), func() { a.pluginLoadSearchPage(p, pg, false) })
@@ -112,7 +112,7 @@ func (a *app) pluginUserHead(c *ui.Context, p *pluginApp, key string, up *plugin
 		a.pluginAvatar(c, p, avatar, name, 120)
 		ui.Column(c).Gap(10).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-				rawText(c, name).FontSize(24).FontWeight(600).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+				rawText(c, name).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 				if prof != nil && p.hasCap(plugin.CapInteract) && prof.ID != p.authInfo.UserID {
 					target := plugin.UserList(up.who)
 					st := p.noteState(target, &plugin.NoteSocial{Following: prof.Following})
@@ -121,7 +121,7 @@ func (a *app) pluginUserHead(c *ui.Context, p *pluginApp, key string, up *plugin
 					b := ui.ButtonBase(c.Key(key + "-follow")).Height(36).PaddingX(24).Radius(18).Center().FocusRing(false).Label(tl(label))
 					b.Background(onOff(following, onOff(b.Hovered(), pal.hover, pal.well), onOff(b.Hovered(), pal.accent.Alpha(0.88), pal.accent)))
 					b.Children(func() {
-						ui.Text(c, tl(label)).FontSize(15).FontWeight(600).TextColor(onOff(following, pal.muted, white))
+						ui.Text(c, tl(label)).FontSize(15).FontWeight(boldWeight(600)).TextColor(onOff(following, pal.muted, white))
 					})
 					if b.Clicked() {
 						a.pluginInteract(p, st, target, plugin.InteractFollow)
@@ -146,7 +146,7 @@ func (a *app) pluginUserHead(c *ui.Context, p *pluginApp, key string, up *plugin
 						label string
 					}{{prof.Follows, "关注"}, {prof.Fans, "粉丝"}, {prof.Liked, "获赞与收藏"}} {
 						ui.Row(c).Gap(5).AlignItems(ui.End).Children(func() {
-							rawText(c, fqFormatCompactCount(n.n)).FontSize(15).FontWeight(600).TextColor(pal.strong)
+							rawText(c, fqFormatCompactCount(n.n)).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.strong)
 							ui.Text(c, tl(n.label)).FontSize(13.5).TextColor(pal.muted)
 						})
 					}
@@ -397,9 +397,9 @@ func (a *app) pluginNoteText(c *ui.Context, p *pluginApp, key, text string, o no
 				offset++
 				continue
 			case noteSegTopic, noteSegAt:
-				out = append(out, ui.Span{Text: s.text, Size: o.size, Weight: o.weight, Color: pluginNoteLinkColor()})
+				out = append(out, ui.Span{Text: s.text, Size: o.size, Weight: boldWeight(o.weight), Color: pluginNoteLinkColor()})
 			default:
-				out = append(out, ui.Span{Text: s.text, Size: o.size, Weight: o.weight})
+				out = append(out, ui.Span{Text: s.text, Size: o.size, Weight: boldWeight(o.weight)})
 			}
 			offset += utf8.RuneCountInString(s.text)
 		}
@@ -419,7 +419,7 @@ func (a *app) pluginNoteText(c *ui.Context, p *pluginApp, key, text string, o no
 				offset += utf8.RuneCountInString(s.text)
 				link := ui.Link(c.Key(fmt.Sprintf("%s-link:%d", key, i)), rawStr(s.text), "").FontSize(o.size).DecorationColor(ui.Color{})
 				if o.weight > 0 {
-					link.FontWeight(o.weight)
+					link.FontWeight(boldWeight(o.weight))
 				}
 				link.TextColor(hoverLinkInk(pluginNoteLinkColor(), link.Hovered()))
 				if link.Clicked() {

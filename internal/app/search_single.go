@@ -11,7 +11,7 @@ import (
 
 func (a *app) searchHeader(c *ui.Context, p *page) {
 	ui.Row(c.Key("search-header")).Padding(4, 24, 12, 24).AlignItems(ui.Center).Gap(12).Children(func() {
-		ui.Text(c, tl(p.title)).FontSize(16).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+		ui.Text(c, tl(p.title)).FontSize(16).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if !p.isLiveOnly() {
 			segmented(c, "search-layout", "搜索结果布局", onOff(a.searchSingle, "单列", "多列"), []string{"多列", "单列"}, func(label string) {
 				a.searchSingle = label == "单列"
@@ -39,7 +39,7 @@ func (a *app) searchFilterButton(c *ui.Context, p *page) {
 		b.Background(pal.hover)
 	}
 	b.Children(func() {
-		ui.Text(c, tl("筛选")).FontSize(13).FontWeight(onOff(on, 600, 500)).TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
+		ui.Text(c, tl("筛选")).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
 		ui.Icon(c, onOff(p.filterOpen, iconChevronUp, iconChevronDown)).Size(14, 14).TextColor(onOff(on, pal.accent, pal.muted))
 	})
 	if b.Clicked() {

@@ -301,7 +301,7 @@ func hgUpdateBadge(c *ui.Context, e hgTrackEntry) {
 	}
 	ui.Row(c).Height(21).PaddingX(7).Gap(4).Radius(11).AlignItems(ui.Center).Background(ui.Hex("#dc3348")).Children(func() {
 		ui.Box(c).Size(5, 5).Radius(3).Background(white)
-		ui.Text(c, tl(e.update)).FontSize(11).FontWeight(700).TextColor(white).SingleLine()
+		ui.Text(c, tl(e.update)).FontSize(11).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 	})
 }
 

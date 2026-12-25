@@ -327,7 +327,7 @@ func (a *app) sessionVaultDialog(c *ui.Context) {
 		panel.Width(min(440, width-32)).Padding(18, 20, 20, 20).Gap(10).Radius(14).Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl(title))
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl(title)).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key("close-session-vault"), iconClose, 16, pal.muted, "关闭加密会话窗口").Clicked() {
 				st.wipe()
 			}
@@ -336,7 +336,7 @@ func (a *app) sessionVaultDialog(c *ui.Context) {
 			ui.Box(c).Padding(10, 12).Radius(10).Background(pal.hover).Border(1, pal.hairline).Children(func() { ui.Text(c, tl(msg)).FontSize(12).TextColor(pal.accent) })
 		}
 		passInput := func(key string, box *ui.Handle, val *string, placeholder, label string) {
-			ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(pal.text)
+			ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.text)
 			ui.Row(c.Key(key+"-wrap")).Height(34).PaddingX(10).Radius(8).AlignItems(ui.Center).Background(pal.searchTint).
 				Border(1, onOff(c.Focused(*box), pal.focusBorder, pal.searchBorder)).Children(func() {
 				ui.TextInputBase(c.Key(key), val).Bind(box).Grow(1).Password().Placeholder(tl(placeholder)).FontSize(12.5).Label(tl(label))
@@ -344,7 +344,7 @@ func (a *app) sessionVaultDialog(c *ui.Context) {
 		}
 		checklist := func(header string) {
 			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, tl(header)).FontSize(12.5).FontWeight(600).TextColor(pal.text).Grow(1)
+				ui.Text(c, tl(header)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text).Grow(1)
 				if len(st.items) > 1 {
 					if ui.Button(c.Key("sv-all"), tl("全选")).Clicked() {
 						st.selectAll(true)

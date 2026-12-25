@@ -545,7 +545,7 @@ func (a *app) dyMusicRow(c *ui.Context, p *page, m dy.Music) {
 		b.Children(func() {
 			a.musicCover(c, m, 44, current && !pl.paused, b.Hovered())
 			ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ui.Text(c, rawStr(title)).FontSize(14).FontWeight(600).TextColor(onOff(current, pal.accent, pal.strong)).SingleLine()
+				ui.Text(c, rawStr(title)).FontSize(14).FontWeight(boldWeight(600)).TextColor(onOff(current, pal.accent, pal.strong)).SingleLine()
 				ui.Text(c, rawStr(onOff(len(m.URLs) == 0, tl("已下架"), rawStr(m.Author)))).FontSize(12).TextColor(pal.muted).SingleLine()
 			})
 			if m.Duration > 0 {
@@ -596,7 +596,7 @@ func (a *app) dyMusicBar(c *ui.Context, pl *dyMusicPlayer) {
 		Background(pal.pillBg).Border(1, pal.pillBorder).Children(func() {
 		a.musicCover(c, pl.music, 44, false, false)
 		ui.Column(c).Gap(3).Width(190).Shrink(1).MinWidth(0).Children(func() {
-			ui.Text(c, rawStr(firstNonEmptyStr(pl.music.Title, "视频原声"))).FontSize(13.5).FontWeight(600).TextColor(pal.strong).SingleLine()
+			ui.Text(c, rawStr(firstNonEmptyStr(pl.music.Title, "视频原声"))).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 			ui.Text(c, rawStr(pl.music.Author)).FontSize(12).TextColor(pal.muted).SingleLine()
 		})
 		if iconButton(c.Key("prev"), iconBack, 16, pal.text, "上一首").Clicked() && !a.stepDyMusic(-1) {

@@ -214,6 +214,7 @@ type settings struct {
 	WheelZoomMin          int           `json:"wheelZoomMin,omitempty"`          // the least it zooms to in percent, 0 for 80
 	WheelZoomMax          int           `json:"wheelZoomMax,omitempty"`          // the most, 0 for 150
 	UIFont                string        `json:"uiFont,omitempty"`                // 界面字体, "" for default, preset value, or custom family list (#498)
+	UIBoldMax             int           `json:"uiBoldMax,omitempty"`             // 界面粗体字重: the heaviest text gets, 600 or 500; 0 for as designed (#1545)
 	YTQuality             int           `json:"ytQuality,omitempty"`             // MyYouTube's 固定画质, a height of ytQualities; 0 for 自动 (#128)
 	YTTheater             bool          `json:"ytTheater,omitempty"`             // MyYouTube opens videos in 剧场 (#130)
 	YTSubtitles           *bool         `json:"ytSubtitles,omitempty"`           // Subtitles for MyYouTube; nil, from before it had its own, follows that (#758)
@@ -540,6 +541,7 @@ func (s settings) equal(other settings) bool {
 		pickPct(s.WheelZoomMin, wheelZoomMins, wheelZoomMinDefault) == pickPct(other.WheelZoomMin, wheelZoomMins, wheelZoomMinDefault) &&
 		pickPct(s.WheelZoomMax, wheelZoomMaxes, wheelZoomMaxDefault) == pickPct(other.WheelZoomMax, wheelZoomMaxes, wheelZoomMaxDefault) &&
 		strings.TrimSpace(s.UIFont) == strings.TrimSpace(other.UIFont) &&
+		s.UIBoldMax == other.UIBoldMax &&
 		s.YTQuality == other.YTQuality &&
 		s.YTTheater == other.YTTheater &&
 		s.YTAnonymousPlay == other.YTAnonymousPlay &&
@@ -1159,6 +1161,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.hub.SetPaused(a.incognito)
 	a.wheelZoomStep, a.wheelZoomMin, a.wheelZoomMax = s.WheelZoomStep, s.WheelZoomMin, s.WheelZoomMax
 	a.setUIFont(s.UIFont)
+	setUIBoldMax(s.UIBoldMax)
 	if slices.Contains(ytQualities, s.YTQuality) {
 		a.ytQuality = s.YTQuality
 	}
@@ -1484,6 +1487,7 @@ func (a *app) current() settings {
 		WheelZoomMin:          a.wheelZoomMin,
 		WheelZoomMax:          a.wheelZoomMax,
 		UIFont:                strings.TrimSpace(a.uiFont),
+		UIBoldMax:             int(uiBoldMax.Load()),
 		YTQuality:             a.ytQuality,
 		YTTheater:             a.ytTheater,
 		YTAnonymousPlay:       a.ytAnonymous.Load(),
@@ -2047,7 +2051,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 				ui.Column(c.Key("settings-nav")).Width(navW).Padding(16, 12, 12, 12).Gap(4).
 					Background(onOff(pal.dark, pal.raised, pal.bg)).Role(ui.RoleTabList).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Padding(0, 6, 8, 8).Gap(6).Children(func() {
-						ui.Text(c, tl("设置")).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+						ui.Text(c, tl("设置")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 						curBadge := ui.ButtonBase(c.Key("settings-nav-cur-mode")).Row().Height(22).PaddingX(7).Gap(4).Radius(6).
 							AlignItems(ui.Center).FocusRing(false).Background(pal.press).Label(tl("当前模式"))
 						curBadge.Children(func() {
@@ -2076,7 +2080,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 						if secIdx == 0 {
 							topMargin = 2
 						}
-						ui.Text(c, tl(sec.title)).FontSize(11).FontWeight(600).TextColor(pal.faint).Padding(topMargin, 10, 3, 10).SingleLine()
+						ui.Text(c, tl(sec.title)).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.faint).Padding(topMargin, 10, 3, 10).SingleLine()
 						for _, p := range sec.pages {
 							name := settingsPageNames[p]
 							on := !searching && p == a.settingsPage
@@ -2099,7 +2103,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 								} else {
 									ui.Icon(c, settingsPageIcons[p]).Size(15, 15).TextColor(onOff(on, pal.strong, pal.muted))
 								}
-								ui.Text(c, tl(name)).FontSize(13).FontWeight(onOff(on, 600, 500)).TextColor(onOff(on, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+								ui.Text(c, tl(name)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 								if p == settingsPlugins && a.pluginUpdateCount() > 0 {
 									ui.Box(c.Key("settings-nav-plg-dot")).Size(6, 6).Radius(3).Background(pal.accent)
 								}
@@ -2144,7 +2148,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 						if searching {
 							headerTitle = "搜索结果"
 						}
-						ui.Text(c, tl(headerTitle)).FontSize(15).FontWeight(700).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+						ui.Text(c, tl(headerTitle)).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 						if !searching && a.settingsPage != settingsModes {
 							jb := ui.ButtonBase(c.Key("settings-jump-mode")).Row().Height(28).PaddingX(10).Gap(6).Radius(8).
 								AlignItems(ui.Center).FocusRing(false).Border(1, pal.hairline).Label(tl("当前模式设置"))
@@ -2208,7 +2212,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 									if bmp := a.modeLogo(logoMode); bmp != nil {
 										ui.Image(c, bmp).Size(14, 14).Radius(3)
 									}
-									ui.Text(c, tl(label)).FontSize(11.5).FontWeight(onOff(on, 600, 500)).
+									ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 										TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 								})
 								if b.Clicked() {
@@ -2359,7 +2363,7 @@ func (s *settingsUI) group(title string, body func()) {
 			if s.groupIdx == 0 {
 				top = 4
 			}
-			ui.Text(s.c, tl(title)).FontSize(12).FontWeight(600).TextColor(pal.muted).Margin(top, 4, 8, 4)
+			ui.Text(s.c, tl(title)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Margin(top, 4, 8, 4)
 		} else if s.groupIdx > 0 {
 			ui.Box(s.c).Height(14)
 		}
@@ -2401,7 +2405,7 @@ func (s *settingsUI) group(title string, body func()) {
 	if s.groupIdx == 0 {
 		top = 4
 	}
-	ui.Text(s.c, tl(heading)).FontSize(12).FontWeight(600).TextColor(pal.muted).Margin(top, 4, 8, 4)
+	ui.Text(s.c, tl(heading)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Margin(top, 4, 8, 4)
 	s.groupIdx++
 	ui.Column(s.c).Radius(12).Background(pal.hover).Border(1, pal.hairline).Clip().Children(func() {
 		s.rows = 0
@@ -2488,7 +2492,7 @@ func segmentedNamed(c *ui.Context, key, label, cur string, opts []string, names 
 				b.Background(pal.hover)
 			}
 			b.Children(func() {
-				ui.Text(c, tl(opt)).FontSize(12).FontWeight(onOff(on, 600, 500)).
+				ui.Text(c, tl(opt)).FontSize(12).FontWeight(boldWeight(onOff(on, 600, 500))).
 					TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 			})
 			if b.Clicked() && !on {
@@ -2596,10 +2600,10 @@ func (a *app) settingsModeHeader(s *settingsUI, m appMode, title string, isCurre
 		if bmp := a.modeLogo(m); bmp != nil {
 			ui.Image(s.c, bmp).Size(15, 15).Radius(3)
 		}
-		ui.Text(s.c, tl(title)).FontSize(12.5).FontWeight(600).TextColor(onOff(isCurrent, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+		ui.Text(s.c, tl(title)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(onOff(isCurrent, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 		if isCurrent {
 			ui.Row(s.c).Height(20).PaddingX(7).Radius(5).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-				ui.Text(s.c, tl("当前正在使用")).FontSize(11).FontWeight(600).TextColor(pal.accent).SingleLine()
+				ui.Text(s.c, tl("当前正在使用")).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			})
 		} else if collapsible {
 			ui.Row(s.c).Gap(3).AlignItems(ui.Center).Children(func() {
@@ -3123,7 +3127,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 		s.groupIdx++
 		a.fqSettingsSection(c, func(title string, body func()) {
 			if title != "" && title != "番茄小说" {
-				ui.Text(c, tl(title)).FontSize(12).FontWeight(600).TextColor(pal.muted).Margin(14, 4, 8, 4)
+				ui.Text(c, tl(title)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Margin(14, 4, 8, 4)
 			}
 			ui.Column(c).Radius(12).Background(pal.hover).Border(1, pal.hairline).Clip().Children(func() {
 				s.rows = 0
@@ -3660,6 +3664,18 @@ func (a *app) settingsLookBody(s *settingsUI) {
 				})
 			})
 		}
+		s.row("界面粗体字重", "标题、名字和数字等粗体文字最粗显示到多少，用可变字体觉得偏粗时可以调细。弹幕的粗细在弹幕设置里单独调", func() {
+			labels, cur := make([]string, len(uiBoldChoices)), ""
+			for i, b := range uiBoldChoices {
+				labels[i] = b.label
+				if int32(b.max) == uiBoldMax.Load() {
+					cur = b.label
+				}
+			}
+			s.seg("uiBoldMax", "界面粗体字重选择", cur, labels, func(v string) {
+				setUIBoldMax(uiBoldChoices[slices.Index(labels, v)].max)
+			})
+		})
 		s.row("侧栏显示文字", "左侧栏图标下方常驻名称，宽度不变", func() {
 			ui.Switch(c.Key("dockLabels"), &a.dockLabels).Label(tl("侧栏显示文字开关"))
 		})
@@ -3883,7 +3899,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 		}[preset]
 		s.row("WASD 与方向键方案", note, func() {
 			if preset == presetCustom {
-				ui.Text(c, tl(keyPresetLabels[presetCustom])).FontSize(12).FontWeight(600).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl(keyPresetLabels[presetCustom])).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			}
 			opts := []string{keyPresetLabels[presetMerged], keyPresetLabels[presetSplit]}
 			s.seg("keys-preset", "WASD 与方向键方案", keyPresetLabels[preset], opts, func(v string) {
@@ -3934,7 +3950,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 				b.Background(pal.hover).Border(1, pal.hairline)
 			}
 			b.Children(func() {
-				ui.Text(c, tl(sc.label)).FontSize(11.5).FontWeight(onOff(on, 600, 500)).
+				ui.Text(c, tl(sc.label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 					TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 			})
 			if b.Clicked() {
@@ -3944,7 +3960,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 	})
 	pill := func(e ui.Element, name string, color ui.Color) {
 		e.Height(26).PaddingX(10).Radius(6).AlignItems(ui.Center).Background(pal.raised).Border(1, color).Children(func() {
-			ui.Text(c, tl(name)).FontSize(12.5).FontWeight(600).TextColor(pal.text).SingleLine()
+			ui.Text(c, tl(name)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 		})
 	}
 	q := strings.ToLower(strings.TrimSpace(a.settingsKeyQuery))
@@ -4101,7 +4117,7 @@ func (a *app) keyModToggles(c *ui.Context, r *keyRecording) {
 				t.Border(1, pal.hairline)
 			}
 			t.Children(func() {
-				ui.Text(c, tl(m.label)).FontSize(11.5).FontWeight(onOff(on, 600, 500)).TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
+				ui.Text(c, tl(m.label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 			})
 		}
 		ft := ui.Box(c.Key("key-f13-toggle")).Height(24).PaddingX(8).Radius(6).Center().Cursor(ui.CursorPointer).
@@ -4122,7 +4138,7 @@ func (a *app) keyModToggles(c *ui.Context, r *keyRecording) {
 			ft.Border(1, pal.hairline)
 		}
 		ft.Children(func() {
-			ui.Text(c, rawStr("F13–F24")).FontSize(11.5).FontWeight(onOff(r.fKeys, 600, 500)).TextColor(onOff(r.fKeys, pal.strong, pal.muted)).SingleLine()
+			ui.Text(c, rawStr("F13–F24")).FontSize(11.5).FontWeight(boldWeight(onOff(r.fKeys, 600, 500))).TextColor(onOff(r.fKeys, pal.strong, pal.muted)).SingleLine()
 		})
 	})
 	if !r.fKeys {

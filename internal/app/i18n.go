@@ -118,7 +118,7 @@ func langSegmented(c *ui.Context) {
 				b.Background(pal.hover)
 			}
 			b.Children(func() {
-				ui.Text(c, opt).FontSize(12).FontWeight(onOff(on, 600, 500)).
+				ui.Text(c, opt).FontSize(12).FontWeight(boldWeight(onOff(on, 600, 500))).
 					TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 			})
 			if b.Clicked() && !on {
@@ -281,7 +281,7 @@ func tiktokRegionSelect(c *ui.Context, selected *string) ui.Element {
 					item.Background(t.Surface)
 				}
 				item.Children(func() {
-					ui.Text(c, preset.code).FontWeight(600).SingleLine()
+					ui.Text(c, preset.code).FontWeight(boldWeight(600)).SingleLine()
 					ui.Spacer(c)
 					ui.Text(c, tl(preset.name)).TextColor(onOff(item.Highlighted(), t.AccentText, t.TextMuted)).SingleLine()
 				})

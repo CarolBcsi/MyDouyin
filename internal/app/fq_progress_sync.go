@@ -706,7 +706,7 @@ func (a *app) fqReaderCloudAutoSyncRow(c *ui.Context, f *fqApp, rp fqReaderPalet
 			btn.Background(onOff(btn.Hovered(), rp.hover, rp.chrome)).Border(1, rp.hairline)
 		}
 		btn.Children(func() {
-			ui.Text(c, tl(onOff(autoOn, "已开启", "已关闭"))).FontSize(11.5).FontWeight(onOff(autoOn, 600, 500)).
+			ui.Text(c, tl(onOff(autoOn, "已开启", "已关闭"))).FontSize(11.5).FontWeight(boldWeight(onOff(autoOn, 600, 500))).
 				TextColor(onOff(autoOn, rp.accent, rp.muted)).SingleLine()
 		})
 		if btn.Clicked() {

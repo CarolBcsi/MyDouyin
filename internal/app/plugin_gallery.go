@@ -170,7 +170,7 @@ func (a *app) pluginGalleryView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 			info.Width(min(380, width*0.34))
 		}
 		info.Children(func() {
-			rawText(c, g.card.Title).FontSize(19).FontWeight(700).TextColor(pal.strong)
+			rawText(c, g.card.Title).FontSize(19).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			if g.card.Remarks != "" {
 				rawText(c, g.card.Remarks).FontSize(13).TextColor(pal.muted)
 			}
@@ -287,7 +287,7 @@ func (a *app) pluginGalleryPicture(c *ui.Context, p *pluginApp, g *pluginGallery
 		return
 	}
 	ui.Box(c).Absolute().Bottom(12).Right(12).Radius(14).Padding(5, 11).Background(ui.RGBA(0, 0, 0, 0.58)).PassThrough().Children(func() {
-		rawText(c, fmt.Sprintf("%d / %d", g.index+1, n)).FontSize(12).FontWeight(600).TextColor(white)
+		rawText(c, fmt.Sprintf("%d / %d", g.index+1, n)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white)
 	})
 	if isInsPlugin(p) {
 		dots := min(n, 10)
@@ -351,7 +351,7 @@ func (a *app) pluginGalleryTextStage(c *ui.Context, p *pluginApp, prefix string,
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 					a.pluginAvatar(c, p, avatar, author, 34)
 					ui.Column(c).Gap(2).Shrink(1).MinWidth(0).Children(func() {
-						rawText(c, author).FontSize(14.5).FontWeight(600).TextColor(pal.strong).SingleLine()
+						rawText(c, author).FontSize(14.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 						if meta != "" {
 							rawText(c, meta).FontSize(12).TextColor(pal.faint).SingleLine()
 						}
@@ -367,7 +367,7 @@ func (a *app) pluginGalleryTextStage(c *ui.Context, p *pluginApp, prefix string,
 					rawText(c, desc).FontSize(18).LineHeight(1.65).TextColor(pal.strong).Selectable()
 				} else {
 					if title != "" {
-						rawText(c, title).FontSize(19).FontWeight(700).LineHeight(1.45).TextColor(pal.strong).Selectable()
+						rawText(c, title).FontSize(19).FontWeight(boldWeight(700)).LineHeight(1.45).TextColor(pal.strong).Selectable()
 					}
 					if desc != "" {
 						rawText(c, desc).FontSize(16).LineHeight(1.65).TextColor(pal.text).Selectable()

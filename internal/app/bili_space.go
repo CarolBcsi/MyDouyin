@@ -328,7 +328,7 @@ func (a *app) biliLoginRequiredCard(c *ui.Context, key, title, subtitle string) 
 		if biliLogo != nil {
 			ui.Image(c, biliLogo).Size(44, 44).Radius(12).Fit(ui.Cover)
 		}
-		ui.Text(c, tl(title)).FontSize(16).FontWeight(700).TextColor(pal.strong)
+		ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Text(c, tl(subtitle)).FontSize(13).TextColor(pal.muted).TextAlign(ui.Center)
 		if ui.Button(c.Key("bili-need-login-btn:"+key), tl("扫码登录 bilibili")).Clicked() {
 			a.biliOpenLogin()
@@ -349,7 +349,7 @@ func (a *app) biliDynamicView(c *ui.Context, b *biliApp) {
 	winW, _ := a.roomSize(c)
 	inset := biliFeedMargin(winW - a.pageLeft())
 	ui.Row(c.Key("bili-dyn-bar")).Height(48).Padding(4, inset+barGutter, 4, inset).Gap(20).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("关注动态")).FontSize(17).FontWeight(700).TextColor(pal.strong)
+		ui.Text(c, tl("关注动态")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Row(c).Gap(18).AlignItems(ui.Center).Children(func() {
 			if a.biliUnderlineTab(c, "bili-dyn-all", "综合", d.all) && d.filter(true, d.mid) {
 				a.biliLoadDynamic(false)
@@ -404,7 +404,7 @@ func (a *app) biliDynamicUps(c *ui.Context, b *biliApp, d *biliDynamicState, ins
 		}
 		btn.Children(func() {
 			avatar()
-			ui.Text(c, tl(name)).FontSize(13).FontWeight(onOff(active, 600, 500)).
+			ui.Text(c, tl(name)).FontSize(13).FontWeight(boldWeight(onOff(active, 600, 500))).
 				TextColor(onOff(active, pal.accent, pal.text)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			if updated {
 				ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(pal.accent)
@@ -1247,15 +1247,15 @@ func (a *app) biliSpaceView(c *ui.Context, b *biliApp, p *biliPage) {
 			a.biliAvatar(c, b, prof.Avatar, prof.Name, 64)
 			ui.Column(c).Gap(5).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl(biliFirstNonEmpty(prof.Name, fmt.Sprintf("UP %d", sp.mid)))).FontSize(18).FontWeight(700).TextColor(pal.strong).SingleLine()
+					ui.Text(c, tl(biliFirstNonEmpty(prof.Name, fmt.Sprintf("UP %d", sp.mid)))).FontSize(18).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 					if prof.Level > 0 {
 						ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
-							ui.Text(c, fmt.Sprintf("LV%d", prof.Level)).FontSize(10.5).FontWeight(700).TextColor(pal.text)
+							ui.Text(c, fmt.Sprintf("LV%d", prof.Level)).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(pal.text)
 						})
 					}
 					if prof.VIPLabel != "" {
 						ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).Background(pal.accent.Alpha(0.16)).Children(func() {
-							ui.Text(c, tl(prof.VIPLabel)).FontSize(10.5).FontWeight(600).TextColor(pal.accent)
+							ui.Text(c, tl(prof.VIPLabel)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent)
 						})
 					}
 				})
@@ -1263,7 +1263,7 @@ func (a *app) biliSpaceView(c *ui.Context, b *biliApp, p *biliPage) {
 					ui.Text(c, tl(prof.Sign)).FontSize(12.5).TextColor(pal.muted).MaxLines(2)
 				}
 				ui.Row(c).Gap(18).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("粉丝 "+biliCount(prof.Fans))).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+					ui.Text(c, tl("粉丝 "+biliCount(prof.Fans))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text)
 					if prof.Likes > 0 {
 						ui.Text(c, tl("获赞 "+biliCount(prof.Likes))).FontSize(12.5).TextColor(pal.muted)
 					}
@@ -1284,7 +1284,7 @@ func (a *app) biliSpaceView(c *ui.Context, b *biliApp, p *biliPage) {
 				fBtn.Background(onOff(fBtn.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 			}
 			fBtn.Children(func() {
-				ui.Text(c, tl(label)).FontSize(13).FontWeight(600).TextColor(onOff(prof.IsFollowing, pal.muted, white)).SingleLine()
+				ui.Text(c, tl(label)).FontSize(13).FontWeight(boldWeight(600)).TextColor(onOff(prof.IsFollowing, pal.muted, white)).SingleLine()
 			})
 			if fBtn.Clicked() {
 				a.biliToggleSpaceFollow(sp)

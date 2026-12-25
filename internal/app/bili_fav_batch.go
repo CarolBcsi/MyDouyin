@@ -90,7 +90,7 @@ func biliFavPillButton(c *ui.Context, key, label string, primary, disabled bool)
 		btn.Background(onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder)
 	}
 	btn.Children(func() {
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(onOff(primary && !disabled, 600, 500)).TextColor(tc).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(primary && !disabled, 600, 500))).TextColor(tc).SingleLine()
 	})
 	return btn
 }

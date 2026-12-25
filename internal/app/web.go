@@ -1011,9 +1011,9 @@ func (a *app) loginPanel(c *ui.Context) {
 			panel.Size(verifyPanelSize(c.Size()))
 			ui.Row(c).Height(52).PaddingX(18).Gap(12).AlignItems(ui.Center).Children(func() {
 				if l.hint != "" {
-					ui.Text(c, tl(l.hint)).FontSize(13).FontWeight(600).TextColor(pal.accent).Grow(1)
+					ui.Text(c, tl(l.hint)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.accent).Grow(1)
 				} else {
-					ui.Text(c, tl("请在下方完成登录或身份验证")).FontSize(14).FontWeight(600).TextColor(pal.strong).Grow(1)
+					ui.Text(c, tl("请在下方完成登录或身份验证")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
 				}
 				if l.stop == nil {
 					if ui.Button(c.Key("paste-login"), tl("Cookie 登录")).Clicked() {
@@ -1042,7 +1042,7 @@ func (a *app) loginPanel(c *ui.Context) {
 		}
 		ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(pal.popover).
 			Padding(22, 24, 20, 24).Gap(14).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("扫码登录抖音")).FontSize(17).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("扫码登录抖音")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Box(c).Size(220, 220).Radius(12).Background(white).Border(1, pal.hairline).Center().Children(func() {
 				if l.qr != nil {
 					ui.Image(c, l.qr).Size(196, 196).Opacity(onOff(strings.HasPrefix(l.status, "已扫码"), float32(0.25), 1))

@@ -2406,10 +2406,10 @@ func (a *app) fqReaderTopBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp fqRe
 		// Chapter title + book name
 		ui.Row(c.Key("fq-reader-title-wrap")).Gap(8).AlignItems(ui.Center).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			if rd.chapter != nil && strings.TrimSpace(rd.chapter.Title) != "" {
-				rawText(c, rd.chapter.Title).FontSize(14).FontWeight(600).TextColor(rp.strong).
+				rawText(c, rd.chapter.Title).FontSize(14).FontWeight(boldWeight(600)).TextColor(rp.strong).
 					SingleLine().Shrink(1).MinWidth(0)
 			} else {
-				ui.Text(c, tl("阅读")).FontSize(14).FontWeight(600).TextColor(rp.strong).SingleLine()
+				ui.Text(c, tl("阅读")).FontSize(14).FontWeight(boldWeight(600)).TextColor(rp.strong).SingleLine()
 			}
 			if showBook {
 				ui.Text(c, "·").FontSize(12).TextColor(rp.faint).SingleLine().Shrink(0)
@@ -2610,10 +2610,10 @@ func (a *app) fqReaderChapterText(c *ui.Context, f *fqApp, rd *fqReaderState, rp
 		// Editorial chapter header
 		ui.Column(c.Key("fq-rd-hdr")).Padding(36, extraRight, 24, 0).Gap(10).Children(func() {
 			if eyebrow := rd.chapterOrderLabel(rd.order, nb.totalChapters); eyebrow != "" {
-				ui.Text(c, tl(eyebrow)).FontSize(11.5).FontWeight(600).TextColor(rp.accent).SingleLine()
+				ui.Text(c, tl(eyebrow)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(rp.accent).SingleLine()
 			}
 			if strings.TrimSpace(ch.Title) != "" {
-				t := rawText(c, ch.Title).FontSize(fontSize + 7).FontWeight(700).TextColor(rp.strong).LineHeight(1.32)
+				t := rawText(c, ch.Title).FontSize(fontSize + 7).FontWeight(boldWeight(700)).TextColor(rp.strong).LineHeight(1.32)
 				if customFont != "" {
 					t.Font(customFont)
 				}
@@ -2925,7 +2925,7 @@ func (a *app) fqReaderLockedCard(c *ui.Context, rd *fqReaderState, rp fqReaderPa
 			ui.Box(c).Size(40, 40).Radius(20).Center().Background(rp.accent.Alpha(0.12)).Children(func() {
 				ui.Icon(c, fqIconLock).Size(18, 18).TextColor(rp.accent)
 			})
-			ui.Text(c, tl(title)).FontSize(15).FontWeight(700).TextColor(rp.strong)
+			ui.Text(c, tl(title)).FontSize(15).FontWeight(boldWeight(700)).TextColor(rp.strong)
 			ui.Text(c, tl(body)).FontSize(13).LineHeight(1.55).TextColor(rp.muted).TextAlign(ui.Center).MaxWidth(440)
 			ui.Row(c).Margin(4, 0, 0, 0).Gap(10).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
 				a.fqLockedActions(c, rd, rp, isPaid)
@@ -3104,7 +3104,7 @@ func (a *app) fqReaderTypoPopover(c *ui.Context, rd *fqReaderState, rp fqReaderP
 		Background(rp.popover).Border(1, rp.hairline).Shadow(0, 14, 34, -8, rp.shadow).Children(func() {
 		// Header
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("排版")).FontSize(14).FontWeight(700).TextColor(rp.strong)
+			ui.Text(c, tl("排版")).FontSize(14).FontWeight(boldWeight(700)).TextColor(rp.strong)
 			ui.Spacer(c)
 			reset := ui.ButtonBase(c.Key("fq-rd-typo-reset")).Height(24).PaddingX(8).Radius(6).Center().
 				FocusRing(false).Label(tl("恢复默认"))
@@ -3142,7 +3142,7 @@ func (a *app) fqReaderTypoPopover(c *ui.Context, rd *fqReaderState, rp fqReaderP
 							b.Background(rp.hover)
 						}
 						b.Children(func() {
-							ui.Text(c, tl(option.label)).FontSize(11.5).FontWeight(onOff(active, 600, 500)).
+							ui.Text(c, tl(option.label)).FontSize(11.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 								TextColor(onOff(active, white, rp.muted)).SingleLine()
 						})
 						if b.Clicked() && !active {
@@ -3191,7 +3191,7 @@ func (a *app) fqReaderTypoPopover(c *ui.Context, rd *fqReaderState, rp fqReaderP
 				btn.Background(onOff(btn.Hovered(), rp.hover, rp.chrome)).Border(1, rp.hairline)
 			}
 			btn.Children(func() {
-				ui.Text(c, tl(onOff(indentOn, "已开启", "已关闭"))).FontSize(11.5).FontWeight(onOff(indentOn, 600, 500)).
+				ui.Text(c, tl(onOff(indentOn, "已开启", "已关闭"))).FontSize(11.5).FontWeight(boldWeight(onOff(indentOn, 600, 500))).
 					TextColor(onOff(indentOn, rp.accent, rp.muted)).SingleLine()
 			})
 			if btn.Clicked() {
@@ -3233,10 +3233,10 @@ func (a *app) fqReaderTypoPopover(c *ui.Context, rd *fqReaderState, rp fqReaderP
 							if active {
 								ui.Icon(c, iconCheck).Size(14, 14).TextColor(rp.accent)
 							} else {
-								ui.Text(c, "Aa").FontSize(10).FontWeight(600).TextColor(ink.Alpha(0.75))
+								ui.Text(c, "Aa").FontSize(10).FontWeight(boldWeight(600)).TextColor(ink.Alpha(0.75))
 							}
 						})
-						ui.Text(c, tl(sw.label)).FontSize(10.5).FontWeight(onOff(active, 600, 400)).
+						ui.Text(c, tl(sw.label)).FontSize(10.5).FontWeight(boldWeight(onOff(active, 600, 400))).
 							TextColor(onOff(active, rp.accent, rp.muted)).SingleLine()
 					})
 					if item.Clicked() {
@@ -3274,7 +3274,7 @@ func fqReaderStepperRow(c *ui.Context, rp fqReaderPalette, id, title, value stri
 			}
 
 			ui.Box(c).Width(56).Center().Children(func() {
-				ui.Text(c, rawStr(value)).FontSize(12.5).FontWeight(600).TextColor(rp.strong).SingleLine()
+				ui.Text(c, rawStr(value)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(rp.strong).SingleLine()
 			})
 
 			inc := ui.ButtonBase(c.Key("fq-rd-inc:"+id)).Size(30, 28).Radius(8).Center().
@@ -3315,7 +3315,7 @@ func (a *app) fqReaderTOCDrawer(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 		Background(rp.popover).Border(1, rp.hairline).Shadow(10, 0, 32, -8, rp.shadow).ZIndex(50).Children(func() {
 		// Header
 		ui.Row(c).Padding(14, 14, 10, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("目录")).FontSize(15).FontWeight(700).TextColor(rp.strong)
+			ui.Text(c, tl("目录")).FontSize(15).FontWeight(boldWeight(700)).TextColor(rp.strong)
 			if toc != nil && len(toc.chapters) > 0 {
 				cnt := fmt.Sprintf("共 %d 章", len(toc.chapters))
 				if len(toc.volumes) > 1 {
@@ -3412,10 +3412,10 @@ func (a *app) fqReaderTOCDrawer(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 						vb.Children(func() {
 							ui.Icon(c, onOff(r.volExpanded, iconChevronDown, iconNext)).Size(11.5, 11.5).TextColor(rp.muted)
 							if r.volName != "" {
-								rawText(c, r.volName).FontSize(12.5).FontWeight(600).TextColor(rp.strong).
+								rawText(c, r.volName).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(rp.strong).
 									SingleLine().Grow(1).Shrink(1).MinWidth(0)
 							} else {
-								ui.Text(c, tl("正文")).FontSize(12.5).FontWeight(600).TextColor(rp.strong).
+								ui.Text(c, tl("正文")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(rp.strong).
 									SingleLine().Grow(1).Shrink(1).MinWidth(0)
 							}
 							ui.Text(c, tl(fmt.Sprintf("%d 章", r.volCount))).FontSize(10.5).TextColor(rp.faint).SingleLine()
@@ -3451,7 +3451,7 @@ func (a *app) fqReaderTOCDrawer(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 							titleColor = rp.muted
 						}
 						rawText(c, fqFirstNonEmpty(ch.Title, ch.ItemID)).FontSize(12.5).
-							FontWeight(onOff(isCurrent, 600, 400)).TextColor(titleColor).
+							FontWeight(boldWeight(onOff(isCurrent, 600, 400))).TextColor(titleColor).
 							SingleLine().Grow(1).Shrink(1).MinWidth(0)
 						if isLocked {
 							ui.Icon(c, fqIconLock).Size(11, 11).TextColor(rp.faint).Shrink(0)
@@ -3495,7 +3495,7 @@ func (a *app) fqReaderSearchBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 						sb.Background(rp.hover)
 					}
 					sb.Children(func() {
-						ui.Text(c, tl(sc.label)).FontSize(11).FontWeight(onOff(active, 600, 500)).
+						ui.Text(c, tl(sc.label)).FontSize(11).FontWeight(boldWeight(onOff(active, 600, 500))).
 							TextColor(onOff(active, white, rp.muted)).SingleLine()
 					})
 					if sb.Clicked() && rd.searchBookMode != sc.book {
@@ -3518,7 +3518,7 @@ func (a *app) fqReaderSearchBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 					if len(rd.matches) > 0 {
 						cnt = fmt.Sprintf("%d / %d", rd.matchIdx+1, len(rd.matches))
 					}
-					ui.Text(c, rawStr(cnt)).FontSize(11).FontWeight(600).
+					ui.Text(c, rawStr(cnt)).FontSize(11).FontWeight(boldWeight(600)).
 						TextColor(onOff(len(rd.matches) > 0, rp.strong, rp.faint)).SingleLine()
 				}
 			}
@@ -3644,7 +3644,7 @@ func (a *app) fqReaderSearchBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp f
 						row.Background(onOff(row.Hovered(), rp.hover, ui.Transparent))
 						row.Children(func() {
 							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								rawText(c, fqFirstNonEmpty(hit.ChapterTitle, hit.ItemID)).FontSize(11.5).FontWeight(600).
+								rawText(c, fqFirstNonEmpty(hit.ChapterTitle, hit.ItemID)).FontSize(11.5).FontWeight(boldWeight(600)).
 									TextColor(onOff(hit.ItemID == rd.itemID, rp.accent, rp.strong)).
 									SingleLine().Grow(1).Shrink(1).MinWidth(0)
 								ui.Text(c, tl(fmt.Sprintf("第 %d 段", hit.ParagraphIndex+1))).FontSize(10).TextColor(rp.faint).SingleLine()
@@ -3708,7 +3708,7 @@ func (a *app) fqReaderBookmarksDrawer(c *ui.Context, f *fqApp, rd *fqReaderState
 		Background(rp.popover).Border(1, rp.hairline).Shadow(-10, 0, 32, -8, rp.shadow).ZIndex(50).Children(func() {
 		// Header
 		ui.Row(c).Padding(14, 14, 10, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("书签")).FontSize(15).FontWeight(700).TextColor(rp.strong)
+			ui.Text(c, tl("书签")).FontSize(15).FontWeight(boldWeight(700)).TextColor(rp.strong)
 			if len(rd.bookmarks) > 0 {
 				ui.Text(c, tl(fmt.Sprintf("共 %d 条", len(rd.bookmarks)))).FontSize(11.5).TextColor(rp.faint).SingleLine()
 			}
@@ -3726,7 +3726,7 @@ func (a *app) fqReaderBookmarksDrawer(c *ui.Context, f *fqApp, rd *fqReaderState
 				Background(rp.chrome).Border(1, rp.hairline).Children(func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, fqIconBM).Size(12.5, 12.5).TextColor(rp.accent)
-					ui.Text(c, tl(fmt.Sprintf("第 %d 段", curPara+1))).FontSize(11).FontWeight(600).TextColor(rp.accent).SingleLine()
+					ui.Text(c, tl(fmt.Sprintf("第 %d 段", curPara+1))).FontSize(11).FontWeight(boldWeight(600)).TextColor(rp.accent).SingleLine()
 					if rd.chapter.Title != "" {
 						rawText(c, rd.chapter.Title).FontSize(11).TextColor(rp.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					}
@@ -3760,7 +3760,7 @@ func (a *app) fqReaderBookmarksDrawer(c *ui.Context, f *fqApp, rd *fqReaderState
 		if len(rd.bookmarks) == 0 {
 			ui.Column(c.Key("fq-rd-bm-empty")).Grow(1).Center().Gap(8).Padding(24).Children(func() {
 				ui.Icon(c, fqIconBM).Size(24, 24).TextColor(rp.faint)
-				ui.Text(c, tl("还没有书签")).FontSize(13.5).FontWeight(600).TextColor(rp.muted)
+				ui.Text(c, tl("还没有书签")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(rp.muted)
 				ui.Text(c, tl("点击上方按钮保存当前段落")).FontSize(11.5).TextColor(rp.faint).TextAlign(ui.Center)
 			})
 			return
@@ -3779,7 +3779,7 @@ func (a *app) fqReaderBookmarksDrawer(c *ui.Context, f *fqApp, rd *fqReaderState
 						Label(rawStr(fqFirstNonEmpty(bm.Snippet, bm.ChapterTitle, bm.ItemID)))
 					jump.Children(func() {
 						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							rawText(c, fqFirstNonEmpty(bm.ChapterTitle, bm.ItemID)).FontSize(12).FontWeight(600).
+							rawText(c, fqFirstNonEmpty(bm.ChapterTitle, bm.ItemID)).FontSize(12).FontWeight(boldWeight(600)).
 								TextColor(onOff(isHere, rp.accent, rp.strong)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 							ui.Text(c, tl(fmt.Sprintf("第 %d 段", bm.ParagraphIndex+1))).FontSize(10.5).TextColor(rp.faint).SingleLine()
 						})
@@ -3869,7 +3869,7 @@ func fqReaderBarBtn(c *ui.Context, rp fqReaderPalette, icon *ui.SVG, label strin
 	b.Children(func() {
 		ui.Icon(c, icon).Size(13.5, 13.5).TextColor(tc)
 		if !compact {
-			ui.Text(c, tl(label)).FontSize(12).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+			ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 		}
 	})
 	return b
@@ -3885,7 +3885,7 @@ func fqReaderPrimaryBtn(c *ui.Context, rp fqReaderPalette, icon *ui.SVG, label s
 		if icon != nil {
 			ui.Icon(c, icon).Size(13, 13).TextColor(white)
 		}
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(600).TextColor(white).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})
 	return b
 }
@@ -3914,7 +3914,7 @@ func fqReaderSmallBtn(c *ui.Context, rp fqReaderPalette, label string, accent bo
 		b.Background(onOff(b.Hovered(), rp.hover, rp.popover)).Border(1, rp.hairline)
 	}
 	b.Children(func() {
-		ui.Text(c, tl(label)).FontSize(11.5).FontWeight(onOff(accent, 600, 500)).
+		ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(accent, 600, 500))).
 			TextColor(onOff(accent, white, rp.text)).SingleLine()
 	})
 	return b

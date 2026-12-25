@@ -200,7 +200,7 @@ func (a *app) commentGroupDialog(c *ui.Context) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
 		panel.Width(380).Padding(18, 20).Gap(12).Radius(14).Background(pal.raised).Label(tl("群聊邀请"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("群聊邀请")).FontSize(16).FontWeight(700).Grow(1)
+			ui.Text(c, tl("群聊邀请")).FontSize(16).FontWeight(boldWeight(700)).Grow(1)
 			if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭群聊邀请").Clicked() {
 				a.group.open = false
 			}
@@ -209,14 +209,14 @@ func (a *app) commentGroupDialog(c *ui.Context) {
 		case d.loading:
 			ui.Text(c, tl("正在加载群聊…")).TextColor(pal.muted)
 		case d.failed:
-			ui.Text(c, tl(d.label)).FontWeight(600)
+			ui.Text(c, tl(d.label)).FontWeight(boldWeight(600))
 			ui.Text(c, tl("暂时读不到群聊详情，可以到抖音网页查看。")).TextColor(pal.muted)
 		default:
 			g := d.group
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				a.avatar(c, pal, g.Avatar, g.Name, 40)
 				ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					ui.Text(c, tl(fmt.Sprintf("%s · %d 人", g.Name, g.Members))).FontWeight(700)
+					ui.Text(c, tl(fmt.Sprintf("%s · %d 人", g.Name, g.Members))).FontWeight(boldWeight(700))
 					if g.Owner.Name != "" {
 						label := "群主 · " + g.Owner.Name
 						if g.Owner.SecUID == "" {

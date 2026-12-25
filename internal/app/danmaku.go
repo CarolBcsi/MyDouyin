@@ -2131,7 +2131,7 @@ func (a *app) danmakuSettingsPanel(c *ui.Context, key string, open *bool) {
 	st := a.danmakuStyle()
 	ui.Column(c).Padding(6, 8).Gap(9).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("弹幕设置")).FontSize(13).FontWeight(700).TextColor(white).Grow(1)
+			ui.Text(c, tl("弹幕设置")).FontSize(13).FontWeight(boldWeight(700)).TextColor(white).Grow(1)
 			if st != defaultDanmakuStyle {
 				r := ui.ButtonBase(c.Key(key + "-reset")).Height(22).PaddingX(7).Radius(6).Center().FocusRing(false).Label(tl("重置弹幕设置"))
 				if r.Hovered() {
@@ -2151,7 +2151,7 @@ func (a *app) danmakuSettingsPanel(c *ui.Context, key string, open *bool) {
 		})
 		ui.Column(c.Key(key + "-size")).Gap(5).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-				ui.Text(c, tl("字号")).FontSize(11.5).FontWeight(600).TextColor(vid.muted).Grow(1)
+				ui.Text(c, tl("字号")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Grow(1)
 				ui.Text(c, strconv.Itoa(int(st.Size))).FontSize(11.5).TextColor(vid.text)
 				bold := st.Weight >= dmWeightBold
 				if dmToggle(c, key+"-bold", "粗体", "字重：粗体", bold).Clicked() {
@@ -2204,7 +2204,7 @@ func (a *app) danmakuSettingsPanel(c *ui.Context, key string, open *bool) {
 		})
 		ui.Text(c, tl("倍速播放时自动保持弹幕阅读速度")).FontSize(11).TextColor(vid.faint)
 		ui.Row(c.Key(key + "-filter")).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("过滤")).FontSize(11.5).FontWeight(600).TextColor(vid.muted).Grow(1)
+			ui.Text(c, tl("过滤")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Grow(1)
 			if dmToggle(c, key+"-merge", "合并重复", "合并重复弹幕", !a.dmMergeOff).Clicked() {
 				a.dmMergeOff = !a.dmMergeOff
 			}
@@ -2235,7 +2235,7 @@ func dmToggle(c *ui.Context, key, text, label string, on bool) ui.Element {
 		b.Background(ui.RGBA(255, 255, 255, 0.08))
 	}
 	return b.Children(func() {
-		ui.Text(c, tl(text)).FontSize(11).FontWeight(onOff(on, 700, 500)).TextColor(onOff(on, white, vid.muted)).SingleLine()
+		ui.Text(c, tl(text)).FontSize(11).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(onOff(on, white, vid.muted)).SingleLine()
 	})
 }
 
@@ -2244,7 +2244,7 @@ func dmPercent(v float32) string { return strconv.Itoa(int(math.Round(float64(v)
 // dmSliderTitle is a slider's title in the danmaku popover, its value at the right.
 func dmSliderTitle(c *ui.Context, title, value string, extra func()) {
 	ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-		ui.Text(c, tl(title)).FontSize(11.5).FontWeight(600).TextColor(vid.muted).Grow(1)
+		ui.Text(c, tl(title)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Grow(1)
 		ui.Text(c, tl(value)).FontSize(11.5).TextColor(vid.text)
 		if extra != nil {
 			extra()
@@ -2277,7 +2277,7 @@ func dmSlider(c *ui.Context, key, label string, v *float64, lo, hi, step float64
 
 func dmOptionRow[T comparable](c *ui.Context, key, title string, choices []dmChoice[T], cur T, onPick func(T)) {
 	ui.Column(c.Key(key)).Gap(5).Children(func() {
-		ui.Text(c, tl(title)).FontSize(11.5).FontWeight(600).TextColor(vid.muted)
+		ui.Text(c, tl(title)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted)
 		dmOptionButtons(c, key, title, choices, cur, onPick)
 	})
 }
@@ -2296,7 +2296,7 @@ func dmOptionButtons[T comparable](c *ui.Context, key, title string, choices []d
 				b.Background(ui.RGBA(255, 255, 255, 0.08))
 			}
 			b.Children(func() {
-				ui.Text(c, tl(ch.label)).FontSize(11.5).FontWeight(onOff(on, 700, 500)).TextColor(onOff(on, white, vid.text)).SingleLine()
+				ui.Text(c, tl(ch.label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(onOff(on, white, vid.text)).SingleLine()
 			})
 			if b.Clicked() && !on {
 				onPick(ch.val)

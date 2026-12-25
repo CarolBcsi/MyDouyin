@@ -2633,14 +2633,14 @@ func (a *app) xmTopBar(c *ui.Context, x *xmApp) {
 				switch top.kind {
 				case xmPageDetail:
 					if top.detail != nil && strings.TrimSpace(top.detail.album.Title) != "" {
-						rawText(c, top.detail.album.Title).FontSize(15).FontWeight(600).
+						rawText(c, top.detail.album.Title).FontSize(15).FontWeight(boldWeight(600)).
 							TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 					} else {
-						ui.Text(c, tl("专辑详情")).FontSize(15).FontWeight(600).
+						ui.Text(c, tl("专辑详情")).FontSize(15).FontWeight(boldWeight(600)).
 							TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 					}
 				default:
-					ui.Text(c, tl(top.title)).FontSize(15).FontWeight(600).
+					ui.Text(c, tl(top.title)).FontSize(15).FontWeight(boldWeight(600)).
 						TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 				}
 			} else {
@@ -2680,7 +2680,7 @@ func (a *app) xmSearchField(c *ui.Context, x *xmApp, field ui.Element, showLabel
 		goBtn.Children(func() {
 			ui.Icon(c, iconSearch).Size(14, 14).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text))
 			if showLabel {
-				ui.Text(c, tl("搜索")).FontSize(13).FontWeight(600).
+				ui.Text(c, tl("搜索")).FontSize(13).FontWeight(boldWeight(600)).
 					TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text)).SingleLine()
 			}
 		})
@@ -2706,7 +2706,7 @@ func (a *app) xmSearchList(c *ui.Context) {
 	ui.Column(c.Key("xm-sug-list")).Absolute().Top(top).Left(left).Width(width).Padding(8, 6).Gap(4).Radius(10).
 		Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).ZIndex(60).Children(func() {
 		if q == "" && hasHot {
-			ui.Text(c, tl("热门搜索")).FontSize(11.5).FontWeight(600).TextColor(pal.faint).Padding(2, 8, 2, 8)
+			ui.Text(c, tl("热门搜索")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Padding(2, 8, 2, 8)
 			ui.Row(c.Key("xm-hot-chips")).Padding(2, 8, 6, 8).Gap(6).Wrap().Children(func() {
 				limit := min(10, len(x.hotWords))
 				for i := range limit {
@@ -2780,7 +2780,7 @@ func (a *app) xmRecommendView(c *ui.Context, x *xmApp) {
 	cols := xmAlbumCols(winW, inset)
 
 	ui.Row(c.Key("xm-rec-hdr")).Padding(10, inset+barGutter, 6, inset).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("发现与推荐")).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("发现与推荐")).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		ui.Spacer(c)
 	})
 
@@ -2871,7 +2871,7 @@ func (a *app) xmRecommendView(c *ui.Context, x *xmApp) {
 		if r.shelfTitle != "" {
 			ui.Row(c).Padding(12, inset+barGutter, 8, inset).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Width(3.5).Height(15).Radius(2).Background(pal.accent)
-				rawText(c, r.shelfTitle).FontSize(16).FontWeight(700).TextColor(pal.strong).SingleLine()
+				rawText(c, r.shelfTitle).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 			})
 			return
 		}
@@ -2893,7 +2893,7 @@ func (a *app) xmCategoryView(c *ui.Context, x *xmApp) {
 	inset := xmPageInset(winW)
 
 	ui.Row(c.Key("xm-cat-hdr")).Padding(10, inset+barGutter, 6, inset).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("全部分类")).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("全部分类")).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		ui.Spacer(c)
 		for _, srt := range xmCategorySorts {
 			code := srt.code
@@ -2937,7 +2937,7 @@ func (a *app) xmRankView(c *ui.Context, x *xmApp) {
 	cols := xmAlbumCols(winW, inset)
 
 	ui.Row(c.Key("xm-rank-hdr")).Padding(10, inset+barGutter, 6, inset).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, tl("热门榜单")).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("热门榜单")).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		ui.Spacer(c)
 		if refreshIconButton(c.Key("xm-rank-refresh"), 14, pal.muted, "刷新榜单").Clicked() {
 			a.xmEnsureRankLoaded(true)
@@ -3003,10 +3003,10 @@ func (a *app) xmSubView(c *ui.Context, x *xmApp) {
 
 	ui.Row(c.Key("xm-sub-hdr")).Padding(10, inset+barGutter, 8, inset).Gap(10).AlignItems(ui.Center).Children(func() {
 		hdrTitle := onOff(x.subTab == xmSubHistory, "收听历史", "我的")
-		ui.Text(c, tl(hdrTitle)).FontSize(20).FontWeight(700).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl(hdrTitle)).FontSize(20).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 		if x.subTab != xmSubHistory && len(x.subs) > 0 {
 			ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).Background(pal.hover).Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("%d 张专辑", len(x.subs)))).FontSize(11.5).FontWeight(600).TextColor(pal.muted).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("%d 张专辑", len(x.subs)))).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine()
 			})
 		}
 		ui.Spacer(c)
@@ -3037,7 +3037,7 @@ func (a *app) xmSubView(c *ui.Context, x *xmApp) {
 				ui.Icon(c, xmIconHeadphones).Size(28, 28).TextColor(pal.accent)
 			})
 			emptyTitle := onOff(x.subTab == xmSubHistory, "暂无收听记录", "还没有订阅专辑")
-			ui.Text(c, tl(emptyTitle)).FontSize(16.5).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl(emptyTitle)).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl("订阅喜欢的有声书与播客，未登录保存在本地，登录后自动与云端合并")).FontSize(13).TextColor(pal.muted).TextAlign(ui.Center)
 			cta := ui.ButtonBase(c.Key("xm-sub-go-rec")).Row().Height(36).PaddingX(18).Gap(7).Radius(18).
 				AlignItems(ui.Center).FocusRing(false).Background(pal.accent).Label(tl("去发现好节目"))
@@ -3046,7 +3046,7 @@ func (a *app) xmSubView(c *ui.Context, x *xmApp) {
 			}
 			cta.Children(func() {
 				ui.Icon(c, iconCompass).Size(15, 15).TextColor(white)
-				ui.Text(c, tl("去发现好节目")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+				ui.Text(c, tl("去发现好节目")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 			if cta.Clicked() {
 				a.xmSelectRoot(xmRootRecommend)
@@ -3106,7 +3106,7 @@ func (a *app) xmSubView(c *ui.Context, x *xmApp) {
 		if r.heading != "" {
 			ui.Row(c).Padding(10, inset+barGutter, 8, inset).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Width(3.5).Height(15).Radius(2).Background(pal.accent)
-				ui.Text(c, tl(r.heading)).FontSize(15.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+				ui.Text(c, tl(r.heading)).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 			})
 			return
 		}
@@ -3150,12 +3150,12 @@ func (a *app) xmHistoryRow(c *ui.Context, x *xmApp, h xm.HistoryEntry, inset flo
 				a.xmCoverImage(c, x, h.CoverURL, h.AlbumTitle, thumbEdge)
 			})
 			ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				rawText(c, xmFirstNonEmpty(h.AlbumTitle, h.TrackTitle, h.AlbumID)).FontSize(14.5).FontWeight(600).
+				rawText(c, xmFirstNonEmpty(h.AlbumTitle, h.TrackTitle, h.AlbumID)).FontSize(14.5).FontWeight(boldWeight(600)).
 					TextColor(onOff(hovered, pal.accent, pal.strong)).SingleLine()
 				if h.TrackTitle != "" || h.OrderNo > 0 {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 						if h.OrderNo > 0 {
-							ui.Text(c, tl(fmt.Sprintf("第 %d 集", h.OrderNo))).FontSize(12).TextColor(pal.accent).FontWeight(600).SingleLine()
+							ui.Text(c, tl(fmt.Sprintf("第 %d 集", h.OrderNo))).FontSize(12).TextColor(pal.accent).FontWeight(boldWeight(600)).SingleLine()
 						}
 						if h.TrackTitle != "" {
 							rawText(c, h.TrackTitle).FontSize(12.5).TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
@@ -3173,7 +3173,7 @@ func (a *app) xmHistoryRow(c *ui.Context, x *xmApp, h xm.HistoryEntry, inset flo
 			ui.Row(c).Height(30).PaddingX(12).Gap(5).Radius(15).AlignItems(ui.Center).
 				Background(pal.accent.Alpha(onOff[float32](hovered, 0.22, 0.12))).Shrink(0).Children(func() {
 				ui.Icon(c, iconPlay).Size(11, 11).TextColor(pal.accent)
-				ui.Text(c, tl("继续收听")).FontSize(12).FontWeight(600).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl("继续收听")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			})
 		})
 		if b.Clicked() && !a.browserHandleCardClick(b, openInTab) {
@@ -3195,7 +3195,7 @@ func (a *app) xmSearchView(c *ui.Context, x *xmApp, st *xmSearchState) {
 	inset := xmPageInset(winW)
 
 	ui.Row(c.Key("xm-search-hdr")).Padding(10, inset+barGutter, 10, inset).Gap(10).AlignItems(ui.Center).Children(func() {
-		rawText(c, st.keyword).FontSize(18).FontWeight(700).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
+		rawText(c, st.keyword).FontSize(18).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 		ui.Spacer(c)
 		if fqFilterChip(c, "xm-search-tab:albums", "专辑", st.tab == xmSearchTabAlbums, false).Clicked() {
 			st.tab = xmSearchTabAlbums
@@ -3260,7 +3260,7 @@ func (a *app) xmSearchView(c *ui.Context, x *xmApp, st *xmSearchState) {
 					a.xmCoverImage(c, x, tr.CoverURL, tr.Title, thumbEdge)
 				})
 				ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					rawText(c, xmFirstNonEmpty(tr.Title, tr.ID)).FontSize(13.5).FontWeight(onOff(isPlaying, 600, 500)).
+					rawText(c, xmFirstNonEmpty(tr.Title, tr.ID)).FontSize(13.5).FontWeight(boldWeight(onOff(isPlaying, 600, 500))).
 						TextColor(onOff(isPlaying, pal.accent, pal.text)).SingleLine()
 					sub := xmFirstNonEmpty(tr.AlbumTitle, tr.Author)
 					if sub != "" {
@@ -3360,11 +3360,11 @@ func (a *app) xmDetailHero(c *ui.Context, x *xmApp, d *xmDetailState, inset floa
 
 			ui.Column(c).Gap(10).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-					rawText(c, xmFirstNonEmpty(al.Title, d.albumID)).FontSize(21).FontWeight(700).
+					rawText(c, xmFirstNonEmpty(al.Title, d.albumID)).FontSize(21).FontWeight(boldWeight(700)).
 						TextColor(pal.strong).LineHeight(1.25).Shrink(1).MinWidth(0)
 					if al.IsFinished {
 						ui.Row(c).Height(22).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(fqOKColor.Alpha(0.14)).Children(func() {
-							ui.Text(c, tl("已完结")).FontSize(11).FontWeight(600).TextColor(fqOKColor).SingleLine()
+							ui.Text(c, tl("已完结")).FontSize(11).FontWeight(boldWeight(600)).TextColor(fqOKColor).SingleLine()
 						})
 					}
 					if al.IsVIP || al.IsPaid {
@@ -3382,7 +3382,7 @@ func (a *app) xmDetailHero(c *ui.Context, x *xmApp, d *xmDetailState, inset floa
 						})
 					}
 					if al.Score > 0 {
-						ui.Text(c, tl(fmt.Sprintf("%.1f 分", al.Score))).FontSize(12.5).FontWeight(700).TextColor(ui.Hex("#e6a23c")).SingleLine()
+						ui.Text(c, tl(fmt.Sprintf("%.1f 分", al.Score))).FontSize(12.5).FontWeight(boldWeight(700)).TextColor(ui.Hex("#e6a23c")).SingleLine()
 					}
 				})
 
@@ -3444,7 +3444,7 @@ func (a *app) xmDetailHero(c *ui.Context, x *xmApp, d *xmDetailState, inset floa
 					}
 					primary.Children(func() {
 						ui.Icon(c, onOff(isPlayingThisAlbum && !x.player.paused, iconPause, iconPlay)).Size(13, 13).TextColor(white)
-						ui.Text(c, tl(playLabel)).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+						ui.Text(c, tl(playLabel)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					})
 					if primary.Clicked() {
 						if isPlayingThisAlbum && !x.player.paused {
@@ -3475,7 +3475,7 @@ func (a *app) xmDetailToolbar(c *ui.Context, d *xmDetailState, inset float32) {
 	ui.Column(c.Key("xm-toolbar")).Padding(4, inset+barGutter, 10, inset).Gap(8).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Width(3.5).Height(16).Radius(2).Background(pal.accent)
-			ui.Text(c, tl("声音列表")).FontSize(16.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+			ui.Text(c, tl("声音列表")).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 			if trackTotal > 0 {
 				ui.Text(c, tl(fmt.Sprintf("共 %d 集", trackTotal))).FontSize(12.5).TextColor(pal.muted).SingleLine()
 			}
@@ -3578,7 +3578,7 @@ func (a *app) xmTrackRow(c *ui.Context, x *xmApp, d *xmDetailState, idx int, tr 
 					TextColor(pal.faint).Width(38).SingleLine()
 			}
 			rawText(c, xmFirstNonEmpty(tr.Title, tr.ID)).FontSize(13.5).
-				FontWeight(onOff(isCurrent, 600, 400)).
+				FontWeight(boldWeight(onOff(isCurrent, 600, 400))).
 				TextColor(onOff(isCurrent, pal.accent, pal.text)).
 				SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			if isCurrent && x.player.loading {
@@ -3606,7 +3606,7 @@ func xmPaidBadge(c *ui.Context, label string) {
 	ui.Row(c).Height(19).PaddingX(6).Gap(3).Radius(5).AlignItems(ui.Center).
 		Background(ui.Hex("#e6a23c").Alpha(0.16)).Shrink(0).Children(func() {
 		ui.Icon(c, fqIconLock).Size(10, 10).TextColor(ui.Hex("#e6a23c"))
-		ui.Text(c, tl(label)).FontSize(10.5).FontWeight(700).TextColor(ui.Hex("#e6a23c")).SingleLine()
+		ui.Text(c, tl(label)).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(ui.Hex("#e6a23c")).SingleLine()
 	})
 }
 
@@ -3636,14 +3636,14 @@ func (a *app) xmPlayerBar(c *ui.Context, x *xmApp) {
 				ui.Column(c).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 						rawText(c, xmFirstNonEmpty(pl.track.Title, pl.album.Title, tl("准备播放…"))).
-							FontSize(13.5).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+							FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 						if pl.source.IsTrial {
 							ui.Row(c).Height(17).PaddingX(5).Radius(4).AlignItems(ui.Center).Background(pal.accent.Alpha(0.16)).Shrink(0).Children(func() {
-								ui.Text(c, tl("试听")).FontSize(10).FontWeight(700).TextColor(pal.accent).SingleLine()
+								ui.Text(c, tl("试听")).FontSize(10).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 							})
 						} else if q := strings.TrimSpace(pl.source.Quality); q != "" && !compact {
 							ui.Row(c).Height(17).PaddingX(5).Radius(4).AlignItems(ui.Center).Background(pal.hover).Shrink(0).Children(func() {
-								rawText(c, q).FontSize(10).FontWeight(600).TextColor(pal.muted).SingleLine()
+								rawText(c, q).FontSize(10).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine()
 							})
 						}
 					})
@@ -3791,7 +3791,7 @@ func (a *app) xmManuscriptPanel(c *ui.Context, x *xmApp) {
 	m := &x.manuscript
 	ui.Row(c.Key("xm-ms-head")).Height(46).Padding(0, 12, 0, 16).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, xmIconManuscript).Size(15, 15).TextColor(pal.accent)
-		ui.Text(c, tl("声音文稿")).FontSize(14.5).FontWeight(700).TextColor(pal.strong).Grow(1).SingleLine()
+		ui.Text(c, tl("声音文稿")).FontSize(14.5).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).SingleLine()
 		if iconButton(c.Key("xm-ms-close"), iconClose, 15, pal.muted, "关闭文稿").Clicked() {
 			x.manuscriptOpen = false
 		}
@@ -3816,7 +3816,7 @@ func (a *app) xmCommentsPanel(c *ui.Context, x *xmApp) {
 	cm := &x.comments
 	ui.Row(c.Key("xm-cm-head")).Height(46).Padding(0, 12, 0, 16).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, iconChat).Size(15, 15).TextColor(pal.accent)
-		ui.Text(c, tl("声音评论")).FontSize(14.5).FontWeight(700).TextColor(pal.strong).Grow(1).SingleLine()
+		ui.Text(c, tl("声音评论")).FontSize(14.5).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).SingleLine()
 		if iconButton(c.Key("xm-cm-close"), iconClose, 15, pal.muted, "关闭评论").Clicked() {
 			x.commentsOpen = false
 		}
@@ -3841,7 +3841,7 @@ func (a *app) xmCommentsPanel(c *ui.Context, x *xmApp) {
 		ui.Column(c).Padding(10, 16, 0, 16).Gap(6).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				a.xmAvatar(c, x, item.AvatarURL, item.User, 26)
-				rawText(c, xmFirstNonEmpty(item.User, tl("听友"))).FontSize(12.5).FontWeight(600).
+				rawText(c, xmFirstNonEmpty(item.User, tl("听友"))).FontSize(12.5).FontWeight(boldWeight(600)).
 					TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if item.Likes > 0 {
 					ui.Text(c, tl(count(int(item.Likes)))).FontSize(11.5).TextColor(pal.faint).SingleLine()
@@ -3926,20 +3926,20 @@ func (a *app) xmAlbumCard(c *ui.Context, x *xmApp, al xm.Album, rankNum int) ui.
 				}
 				ui.Row(c).Absolute().Top(8).Left(8).Height(22).PaddingX(8).Radius(7).
 					AlignItems(ui.Center).Background(rankBg).Children(func() {
-					ui.Text(c, fmt.Sprintf("#%d", rankNum)).FontSize(11.5).FontWeight(700).TextColor(white).SingleLine()
+					ui.Text(c, fmt.Sprintf("#%d", rankNum)).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
 			}
 			if al.IsVIP || al.IsPaid {
 				ui.Row(c).Absolute().Top(8).Right(8).Height(20).PaddingX(6).Radius(6).
 					AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {
-					ui.Text(c, tl(onOff(al.IsVIP, "VIP", "付费"))).FontSize(10).FontWeight(700).TextColor(ui.Hex("#ffd166")).SingleLine()
+					ui.Text(c, tl(onOff(al.IsVIP, "VIP", "付费"))).FontSize(10).FontWeight(boldWeight(700)).TextColor(ui.Hex("#ffd166")).SingleLine()
 				})
 			}
 			if al.PlayCount > 0 || al.TrackCount > 0 {
 				ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Padding(22, 8, 6, 8).Gap(6).AlignItems(ui.Center).
 					Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.80), 180).Children(func() {
 					if al.PlayCount > 0 {
-						ui.Text(c, tl(count(int(al.PlayCount)))).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine()
+						ui.Text(c, tl(count(int(al.PlayCount)))).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					}
 					ui.Spacer(c)
 					if al.TrackCount > 0 {
@@ -3949,7 +3949,7 @@ func (a *app) xmAlbumCard(c *ui.Context, x *xmApp, al xm.Album, rankNum int) ui.
 			}
 		})
 		ui.Column(c).Gap(2).Children(func() {
-			rawText(c, xmFirstNonEmpty(al.Title, al.ID)).FontSize(13.5).FontWeight(600).LineHeight(1.32).
+			rawText(c, xmFirstNonEmpty(al.Title, al.ID)).FontSize(13.5).FontWeight(boldWeight(600)).LineHeight(1.32).
 				TextColor(onOff(hovered, pal.accent, pal.text)).MaxLines(2)
 			meta := xmFirstNonEmpty(al.Author, al.Category)
 			if meta != "" {
@@ -3990,6 +3990,6 @@ func (a *app) xmAvatar(c *ui.Context, x *xmApp, avatarURL, name string, size flo
 		if r, _ := utf8.DecodeRuneInString(strings.TrimSpace(name)); r != utf8.RuneError && r != 0 {
 			initial = string(r)
 		}
-		rawText(c, initial).FontSize(size * 0.48).FontWeight(700).TextColor(pal.accent)
+		rawText(c, initial).FontSize(size * 0.48).FontWeight(boldWeight(700)).TextColor(pal.accent)
 	})
 }

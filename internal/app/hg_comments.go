@@ -370,7 +370,7 @@ func (a *app) hgCommentsDrawerBody(c *ui.Context, h *hgApp, hp *hgPlayer) {
 	if feed.isSeries() && feed.score != "" {
 		ui.Row(c.Key("hg-cm-scorebar")).Padding(2, 14, 8, 14).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-				ui.Text(c, tl(feed.score+" 分")).FontSize(11.5).FontWeight(700).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl(feed.score+" 分")).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 			})
 			if feed.scoreCount > 0 {
 				ui.Text(c, tl(fmt.Sprintf("%s 人评分", count(int(feed.scoreCount))))).FontSize(11.5).TextColor(pal.faint).SingleLine()
@@ -469,10 +469,10 @@ func (a *app) hgCommentContent(c *ui.Context, cm hg.Comment, size float32, isRep
 		if isReply && cm.ReplyTo != "" {
 			who += " ▸ " + cm.ReplyTo
 		}
-		ui.Text(c, tl(who)).FontSize(nameSize).FontWeight(600).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
+		ui.Text(c, tl(who)).FontSize(nameSize).FontWeight(boldWeight(600)).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
 		if cm.Score != "" {
 			ui.Row(c).Height(18).PaddingX(6).Radius(9).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-				ui.Text(c, tl(cm.Score+"分")).FontSize(11).FontWeight(700).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl(cm.Score+"分")).FontSize(11).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 			})
 		}
 	})
@@ -511,7 +511,7 @@ func (a *app) hgReplyActions(c *ui.Context, f *hgCommentFeed, cm hg.Comment) {
 	link := func(key, label string) bool {
 		b := ui.ButtonBase(c.Key(key)).Padding(2, 4).Radius(4).FocusRing(false).Cursor(ui.CursorPointer).Label(tl(label))
 		b.Children(func() {
-			ui.Text(c, tl(label)).FontSize(cmLink).FontWeight(600).TextColor(onOff(b.Hovered(), pal.accent, pal.muted)).SingleLine()
+			ui.Text(c, tl(label)).FontSize(cmLink).FontWeight(boldWeight(600)).TextColor(onOff(b.Hovered(), pal.accent, pal.muted)).SingleLine()
 		})
 		return b.Clicked()
 	}
@@ -562,10 +562,10 @@ func (a *app) hgDetailReviewsSection(c *ui.Context, h *hgApp, p *hgPage) {
 	}
 	ui.Column(c.Key("hg-detail-reviews:" + p.seriesID)).Gap(12).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("剧评")).FontSize(15).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl("剧评")).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			if f.score != "" {
 				ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-					ui.Text(c, tl(f.score+" 分")).FontSize(11.5).FontWeight(700).TextColor(pal.accent).SingleLine()
+					ui.Text(c, tl(f.score+" 分")).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 				})
 			}
 			var meta []string

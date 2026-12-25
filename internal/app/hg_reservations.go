@@ -265,7 +265,7 @@ func (a *app) hgReservationDialog(c *ui.Context, hp *hgPlayer) {
 			Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("待上线"))
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Text(c, rawStr(hgFirstNonEmpty(s.Title, season))).FontSize(17).FontWeight(700).TextColor(pal.strong).MaxLines(2)
+				ui.Text(c, rawStr(hgFirstNonEmpty(s.Title, season))).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).MaxLines(2)
 				ui.Row(c).Gap(8).Wrap().Children(func() {
 					if season != "" && season != s.Title {
 						ui.Text(c, tl(season)).FontSize(13).TextColor(pal.muted)

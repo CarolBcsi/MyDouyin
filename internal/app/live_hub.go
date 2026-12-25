@@ -1872,7 +1872,7 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 			if l.discoverOpen {
 				ui.Row(c.Key("live-discover-bar")).Height(26).AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, iconSearch).Size(12, 12).TextColor(pal.accent)
-					rawText(c, l.discoverKeyword).FontSize(12).FontWeight(600).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+					rawText(c, l.discoverKeyword).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					back := onOff(l.hot.open, "返回热门", "返回订阅")
 					backBtn := ui.ButtonBase(c.Key("live-discover-close")).Row().Height(24).PaddingX(8).Gap(4).Radius(6).
 						AlignItems(ui.Center).FocusRing(false).Background(pal.pillBg).Border(1, pal.pillBorder).
@@ -1946,7 +1946,7 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 							})
 						}
 						btn.Children(func() {
-							ui.Text(c, tl(grp)).FontSize(11).FontWeight(onOff(active, 600, 500)).
+							ui.Text(c, tl(grp)).FontSize(11).FontWeight(boldWeight(onOff(active, 600, 500))).
 								TextColor(onOff(active, pal.accent, pal.text)).SingleLine()
 						})
 						if btn.Clicked() {
@@ -2010,10 +2010,10 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 					Label(tl("仅看开播"))
 				onlyBtn.Children(func() {
 					ui.Box(c).Size(6, 6).Radius(3).Background(onOff(liveNow > 0, ui.Hex("#10b981"), pal.faint))
-					ui.Text(c, tl(fmt.Sprintf("开播 %d/%d", liveNow, total))).FontSize(11.5).FontWeight(600).
+					ui.Text(c, tl(fmt.Sprintf("开播 %d/%d", liveNow, total))).FontSize(11.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(l.onlyLive, ui.Hex("#10b981"), pal.text)).SingleLine()
 					if l.onlyLive {
-						ui.Text(c, tl("仅看开播")).FontSize(10.5).FontWeight(600).TextColor(ui.Hex("#10b981")).SingleLine()
+						ui.Text(c, tl("仅看开播")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(ui.Hex("#10b981")).SingleLine()
 					}
 				})
 				if onlyBtn.Clicked() {
@@ -2051,7 +2051,7 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 				}
 				popBtn.Children(func() {
 					ui.Icon(c, iconExternalWindow).Size(11.5, 11.5).TextColor(pal.accent)
-					ui.Text(c, tl("弹出副窗")).FontSize(11).FontWeight(600).TextColor(pal.text).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+					ui.Text(c, tl("弹出副窗")).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				})
 				if popBtn.Clicked() {
 					a.openSplitWindow(modeLive)
@@ -2085,7 +2085,7 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 						emptyTitle = "没有匹配的订阅直播间"
 						emptySub = "按回车搜索直播，或粘贴频道链接"
 					}
-					ui.Text(c, tl(emptyTitle)).FontSize(13.5).FontWeight(600).TextColor(pal.muted).TextAlign(ui.Center)
+					ui.Text(c, tl(emptyTitle)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.muted).TextAlign(ui.Center)
 					ui.Text(c, tl(emptySub)).FontSize(12).TextColor(pal.faint).TextAlign(ui.Center).MaxLines(3)
 					if activeFilterKw != "" {
 						if ui.Button(c.Key("live-empty-search-all"), tl("搜索全网直播")).Clicked() {
@@ -2180,7 +2180,7 @@ func (a *app) liveDiscoverDouyinNotice(c *ui.Context, l *liveApp) {
 			Shrink(0).FocusRing(false).Background(pal.accent.Alpha(0.18)).Border(1, pal.accent.Alpha(0.5)).
 			Label(tl(actLbl))
 		actBtn.Children(func() {
-			ui.Text(c, tl(actLbl)).FontSize(11).FontWeight(600).TextColor(pal.accent).SingleLine()
+			ui.Text(c, tl(actLbl)).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 		})
 		if actBtn.Clicked() {
 			kw := l.discoverKeyword
@@ -2206,7 +2206,7 @@ func (a *app) liveDiscoverShelf(c *ui.Context, l *liveApp) {
 	a.liveDiscoverDouyinNotice(c, l)
 	if len(l.discoverResults) == 0 {
 		ui.Column(c.Key("live-disc-empty")).Grow(1).Center().Padding(20).Gap(6).Children(func() {
-			ui.Text(c, tl("未找到相关直播间")).FontSize(13.5).FontWeight(600).TextColor(pal.muted)
+			ui.Text(c, tl("未找到相关直播间")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.muted)
 			msg := "尝试换个关键词，或切换上方平台筛选"
 			if l.discoverErr != "" {
 				msg = l.discoverErr
@@ -2298,7 +2298,7 @@ func (a *app) liveDiscoverRow(c *ui.Context, l *liveApp, rm livepkg.SearchRoom) 
 
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-					rawText(c, firstNonEmptyStr(rm.Anchor, rm.Title)).FontSize(12.5).FontWeight(600).
+					rawText(c, firstNonEmptyStr(rm.Anchor, rm.Title)).FontSize(12.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(isLive || playing, pal.strong, pal.muted)).
 						SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					if heat := formatLiveViewerCount(rm.Online, rm.OnlineText); heat != "" && isLive {
@@ -2389,7 +2389,7 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 				saveBtn := ui.ButtonBase(c.Key("chan-edit-save:" + ch.ID)).Height(26).PaddingX(11).Radius(6).Center().
 					Shrink(0).FocusRing(false).Background(pal.accent).Label(tl("保存"))
 				saveBtn.Children(func() {
-					ui.Text(c, tl("保存")).FontSize(11.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl("保存")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if saveBtn.Clicked() {
 					a.liveSaveChannelEdit(l, ch.ID)
@@ -2430,7 +2430,7 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 					if ch.Pinned {
 						ui.Icon(c, iconPinFilled).Size(10, 10).TextColor(pal.accent)
 					}
-					rawText(c, ch.Name).FontSize(12.5).FontWeight(600).
+					rawText(c, ch.Name).FontSize(12.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(st.State == livepkg.StateOffline && !playing, pal.muted, pal.strong)).
 						SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				})
@@ -2440,7 +2440,7 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 				}
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 					if ch.FromAccount {
-						ui.Text(c, tl("账号关注")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine().Shrink(0)
+						ui.Text(c, tl("账号关注")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine().Shrink(0)
 						ui.Text(c, "·").FontSize(10.5).TextColor(pal.faint)
 					} else if ch.Group != "" && ch.Group != "全部" {
 						ui.Text(c, tl(ch.Group)).FontSize(10.5).TextColor(pal.faint).SingleLine()
@@ -2481,7 +2481,7 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 		} else {
 			switch {
 			case playing:
-				ui.Text(c, tl("播放中")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine().Shrink(0)
+				ui.Text(c, tl("播放中")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine().Shrink(0)
 			case isLive:
 				ui.Text(c, tl("直播中")).FontSize(10.5).FontWeight(500).TextColor(ui.Hex("#10b981")).SingleLine().Shrink(0)
 			case isReplay:
@@ -2523,7 +2523,7 @@ func liveFilterChip(c *ui.Context, key string, logo *ui.Bitmap, label string, ac
 		if logo != nil {
 			ui.Image(c, logo).Size(13, 13).Fit(ui.Contain)
 		}
-		ui.Text(c, tl(label)).FontSize(11).FontWeight(onOff(active, 600, 500)).
+		ui.Text(c, tl(label)).FontSize(11).FontWeight(boldWeight(onOff(active, 600, 500))).
 			TextColor(onOff(active, accent, pal.text)).SingleLine()
 	})
 	if b.Clicked() {
@@ -2544,7 +2544,7 @@ func (a *app) liveConfirmBtn(c *ui.Context, l *liveApp, key string, icon *ui.SVG
 		c.After(left)
 		b.PaddingX(7).Background(douyinAccent).Label(tl("确认删除")).Tooltip(tl("再点一次确认删除"))
 		b.Children(func() {
-			ui.Text(c, tl("确认")).FontSize(10.5).FontWeight(700).TextColor(white).SingleLine()
+			ui.Text(c, tl("确认")).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 		})
 	} else {
 		b.Width(size).Label(tl(label)).Tooltip(tl(label))

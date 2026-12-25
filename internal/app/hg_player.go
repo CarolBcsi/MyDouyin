@@ -2744,7 +2744,7 @@ func (a *app) hgStageTopOverlay(c *ui.Context, h *hgApp, hp *hgPlayer, alpha flo
 	compact := hp.feed && row.Bounds().W > 0 && singleRow < onOff(uiEnglish.Load(), float32(940), 760)
 	stacked := season != "" && compact && singleRow < onOff(uiEnglish.Load(), float32(720), 620)
 	if compact && !stacked {
-		episodeW, _ := c.MeasureText(0, ui.Span{Text: tl(hp.feedEpisodeText()), Size: 12, Weight: 600})
+		episodeW, _ := c.MeasureText(0, ui.Span{Text: tl(hp.feedEpisodeText()), Size: 12, Weight: boldWeight(600)})
 		stacked = episodeW+18+5+hgFeedBarW(c) > available
 	}
 	if compact {
@@ -2766,7 +2766,7 @@ func (a *app) hgStageTopOverlay(c *ui.Context, h *hgApp, hp *hgPlayer, alpha flo
 				a.setFullScreen(false)
 			}
 		}
-		ui.Text(c, tl(hgFirstNonEmpty(hp.series.Title, "剧集播放"))).FontSize(15).FontWeight(700).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
+		ui.Text(c, tl(hgFirstNonEmpty(hp.series.Title, "剧集播放"))).FontSize(15).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
 		var episode string
 		switch {
 		case hp.feed:
@@ -2779,7 +2779,7 @@ func (a *app) hgStageTopOverlay(c *ui.Context, h *hgApp, hp *hgPlayer, alpha flo
 				continue
 			}
 			ui.Row(c).Height(24).PaddingX(9).Radius(12).Shrink(0).AlignItems(ui.Center).Background(ui.RGBA(255, 255, 255, 0.16)).Children(func() {
-				ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+				ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 		}
 		if cover := hp.coverOf(hp.epIdx); cover != "" {
@@ -2810,7 +2810,7 @@ func (a *app) hgStageTopOverlay(c *ui.Context, h *hgApp, hp *hgPlayer, alpha flo
 			fb.Children(func() {
 				ui.Icon(c, onOff(fav, iconHeartFill, iconHeart)).Size(13, 13).TextColor(onOff(fav, pal.accent, white))
 				if !iconOnly {
-					ui.Text(c, tl(favLabel)).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl(favLabel)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				}
 			})
 			if fb.Clicked() {
@@ -2839,7 +2839,7 @@ func (a *app) hgStageTopOverlay(c *ui.Context, h *hgApp, hp *hgPlayer, alpha flo
 // 红果 shows it by the heart; nothing when unknown (#337).
 func hgFollowCount(c *ui.Context, n int64, size float32, col ui.Color) {
 	if n > 0 {
-		ui.Text(c, tl(biliCount(n))).FontSize(size).FontWeight(600).TextColor(col).SingleLine().Shrink(0)
+		ui.Text(c, tl(biliCount(n))).FontSize(size).FontWeight(boldWeight(600)).TextColor(col).SingleLine().Shrink(0)
 	}
 }
 
@@ -2876,7 +2876,7 @@ func (a *app) hgStageStatusOverlay(c *ui.Context, hp *hgPlayer) {
 		ui.Column(c.Key("hg-player-empty")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Padding(24).Children(func() {
 			ui.Column(c).MaxWidth(420).Padding(20, 24).Gap(12).Radius(14).AlignItems(ui.Center).
 				Background(ui.RGBA(20, 22, 30, 0.9)).Border(1, ui.RGBA(255, 255, 255, 0.16)).Children(func() {
-				ui.Text(c, tl(msg)).FontSize(14).FontWeight(600).TextColor(white).TextAlign(ui.Center)
+				ui.Text(c, tl(msg)).FontSize(14).FontWeight(boldWeight(600)).TextColor(white).TextAlign(ui.Center)
 				if ui.Button(c.Key("hg-empty-back"), tl("返回")).Clicked() {
 					a.hgPop()
 				}
@@ -3468,7 +3468,7 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		// Series header
 		ui.Column(c.Key("hg-drawer-head")).Padding(14, 14, 10, 16).Gap(8).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl(hgFirstNonEmpty(hp.series.Title, "选集"))).FontSize(15).FontWeight(700).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+				ui.Text(c, tl(hgFirstNonEmpty(hp.series.Title, "选集"))).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if iconButton(c.Key("hg-drawer-close"), iconClose, 15, pal.muted, "收起选集").Clicked() {
 					hp.drawerOpen = false
 				}
@@ -3499,7 +3499,7 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 					}
 					fb.Children(func() {
 						ui.Icon(c, onOff(fav, iconHeartFill, iconHeart)).Size(12, 12).TextColor(onOff(fav, pal.accent, pal.muted))
-						ui.Text(c, fmt.Sprintf("%s%s", season, tl(favLabel))).FontSize(12).FontWeight(600).TextColor(onOff(fav, pal.accent, pal.text)).SingleLine()
+						ui.Text(c, fmt.Sprintf("%s%s", season, tl(favLabel))).FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(fav, pal.accent, pal.text)).SingleLine()
 					})
 					if fb.Clicked() {
 						a.hgToggleFavorite(favSeries)
@@ -3578,7 +3578,7 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 					} else if b.Hovered() {
 						col = pal.text
 					}
-					ui.Text(c, tl(tb.label)).FontSize(13.5).FontWeight(onOff(on, 700, 500)).TextColor(col).SingleLine()
+					ui.Text(c, tl(tb.label)).FontSize(13.5).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(col).SingleLine()
 					bar := ui.Box(c).Width(18).Height(2.5).Radius(2)
 					if on {
 						bar.Background(pal.accent)
@@ -3712,7 +3712,7 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 							tc = pal.muted
 							watchedEpisodeDot(c)
 						}
-						ui.Text(c, tl(epLabel)).FontSize(13).FontWeight(onOff(active || watched, 700, 500)).TextColor(tc).SingleLine()
+						ui.Text(c, tl(epLabel)).FontSize(13).FontWeight(boldWeight(onOff(active || watched, 700, 500))).TextColor(tc).SingleLine()
 					})
 					if eb.Clicked() {
 						if preview != nil {
@@ -3750,7 +3750,7 @@ func (a *app) hgDanmakuDrawerBody(c *ui.Context, hp *hgPlayer) {
 			sb.Background(onOff(sb.Hovered(), pal.hover, pal.pillBg)).Border(1, pal.hairline)
 		}
 		sb.Children(func() {
-			ui.Text(c, tl(onOff(screenOn, "屏幕弹幕 开", "屏幕弹幕 关"))).FontSize(11).FontWeight(600).
+			ui.Text(c, tl(onOff(screenOn, "屏幕弹幕 开", "屏幕弹幕 关"))).FontSize(11).FontWeight(boldWeight(600)).
 				TextColor(onOff(screenOn, pal.accent, pal.muted)).SingleLine()
 		})
 		if sb.Clicked() {
@@ -3840,7 +3840,7 @@ func (a *app) hgDanmakuDrawerBody(c *ui.Context, hp *hgPlayer) {
 		itemBtn.Children(func() {
 			ui.Box(c).MinWidth(42).Padding(2, 6).Radius(5).Center().
 				Background(onOff(near, pal.accent.Alpha(0.18), pal.pillBg)).Children(func() {
-				ui.Text(c, tl(clock(d.At))).FontSize(11).FontWeight(600).
+				ui.Text(c, tl(clock(d.At))).FontSize(11).FontWeight(boldWeight(600)).
 					TextColor(onOff(near, pal.accent, pal.muted)).SingleLine()
 			})
 			spans, pics := a.emojiSpans(d.Text, 12.5, 0)

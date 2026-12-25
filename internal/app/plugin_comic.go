@@ -574,13 +574,13 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 			})
 
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(10).Children(func() {
-				rawText(c, title).FontSize(22).FontWeight(700).TextColor(pal.strong)
+				rawText(c, title).FontSize(22).FontWeight(boldWeight(700)).TextColor(pal.strong)
 
 				ui.Row(c).Gap(14).AlignItems(ui.Center).Wrap().Children(func() {
 					if len(authors) > 0 {
 						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 							ui.Text(c, tl("作者：")).FontSize(12.5).TextColor(pal.faint)
-							rawText(c, strings.Join(authors, " / ")).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+							rawText(c, strings.Join(authors, " / ")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text)
 						})
 					}
 					if updateText != "" {
@@ -605,7 +605,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 							btn.Background(onOff(hovered, pal.accent.Alpha(0.14), pal.pillBg)).
 								Border(1, onOff(hovered, pal.accent.Alpha(0.45), pal.pillBorder)).
 								Children(func() {
-									rawText(c, tlItem.Label).FontSize(11.5).FontWeight(onOff(hovered, 600, 500)).
+									rawText(c, tlItem.Label).FontSize(11.5).FontWeight(boldWeight(onOff(hovered, 600, 500))).
 										TextColor(onOff(hovered, pal.accent, pal.text)).SingleLine()
 								})
 							if btn.Clicked() {
@@ -638,7 +638,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 						Background(pal.accent)
 					readBtn.Children(func() {
 						ui.Icon(c, iconPlay).Size(13, 13).TextColor(white)
-						ui.Text(c, tl(ctaLabel)).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+						ui.Text(c, tl(ctaLabel)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 					})
 					if readBtn.Clicked() {
 						a.pluginOpenComicReader(p, st, resumeChID, resumePage)
@@ -652,7 +652,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 					shelfBtn.Children(func() {
 						ui.Icon(c, onOff(st.inShelf, iconCheck, iconPlus)).Size(14, 14).
 							TextColor(onOff(st.inShelf, pal.accent, pal.text))
-						ui.Text(c, tl(shelfLbl)).FontSize(13.5).FontWeight(600).
+						ui.Text(c, tl(shelfLbl)).FontSize(13.5).FontWeight(boldWeight(600)).
 							TextColor(onOff(st.inShelf, pal.accent, pal.text)).SingleLine()
 					})
 					if shelfBtn.Clicked() {
@@ -674,7 +674,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 		ui.Column(c.Key(prefix+"-chapters")).Padding(16, 18).Gap(12).Radius(14).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-				ui.Text(c, tl("章节目录")).FontSize(16.5).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("章节目录")).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				if len(st.episodes) > 0 {
 					ui.Text(c, tl(fmt.Sprintf("共 %d 话", len(st.episodes)))).FontSize(12).TextColor(pal.muted)
 				}
@@ -696,7 +696,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 							Background(onOff(on, pal.accent.Alpha(0.14), pal.pillBg)).
 							Border(1, onOff(on, pal.accent.Alpha(0.45), pal.pillBorder))
 						btn.Children(func() {
-							rawText(c, label).FontSize(12.5).FontWeight(onOff(on, 600, 500)).
+							rawText(c, label).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 								TextColor(onOff(on, pal.accent, pal.muted)).SingleLine()
 						})
 						if btn.Clicked() {
@@ -735,7 +735,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 								bg, tc = pal.pillHoverBg, pal.strong
 							}
 							btn.Background(bg).Border(1, bd).Children(func() {
-								rawText(c, chTitle).FontSize(12.5).FontWeight(onOff(active, 600, 500)).
+								rawText(c, chTitle).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 									TextColor(tc).SingleLine().Shrink(1).MinWidth(0)
 							})
 							if btn.Clicked() {
@@ -777,7 +777,7 @@ func (a *app) pluginComicDetailView(c *ui.Context, p *pluginApp, pg *pluginPage)
 				ui.Column(c.Key(prefix+"-recs")).Padding(16, 18).Gap(12).Radius(14).
 					Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-						ui.Text(c, tl("相关推荐")).FontSize(16.5).FontWeight(700).TextColor(pal.strong)
+						ui.Text(c, tl("相关推荐")).FontSize(16.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 						ui.Text(c, tl(fmt.Sprintf("共 %d 部", len(recCards)))).FontSize(12).TextColor(pal.muted)
 					})
 					if hasAnyCover {
@@ -1649,7 +1649,7 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 				Border(1, ui.RGBA(255, 255, 255, 0.14))
 			pill.Children(func() {
 				if counter != "" {
-					rawText(c, counter).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
+					rawText(c, counter).FontSize(12).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
 				}
 				ui.Text(c, tl("工具栏")).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.82)).SingleLine()
 			})
@@ -1663,7 +1663,7 @@ func (a *app) pluginComicReaderView(c *ui.Context, p *pluginApp, pg *pluginPage)
 			ui.Row(c.Key(prefix+"-page-hud")).Absolute().Bottom(16).Right(18).ZIndex(35).
 				Height(26).PaddingX(10).Radius(13).AlignItems(ui.Center).PassThrough().
 				Background(ui.RGBA(15, 17, 24, 0.78)).Border(1, ui.RGBA(255, 255, 255, 0.14)).Children(func() {
-				rawText(c, counter).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).
+				rawText(c, counter).FontSize(12).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).
 					TextColor(ui.RGBA(255, 255, 255, 0.92)).SingleLine()
 			})
 		}
@@ -1729,7 +1729,7 @@ func (a *app) pluginComicWebtoonCanvas(c *ui.Context, p *pluginApp, r *pluginCom
 					FocusRing(false).Label(tl("载入上一话")).
 					Background(ui.RGBA(255, 255, 255, 0.08)).Border(1, ui.RGBA(255, 255, 255, 0.16))
 				btn.Children(func() {
-					ui.Text(c, tl("载入上一话")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl("载入上一话")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if btn.Clicked() {
 					a.pluginComicLoadChapter(p, r, r.chapter.PrevID, 0)
@@ -1779,7 +1779,7 @@ func (a *app) pluginComicWebtoonCanvas(c *ui.Context, p *pluginApp, r *pluginCom
 					FocusRing(false).Label(tl("上一话")).
 					Background(ui.RGBA(255, 255, 255, 0.08)).Border(1, ui.RGBA(255, 255, 255, 0.16))
 				prevBtn.Children(func() {
-					ui.Text(c, tl("上一话")).FontSize(13.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl("上一话")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if prevBtn.Clicked() {
 					a.pluginComicLoadChapter(p, r, r.chapter.PrevID, 0)
@@ -1789,7 +1789,7 @@ func (a *app) pluginComicWebtoonCanvas(c *ui.Context, p *pluginApp, r *pluginCom
 				nextBtn := ui.ButtonBase(c.Key(prefix + "-wt-end-next")).Height(40).PaddingX(24).Radius(10).Center().
 					FocusRing(false).Label(tl("继续阅读下一话")).Background(pal.accent)
 				nextBtn.Children(func() {
-					ui.Text(c, tl("继续阅读下一话")).FontSize(14).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl("继续阅读下一话")).FontSize(14).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if nextBtn.Clicked() {
 					a.pluginComicLoadChapter(p, r, r.chapter.NextID, 0)
@@ -1959,14 +1959,14 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 		// Title + Chapter + page counter.
 		ui.Row(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			title := pluginFirstNonEmpty(r.bookTitle, r.chapter.BookTitle, r.bookID)
-			rawText(c, title).FontSize(14).FontWeight(700).TextColor(white).SingleLine().Shrink(1).MinWidth(0).MaxWidth(200)
+			rawText(c, title).FontSize(14).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Shrink(1).MinWidth(0).MaxWidth(200)
 			if r.chapter.Title != "" {
 				rawText(c, r.chapter.Title).FontSize(12.5).TextColor(ui.RGBA(255, 255, 255, 0.72)).SingleLine().Shrink(1).MinWidth(0).MaxWidth(180)
 			}
 			if counter := comicPageCounterText(r.pageIdx, len(r.chapter.Pages)); counter != "" {
 				ui.Row(c).Height(22).PaddingX(8).Radius(11).AlignItems(ui.Center).
 					Background(ui.RGBA(255, 255, 255, 0.12)).Children(func() {
-					rawText(c, counter).FontSize(11.5).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
+					rawText(c, counter).FontSize(11.5).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
 				})
 			}
 		})
@@ -1986,7 +1986,7 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 				Center().FocusRing(false).Label(tl(o.label)).
 				Background(onOff(on, pal.accent, ui.RGBA(255, 255, 255, 0.08)))
 			btn.Children(func() {
-				ui.Text(c, tl(o.label)).FontSize(12).FontWeight(onOff(on, 600, 500)).TextColor(white).SingleLine()
+				ui.Text(c, tl(o.label)).FontSize(12).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(white).SingleLine()
 			})
 			if btn.Clicked() {
 				p.comic.readMode = o.mode
@@ -2004,7 +2004,7 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 				Background(onOff(r.widthMenuOpen, pal.accent, ui.RGBA(255, 255, 255, 0.08))).
 				Border(1, onOff(r.widthMenuOpen, pal.accent, ui.RGBA(255, 255, 255, 0.16)))
 			wBtn.Children(func() {
-				ui.Text(c, tl(fmt.Sprintf("宽度 %d%%", widthPct))).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
+				ui.Text(c, tl(fmt.Sprintf("宽度 %d%%", widthPct))).FontSize(12).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).TextColor(white).SingleLine()
 			})
 			if wBtn.Clicked() {
 				r.widthMenuOpen = !r.widthMenuOpen
@@ -2021,7 +2021,7 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 			Background(onOff(p.comic.readDir == comicDirRTL, pal.accent.Alpha(0.32), ui.RGBA(255, 255, 255, 0.08))).
 			Border(1, ui.RGBA(255, 255, 255, 0.16))
 		dirBtn.Children(func() {
-			ui.Text(c, tl(dirLbl)).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, tl(dirLbl)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 		})
 		if dirBtn.Clicked() {
 			if p.comic.readDir == comicDirRTL {
@@ -2057,7 +2057,7 @@ func (a *app) pluginComicToolbar(c *ui.Context, p *pluginApp, r *pluginComicRead
 			FocusRing(false).Label(tl("目录")).
 			Background(onOff(r.tocOpen, pal.accent, ui.RGBA(255, 255, 255, 0.08)))
 		tocBtn.Children(func() {
-			ui.Text(c, tl("目录")).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+			ui.Text(c, tl("目录")).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 		})
 		if tocBtn.Clicked() {
 			r.tocOpen = !r.tocOpen
@@ -2096,7 +2096,7 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 		Padding(12, 14).Gap(10).Radius(12).Background(ui.Hex("#161922")).
 		Border(1, ui.RGBA(255, 255, 255, 0.14)).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("条漫排版宽度")).FontSize(13).FontWeight(700).TextColor(white).Grow(1).SingleLine()
+			ui.Text(c, tl("条漫排版宽度")).FontSize(13).FontWeight(boldWeight(700)).TextColor(white).Grow(1).SingleLine()
 			ui.Text(c, tl(fmt.Sprintf("留白 %d%%", sideMarginPct))).FontSize(11.5).FontFeatures(digitFeatures(c)).
 				TextColor(ui.RGBA(255, 255, 255, 0.65)).SingleLine()
 			if widthPct != comicWebtoonWidthDefaultPct {
@@ -2116,7 +2116,7 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 				FocusRing(false).Label(tl("收窄条漫宽度")).Disabled(widthPct <= comicWebtoonWidthMinPct).
 				Background(ui.RGBA(255, 255, 255, 0.1))
 			decBtn.Children(func() {
-				rawText(c, "−").FontSize(15).FontWeight(700).
+				rawText(c, "−").FontSize(15).FontWeight(boldWeight(700)).
 					TextColor(onOff(widthPct <= comicWebtoonWidthMinPct, ui.RGBA(255, 255, 255, 0.3), white))
 			})
 			if decBtn.Clicked() {
@@ -2133,14 +2133,14 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 				FocusRing(false).Label(tl("加宽条漫宽度")).Disabled(widthPct >= comicWebtoonWidthMaxPct).
 				Background(ui.RGBA(255, 255, 255, 0.1))
 			incBtn.Children(func() {
-				rawText(c, "+").FontSize(15).FontWeight(700).
+				rawText(c, "+").FontSize(15).FontWeight(boldWeight(700)).
 					TextColor(onOff(widthPct >= comicWebtoonWidthMaxPct, ui.RGBA(255, 255, 255, 0.3), white))
 			})
 			if incBtn.Clicked() {
 				a.setComicWebtoonWidthPct(widthPct + comicWebtoonWidthStepPct)
 			}
 
-			rawText(c, fmt.Sprintf("%d%%", widthPct)).FontSize(12).FontWeight(600).FontFeatures(digitFeatures(c)).
+			rawText(c, fmt.Sprintf("%d%%", widthPct)).FontSize(12).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).
 				TextColor(white).Width(38).SingleLine()
 		})
 
@@ -2154,7 +2154,7 @@ func (a *app) pluginComicWidthPopover(c *ui.Context, _ *pluginApp, r *pluginComi
 					Background(onOff(on, pal.accent, ui.RGBA(255, 255, 255, 0.08))).
 					Border(1, onOff(on, pal.accent, ui.RGBA(255, 255, 255, 0.14)))
 				btn.Children(func() {
-					rawText(c, lbl).FontSize(11.5).FontWeight(onOff(on, 700, 500)).FontFeatures(digitFeatures(c)).
+					rawText(c, lbl).FontSize(11.5).FontWeight(boldWeight(onOff(on, 700, 500))).FontFeatures(digitFeatures(c)).
 						TextColor(white).SingleLine()
 				})
 				if btn.Clicked() {
@@ -2177,7 +2177,7 @@ func (a *app) pluginComicTOCDrawer(c *ui.Context, p *pluginApp, r *pluginComicRe
 		Padding(14, 14).Gap(10).Background(ui.Hex("#161922")).
 		Border(1, ui.RGBA(255, 255, 255, 0.1)).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("章节目录")).FontSize(15).FontWeight(700).TextColor(white).Grow(1)
+			ui.Text(c, tl("章节目录")).FontSize(15).FontWeight(boldWeight(700)).TextColor(white).Grow(1)
 			if iconButton(c.Key(prefix+"-toc-close"), iconClose, 14, ui.RGBA(255, 255, 255, 0.7), "关闭").Clicked() {
 				r.tocOpen = false
 			}
@@ -2202,7 +2202,7 @@ func (a *app) pluginComicTOCDrawer(c *ui.Context, p *pluginApp, r *pluginComicRe
 					row.Background(ui.RGBA(255, 255, 255, 0.08))
 				}
 				row.Children(func() {
-					rawText(c, chTitle).FontSize(13).FontWeight(onOff(cur, 600, 400)).
+					rawText(c, chTitle).FontSize(13).FontWeight(boldWeight(onOff(cur, 600, 400))).
 						TextColor(onOff(cur, pal.accent, ui.RGBA(255, 255, 255, 0.88))).SingleLine().Shrink(1).MinWidth(0)
 				})
 				if row.Clicked() {
@@ -2597,7 +2597,7 @@ func (a *app) pluginRawPill(c *ui.Context, key, label string, active bool) bool 
 		btn.Border(1, pal.pillBorder)
 	}
 	btn.Background(bg).Children(func() {
-		rawText(c, label).FontSize(12.5).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+		rawText(c, label).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 	})
 	return btn.Clicked()
 }
@@ -2687,7 +2687,7 @@ func (a *app) pluginComicRenderExploreBar(c *ui.Context, p *pluginApp, prefix st
 	bar.Children(func() {
 		if showSources {
 			ui.Row(c.Key(prefix + "-sources")).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Text(c, tl("漫画源")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+				ui.Text(c, tl("漫画源")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 				for _, s := range exploreSources {
 					src := s
 					lbl := pluginFirstNonEmpty(src.Name, src.Key)
@@ -2699,7 +2699,7 @@ func (a *app) pluginComicRenderExploreBar(c *ui.Context, p *pluginApp, prefix st
 		}
 		if showTabs {
 			ui.Row(c.Key(prefix + "-tabs")).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Text(c, tl("栏目")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+				ui.Text(c, tl("栏目")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 				for i, tab := range activeSource.ExploreTabs {
 					tIdx := tab.Index
 					if tIdx < 0 {
@@ -3070,7 +3070,7 @@ func (a *app) pluginComicCatalogView(c *ui.Context, p *pluginApp) {
 			bar := pluginStickyBarContainer(c, barPrefix+"-cat-filters", floating, 14, 16, 10, 12)
 			bar.Children(func() {
 				ui.Row(c.Key(barPrefix + "-comic-cat-sources")).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-					ui.Text(c, tl("漫画源")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+					ui.Text(c, tl("漫画源")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 					for _, s := range catSources {
 						src := s
 						lbl := pluginFirstNonEmpty(src.Name, src.Key)
@@ -3082,9 +3082,9 @@ func (a *app) pluginComicCatalogView(c *ui.Context, p *pluginApp) {
 				if hasCached && len(cached.flat) > 0 {
 					ui.Row(c.Key(barPrefix + "-comic-cat-items:" + activeSource)).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 						if title := strings.TrimSpace(cached.page.Title); title != "" {
-							rawText(c, title).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+							rawText(c, title).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 						} else {
-							ui.Text(c, tl("分类")).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+							ui.Text(c, tl("分类")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 						}
 						for i, fc := range cached.flat {
 							item := fc
@@ -3101,9 +3101,9 @@ func (a *app) pluginComicCatalogView(c *ui.Context, p *pluginApp) {
 					filterIdx, filter, curVal := fi, f, resolvedOpts[fi]
 					ui.Row(c.Key(fmt.Sprintf("%s-copt:%s:%d", barPrefix, activeSource, filterIdx))).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 						if lbl := strings.TrimSpace(filter.Label); lbl != "" {
-							rawText(c, lbl).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+							rawText(c, lbl).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 						} else {
-							ui.Text(c, tl(fmt.Sprintf("筛选 %d", filterIdx+1))).FontSize(12.5).FontWeight(600).TextColor(pal.faint).Margin(0, 4, 0, 0)
+							ui.Text(c, tl(fmt.Sprintf("筛选 %d", filterIdx+1))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 4, 0, 0)
 						}
 						for oi, opt := range filter.Options {
 							o := opt

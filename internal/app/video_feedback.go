@@ -158,7 +158,7 @@ func (a *app) drawVideoFeedback(c *ui.Context, p *page) {
 	ui.Box(c.Key("video-feedback")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().ZIndex(22).PassThrough().Children(func() {
 		ui.Box(c).Center().MaxWidth(380).Padding(8, 15).Radius(10).PassThrough().
 			Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 5, 18, -4, pal.cardShadow).Children(func() {
-			ui.Text(c, tl(notice.text)).FontSize(13).FontWeight(600).TextColor(pal.text).MaxLines(3).TextAlign(ui.Center).Role(ui.RoleStatus).PassThrough()
+			ui.Text(c, tl(notice.text)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).MaxLines(3).TextAlign(ui.Center).Role(ui.RoleStatus).PassThrough()
 		})
 	})
 }

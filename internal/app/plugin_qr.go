@@ -778,7 +778,7 @@ func (a *app) pluginQRDialog(c *ui.Context, p *pluginApp) {
 		panel.Width(panelW).Padding(20, 22, 24, 22).Gap(14).Radius(16).Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 24, 64, -12, pal.cardShadow).Label(tl(title))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl(title)).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key(prefix+"-qr-close"), iconClose, 15, pal.muted, "关闭").Clicked() {
 				p.authOpen = false
 				a.pluginStopQR(p)
@@ -788,7 +788,7 @@ func (a *app) pluginQRDialog(c *ui.Context, p *pluginApp) {
 			ui.Column(c).Gap(12).AlignItems(ui.Center).Padding(12, 0).Children(func() {
 				name := pluginFirstNonEmpty(p.authInfo.Nickname, p.authInfo.UserID)
 				ui.Text(c, tl("已登录")).FontSize(13).TextColor(pal.muted)
-				rawText(c, name).FontSize(16).FontWeight(700).TextColor(pal.strong)
+				rawText(c, name).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				if ui.Button(c.Key(prefix+"-qr-logout"), tl("退出登录")).Disabled(p.logoutBusy).Clicked() {
 					a.pluginLogoutFor(p)
 				}
@@ -879,7 +879,7 @@ func (a *app) pluginQRDialog(c *ui.Context, p *pluginApp) {
 							return
 						}
 						ui.Text(c, tl(onOff(p.qr.status == qrExpired, "二维码已失效", "获取失败"))).
-							FontSize(13.5).FontWeight(600).TextColor(ui.Hex("#333333"))
+							FontSize(13.5).FontWeight(boldWeight(600)).TextColor(ui.Hex("#333333"))
 						if ui.Button(c.Key(prefix+"-qr-refresh"), tl("刷新")).Clicked() {
 							a.pluginStartQR(p)
 						}
@@ -887,7 +887,7 @@ func (a *app) pluginQRDialog(c *ui.Context, p *pluginApp) {
 				}
 			})
 			hint := pluginFirstNonEmpty(p.qr.hint, "打开"+p.displayLabel()+" App 扫码登录")
-			ui.Text(c, tl(hint)).FontSize(13).FontWeight(600).TextColor(pal.text).MaxLines(2)
+			ui.Text(c, tl(hint)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).MaxLines(2)
 			if p.qr.msg != "" && !dead {
 				ui.Text(c, tl(p.qr.msg)).FontSize(12).TextColor(pal.muted).MaxLines(2)
 			} else if dead && p.qr.msg != "" && p.qr.status == qrFailed {

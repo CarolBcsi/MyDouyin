@@ -63,7 +63,7 @@ func (a *app) commentTransBar(c *ui.Context, key string, busy bool, padX float32
 			b := ui.ButtonBase(c.Key(key + id)).Height(24).PaddingX(10).Radius(12).Center().Shrink(0).
 				FocusRing(false).Cursor(ui.CursorPointer).Label(tl(label))
 			b.Background(onOff(lit, pal.accent.Alpha(0.16), onOff(b.Hovered(), pal.hover, pal.pillBg))).Children(func() {
-				ui.Text(c, tl(label)).FontSize(11.5).FontWeight(onOff(lit, 600, 500)).
+				ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(lit, 600, 500))).
 					TextColor(onOff(lit, pal.accent, pal.muted)).SingleLine()
 			})
 			return b

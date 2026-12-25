@@ -725,7 +725,7 @@ func (a *app) livePhotoBadge(c *ui.Context, s *slot) {
 	b.Background(ui.RGBA(0, 0, 0, onOff[float32](b.Hovered(), 0.65, 0.45)))
 	b.Children(func() {
 		ui.Icon(c, iconLivePhoto).Size(14, 14).TextColor(white)
-		ui.Text(c, tl(onOff(done || b.Hovered(), "实况 · 再播一遍", "实况"))).FontSize(12).FontWeight(600).TextColor(white)
+		ui.Text(c, tl(onOff(done || b.Hovered(), "实况 · 再播一遍", "实况"))).FontSize(12).FontWeight(boldWeight(600)).TextColor(white)
 	})
 	if b.Clicked() {
 		a.replayClip()

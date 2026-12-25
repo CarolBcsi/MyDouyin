@@ -388,7 +388,7 @@ func (a *app) ttCommentAutoTranslateBar(c *ui.Context, sh *sheet) {
 			bg = pal.hover
 		}
 		btn.Background(bg).Children(func() {
-			ui.Text(c, tl(chipLabel)).FontSize(11.5).FontWeight(onOff(a.ttAutoTranslate, 600, 500)).
+			ui.Text(c, tl(chipLabel)).FontSize(11.5).FontWeight(boldWeight(onOff(a.ttAutoTranslate, 600, 500))).
 				TextColor(onOff(a.ttAutoTranslate, pal.accent, pal.muted)).SingleLine()
 		})
 		if btn.Clicked() {

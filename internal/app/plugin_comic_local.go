@@ -62,7 +62,7 @@ func (a *app) pluginComicLocalDialogs(c *ui.Context, p *pluginApp) bool {
 			back.Background(ui.RGBA(0, 0, 0, 0.5))
 			panel.Width(panelW).MaxHeight(panelH).Padding(20, 22).Gap(12).Radius(16).Background(pal.popover).
 				Border(1, pal.popoverBd).Shadow(0, 24, 64, -12, pal.cardShadow).Label(tl(title))
-			ui.Text(c, tl(title)).FontSize(16).FontWeight(700).TextColor(pal.strong)
+			ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			body()
 		})
 	}

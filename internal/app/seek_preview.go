@@ -59,7 +59,7 @@ func seekTip(c *ui.Context, im *images, fr *media.Frames, w, pointer float32, t 
 	x := max(0, min(w-tipW, w*pointer-tipW/2))
 	ui.Box(c.Key("seek-tip")).Absolute().Bottom(20).Left(x).Width(tipW).Height(24).PaddingX(8).Radius(6).Center().
 		Background(ui.RGBA(0, 0, 0, 0.78)).PassThrough().Children(func() {
-		ui.Text(c, tl(text)).FontSize(11.5).FontWeight(600).TextColor(white).SingleLine()
+		ui.Text(c, tl(text)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})
 }
 

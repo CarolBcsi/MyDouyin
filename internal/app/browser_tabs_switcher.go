@@ -122,7 +122,7 @@ func (a *app) browserSwitcherRow(c *ui.Context, keyPrefix string, t *browserTab,
 				a.browserTabIcon(c, t, 15, active)
 			})
 			ui.Text(c, rawStr(title)).FontSize(12.5).
-				FontWeight(onOff(active, 600, 500)).
+				FontWeight(boldWeight(onOff(active, 600, 500))).
 				TextColor(onOff(t.sleeping, pal.faint, onOff(active, pal.strong, pal.text))).
 				SingleLine().Grow(1).Shrink(1).MinWidth(0)
 
@@ -132,7 +132,7 @@ func (a *app) browserSwitcherRow(c *ui.Context, keyPrefix string, t *browserTab,
 				ui.Row(c).Height(18).Padding(0, 6).Radius(999).Gap(4).AlignItems(ui.Center).Shrink(0).
 					Background(gc.Alpha(0.16)).Children(func() {
 					ui.Box(c).Size(6, 6).Radius(3).Background(gc).Shrink(0)
-					ui.Text(c, rawStr(gName)).FontSize(10.5).FontWeight(600).TextColor(gc).SingleLine()
+					ui.Text(c, rawStr(gName)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(gc).SingleLine()
 				})
 			}
 			if showBadges && t.sleeping {
@@ -265,7 +265,7 @@ func (a *app) browserTabSwitcherOverlay(c *ui.Context) {
 			ui.Column(c.Key("browser-switcher-body")).FillWidth().Padding(6, 8, 8, 8).Gap(8).Children(func() {
 				if len(playingTabs) > 0 {
 					ui.Column(c.Key("browser-switcher-playing")).FillWidth().Gap(2).Children(func() {
-						ui.Text(c, tl("正在播放声音")).FontSize(11).FontWeight(600).
+						ui.Text(c, tl("正在播放声音")).FontSize(11).FontWeight(boldWeight(600)).
 							TextColor(pal.muted).Padding(2, 8, 4, 8)
 						for _, t := range playingTabs {
 							a.browserSwitcherRow(c, "bsw-play", t, false)
@@ -274,7 +274,7 @@ func (a *app) browserTabSwitcherOverlay(c *ui.Context) {
 				}
 
 				ui.Column(c.Key("browser-switcher-all")).FillWidth().Gap(2).Children(func() {
-					ui.Text(c, tl("全部标签页")).FontSize(11).FontWeight(600).
+					ui.Text(c, tl("全部标签页")).FontSize(11).FontWeight(boldWeight(600)).
 						TextColor(pal.muted).Padding(2, 8, 4, 8)
 					if len(matchingTabs) == 0 {
 						ui.Box(c).FillWidth().Padding(16, 8).Center().Children(func() {
@@ -290,7 +290,7 @@ func (a *app) browserTabSwitcherOverlay(c *ui.Context) {
 				if q == "" && len(a.browser.closed) > 0 {
 					lastClosed := a.browser.closed[len(a.browser.closed)-1]
 					ui.Column(c.Key("browser-switcher-closed")).FillWidth().Gap(2).Children(func() {
-						ui.Text(c, tl("最近关闭")).FontSize(11).FontWeight(600).
+						ui.Text(c, tl("最近关闭")).FontSize(11).FontWeight(boldWeight(600)).
 							TextColor(pal.muted).Padding(2, 8, 4, 8)
 						closedTitle := a.browserTabTitle(lastClosed)
 						btn := ui.ButtonBase(c.Key("browser-switcher-reopen")).Row().FillWidth().Height(32).
@@ -434,16 +434,16 @@ func (a *app) browserTabHoverPreviewOverlay(c *ui.Context) {
 		ui.Column(c.Key("browser-hover-preview-body")).FillWidth().Padding(10, 12).Gap(6).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 				a.browserTabIcon(c, t, 14, true)
-				ui.Text(c, rawStr(platform)).FontSize(11.5).FontWeight(600).
+				ui.Text(c, rawStr(platform)).FontSize(11.5).FontWeight(boldWeight(600)).
 					TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				ui.Box(c).Padding(2, 7).Radius(999).Shrink(0).
 					Background(onOff(statusAccent, pal.accent.Alpha(0.16), pal.hover)).Children(func() {
-					ui.Text(c, rawStr(statusText)).FontSize(10.5).FontWeight(600).
+					ui.Text(c, rawStr(statusText)).FontSize(10.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(statusAccent, pal.accent, pal.muted)).SingleLine()
 				})
 			})
 
-			ui.Text(c, rawStr(title)).FontSize(13).FontWeight(600).
+			ui.Text(c, rawStr(title)).FontSize(13).FontWeight(boldWeight(600)).
 				TextColor(pal.strong).MaxLines(2)
 
 			if info.hasProg && info.dur > 0 {

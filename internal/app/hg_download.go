@@ -478,7 +478,7 @@ func (a *app) hgDetailDownloadButtons(c *ui.Context, p *hgPage) {
 		}
 		btn.Children(func() {
 			ui.Icon(c, iconDownload).Size(14, 14).TextColor(onOff(running, pal.accent, pal.text))
-			ui.Text(c, tl(label)).FontSize(13.5).FontWeight(600).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
+			ui.Text(c, tl(label)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
 		})
 		if btn.Clicked() {
 			if running {
@@ -516,7 +516,7 @@ func (a *app) hgDetailDownloadButtons(c *ui.Context, p *hgPage) {
 		}
 		wbtn.Children(func() {
 			ui.Icon(c, iconDownload).Size(14, 14).TextColor(onOff(running, pal.accent, pal.text))
-			ui.Text(c, tl(label)).FontSize(13.5).FontWeight(600).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
+			ui.Text(c, tl(label)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(onOff(running, pal.accent, pal.text)).SingleLine()
 		})
 		if wbtn.Clicked() && !loading {
 			if running {
@@ -546,7 +546,7 @@ func (a *app) hgDetailEpisodeDownloadToggle(c *ui.Context, p *hgPage) bool {
 	}
 	b.Children(func() {
 		ui.Icon(c, iconDownload).Size(12, 12).TextColor(onOff(active, pal.accent, pal.muted))
-		ui.Text(c, tl(label)).FontSize(12).FontWeight(600).TextColor(onOff(active, pal.accent, pal.text)).SingleLine()
+		ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(active, pal.accent, pal.text)).SingleLine()
 	})
 	if b.Clicked() {
 		if active {

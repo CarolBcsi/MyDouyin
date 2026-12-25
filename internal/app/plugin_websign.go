@@ -552,7 +552,7 @@ func (a *app) pluginWebSignDialog(c *ui.Context, p *pluginApp) {
 			panel.Height(panelH)
 		}
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl(title)).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key(prefix+"-websign-close"), iconClose, 15, pal.muted, "关闭").Clicked() {
 				p.authOpen = false
 			}
@@ -562,7 +562,7 @@ func (a *app) pluginWebSignDialog(c *ui.Context, p *pluginApp) {
 				name := pluginFirstNonEmpty(p.authInfo.Nickname, p.authInfo.UserID)
 				ui.Text(c, tl("已登录")).FontSize(13).TextColor(pal.muted)
 				if name != "" {
-					rawText(c, name).FontSize(16).FontWeight(700).TextColor(pal.strong)
+					rawText(c, name).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 				}
 				if ui.Button(c.Key(prefix+"-websign-logout"), tl("退出登录")).Disabled(p.logoutBusy).Clicked() {
 					a.pluginLogoutFor(p)

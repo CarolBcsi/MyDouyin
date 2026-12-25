@@ -1253,7 +1253,7 @@ func (a *app) biliLoginDialog(c *ui.Context) {
 				if biliLogo != nil {
 					ui.Image(c, biliLogo).Size(22, 22).Radius(6).Fit(ui.Cover)
 				}
-				ui.Text(c, tl("登录 bilibili")).FontSize(15.5).FontWeight(700).TextColor(pal.strong)
+				ui.Text(c, tl("登录 bilibili")).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			})
 			if iconButton(c.Key("bili-login-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				a.biliCloseLogin()
@@ -1288,7 +1288,7 @@ func (a *app) biliLoginDialog(c *ui.Context) {
 					btn.Background(pal.hover)
 				}
 				btn.Children(func() {
-					ui.Text(c, tl(tb.label)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).
+					ui.Text(c, tl(tb.label)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 						TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 				})
 				if btn.Clicked() {
@@ -1342,7 +1342,7 @@ func (a *app) biliLoginQRBody(c *ui.Context, b *biliApp, appAuth bool) {
 				if b.qrStatus == bili.QRExpired {
 					ui.Column(c.Key("bili-qr-expired")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
 						Background(ui.RGBA(0, 0, 0, 0.74)).Center().Gap(10).Children(func() {
-						ui.Text(c, tl("二维码已过期")).FontSize(13).FontWeight(600).TextColor(white)
+						ui.Text(c, tl("二维码已过期")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 						if ui.Button(c.Key("bili-qr-refresh"), tl("点击刷新")).Clicked() {
 							restart()
 						}
@@ -1363,7 +1363,7 @@ func (a *app) biliLoginQRBody(c *ui.Context, b *biliApp, appAuth bool) {
 			case bili.QRExpired:
 				col = ui.Hex("#ff9f43")
 			}
-			ui.Text(c, tl(b.qrMsg)).FontSize(13).FontWeight(weight).TextColor(col).TextAlign(ui.Center)
+			ui.Text(c, tl(b.qrMsg)).FontSize(13).FontWeight(boldWeight(weight)).TextColor(col).TextAlign(ui.Center)
 		}
 
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
@@ -1399,7 +1399,7 @@ func (a *app) biliAppAuthPromptBanner(c *ui.Context, b *biliApp) {
 			Center().FocusRing(false).Cursor(ui.CursorPointer).Label(tl("扫码开启个性化推荐"))
 		act.Background(onOff(act.Hovered(), pal.accent.Alpha(0.24), pal.accent.Alpha(0.16))).
 			Border(1, pal.accent.Alpha(0.38)).Children(func() {
-			ui.Text(c, tl("扫码开启个性化推荐")).FontSize(12).FontWeight(600).TextColor(pal.accent).SingleLine()
+			ui.Text(c, tl("扫码开启个性化推荐")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 		})
 		if act.Clicked() {
 			a.biliOpenAppAuth()
@@ -1500,22 +1500,22 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 			a.biliAvatar(c, b, acc.Avatar, acc.Name, 48)
 			ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl(biliFirstNonEmpty(acc.Name, "B 站用户"))).FontSize(15.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+				ui.Text(c, tl(biliFirstNonEmpty(acc.Name, "B 站用户"))).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					if acc.Level > 0 {
 						ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).Background(pal.hover).Children(func() {
-							ui.Text(c, fmt.Sprintf("LV%d", acc.Level)).FontSize(10.5).FontWeight(700).TextColor(pal.text)
+							ui.Text(c, fmt.Sprintf("LV%d", acc.Level)).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(pal.text)
 						})
 					}
 					if acc.IsVIP() {
 						vipLabel := biliFirstNonEmpty(acc.VIPLabel, "大会员")
 						ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).Background(pal.accent.Alpha(0.16)).Children(func() {
-							ui.Text(c, tl(vipLabel)).FontSize(10.5).FontWeight(600).TextColor(pal.accent)
+							ui.Text(c, tl(vipLabel)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent)
 						})
 					}
 					if b.hasAppAuth() {
 						ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).Background(ui.Hex("#22c55e").Alpha(0.16)).Children(func() {
-							ui.Text(c, tl("APP 已授权")).FontSize(10.5).FontWeight(600).TextColor(ui.Hex("#22c55e"))
+							ui.Text(c, tl("APP 已授权")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(ui.Hex("#22c55e"))
 						})
 					}
 				})
@@ -1528,7 +1528,7 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf("UID %d", acc.MID)).FontSize(12).TextColor(pal.faint)
 			ui.Spacer(c)
-			ui.Text(c, tl(fmt.Sprintf("硬币 %.1f", acc.Coins))).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+			ui.Text(c, tl(fmt.Sprintf("硬币 %.1f", acc.Coins))).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text)
 		})
 
 		if !acc.IsVIP() && hasVIPProv {
@@ -1553,7 +1553,7 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 		ui.Box(c).Height(1).Background(pal.hairline)
 
 		if len(accounts) > 0 {
-			ui.Text(c, tl("已保存账号")).FontSize(12).FontWeight(600).TextColor(pal.faint)
+			ui.Text(c, tl("已保存账号")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint)
 			ui.Column(c.Key("bili-acc-list")).Gap(6).Children(func() {
 				for _, item := range accounts {
 					dispName := item.DisplayName()
@@ -1566,13 +1566,13 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 						a.biliAvatar(c, b, item.Avatar, dispName, 28)
 						ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, tl(dispName)).FontSize(13).FontWeight(onOff(item.Active, 600, 500)).
+								ui.Text(c, tl(dispName)).FontSize(13).FontWeight(boldWeight(onOff(item.Active, 600, 500))).
 									TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0)
 								if item.IsVIP() {
 									badge := biliFirstNonEmpty(item.VIPLabel, "大会员")
 									ui.Row(c).Height(17).PaddingX(5).Radius(4).AlignItems(ui.Center).Shrink(0).
 										Background(pal.accent.Alpha(0.16)).Children(func() {
-										ui.Text(c, tl(badge)).FontSize(10).FontWeight(600).TextColor(pal.accent).SingleLine()
+										ui.Text(c, tl(badge)).FontSize(10).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 									})
 								}
 							})
@@ -1583,13 +1583,13 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 						if item.Active {
 							ui.Row(c).Height(22).PaddingX(7).Radius(6).AlignItems(ui.Center).Shrink(0).
 								Background(pal.accent.Alpha(0.12)).Children(func() {
-								ui.Text(c, tl("当前使用")).FontSize(11).FontWeight(600).TextColor(pal.accent).SingleLine()
+								ui.Text(c, tl("当前使用")).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 							})
 						} else if item.MID != "" && b.accountMgr() != nil {
 							sw := ui.ButtonBase(c.Key("bili-acc-sw:" + item.MID)).Height(24).PaddingX(8).Radius(6).
 								Center().FocusRing(false).Cursor(ui.CursorPointer).Label(tl("切换 " + dispName))
 							sw.Background(onOff(sw.Hovered(), pal.accent.Alpha(0.18), pal.hover)).Children(func() {
-								ui.Text(c, tl("切换")).FontSize(11.5).FontWeight(600).TextColor(onOff(sw.Hovered(), pal.accent, pal.text)).SingleLine()
+								ui.Text(c, tl("切换")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(onOff(sw.Hovered(), pal.accent, pal.text)).SingleLine()
 							})
 							if sw.Clicked() {
 								a.biliSwitchAccount(item.MID)

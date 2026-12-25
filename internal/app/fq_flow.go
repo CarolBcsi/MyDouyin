@@ -208,7 +208,7 @@ func (l *fqBookLayout) leadPages() int {
 func (k fqBookLayoutKey) besides() fqBookLayoutKey {
 	return fqBookLayoutKey{
 		cols: k.cols, colWHalfPx: k.colWHalfPx, colHHalfPx: k.colHHalfPx, fontSize: k.fontSize, linePct: k.linePct,
-		noIndent: k.noIndent, bubblesOn: k.bubblesOn, fontFamily: k.fontFamily, ttsOpen: k.ttsOpen, langEn: k.langEn,
+		noIndent: k.noIndent, bubblesOn: k.bubblesOn, fontFamily: k.fontFamily, ttsOpen: k.ttsOpen, langEn: k.langEn, boldMax: k.boldMax,
 	}
 }
 

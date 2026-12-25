@@ -243,7 +243,7 @@ func (a *app) settingsPluginsBody(s *settingsUI) {
 	ui.Column(c.Key("plg-mkt-pull-card")).Padding(14, 16, 14, 16).Gap(10).Radius(12).
 		Background(pal.hover).Border(1, pal.hairline).Children(func() {
 		ui.Row(c.Key("plg-mkt-title-row")).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("直链拉取与市场源")).FontSize(13).FontWeight(600).TextColor(pal.strong).Grow(1).SingleLine()
+			ui.Text(c, tl("直链拉取与市场源")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).SingleLine()
 			if updCount > 0 {
 				marketPill(c, fmt.Sprintf("有 %d 款可更新", updCount), pal.accent.Alpha(0.18), pal.accent)
 				updAllKey := onOff(updatingAny, "更新中…", "全部更新")
@@ -255,7 +255,7 @@ func (a *app) settingsPluginsBody(s *settingsUI) {
 					updAllBtn.Background(pal.press).Border(1, pal.hairline)
 				}
 				updAllBtn.Children(func() {
-					ui.Text(c, tl(updAllKey)).FontSize(11.5).FontWeight(600).
+					ui.Text(c, tl(updAllKey)).FontSize(11.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(updatingAny, pal.muted, ui.Hex("#ffffff"))).SingleLine()
 				})
 				if updAllBtn.Clicked() && !updatingAny {
@@ -293,7 +293,7 @@ func (a *app) settingsPluginsBody(s *settingsUI) {
 				pullBtn.Background(pal.press).Border(1, pal.hairline)
 			}
 			pullBtn.Children(func() {
-				ui.Text(c, tl(pullLabel)).FontSize(12.5).FontWeight(600).
+				ui.Text(c, tl(pullLabel)).FontSize(12.5).FontWeight(boldWeight(600)).
 					TextColor(onOff(canPull, ui.Hex("#ffffff"), pal.muted)).SingleLine()
 			})
 			if pullBtn.Clicked() && canPull {
@@ -342,7 +342,7 @@ func (a *app) settingsPluginsBody(s *settingsUI) {
 
 	// 2. Custom subscribed market URLs (if any added by user)
 	if len(a.pluginMarketURLs) > 0 {
-		ui.Text(c, tl("自定义市场订阅源")).FontSize(12).FontWeight(600).TextColor(pal.muted).Margin(16, 4, 8, 4)
+		ui.Text(c, tl("自定义市场订阅源")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Margin(16, 4, 8, 4)
 		ui.Column(c.Key("plg-mkt-sources")).Radius(12).Background(pal.hover).Border(1, pal.hairline).Clip().Children(func() {
 			for i, srcURL := range a.pluginMarketURLs {
 				srcURL := srcURL
@@ -361,7 +361,7 @@ func (a *app) settingsPluginsBody(s *settingsUI) {
 	}
 
 	// 3. Market plugin cards
-	ui.Text(c, tl("插件列表")).FontSize(12).FontWeight(600).TextColor(pal.muted).Margin(16, 4, 8, 4)
+	ui.Text(c, tl("插件列表")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Margin(16, 4, 8, 4)
 	allItems := a.mergedMarketItems(installedMap)
 	var visible []plugin.MarketItem
 	for _, it := range allItems {
@@ -506,14 +506,14 @@ func (a *app) renderMarketCard(c *ui.Context, it plugin.MarketItem, inst plugin.
 				firstCh = strings.ToUpper(string(r))
 			}
 			ui.Box(c).Size(38, 38).Radius(10).Center().Background(accent.Alpha(0.18)).Border(1, accent.Alpha(0.4)).Children(func() {
-				rawText(c, firstCh).FontSize(16).FontWeight(700).TextColor(accent)
+				rawText(c, firstCh).FontSize(16).FontWeight(boldWeight(700)).TextColor(accent)
 			})
 		}
 
 		// Middle info column
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-				rawText(c, label).FontSize(14).FontWeight(650).TextColor(pal.strong).SingleLine()
+				rawText(c, label).FontSize(14).FontWeight(boldWeight(650)).TextColor(pal.strong).SingleLine()
 				if verText != "" {
 					rawText(c, verText).FontSize(11.5).TextColor(pal.muted).SingleLine()
 				}
@@ -561,7 +561,7 @@ func (a *app) renderMarketCard(c *ui.Context, it plugin.MarketItem, inst plugin.
 					btn.Background(pal.press).Border(1, pal.hairline)
 				}
 				btn.Children(func() {
-					ui.Text(c, tl(btnKey)).FontSize(12.5).FontWeight(600).
+					ui.Text(c, tl(btnKey)).FontSize(12.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(pulling, pal.muted, ui.Hex("#ffffff"))).SingleLine()
 				})
 				if btn.Clicked() && !pulling {
@@ -576,7 +576,7 @@ func (a *app) renderMarketCard(c *ui.Context, it plugin.MarketItem, inst plugin.
 					FocusRing(false).Disabled(pulling).Label(tl(updKey))
 				updBtn.Background(onOff(pulling, pal.press, accent))
 				updBtn.Children(func() {
-					ui.Text(c, tl(updKey)).FontSize(12).FontWeight(600).
+					ui.Text(c, tl(updKey)).FontSize(12).FontWeight(boldWeight(600)).
 						TextColor(onOff(pulling, pal.muted, ui.Hex("#ffffff"))).SingleLine()
 				})
 				if updBtn.Clicked() && !pulling {
@@ -601,7 +601,7 @@ func (a *app) renderMarketCard(c *ui.Context, it plugin.MarketItem, inst plugin.
 
 func marketPill(c *ui.Context, key string, bg, fg ui.Color) {
 	ui.Box(c).Height(18).PaddingX(6).Radius(5).Center().Background(bg).Children(func() {
-		ui.Text(c, tl(key)).FontSize(10.5).FontWeight(600).TextColor(fg).SingleLine()
+		ui.Text(c, tl(key)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(fg).SingleLine()
 	})
 }
 

@@ -123,7 +123,7 @@ func (a *app) zoomBadge(c *ui.Context) {
 	ui.Row(c.Key("zoom-badge")).Absolute().Top(topBarHeight + 8).Right(20).Height(28).PaddingX(12).Radius(14).
 		AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).ZIndex(90).PassThrough().Children(func() {
 		ui.Text(c, fmt.Sprintf("%d%%", int(math.Round(float64(a.zoomScale())*100)))).
-			FontSize(13).FontWeight(600).TextColor(white).PassThrough()
+			FontSize(13).FontWeight(boldWeight(600)).TextColor(white).PassThrough()
 	})
 }
 

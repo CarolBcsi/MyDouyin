@@ -614,7 +614,7 @@ func (a *app) pluginSubtitleOverlay(c *ui.Context, p *pluginApp, pl *pluginPlaye
 		size := a.subtitleFont(stage.H)
 		ui.Box(c.Key("pl-"+pl.pluginID+"-subtitle-pill")).MaxWidth(size*44).Padding(size*0.38, size*0.85).Radius(10).
 			Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
-			rawText(c, text).FontSize(size).FontWeight(600).TextColor(white).MaxLines(3).TextAlign(ui.Center).PassThrough()
+			rawText(c, text).FontSize(size).FontWeight(boldWeight(600)).TextColor(white).MaxLines(3).TextAlign(ui.Center).PassThrough()
 		})
 	})
 }
@@ -654,7 +654,7 @@ func (a *app) pluginAudioMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 					row.Background(vid.press)
 				}
 				row.Children(func() {
-					rawText(c, lbl).FontSize(12.5).FontWeight(onOff(on, 700, 500)).
+					rawText(c, lbl).FontSize(12.5).FontWeight(boldWeight(onOff(on, 700, 500))).
 						TextColor(onOff(on, vid.accent, vid.text)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				})
 				if row.Clicked() && !on {
@@ -680,7 +680,7 @@ func (a *app) pluginAudioMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 				row.Background(vid.press)
 			}
 			row.Children(func() {
-				rawText(c, lbl).FontSize(12.5).FontWeight(onOff(on, 700, 500)).
+				rawText(c, lbl).FontSize(12.5).FontWeight(boldWeight(onOff(on, 700, 500))).
 					TextColor(onOff(on, vid.accent, vid.text)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			})
 			if row.Clicked() && !on {

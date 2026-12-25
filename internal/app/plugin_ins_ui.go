@@ -259,7 +259,7 @@ func (a *app) pluginNoteChannelView(c *ui.Context, p *pluginApp, ch plugin.Chann
 					AlignItems(ui.Center).FocusRing(false).Label(rawStr(label))
 				hovered := b.Hovered()
 				b.Background(onOff(on, pal.well, onOff(hovered, pal.hover, ui.Transparent))).Children(func() {
-					rawText(c, label).FontSize(15).FontWeight(onOff(on, 600, 400)).
+					rawText(c, label).FontSize(15).FontWeight(boldWeight(onOff(on, 600, 400))).
 						TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 				})
 				switch {
@@ -426,7 +426,7 @@ func (a *app) pluginRenderCardBadges(c *ui.Context, p *pluginApp, card plugin.Ca
 					ui.Icon(c, ic).Size(12, 12).TextColor(white)
 				}
 				if txt != "" {
-					rawText(c, txt).FontSize(11).FontWeight(600).TextColor(white).SingleLine()
+					rawText(c, txt).FontSize(11).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				}
 			})
 		}
@@ -443,7 +443,7 @@ func (a *app) pluginRenderCardBadges(c *ui.Context, p *pluginApp, card plugin.Ca
 			ui.Row(c).Absolute().Top(8).Right(8).Height(22).PaddingX(8).Gap(4).Radius(11).
 				AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.58)).PassThrough().Children(func() {
 				ui.Icon(c, iconImages).Size(12, 12).TextColor(white)
-				rawText(c, strings.TrimSpace(card.Remarks)).FontSize(11).FontWeight(600).TextColor(white).SingleLine()
+				rawText(c, strings.TrimSpace(card.Remarks)).FontSize(11).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 			return
 		}
@@ -451,7 +451,7 @@ func (a *app) pluginRenderCardBadges(c *ui.Context, p *pluginApp, card plugin.Ca
 			ui.Row(c).Absolute().Top(8).Right(8).Height(22).PaddingX(8).Gap(4).Radius(11).
 				AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.58)).PassThrough().Children(func() {
 				ui.Icon(c, iconInsReels).Size(12, 12).TextColor(white)
-				rawText(c, "Reels").FontSize(11).FontWeight(600).TextColor(white).SingleLine()
+				rawText(c, "Reels").FontSize(11).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 			if hovered {
 				ui.Box(c).Absolute().Size(40, 40).Radius(20).Center().
@@ -542,7 +542,7 @@ func (a *app) pluginRenderCardActions(c *ui.Context, p *pluginApp, key string, c
 						text = strings.TrimSpace(act.Label)
 					}
 					if text != "" {
-						rawText(c, text).FontSize(12).FontWeight(600).TextColor(col).SingleLine()
+						rawText(c, text).FontSize(12).FontWeight(boldWeight(600)).TextColor(col).SingleLine()
 					}
 				})
 				if btn.Clicked() {
@@ -569,7 +569,7 @@ func (a *app) pluginRenderCardActions(c *ui.Context, p *pluginApp, key string, c
 				TextColor(onOff(st.social.Liked, insLikeRed, pal.muted)).
 				AnimatePose(ui.Pose{Scale: onOff(likeBtn.Pressed(), float32(0.88), 1)}, ui.Snappy)
 			rawText(c, onOff(st.social.Likes > 0, fqFormatCompactCount(st.social.Likes), tl("赞"))).
-				FontSize(12).FontWeight(600).TextColor(onOff(st.social.Liked, insLikeRed, pal.muted)).SingleLine()
+				FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(st.social.Liked, insLikeRed, pal.muted)).SingleLine()
 		})
 		if likeBtn.Clicked() && p.hasCap(plugin.CapInteract) {
 			a.pluginInteract(p, st, card.ID, plugin.InteractLike)
@@ -580,7 +580,7 @@ func (a *app) pluginRenderCardActions(c *ui.Context, p *pluginApp, key string, c
 			col := onOff(cmBtn.Hovered(), pal.text, pal.muted)
 			ui.Icon(c, iconCommentLine).Size(15, 15).TextColor(col)
 			if st.social.Comments > 0 {
-				rawText(c, fqFormatCompactCount(st.social.Comments)).FontSize(12).FontWeight(600).TextColor(col).SingleLine()
+				rawText(c, fqFormatCompactCount(st.social.Comments)).FontSize(12).FontWeight(boldWeight(600)).TextColor(col).SingleLine()
 			}
 		})
 		if cmBtn.Clicked() {
@@ -664,7 +664,7 @@ func (a *app) pluginDeclarativeSocialCard(c *ui.Context, p *pluginApp, key strin
 					a.pluginStoryAvatarWithColors(c, p, card.AvatarURL, handle, 22, ringFrom, ringTo, showRing)
 					ui.Column(c).Gap(2).Shrink(1).MinWidth(0).Children(func() {
 						ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
-							rawText(c, handle).FontSize(12.5).FontWeight(600).
+							rawText(c, handle).FontSize(12.5).FontWeight(boldWeight(600)).
 								TextColor(onOff(over, pal.text, pal.strong)).SingleLine().Shrink(1).MinWidth(0)
 							if verified != "" {
 								pluginRenderCardVerifiedBadge(c, key+":verified", verified, 13)
@@ -722,7 +722,7 @@ func (a *app) pluginSocialStreamView(c *ui.Context, p *pluginApp, ch plugin.Chan
 						hovered := b.Hovered()
 						b.Children(func() {
 							ui.Box(c).Height(2)
-							rawText(c, label).FontSize(14.5).FontWeight(onOff(on, 700, 500)).
+							rawText(c, label).FontSize(14.5).FontWeight(boldWeight(onOff(on, 700, 500))).
 								TextColor(onOff(on, pal.strong, onOff(hovered, pal.text, pal.muted))).SingleLine()
 							ui.Box(c).FillWidth().Height(2).Radius(1).Background(onOff(on, pal.strong, ui.Transparent))
 						})
@@ -738,7 +738,7 @@ func (a *app) pluginSocialStreamView(c *ui.Context, p *pluginApp, ch plugin.Chan
 						}
 					}
 				} else if title := strings.TrimSpace(ch.Title); title != "" {
-					rawText(c, title).FontSize(17).FontWeight(700).TextColor(pal.strong).SingleLine()
+					rawText(c, title).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 				}
 				ui.Box(c).Grow(1)
 			})
@@ -771,7 +771,7 @@ func (a *app) pluginInsHomeView(c *ui.Context, p *pluginApp, ch plugin.ChannelSp
 					hovered := b.Hovered()
 					b.Children(func() {
 						ui.Box(c).Height(2)
-						rawText(c, label).FontSize(14.5).FontWeight(onOff(on, 700, 500)).
+						rawText(c, label).FontSize(14.5).FontWeight(boldWeight(onOff(on, 700, 500))).
 							TextColor(onOff(on, pal.strong, onOff(hovered, pal.text, pal.muted))).SingleLine()
 						ui.Box(c).FillWidth().Height(2).Radius(1).Background(onOff(on, pal.strong, ui.Transparent))
 					})
@@ -811,7 +811,7 @@ func (a *app) pluginInsExploreView(c *ui.Context, p *pluginApp, ch plugin.Channe
 							AlignItems(ui.Center).FocusRing(false).Label(rawStr(label))
 						hovered := b.Hovered()
 						b.Background(onOff(on, pal.well, onOff(hovered, pal.hover, ui.Transparent))).Children(func() {
-							rawText(c, label).FontSize(13.5).FontWeight(onOff(on, 600, 400)).
+							rawText(c, label).FontSize(13.5).FontWeight(boldWeight(onOff(on, 600, 400))).
 								TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 						})
 						switch {
@@ -841,7 +841,7 @@ func (a *app) pluginInsExploreView(c *ui.Context, p *pluginApp, ch plugin.Channe
 func (a *app) pluginInsReelsView(c *ui.Context, p *pluginApp, ch plugin.ChannelSpec, l *pluginCardList, prefix, owner string, innerW float32) {
 	ui.Column(c.Key(prefix + "-reels-col")).Width(innerW).Gap(16).Children(func() {
 		ui.Row(c.Key(prefix + "-reels-head")).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-			rawText(c, pluginFirstNonEmpty(ch.Title, "Reels")).FontSize(18).FontWeight(700).TextColor(pal.strong)
+			rawText(c, pluginFirstNonEmpty(ch.Title, "Reels")).FontSize(18).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Box(c).Grow(1)
 			hasItems := len(l.items) > 0
 			playBtn := ui.ButtonBase(c.Key(prefix + "-reels-playall")).Height(32).PaddingX(14).Gap(6).Radius(16).
@@ -849,7 +849,7 @@ func (a *app) pluginInsReelsView(c *ui.Context, p *pluginApp, ch plugin.ChannelS
 			playBtn.Background(onOff(!hasItems, insBlue.Alpha(0.4), onOff(playBtn.Hovered(), insBlue.Alpha(0.88), insBlue)))
 			playBtn.Children(func() {
 				ui.Icon(c, iconPlay).Size(12, 12).TextColor(white)
-				ui.Text(c, tl("连续播放")).FontSize(13).FontWeight(600).TextColor(white).SingleLine()
+				ui.Text(c, tl("连续播放")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			})
 			if playBtn.Clicked() && hasItems {
 				p.wf.seq = l
@@ -917,7 +917,7 @@ func (a *app) pluginInsMeView(c *ui.Context, p *pluginApp, ch plugin.ChannelSpec
 								ui.Box(c).FillWidth().Height(2).Background(onOff(on, pal.strong, ui.Transparent))
 								ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 									ui.Icon(c, insMeTabIcon(opt.Value)).Size(14, 14).TextColor(col)
-									rawText(c, label).FontSize(13).FontWeight(onOff(on, 600, 500)).TextColor(col).SingleLine()
+									rawText(c, label).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(col).SingleLine()
 								})
 								ui.Box(c).Height(2)
 							})
@@ -968,14 +968,14 @@ func (a *app) pluginInsProfileHead(c *ui.Context, p *pluginApp, key string, up *
 		a.pluginInsStoryAvatar(c, p, avatar, pluginFirstNonEmpty(handle, name), 112, true)
 		ui.Column(c).Gap(14).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-				rawText(c, pluginFirstNonEmpty(handle, name)).FontSize(20).FontWeight(600).
+				rawText(c, pluginFirstNonEmpty(handle, name)).FontSize(20).FontWeight(boldWeight(600)).
 					TextColor(pal.strong).SingleLine().Shrink(1).MinWidth(0)
 				if own {
 					sb := ui.ButtonBase(c.Key(key + "-settings")).Height(32).PaddingX(16).Radius(8).
 						Center().FocusRing(false).Label(tl("账号设置"))
 					sb.Background(onOff(sb.Hovered(), pal.hover, pal.well))
 					sb.Children(func() {
-						ui.Text(c, tl("账号设置")).FontSize(13.5).FontWeight(600).TextColor(pal.strong).SingleLine()
+						ui.Text(c, tl("账号设置")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 					})
 					if sb.Clicked() {
 						a.pluginOpenAuth(p)
@@ -991,7 +991,7 @@ func (a *app) pluginInsProfileHead(c *ui.Context, p *pluginApp, key string, up *
 						onOff(fb.Hovered(), pal.hover, pal.well),
 						onOff(fb.Hovered(), insBlue.Alpha(0.88), insBlue)))
 					fb.Children(func() {
-						ui.Text(c, tl(label)).FontSize(14).FontWeight(600).
+						ui.Text(c, tl(label)).FontSize(14).FontWeight(boldWeight(600)).
 							TextColor(onOff(following, pal.strong, white)).SingleLine()
 					})
 					if fb.Clicked() {
@@ -1016,14 +1016,14 @@ func (a *app) pluginInsProfileHead(c *ui.Context, p *pluginApp, key string, up *
 						label string
 					}{{postsCount, "帖子"}, {prof.Fans, "粉丝"}, {prof.Follows, "关注"}} {
 						ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-							rawText(c, fqFormatCompactCount(stat.n)).FontSize(15).FontWeight(600).TextColor(pal.strong)
+							rawText(c, fqFormatCompactCount(stat.n)).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.strong)
 							ui.Text(c, tl(stat.label)).FontSize(14).TextColor(pal.text)
 						})
 					}
 				})
 				ui.Column(c).Gap(4).Children(func() {
 					if prof.Name != "" {
-						rawText(c, prof.Name).FontSize(14.5).FontWeight(600).TextColor(pal.strong)
+						rawText(c, prof.Name).FontSize(14.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 					}
 					if prof.Desc != "" {
 						rawText(c, prof.Desc).FontSize(14).LineHeight(1.5).TextColor(pal.text).Selectable()
@@ -1071,7 +1071,7 @@ func (a *app) pluginInsUserView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 									ui.Box(c).FillWidth().Height(2).Background(onOff(on, pal.strong, ui.Transparent))
 									ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 										ui.Icon(c, tab.icon).Size(14, 14).TextColor(col)
-										ui.Text(c, tl(tab.label)).FontSize(13).FontWeight(onOff(on, 600, 500)).TextColor(col).SingleLine()
+										ui.Text(c, tl(tab.label)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(col).SingleLine()
 									})
 									ui.Box(c).Height(2)
 								})
@@ -1197,7 +1197,7 @@ func (a *app) pluginInsNotePanel(c *ui.Context, p *pluginApp, key string, card p
 			a.pluginPersonButton(c, p, key+"-who", who, func(hovered bool) {
 				a.pluginInsStoryAvatar(c, p, avatar, handle, 34, true)
 				ui.Column(c).Gap(1).Shrink(1).MinWidth(0).Children(func() {
-					rawText(c, handle).FontSize(14).FontWeight(600).
+					rawText(c, handle).FontSize(14).FontWeight(boldWeight(600)).
 						TextColor(onOff(hovered, pal.text, pal.strong)).SingleLine().Shrink(1).MinWidth(0)
 					if loc != "" {
 						rawText(c, loc).FontSize(12).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
@@ -1214,7 +1214,7 @@ func (a *app) pluginInsNotePanel(c *ui.Context, p *pluginApp, key string, card p
 					onOff(b.Hovered(), pal.hover, pal.well),
 					onOff(b.Hovered(), insBlue.Alpha(0.88), insBlue)))
 				b.Children(func() {
-					ui.Text(c, tl(label)).FontSize(13.5).FontWeight(600).
+					ui.Text(c, tl(label)).FontSize(13.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(following, pal.strong, white)).SingleLine()
 				})
 				if b.Clicked() {
@@ -1321,7 +1321,7 @@ func (a *app) pluginInsNoteFooter(c *ui.Context, p *pluginApp, key string, card 
 					postBtn.Border(1, pal.hairline)
 				}
 				postBtn.Children(func() {
-					ui.Text(c, tl(onOff(cm.sending, "…", "发布"))).FontSize(13.5).FontWeight(600).
+					ui.Text(c, tl(onOff(cm.sending, "…", "发布"))).FontSize(13.5).FontWeight(boldWeight(600)).
 						TextColor(onOff(empty, pal.muted, white)).SingleLine()
 				})
 				if postBtn.Clicked() {

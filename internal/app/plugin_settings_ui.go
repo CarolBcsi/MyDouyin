@@ -141,7 +141,7 @@ func (a *app) pluginRenderThemeSettingsSection(c *ui.Context, p *pluginApp, secK
 	ui.Row(c.Key(secKey)).Padding(10, 14).Gap(12).Radius(10).AlignItems(ui.Center).
 		Background(pal.hover).Border(1, pal.hairline).Children(func() {
 		ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			ui.Text(c, tl("插件主题")).FontSize(13).FontWeight(600).TextColor(pal.strong).SingleLine()
+			ui.Text(c, tl("插件主题")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 			ui.Text(c, tl("仅对当前插件生效，切换回其他模式时自动恢复全局主题")).
 				FontSize(11).LineHeight(1.35).TextColor(pal.muted)
 		})
@@ -156,7 +156,7 @@ func (a *app) pluginRenderThemeSettingsSection(c *ui.Context, p *pluginApp, secK
 					b.Background(onOff(b.Hovered(), pal.press, pal.raised)).Border(1, pal.hairline)
 				}
 				b.Children(func() {
-					ui.Text(c, tl(opt.label)).FontSize(12).FontWeight(onOff(selected, 600, 500)).
+					ui.Text(c, tl(opt.label)).FontSize(12).FontWeight(boldWeight(onOff(selected, 600, 500))).
 						TextColor(onOff(selected, white, pal.text)).SingleLine()
 				})
 				if b.Clicked() && !selected {
@@ -328,9 +328,9 @@ func (a *app) pluginSettingsDialog(c *ui.Context, p *pluginApp) {
 			ui.Column(c).Gap(12).Children(func() {
 				ui.Row(c.Key(prefix + "-header")).AlignItems(ui.Center).Gap(8).Children(func() {
 					if title != "" {
-						rawText(c, title).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1).SingleLine()
+						rawText(c, title).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).SingleLine()
 					} else {
-						ui.Text(c, tl("插件设置")).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1).SingleLine()
+						ui.Text(c, tl("插件设置")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).SingleLine()
 					}
 					if p.settings.busy {
 						ui.Text(c, tl("正在应用…")).FontSize(11.5).TextColor(pal.accent).SingleLine()
@@ -412,7 +412,7 @@ func (a *app) pluginRenderSettingsSection(c *ui.Context, p *pluginApp, secKey st
 		if strings.TrimSpace(sec.Title) != "" || strings.TrimSpace(sec.Description) != "" {
 			ui.Column(c).Gap(2).Children(func() {
 				if strings.TrimSpace(sec.Title) != "" {
-					rawText(c, sec.Title).FontSize(13.5).FontWeight(600).TextColor(pal.strong)
+					rawText(c, sec.Title).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 				}
 				if strings.TrimSpace(sec.Description) != "" {
 					rawText(c, sec.Description).FontSize(11.5).LineHeight(1.4).TextColor(pal.muted)
@@ -434,7 +434,7 @@ func pluginRenderSettingLabel(c *ui.Context, f plugin.SettingField) {
 		rawText(c, pluginFirstNonEmpty(f.Label, f.Key)).FontSize(13).FontWeight(500).TextColor(pal.text)
 		if badge := strings.TrimSpace(f.Badge); badge != "" {
 			ui.Box(c).Padding(2, 6).Radius(5).Background(pal.accent.Alpha(0.14)).Children(func() {
-				rawText(c, badge).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+				rawText(c, badge).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			})
 		}
 	})
@@ -480,7 +480,7 @@ func (a *app) pluginRenderSettingField(c *ui.Context, p *pluginApp, fKey string,
 						b.Background(onOff(b.Hovered(), pal.press, pal.raised)).Border(1, pal.hairline)
 					}
 					b.Children(func() {
-						rawText(c, optLabel).FontSize(12).FontWeight(onOff(selected, 600, 500)).
+						rawText(c, optLabel).FontSize(12).FontWeight(boldWeight(onOff(selected, 600, 500))).
 							TextColor(onOff(selected, white, pal.text)).SingleLine()
 					})
 					if b.Clicked() && !selected {
@@ -531,7 +531,7 @@ func (a *app) pluginRenderSettingField(c *ui.Context, p *pluginApp, fKey string,
 					FocusRing(false).Disabled(p.settings.busy).Label(rawStr(btnLbl))
 				saveBtn.Background(onOff(saveBtn.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 				saveBtn.Children(func() {
-					rawText(c, btnLbl).FontSize(12.5).FontWeight(600).TextColor(white).SingleLine()
+					rawText(c, btnLbl).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if (submitted || saveBtn.Clicked()) && !p.settings.busy {
 					a.pluginCallSettingAction(p, actionID, map[string]string{
@@ -582,7 +582,7 @@ func (a *app) pluginRenderSettingField(c *ui.Context, p *pluginApp, fKey string,
 					FocusRing(false).Disabled(p.settings.busy).Label(rawStr(btnLbl))
 				saveBtn.Background(onOff(saveBtn.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 				saveBtn.Children(func() {
-					rawText(c, btnLbl).FontSize(12.5).FontWeight(600).TextColor(white).SingleLine()
+					rawText(c, btnLbl).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 				if (submitted || saveBtn.Clicked()) && !p.settings.busy {
 					a.pluginCallSettingAction(p, actionID, map[string]string{
@@ -607,7 +607,7 @@ func (a *app) pluginRenderSettingField(c *ui.Context, p *pluginApp, fKey string,
 			btn.Background(onOff(btn.Hovered(), pal.accent.Alpha(0.22), pal.accent.Alpha(0.14))).
 				Border(1, pal.accent.Alpha(0.35))
 			btn.Children(func() {
-				rawText(c, btnLbl).FontSize(12.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+				rawText(c, btnLbl).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 			})
 			if btn.Clicked() {
 				payload := p.settings.fullDraftPayload(f.Key)
@@ -633,10 +633,10 @@ func (a *app) pluginRenderSettingField(c *ui.Context, p *pluginApp, fKey string,
 					ui.Row(c.Key(itemKey)).Padding(9, 12).Gap(10).AlignItems(ui.Center).Children(func() {
 						ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								rawText(c, pluginFirstNonEmpty(item.Title, item.ID)).FontSize(12.5).FontWeight(600).TextColor(pal.text).SingleLine()
+								rawText(c, pluginFirstNonEmpty(item.Title, item.ID)).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 								if strings.TrimSpace(item.Badge) != "" {
 									ui.Box(c).Padding(2, 6).Radius(5).Background(pal.accent.Alpha(0.14)).Children(func() {
-										rawText(c, item.Badge).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+										rawText(c, item.Badge).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 									})
 								}
 							})

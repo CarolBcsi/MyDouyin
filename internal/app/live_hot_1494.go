@@ -117,7 +117,7 @@ func (a *app) liveListTabs(c *ui.Context, l *liveApp) {
 				b.Background(pal.hover)
 			}
 			b.Children(func() {
-				ui.Text(c, tl(label)).FontSize(12).FontWeight(onOff(on, 700, 500)).
+				ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(onOff(on, 700, 500))).
 					TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
 			})
 			if b.Clicked() {
@@ -160,11 +160,11 @@ func (a *app) liveHotShelf(c *ui.Context, l *liveApp) {
 		ui.Column(c.Key("live-hot-state")).Grow(1).Center().Padding(20).Gap(8).Children(func() {
 			switch {
 			case h.err != nil:
-				ui.Text(c, tl("热门直播加载失败")).FontSize(13.5).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("热门直播加载失败")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.muted)
 				ui.Text(c, tl(liveHotError(h.platform, h.err))).FontSize(12).TextColor(pal.faint).TextAlign(ui.Center).MaxLines(3)
 				retry("live-hot-retry")
 			case h.done:
-				ui.Text(c, tl("暂时没有热门直播")).FontSize(13.5).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("暂时没有热门直播")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.muted)
 				if ui.Button(c.Key("live-hot-reload"), tl("刷新")).Clicked() {
 					a.liveReloadHot(l)
 				}

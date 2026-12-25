@@ -175,7 +175,7 @@ func (a *app) sideControls(c *ui.Context, sp sidePlay, w float32) {
 				ui.Row(c.Key("split-side-live")).Height(20).PaddingX(7).Gap(5).Radius(10).Margin(0, 4, 0, 6).AlignItems(ui.Center).
 					Background(ui.RGB(242, 54, 69)).Children(func() {
 					ui.Box(c).Size(6, 6).Radius(3).Background(white)
-					ui.Text(c, tl("直播")).FontSize(11.5).FontWeight(700).TextColor(white).SingleLine()
+					ui.Text(c, tl("直播")).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
 			} else {
 				ui.Text(c, tl(a.sideClock(sp))).FontSize(12).FontWeight(500).FontFeatures(digitFeatures(c)).TextColor(pal.muted).
@@ -221,7 +221,7 @@ func sideChip(c *ui.Context, key, text, label string, on, open bool) ui.Element 
 		b.Background(pal.press)
 	}
 	return b.Children(func() {
-		ui.Text(c, tl(text)).FontSize(sideChipFont).FontWeight(600).TextColor(onOff(on, pal.accent, pal.text)).
+		ui.Text(c, tl(text)).FontSize(sideChipFont).FontWeight(boldWeight(600)).TextColor(onOff(on, pal.accent, pal.text)).
 			SingleLine().MaxWidth(sideChipTextMax)
 	})
 }
@@ -284,7 +284,7 @@ func (a *app) sideEpisodesMenu(c *ui.Context, sp sidePlay, w float32) {
 	}
 	a.sideBarMenu(c, sideMenuEpisodes, b, min(240, w-16), false, func() {
 		opts := sp.episodes()
-		ui.Text(c, tl(fmt.Sprintf("选集（%d）", len(opts)))).FontSize(11.5).FontWeight(600).TextColor(vid.muted).Margin(4, 10, 4, 10)
+		ui.Text(c, tl(fmt.Sprintf("选集（%d）", len(opts)))).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Margin(4, 10, 4, 10)
 		ui.Scroll(c.Key("split-side-episode-list")).MaxHeight(300).Shrink(0).Gap(1).Children(func() {
 			for i, o := range opts {
 				item := sideEpisodeItem(c, i, o)
@@ -310,7 +310,7 @@ func sideEpisodeItem(c *ui.Context, i int, o sideOption) ui.Element {
 		b.Background(vid.press)
 	}
 	return b.Children(func() {
-		ui.Text(c, tl(o.label)).FontSize(13).FontWeight(onOff(o.on, 700, 500)).TextColor(onOff(o.on, vid.accent, vid.text)).
+		ui.Text(c, tl(o.label)).FontSize(13).FontWeight(boldWeight(onOff(o.on, 700, 500))).TextColor(onOff(o.on, vid.accent, vid.text)).
 			SingleLine().Shrink(1).MinWidth(0)
 	})
 }

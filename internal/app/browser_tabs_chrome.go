@@ -530,7 +530,7 @@ func (a *app) browserGroupRenameOverlay(c *ui.Context) {
 	}
 
 	panel.Children(func() {
-		ui.Text(c, tl("重命名标签分组")).FontSize(13.5).FontWeight(600).TextColor(pal.strong).SingleLine()
+		ui.Text(c, tl("重命名标签分组")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 
 		focused := c.Focused(a.browser.groupRenameBox)
 		ui.Row(c.Key("browser-group-rename-input-row")).FillWidth().Height(34).
@@ -591,7 +591,7 @@ func (a *app) browserGroupRenameOverlay(c *ui.Context) {
 				Disabled(!canSave).Label(tl("保存")).
 				Background(onOff(canSave, pal.accent, pal.hover))
 			saveBtn.Children(func() {
-				ui.Text(c, tl("保存")).FontSize(12.5).FontWeight(600).
+				ui.Text(c, tl("保存")).FontSize(12.5).FontWeight(boldWeight(600)).
 					TextColor(onOff(canSave, white, pal.faint)).SingleLine()
 			})
 			if saveBtn.Clicked() {
@@ -1315,7 +1315,7 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 					gp.ContextMenu(func(m *ui.Menu) { a.browserGroupContextMenu(m, grp) })
 					gp.Children(func() {
 						ui.Box(c).Size(7, 7).Radius(4).Background(gc).Shrink(0)
-						ui.Text(c, rawStr(gName)).FontSize(11.5).FontWeight(600).
+						ui.Text(c, rawStr(gName)).FontSize(11.5).FontWeight(boldWeight(600)).
 							TextColor(cs.activeText).SingleLine()
 					})
 					if gp.Clicked() {
@@ -1414,7 +1414,7 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 							titleColor = pal.faint
 						}
 						ui.Text(c, rawStr(title)).FontSize(12.5).
-							FontWeight(onOff(active, 600, 500)).
+							FontWeight(boldWeight(onOff(active, 600, 500))).
 							TextColor(titleColor).
 							SingleLine().Grow(1).Shrink(1).MinWidth(0)
 						if t.sleeping {
@@ -1548,9 +1548,9 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 
 	bar.Children(func() {
 		ui.Row(c.Key("browser-side-header")).Height(28).AlignItems(ui.Center).Gap(6).DragWindow().Children(func() {
-			ui.Text(c, tl("标签页")).FontSize(12.5).FontWeight(600).TextColor(pal.strong)
+			ui.Text(c, tl("标签页")).FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			ui.Box(c).Padding(1, 6).Radius(999).Background(pal.hover).Center().Children(func() {
-				ui.Text(c, fmt.Sprintf("%d", len(a.browser.tabs))).FontSize(11).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, fmt.Sprintf("%d", len(a.browser.tabs))).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.muted)
 			})
 			ui.Box(c).Grow(1)
 			collapseLabel := onOff(a.browser.sideCollapsed, "展开侧边标签栏", "收起侧边标签栏")
@@ -1713,7 +1713,7 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 						gp.ContextMenu(func(m *ui.Menu) { a.browserGroupContextMenu(m, grp) })
 						gp.Children(func() {
 							ui.Box(c).Size(7, 7).Radius(4).Background(gc).Shrink(0)
-							ui.Text(c, rawStr(gName)).FontSize(11.5).FontWeight(600).
+							ui.Text(c, rawStr(gName)).FontSize(11.5).FontWeight(boldWeight(600)).
 								TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 							ui.Icon(c, onOff(grp.collapsed, iconNext, iconChevronDown)).Size(11, 11).
 								TextColor(pal.muted).Shrink(0)
@@ -1787,7 +1787,7 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 								titleColor = pal.faint
 							}
 							ui.Text(c, rawStr(title)).FontSize(13).
-								FontWeight(onOff(active, 600, 500)).
+								FontWeight(boldWeight(onOff(active, 600, 500))).
 								TextColor(titleColor).
 								SingleLine().Grow(1).Shrink(1).MinWidth(0)
 							if t.sleeping {

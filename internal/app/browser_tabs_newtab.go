@@ -122,7 +122,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 							Background(pal.raised).Border(1, pal.cardBorder).
 							Shadow(0, 8, 24, -8, pal.searchShadow).Children(func() {
 							if len(suggTabs) > 0 {
-								ui.Text(c, tl("已打开的标签页")).FontSize(11).FontWeight(600).
+								ui.Text(c, tl("已打开的标签页")).FontSize(11).FontWeight(boldWeight(600)).
 									TextColor(pal.faint).Padding(4, 8, 2, 8)
 								for _, mt := range suggTabs {
 									match := mt
@@ -143,7 +143,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 											TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 										ui.Box(c).Height(22).Padding(0, 8).Radius(999).Center().Shrink(0).
 											Background(pal.accent.Alpha(0.14)).Children(func() {
-											ui.Text(c, tl("切换到标签页")).FontSize(11).FontWeight(600).
+											ui.Text(c, tl("切换到标签页")).FontSize(11).FontWeight(boldWeight(600)).
 												TextColor(pal.accent).SingleLine()
 										})
 									})
@@ -157,7 +157,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								if len(suggTabs) > 0 {
 									ui.Box(c).FillWidth().Height(1).Background(pal.hairline)
 								}
-								ui.Text(c, tl("最近历史")).FontSize(11).FontWeight(600).
+								ui.Text(c, tl("最近历史")).FontSize(11).FontWeight(boldWeight(600)).
 									TextColor(pal.faint).Padding(4, 8, 2, 8)
 								for idx, item := range suggHist {
 									it := item
@@ -195,7 +195,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								if len(suggTabs) > 0 || len(suggHist) > 0 {
 									ui.Box(c).FillWidth().Height(1).Background(pal.hairline)
 								}
-								ui.Text(c, tl("历史搜索")).FontSize(11).FontWeight(600).
+								ui.Text(c, tl("历史搜索")).FontSize(11).FontWeight(boldWeight(600)).
 									TextColor(pal.faint).Padding(4, 8, 2, 8)
 								for idx, sq := range suggSearches {
 									q := sq
@@ -239,7 +239,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 							b.Background(pal.pillBg).Border(1, pal.pillBorder)
 						}
 						b.Children(func() {
-							ui.Text(c, tl(ch.label)).FontSize(12).FontWeight(onOff(selected, 600, 500)).
+							ui.Text(c, tl(ch.label)).FontSize(12).FontWeight(boldWeight(onOff(selected, 600, 500))).
 								TextColor(onOff(selected, pal.accent, pal.muted)).SingleLine()
 						})
 						if b.Clicked() {
@@ -277,11 +277,11 @@ func (a *app) browserNewTabView(c *ui.Context) {
 						a.browserCardGesture(openBtn, openClip)
 						openBtn.Children(func() {
 							ui.Icon(c, iconLink).Size(13, 13).TextColor(pal.accent).Shrink(0)
-							ui.Text(c, tl("从剪贴板打开链接")).FontSize(12).FontWeight(600).
+							ui.Text(c, tl("从剪贴板打开链接")).FontSize(12).FontWeight(boldWeight(600)).
 								TextColor(pal.strong).SingleLine().Shrink(0)
 							ui.Box(c).Height(20).Padding(0, 7).Radius(999).Center().Shrink(0).
 								Background(pal.accent.Alpha(0.14)).Children(func() {
-								ui.Text(c, tl(clipPlatform)).FontSize(11).FontWeight(600).
+								ui.Text(c, tl(clipPlatform)).FontSize(11).FontWeight(boldWeight(600)).
 									TextColor(pal.accent).SingleLine()
 							})
 							ui.Text(c, rawStr(browserTabSnippet(clipCandidate, 44))).FontSize(11.5).
@@ -302,7 +302,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 			// Platform Quick-Launch Cards Grid
 			ui.Column(c.Key("browser-newtab-platforms")).Width(gridW).Gap(10).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tl("快速启动")).FontSize(13).FontWeight(600).TextColor(pal.muted).Grow(1)
+					ui.Text(c, tl("快速启动")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.muted).Grow(1)
 					ui.Text(c, tl("中键点击可在后台新标签页打开")).FontSize(11.5).TextColor(pal.faint)
 				})
 				cols := max(2, min(5, int((gridW+10)/172)))
@@ -346,7 +346,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								})
 							}
 							ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-								ui.Text(c, rawStr(title)).FontSize(13.5).FontWeight(600).
+								ui.Text(c, rawStr(title)).FontSize(13.5).FontWeight(boldWeight(600)).
 									TextColor(pal.strong).SingleLine()
 								if sub != "" {
 									ui.Text(c, rawStr(sub)).FontSize(11.5).TextColor(pal.muted).SingleLine()
@@ -365,7 +365,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 				if recent := a.hub.Recent(6); len(recent) > 0 {
 					ui.Column(c.Key("browser-newtab-recent-sec")).Width(gridW).Gap(10).Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-							ui.Text(c, tl("最近观看与阅读")).FontSize(13).FontWeight(600).TextColor(pal.muted).Grow(1)
+							ui.Text(c, tl("最近观看与阅读")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.muted).Grow(1)
 							allBtn := ui.ButtonBase(c.Key("browser-newtab-history-all")).Padding(2, 8).Radius(6).
 								FocusRing(false).Label(tl("查看全部"))
 							if allBtn.Hovered() {
@@ -419,7 +419,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								rc.Children(func() {
 									ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 										ui.Box(c).Size(7, 7).Radius(4).Background(srcColor).Shrink(0)
-										ui.Text(c, rawStr(srcLabel)).FontSize(11).FontWeight(600).
+										ui.Text(c, rawStr(srcLabel)).FontSize(11).FontWeight(boldWeight(600)).
 											TextColor(pal.muted).SingleLine()
 										if meta != "" {
 											ui.Text(c, rawStr(meta)).FontSize(11).TextColor(pal.faint).

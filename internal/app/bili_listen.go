@@ -56,7 +56,7 @@ func biliListeningStage(c *ui.Context, b *biliApp, cover, title, author string, 
 			h := min(float32(200), bounds.W*0.4, max(float32(54), bounds.H-190))
 			ui.Image(c, art).Size(h*16/9, h).Fit(ui.Cover).Radius(10)
 		}
-		ui.Text(c, tl(title)).FontSize(16).FontWeight(600).SingleLine().TextColor(white)
+		ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(600)).SingleLine().TextColor(white)
 		if author != "" {
 			ui.Text(c, tl(author)).FontSize(13).SingleLine().TextColor(ui.RGBA(255, 255, 255, 0.72))
 		}

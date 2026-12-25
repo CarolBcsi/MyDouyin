@@ -633,7 +633,7 @@ func (a *app) accountCardBody(c *ui.Context) {
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		a.avatar(c, pal, a.me.Avatar, a.me.Name, 44)
 		ui.Column(c).Gap(5).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			ui.Text(c, tl(a.me.Name)).FontSize(15.5).FontWeight(700).TextColor(pal.strong).SingleLine()
+			ui.Text(c, tl(a.me.Name)).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong).SingleLine()
 			ui.Row(c).Gap(12).AlignItems(ui.Baseline).Children(func() {
 				a.accountCounts(c, a.me, true, 11, 12)
 			})
@@ -769,7 +769,7 @@ func (a *app) relationsDialog(c *ui.Context) {
 				b := ui.ButtonBase(c.Key("rel-tab:" + name)).Column().Gap(5).AlignItems(ui.Center).FocusRing(false).Label(tl(name + "列表"))
 				b.Children(func() {
 					color := onOff(on || b.Hovered(), pal.strong, pal.muted)
-					ui.Text(c, tl(name)).FontSize(15).FontWeight(onOff(on, 700, 500)).TextColor(color).SingleLine()
+					ui.Text(c, tl(name)).FontSize(15).FontWeight(boldWeight(onOff(on, 700, 500))).TextColor(color).SingleLine()
 					bar := ui.Box(c).Width(16).Height(3).Radius(2)
 					if on {
 						bar.Background(pal.accent)
@@ -804,7 +804,7 @@ func (a *app) relationsDialog(c *ui.Context) {
 				b.Children(func() {
 					a.avatar(c, pal, u.Avatar, u.Name, 40)
 					ui.Column(c).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-						ui.Text(c, rawStr(tl(u.Name)+a.remark(u.ID))).FontSize(14).FontWeight(600).TextColor(pal.text).SingleLine()
+						ui.Text(c, rawStr(tl(u.Name)+a.remark(u.ID))).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 						if sig := strings.Join(strings.Fields(u.Signature), " "); sig != "" {
 							ui.Text(c, tl(sig)).FontSize(12).TextColor(pal.faint).SingleLine()
 						}
@@ -870,7 +870,7 @@ func (a *app) accountLikeBlock(c *ui.Context, p *page) {
 	b.Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, iconHeartFill).Size(15, 15).TextColor(pal.accent)
-			ui.Text(c, tl("我的喜欢")).FontSize(13).FontWeight(600).TextColor(pal.text).Grow(1)
+			ui.Text(c, tl("我的喜欢")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).Grow(1)
 			ui.Icon(c, iconNext).Size(13, 13).TextColor(pal.faint)
 		})
 		if len(p.list) == 0 {
@@ -1046,7 +1046,7 @@ func (a *app) topRight(c *ui.Context) {
 				b.Background(onOff(on || b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, onOff(on, pal.tabActiveBd, pal.pillBorder)).Children(func() {
 					a.avatar(c, pal, a.me.Avatar, a.me.Name, 22)
 					if nameW > 0 {
-						ui.Text(c, tl(a.me.Name)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+						ui.Text(c, tl(a.me.Name)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 					}
 				})
 				if b.Clicked() && mine != nil {
@@ -1080,7 +1080,7 @@ func (a *app) topRight(c *ui.Context) {
 					Border(1, onOff(on || b.account.IsVIP(), pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
 					a.biliAvatar(c, b, b.account.Avatar, b.account.Name, 22)
 					if nameW > 0 {
-						ui.Text(c, tl(biliFirstNonEmpty(b.account.Name, "已登录"))).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+						ui.Text(c, tl(biliFirstNonEmpty(b.account.Name, "已登录"))).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 					}
 				})
 				if btn.Clicked() {
@@ -1107,7 +1107,7 @@ func (a *app) topRight(c *ui.Context) {
 					Border(1, onOff(on, pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
 					a.ytAvatar(c, y, y.account.Avatar, y.account.Name, 22)
 					if nameW > 0 {
-						ui.Text(c, tl(ytFirstNonEmpty(y.account.Name, "已登录"))).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+						ui.Text(c, tl(ytFirstNonEmpty(y.account.Name, "已登录"))).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 					}
 				})
 				if btn.Clicked() {
@@ -1134,7 +1134,7 @@ func (a *app) topRight(c *ui.Context) {
 					Border(1, onOff(on || r.account.IsVIP, pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
 					a.rrAvatar(c, r, r.account.Avatar, r.account.Nickname, 22)
 					if nameW > 0 {
-						ui.Text(c, tl(rrFirstNonEmpty(r.account.Nickname, "已登录"))).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(pal.text).SingleLine().MaxWidth(nameW)
+						ui.Text(c, tl(rrFirstNonEmpty(r.account.Nickname, "已登录"))).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
 					}
 				})
 				if btn.Clicked() {
@@ -1416,7 +1416,7 @@ func (a *app) edgeModes(c *ui.Context, key string, dockBottom, winH float32) (ho
 				}
 				b.Children(func() {
 					ui.Image(c, a.modeLogo(m)).Size(22, 22)
-					ui.Text(c, tl(name)).FontSize(12.5).FontWeight(onOff(active, 600, 500)).
+					ui.Text(c, tl(name)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 						TextColor(onOff(active, pal.strong, pal.text)).SingleLine()
 				})
 				if b.Clicked() {
@@ -1508,12 +1508,12 @@ func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, act
 			for _, w := range strings.Fields(tl(label)) { // a long word smaller, not broken: Downloads
 				size = min(size, onOff(len(w) > 10, float32(7.5), onOff(len(w) > 8, float32(8.5), size)))
 			}
-			ui.Text(c, tl(label)).FontSize(size).LineHeight(1.05).FontWeight(onOff(on, 600, 500)).TextColor(color).
+			ui.Text(c, tl(label)).FontSize(size).LineHeight(1.05).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(color).
 				MaxLines(2).TextAlign(ui.Center).MaxWidth(dockCollapsedW - 12)
 		case look.stacked:
-			ui.Text(c, tl(label)).FontSize(11).FontWeight(onOff(on, 600, 500)).TextColor(color).SingleLine()
+			ui.Text(c, tl(label)).FontSize(11).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(color).SingleLine()
 		case look.labelAlpha > 0.01:
-			ui.Text(c, tl(label)).FontSize(13.5).FontWeight(onOff(on, 600, 500)).
+			ui.Text(c, tl(label)).FontSize(13.5).FontWeight(boldWeight(onOff(on, 600, 500))).
 				TextColor(color).SingleLine().Opacity(look.labelAlpha).
 				AnimatePose(ui.Pose{X: (1 - look.labelAlpha) * -6}, ui.Snappy)
 		}
@@ -1613,7 +1613,7 @@ func (a *app) orbitCenterHub(c *ui.Context, w, h float32) {
 					bg, tc = pal.tabHoverBg, pal.text
 				}
 				b.Background(bg).Children(func() {
-					ui.Text(c, tl(s.label)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(tc).SingleLine()
+					ui.Text(c, tl(s.label)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(tc).SingleLine()
 				})
 				if b.Clicked() {
 					a.setOrbitSource(s.id)
@@ -1670,7 +1670,7 @@ func (a *app) orbitPopover(c *ui.Context, hw float32, q string, focused bool) {
 		}
 		if isHot {
 			ui.Row(c).Padding(2, 10, 6, 10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl("抖音热搜")).FontSize(11).FontWeight(600).TextColor(pal.faint).Grow(1)
+				ui.Text(c, tl("抖音热搜")).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.faint).Grow(1)
 				closeBtn := ui.ButtonBase(c.Key("hot-close")).FocusRing(false).Label(tl("收起热搜"))
 				closeBtn.Children(func() {
 					ui.Text(c, tl("收起")).FontSize(11).TextColor(onOff(closeBtn.Hovered(), pal.text, pal.muted))
@@ -1707,7 +1707,7 @@ func (a *app) orbitPopover(c *ui.Context, hw float32, q string, focused bool) {
 				} else if i < 3 {
 					col = ui.Hex("#ff9f43")
 				}
-				ui.Text(c, tl(rank)).FontSize(12).FontWeight(700).TextColor(col).Width(16)
+				ui.Text(c, tl(rank)).FontSize(12).FontWeight(boldWeight(700)).TextColor(col).Width(16)
 				ui.Text(c, tl(word)).FontSize(13).TextColor(pal.text).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if v := a.hot[i].Value; v > 0 {
 					ui.Text(c, tl(count(v))).FontSize(11).TextColor(pal.faint)
@@ -1785,7 +1785,7 @@ func (a *app) orbitCards(c *ui.Context, w, h float32) {
 			} else if v.Duration > 0 || v.IsAlbum() {
 				ui.Row(c).Absolute().Top(10).Left(10).Height(20).PaddingX(7).Radius(6).
 					AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.52)).Children(func() {
-					ui.Text(c, tl(lengthLabel(v))).FontSize(11).FontWeight(600).TextColor(ui.RGBA(255, 255, 255, 0.92))
+					ui.Text(c, tl(lengthLabel(v))).FontSize(11).FontWeight(boldWeight(600)).TextColor(ui.RGBA(255, 255, 255, 0.92))
 				})
 			}
 			ui.Box(c.Key("play")).Absolute().Top(10).Right(10).Size(28, 28).Radius(14).
@@ -1800,7 +1800,7 @@ func (a *app) orbitCards(c *ui.Context, w, h float32) {
 					if title == "" {
 						title = "@" + v.Author
 					}
-					ui.Text(c, tl(title)).FontSize(onOff(small, float32(12), 13.5)).FontWeight(600).TextColor(ui.RGBA(255, 255, 255, 0.96)).MaxLines(2)
+					ui.Text(c, tl(title)).FontSize(onOff(small, float32(12), 13.5)).FontWeight(boldWeight(600)).TextColor(ui.RGBA(255, 255, 255, 0.96)).MaxLines(2)
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, tl("@"+v.Author)).FontSize(onOff(small, float32(10.5), 11.5)).TextColor(ui.RGBA(255, 255, 255, 0.74)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 						if when := ago(v.Created, time.Now()); when != "" {

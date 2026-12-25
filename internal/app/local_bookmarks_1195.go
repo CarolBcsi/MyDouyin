@@ -97,9 +97,9 @@ func (a *app) hubModeSwitcher(c *ui.Context) {
 			}
 			b.Background(bg)
 			b.Children(func() {
-				ui.Text(c, tl(label)).FontSize(12).FontWeight(onOff(active, 600, 500)).TextColor(tc).SingleLine()
+				ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(onOff(active, 600, 500))).TextColor(tc).SingleLine()
 				if badge > 0 {
-					rawText(c, fmt.Sprintf("(%d)", badge)).FontSize(11.5).FontWeight(onOff(active, 600, 500)).
+					rawText(c, fmt.Sprintf("(%d)", badge)).FontSize(11.5).FontWeight(boldWeight(onOff(active, 600, 500))).
 						TextColor(onOff(active, pal.accent, pal.faint)).SingleLine()
 				}
 			})
@@ -213,9 +213,9 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 			}
 			b.Background(bg)
 			b.Children(func() {
-				ui.Text(c, tl(label)).FontSize(12.5).FontWeight(onOff(on, 600, 500)).TextColor(tc).SingleLine()
+				ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(tc).SingleLine()
 				if n > 0 {
-					rawText(c, strconv.Itoa(n)).FontSize(12).FontWeight(onOff(on, 600, 500)).TextColor(onOff(on, pal.accent, pal.faint)).SingleLine()
+					rawText(c, strconv.Itoa(n)).FontSize(12).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.accent, pal.faint)).SingleLine()
 				}
 			})
 			if b.Clicked() {
@@ -246,14 +246,14 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 	if len(visible) == 0 {
 		ui.Column(c).Gap(4).Padding(20, 22).Children(func() {
 			if query != "" {
-				ui.Text(c, tl("没有匹配的本地收藏")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("没有匹配的本地收藏")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.muted)
 			} else if u.bookmarkKind != bookmarkAllKinds || u.bookmarkFilter != "" {
-				ui.Text(c, tl("没有符合筛选的收藏")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("没有符合筛选的收藏")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.muted)
 			} else if u.bookmarkFolder != "" {
-				ui.Text(c, tl("这个收藏夹还没有作品")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("这个收藏夹还没有作品")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.muted)
 				ui.Text(c, tl("在播放页、笔记页或列表里点文件夹图标，选这个收藏夹。")).FontSize(12.5).TextColor(pal.faint)
 			} else {
-				ui.Text(c, tl("还没有本地收藏")).FontSize(14).FontWeight(600).TextColor(pal.muted)
+				ui.Text(c, tl("还没有本地收藏")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.muted)
 				ui.Text(c, tl("在任意模式的播放页、笔记页或观看记录里点星标即可本地收藏，无需登录且不会被历史记录覆盖。")).FontSize(12.5).TextColor(pal.faint)
 			}
 		})
@@ -325,7 +325,7 @@ func (a *app) localBookmarkPillIn(c *ui.Context, key string, it hub.Item, height
 	}
 	btn.Children(func() {
 		ui.Icon(c, onOff(saved, iconStar, iconStarLine)).Size(13.5, 13.5).TextColor(onOff(saved, starColor, textCol))
-		ui.Text(c, tl(text)).FontSize(12).FontWeight(onOff(saved, 600, 500)).TextColor(textCol).SingleLine()
+		ui.Text(c, tl(text)).FontSize(12).FontWeight(boldWeight(onOff(saved, 600, 500))).TextColor(textCol).SingleLine()
 	})
 	a.bookmarkFolderButton(c, key+"-folder", it, height, darkOverlay, bp)
 	if btn.Clicked() {

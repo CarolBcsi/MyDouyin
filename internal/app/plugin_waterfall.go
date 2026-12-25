@@ -537,7 +537,7 @@ func (a *app) pluginWaterfallView(c *ui.Context, p *pluginApp) {
 					AlignItems(ui.Center).FocusRing(false).Label(rawStr(label))
 				hovered := b.Hovered()
 				b.Background(onOff(on, pal.well, onOff(hovered, pal.hover, ui.Transparent))).Children(func() {
-					rawText(c, label).FontSize(15).FontWeight(onOff(on, 600, 400)).
+					rawText(c, label).FontSize(15).FontWeight(boldWeight(onOff(on, 600, 400))).
 						TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
 				})
 				switch {

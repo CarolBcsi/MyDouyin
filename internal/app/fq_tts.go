@@ -1493,7 +1493,7 @@ func (a *app) fqTTSFloatingBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 		ui.Row(c.Key("fq-tts-status")).Gap(7).AlignItems(ui.Center).MinWidth(0).Shrink(1).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(3.5).Background(dotCol).Shrink(0)
 			ui.Text(c, tl(fmt.Sprintf("第 %d / %d 段", curPara, totalParas))).
-				FontSize(12).FontWeight(600).TextColor(rp.strong).SingleLine().Shrink(0)
+				FontSize(12).FontWeight(boldWeight(600)).TextColor(rp.strong).SingleLine().Shrink(0)
 			if st.ChapterAudio && st.Duration > 0 && st.ErrMsg == "" {
 				clock := fqTTSFormatClock(st.Position) + " / " + fqTTSFormatClock(st.Duration)
 				rawText(c, clock).FontSize(11).TextColor(rp.muted).SingleLine().Shrink(0)
@@ -1504,19 +1504,19 @@ func (a *app) fqTTSFloatingBar(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 			} else if st.UsingFallback {
 				ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).
 					Background(fqWarnColor.Alpha(0.14)).Shrink(0).Children(func() {
-					ui.Text(c, tl("系统降级")).FontSize(10).FontWeight(600).TextColor(fqWarnColor).SingleLine()
+					ui.Text(c, tl("系统降级")).FontSize(10).FontWeight(boldWeight(600)).TextColor(fqWarnColor).SingleLine()
 				})
 			} else if st.ChapterAudio && !st.Loading && !st.Paused && !stacked {
 				if st.StreamTTS {
 					ui.Row(c).Height(18).PaddingX(5).Radius(4).AlignItems(ui.Center).
 						Background(rp.accent.Alpha(0.16)).Shrink(0).Children(func() {
-						ui.Text(c, tl("流式")).FontSize(10).FontWeight(600).TextColor(rp.accent).SingleLine()
+						ui.Text(c, tl("流式")).FontSize(10).FontWeight(boldWeight(600)).TextColor(rp.accent).SingleLine()
 					})
 				}
 				if st.ToneLabel != "" {
 					ui.Row(c).Height(18).PaddingX(6).Radius(4).AlignItems(ui.Center).
 						Background(rp.accent.Alpha(0.12)).MinWidth(0).Shrink(1).Children(func() {
-						rawText(c, st.ToneLabel).FontSize(10.5).FontWeight(600).TextColor(rp.accent).SingleLine().MinWidth(0).Shrink(1)
+						rawText(c, st.ToneLabel).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(rp.accent).SingleLine().MinWidth(0).Shrink(1)
 					})
 				}
 			}
@@ -1660,7 +1660,7 @@ func (a *app) fqTTSSpeedPicker(c *ui.Context, f *fqApp, rp fqReaderPalette) {
 		btn.Background(rp.hover)
 	}
 	btn.Children(func() {
-		rawText(c, fqTTSSpeedLabel(speed)).FontSize(11.5).FontWeight(600).TextColor(rp.strong).SingleLine()
+		rawText(c, fqTTSSpeedLabel(speed)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(rp.strong).SingleLine()
 	})
 	sel.Popup(func(panel ui.Element) {
 		panel.Margin(6, 0, 0, 0).Width(104).Padding(5).Radius(12).Background(rp.popover).
@@ -1676,7 +1676,7 @@ func (a *app) fqTTSSpeedPicker(c *ui.Context, f *fqApp, rp fqReaderPalette) {
 					row.Background(rp.hover)
 				}
 				row.Children(func() {
-					rawText(c, label).FontSize(12).FontWeight(600).TextColor(onOff(rate == speed, rp.accent, rp.strong))
+					rawText(c, label).FontSize(12).FontWeight(boldWeight(600)).TextColor(onOff(rate == speed, rp.accent, rp.strong))
 					if rate == speed {
 						ui.Icon(c, iconCheck).Size(13, 13).TextColor(rp.accent)
 					}
@@ -1735,7 +1735,7 @@ func (a *app) fqTTSVolumePopover(c *ui.Context, rp fqReaderPalette, leftX, barW,
 		if ui.Slider(c.Key("fq-tts-volume-slider"), &v, 0, 1).Step(0.01).Grow(1).MinWidth(0).Label(tl("音量大小")).Changed() {
 			a.fqTTSSetVolume(v, false)
 		}
-		rawText(c, fmt.Sprint(int(math.Round(vol*100)))).FontSize(11.5).FontWeight(600).TextColor(rp.strong).
+		rawText(c, fmt.Sprint(int(math.Round(vol*100)))).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(rp.strong).
 			SingleLine().Width(26).Shrink(0)
 	})
 }
@@ -1760,7 +1760,7 @@ func (a *app) fqTTSTonePopover(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 		Padding(10).Gap(6).Radius(12).Background(rp.popover).Border(1, rp.hairline).
 		Shadow(0, 10, 28, -6, rp.shadow).Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Text(c, tl("番茄官方智能朗读")).FontSize(12).FontWeight(600).TextColor(rp.strong).SingleLine()
+			ui.Text(c, tl("番茄官方智能朗读")).FontSize(12).FontWeight(boldWeight(600)).TextColor(rp.strong).SingleLine()
 			rb := ui.ButtonBase(c.Key("fq-tts-tone-refresh")).Size(24, 24).Radius(6).Center().FocusRing(false).
 				Disabled(f.tts.tonesLoading).Label(tl("刷新官方音色")).Tooltip(tl("刷新官方音色"))
 			if rb.Hovered() && !f.tts.tonesLoading {
@@ -1797,7 +1797,7 @@ func (a *app) fqTTSTonePopover(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 					}
 					rowBtn.Children(func() {
 						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-							rawText(c, name).FontSize(12).FontWeight(onOff(selected, 600, 500)).
+							rawText(c, name).FontSize(12).FontWeight(boldWeight(onOff(selected, 600, 500))).
 								TextColor(onOff(selected, rp.accent, rp.strong)).SingleLine()
 							if tone.Description != "" {
 								rawText(c, tone.Description).FontSize(10.5).TextColor(rp.muted).SingleLine()
@@ -1834,7 +1834,7 @@ func (a *app) fqTTSTonePopover(c *ui.Context, f *fqApp, rd *fqReaderState, rp fq
 			sysBtn.Background(rp.hover)
 		}
 		sysBtn.Children(func() {
-			ui.Text(c, tl("系统离线语音")).FontSize(12).FontWeight(onOff(sysSelected, 600, 500)).
+			ui.Text(c, tl("系统离线语音")).FontSize(12).FontWeight(boldWeight(onOff(sysSelected, 600, 500))).
 				TextColor(onOff(sysSelected, rp.accent, rp.strong)).SingleLine()
 			if sysSelected {
 				ui.Icon(c, iconCheck).Size(12.5, 12.5).TextColor(rp.accent).Shrink(0)

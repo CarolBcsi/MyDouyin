@@ -200,7 +200,7 @@ func (a *app) drawStageClock(c *ui.Context, full bool, controls float32) {
 		pill.Right(stageClockInset)
 	}
 	pill.Children(func() {
-		ui.Text(c, rawStr(text)).FontSize(15).FontWeight(600).FontFeatures(digitFeatures(c)).TextColor(white.Alpha(0.92)).SingleLine().PassThrough()
+		ui.Text(c, rawStr(text)).FontSize(15).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).TextColor(white.Alpha(0.92)).SingleLine().PassThrough()
 	})
 }
 

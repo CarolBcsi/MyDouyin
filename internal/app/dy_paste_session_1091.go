@@ -343,7 +343,7 @@ func (a *app) dyPasteForm(c *ui.Context, st *dyPasteSessionState, inLogin bool) 
 	}
 	ui.Column(c.Key("dy-paste-form")).FillWidth().Gap(12).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("Cookie 登录抖音")).FontSize(16).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("Cookie 登录抖音")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key("dy-paste-close"), iconClose, 15, pal.muted, "关闭").Clicked() {
 				closeForm()
 			}

@@ -2064,7 +2064,7 @@ func (a *app) liveTopBar(c *ui.Context, l *liveApp) {
 				btn.Children(func() {
 					ui.Icon(c, liveLayoutIcon(mode)).Size(14, 14).TextColor(onOff(active, pal.accent, pal.muted))
 					if labels {
-						ui.Text(c, tl(string(mode))).FontSize(11.5).FontWeight(onOff(active, 700, 500)).
+						ui.Text(c, tl(string(mode))).FontSize(11.5).FontWeight(boldWeight(onOff(active, 700, 500))).
 							TextColor(onOff(active, pal.accent, pal.text)).SingleLine()
 					}
 				})
@@ -2098,7 +2098,7 @@ func (a *app) liveTopBar(c *ui.Context, l *liveApp) {
 			soloPill.Children(func() {
 				ui.Icon(c, iconHeadphones).Size(13, 13).TextColor(pal.accent)
 				label := onOff(labels, fmt.Sprintf("独听 #%d", l.soloSlot+1), strconv.Itoa(l.soloSlot+1))
-				ui.Text(c, tl(label)).FontSize(11.5).FontWeight(700).TextColor(pal.accent).SingleLine()
+				ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(pal.accent).SingleLine()
 			})
 			if soloPill.Clicked() {
 				l.soloSlot = -1
@@ -2114,7 +2114,7 @@ func (a *app) liveTopBar(c *ui.Context, l *liveApp) {
 				toggle = ui.ButtonBase(c.Key("live-dm-all")).Size(28, 28).Center().Radius(7).FocusRing(false).
 					Role(ui.RoleSwitch).Checked(l.danmakuOn).Label(tl("全部弹幕")).Tooltip(tl("全部弹幕"))
 				toggle.Background(onOff(l.danmakuOn, pal.accent, vid.bg)).Children(func() {
-					ui.Text(c, tl(onOff(uiEnglish.Load(), "DM", "弹"))).FontSize(12).FontWeight(600).TextColor(white)
+					ui.Text(c, tl(onOff(uiEnglish.Load(), "DM", "弹"))).FontSize(12).FontWeight(boldWeight(600)).TextColor(white)
 				})
 			}
 			if toggle.Clicked() {
@@ -2197,7 +2197,7 @@ func (a *app) liveCellChat(c *ui.Context, l *liveApp, cell *liveCell, closeChat 
 						Label(tl(fmt.Sprintf("互动切到画面 %d", i+1))).Tooltip(rawStr(l.cells[i].displayTitle()))
 					t.Children(func() {
 						livePlatformBadge(c, l.cells[i].platform, 14)
-						ui.Text(c, strconv.Itoa(i+1)).FontSize(11.5).FontWeight(700).TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
+						ui.Text(c, strconv.Itoa(i+1)).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(onOff(on, pal.accent, pal.text)).SingleLine()
 					})
 					if t.Clicked() {
 						l.focusedSlot = i
@@ -2568,12 +2568,12 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 			switch {
 			case cell.state == livepkg.StateOffline:
 				ui.Row(c).Height(20).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {
-					ui.Text(c, tl("未开播")).FontSize(10.5).FontWeight(600).TextColor(ui.RGBA(255, 255, 255, 0.8)).SingleLine()
+					ui.Text(c, tl("未开播")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(ui.RGBA(255, 255, 255, 0.8)).SingleLine()
 				})
 			case cell.paused:
 				ui.Row(c).Height(20).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {
 					txt := onOff(cell.pauseSuspended, "已暂停 · 省流待机", "已暂停")
-					ui.Text(c, tl(txt)).FontSize(10.5).FontWeight(600).TextColor(white).SingleLine()
+					ui.Text(c, tl(txt)).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 				})
 			default:
 				liveTxt := "LIVE"
@@ -2584,7 +2584,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				}
 				ui.Row(c).Height(20).PaddingX(7).Gap(4).Radius(4).AlignItems(ui.Center).Background(livePlatformColor(cell.platform)).Children(func() {
 					ui.Box(c).Size(5, 5).Radius(2.5).Background(white)
-					rawText(c, liveTxt).FontSize(9.5).FontWeight(800).TextColor(white).SingleLine()
+					rawText(c, liveTxt).FontSize(9.5).FontWeight(boldWeight(800)).TextColor(white).SingleLine()
 				})
 			}
 			if cell.delaySec > 0 && cell.state != livepkg.StateOffline {
@@ -2593,7 +2593,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 					delayLabel = tl(fmt.Sprintf("延迟缓冲 +%ds", cell.delaySec))
 				}
 				ui.Row(c).Height(20).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(pal.accent.Alpha(0.82)).Children(func() {
-					rawText(c, delayLabel).FontSize(10.5).FontWeight(700).TextColor(white).SingleLine()
+					rawText(c, delayLabel).FontSize(10.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})
 			}
 			if cell.category != "" {
@@ -2618,7 +2618,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 			})
 		case cell.state == livepkg.StateOffline:
 			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(16).Children(func() {
-				ui.Text(c, tl("主播当前未开播")).FontSize(14).FontWeight(600).TextColor(white)
+				ui.Text(c, tl("主播当前未开播")).FontSize(14).FontWeight(boldWeight(600)).TextColor(white)
 				if cell.platform == livepkg.PlatformYouTube && ui.Button(c.Key(paneKey+"-offline-browser"), tl("在浏览器中观看")).Clicked() {
 					a.liveOpenBrowser(cell)
 				}
@@ -2629,7 +2629,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 			})
 		case cell.errMsg != "":
 			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(16).Children(func() {
-				ui.Text(c, tl("直播流连接失败")).FontSize(13.5).FontWeight(600).TextColor(white)
+				ui.Text(c, tl("直播流连接失败")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white)
 				rawText(c, cell.errMsg).FontSize(11.5).TextColor(ui.RGBA(255, 255, 255, 0.78)).TextAlign(ui.Center).MaxLines(3)
 				ui.Row(c).Gap(8).Children(func() {
 					if ui.Button(c.Key(paneKey+"-retry"), tl("重试连接")).Clicked() {
@@ -2716,7 +2716,7 @@ func (a *app) liveCellHeaderContent(c *ui.Context, l *liveApp, slotIdx int, pane
 			if isSolo {
 				ui.Icon(c, iconHeadphones).Size(10, 10).TextColor(white)
 			}
-			ui.Text(c, strconv.Itoa(slotIdx+1)).FontSize(11).FontWeight(700).
+			ui.Text(c, strconv.Itoa(slotIdx+1)).FontSize(11).FontWeight(boldWeight(700)).
 				TextColor(onOff(isSolo, white, onOff(floating, white, onOff(focused, pal.accent, pal.muted)))).SingleLine()
 		})
 		if numBtn.Clicked() {
@@ -2738,7 +2738,7 @@ func (a *app) liveCellHeaderContent(c *ui.Context, l *liveApp, slotIdx int, pane
 
 	livePlatformBadge(c, cell.platform, 18).Tooltip(tl(livePlatformLabel(cell.platform)))
 
-	rawText(c, cell.displayTitle()).FontSize(12).FontWeight(600).TextColor(titleCol).
+	rawText(c, cell.displayTitle()).FontSize(12).FontWeight(boldWeight(600)).TextColor(titleCol).
 		SingleLine().Grow(1).Shrink(1).MinWidth(32)
 	if cell.platform == livepkg.PlatformYouTube && w >= 270 {
 		if iconButton(c.Key(paneKey+"-website"), iconLink, 14, iconCol, "在浏览器中观看").Tooltip(tl("在浏览器中观看")).Clicked() {
@@ -2752,7 +2752,7 @@ func (a *app) liveCellHeaderContent(c *ui.Context, l *liveApp, slotIdx int, pane
 			FocusRing(false).Background(pal.accent.Alpha(onOff(floating, float32(0.28), 0.16))).Border(1, pal.accent.Alpha(0.5)).
 			Label(tl("订阅"))
 		subBtn.Children(func() {
-			ui.Text(c, tl("订阅")).FontSize(10.5).FontWeight(600).TextColor(onOff(floating, white, pal.accent)).SingleLine()
+			ui.Text(c, tl("订阅")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(onOff(floating, white, pal.accent)).SingleLine()
 		})
 		if subBtn.Clicked() {
 			l.focusedSlot = slotIdx
@@ -2919,7 +2919,7 @@ func (a *app) liveCellBar(c *ui.Context, l *liveApp, cell *liveCell, paneKey str
 		b.Children(func() {
 			ui.Icon(c, iconComment).Size(13, 13).TextColor(white)
 			if !narrow {
-				ui.Text(c, tl("互动")).FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+				ui.Text(c, tl("互动")).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 			}
 		})
 		if b.Clicked() {
@@ -3127,7 +3127,7 @@ func (a *app) liveEmptyCellStage(c *ui.Context, l *liveApp, slotIdx int) {
 		ui.Box(c).Size(38, 38).Radius(19).Center().Background(pal.pillBg).Border(1, pal.pillBorder).Children(func() {
 			ui.Icon(c, iconLive).Size(18, 18).TextColor(pal.muted)
 		})
-		ui.Text(c, tl(fmt.Sprintf("画面 #%d 待播放", slotIdx+1))).FontSize(13.5).FontWeight(600).TextColor(pal.muted)
+		ui.Text(c, tl(fmt.Sprintf("画面 #%d 待播放", slotIdx+1))).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.muted)
 		ui.Text(c, tl("点击左侧已关注主播，或粘贴直播间链接 / 口令立即开看")).FontSize(11.5).TextColor(pal.faint).TextAlign(ui.Center).MaxLines(2)
 		if !l.hot.open && ui.Button(c.Key(fmt.Sprintf("empty-hot-%d", slotIdx)), tl("逛逛热门直播")).Clicked() {
 			l.focusedSlot = slotIdx
@@ -3160,7 +3160,7 @@ func (a *app) liveEmptyCellStage(c *ui.Context, l *liveApp, slotIdx int) {
 					a.browserCardGesture(b, openInTab)
 					b.Children(func() {
 						ui.Box(c).Size(5, 5).Radius(2.5).Background(ui.Hex("#10b981"))
-						rawText(c, ch.Name).FontSize(11.5).FontWeight(600).TextColor(pal.text).SingleLine()
+						rawText(c, ch.Name).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 					})
 					if b.Clicked() && !a.browserHandleCardClick(b, openInTab) {
 						a.livePlayChannelInSlot(slotIdx, ch)
@@ -3193,10 +3193,10 @@ func (a *app) liveCellQualityMenu(c *ui.Context, l *liveApp, cell *liveCell, pan
 				item.Background(pal.popoverHover)
 			}
 			item.Children(func() {
-				rawText(c, opt.Label).FontSize(12).FontWeight(onOff(opt.Active, 700, 500)).
+				rawText(c, opt.Label).FontSize(12).FontWeight(boldWeight(onOff(opt.Active, 700, 500))).
 					TextColor(onOff(opt.Active, pal.accent, onOff(opt.Locked, pal.muted, pal.text))).Grow(1).SingleLine()
 				if opt.Locked {
-					ui.Text(c, tl("扫码解锁")).FontSize(10.5).FontWeight(600).TextColor(pal.accent).SingleLine()
+					ui.Text(c, tl("扫码解锁")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine()
 				}
 				if opt.Active {
 					ui.Icon(c, iconCheck).Size(12, 12).TextColor(pal.accent)
@@ -3233,7 +3233,7 @@ func (a *app) liveCellLineMenu(c *ui.Context, l *liveApp, cell *liveCell, paneKe
 				item.Background(pal.popoverHover)
 			}
 			item.Children(func() {
-				rawText(c, opt.Label).FontSize(12).FontWeight(onOff(opt.Active, 700, 500)).
+				rawText(c, opt.Label).FontSize(12).FontWeight(boldWeight(onOff(opt.Active, 700, 500))).
 					TextColor(onOff(opt.Active, pal.accent, pal.text)).Grow(1).SingleLine()
 				if opt.Active {
 					ui.Icon(c, iconCheck).Size(12, 12).TextColor(pal.accent)
@@ -3499,7 +3499,7 @@ func (a *app) liveDropZoneCard(c *ui.Context, l *liveApp, key string, kind liveD
 			if icon != nil {
 				ui.Icon(c, icon).Size(16, 16).TextColor(onOff(over, pal.accent, pal.muted))
 			}
-			ui.Text(c, tl(title)).FontSize(13.5).FontWeight(600).TextColor(onOff(over, pal.strong, pal.text)).SingleLine()
+			ui.Text(c, tl(title)).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(onOff(over, pal.strong, pal.text)).SingleLine()
 		})
 		if subtitle != "" {
 			rawText(c, subtitle).FontSize(11.5).TextColor(onOff(over, pCol, pal.faint)).SingleLine()

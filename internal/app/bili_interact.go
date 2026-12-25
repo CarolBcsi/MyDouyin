@@ -319,7 +319,7 @@ func (a *app) biliSubtitleOverlay(c *ui.Context, bp *biliPlayer, at time.Duratio
 		Justify(ui.Center).AlignItems(ui.End).PassThrough().ZIndex(18).Children(func() {
 		size := a.subtitleFont(stageH)
 		ui.Box(c).Padding(size*0.38, size*0.85).Radius(8).Background(ui.RGBA(0, 0, 0, 0.64)).PassThrough().Children(func() {
-			ui.Text(c, tl(text)).FontSize(size).FontWeight(600).TextColor(white).TextAlign(ui.Center).MaxLines(3).PassThrough()
+			ui.Text(c, tl(text)).FontSize(size).FontWeight(boldWeight(600)).TextColor(white).TextAlign(ui.Center).MaxLines(3).PassThrough()
 		})
 	})
 }
@@ -645,7 +645,7 @@ func followPill(c *ui.Context, key, label string, done, busy bool) bool {
 		btn.Background(onOff(btn.Hovered(), pal.accent.Alpha(0.9), pal.accent))
 	}
 	btn.Children(func() {
-		ui.Text(c, tl(label)).FontSize(11.5).FontWeight(600).
+		ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(600)).
 			TextColor(onOff(done, pal.muted, white)).SingleLine()
 	})
 	return btn.Clicked()
@@ -745,7 +745,7 @@ func (a *app) biliVideoActions(c *ui.Context, bp *biliPlayer, compact bool) {
 	}
 	triple.Children(func() {
 		ui.Icon(c, onOff(allDone, iconCheck, iconSpark)).Size(onOff(compact, float32(13), 15), onOff(compact, float32(13), 15)).TextColor(onOff(allDone, pal.accent, white))
-		ui.Text(c, tl(label)).FontSize(onOff(compact, float32(12), 13)).FontWeight(700).TextColor(onOff(allDone, pal.accent, white)).SingleLine()
+		ui.Text(c, tl(label)).FontSize(onOff(compact, float32(12), 13)).FontWeight(boldWeight(700)).TextColor(onOff(allDone, pal.accent, white)).SingleLine()
 	})
 	if triple.Clicked() && !allDone {
 		a.biliTripleVideo(bp)
@@ -847,7 +847,7 @@ func watchStatCompact(c *ui.Context, key string, icon *ui.SVG, word, count strin
 	hot := active || btn.Hovered()
 	btn.Children(func() {
 		ui.Icon(c, icon).Size(16, 16).TextColor(onOff(hot, pal.accent, pal.muted))
-		ui.Text(c, tl(count)).FontSize(12.5).FontWeight(onOff(active, 700, 600)).
+		ui.Text(c, tl(count)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 700, 600))).
 			TextColor(onOff(hot, pal.accent, pal.text)).SingleLine()
 	})
 	return btn
@@ -881,7 +881,7 @@ func watchStat(c *ui.Context, key string, icon *ui.SVG, word, count string, acti
 	hot := active || btn.Hovered()
 	btn.Children(func() {
 		ui.Icon(c, icon).Size(24, 24).TextColor(onOff(hot, pal.accent, pal.muted))
-		ui.Text(c, tl(count)).FontSize(14).FontWeight(onOff(active, 700, 600)).
+		ui.Text(c, tl(count)).FontSize(14).FontWeight(boldWeight(onOff(active, 700, 600))).
 			TextColor(onOff(hot, pal.accent, pal.text)).SingleLine()
 	})
 	return btn
@@ -905,7 +905,7 @@ func (a *app) biliFavDialogFor(c *ui.Context, bp *biliPlayer) {
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("添加到收藏夹"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("添加到收藏夹")).FontSize(15).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("添加到收藏夹")).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key("bili-fav-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				bp.favOpen = false
 			}
@@ -944,7 +944,7 @@ func (a *app) biliFavDialogFor(c *ui.Context, bp *biliPlayer) {
 								ui.Icon(c, iconCheck).Size(11, 11).TextColor(white)
 							}
 						})
-						ui.Text(c, tl(f.Title)).FontSize(13).FontWeight(onOff(sel, 600, 400)).TextColor(pal.text).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+						ui.Text(c, tl(f.Title)).FontSize(13).FontWeight(boldWeight(onOff(sel, 600, 400))).TextColor(pal.text).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 						ui.Text(c, fmt.Sprintf("%d", f.Count)).FontSize(11.5).TextColor(pal.faint).SingleLine()
 					})
 					if row.Clicked() {

@@ -232,12 +232,12 @@ func (a *app) liveCellDelayMenu(c *ui.Context, l *liveApp, cell *liveCell, paneK
 	open := cell.menuOpen == "delay"
 	a.barMenu(c, paneKey+"-delay-menu", btn, &open, 212, func() {
 		ui.Row(c.Key(paneKey+"-delay-head")).Padding(2, 4).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("播放延迟")).FontSize(12).FontWeight(700).TextColor(white).Grow(1)
+			ui.Text(c, tl("播放延迟")).FontSize(12).FontWeight(boldWeight(700)).TextColor(white).Grow(1)
 			valTxt := "实时"
 			if cell.delaySec > 0 {
 				valTxt = fmt.Sprintf("+%d 秒", cell.delaySec)
 			}
-			ui.Text(c, tl(valTxt)).FontSize(11.5).FontWeight(600).TextColor(onOff(on, vid.accent, vid.muted))
+			ui.Text(c, tl(valTxt)).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(onOff(on, vid.accent, vid.muted))
 		})
 
 		// Fine +/- 1s stepper
@@ -245,7 +245,7 @@ func (a *app) liveCellDelayMenu(c *ui.Context, l *liveApp, cell *liveCell, paneK
 			minus := ui.ButtonBase(c.Key(paneKey + "-delay-minus")).Height(26).Grow(1).Radius(6).Center().
 				FocusRing(false).Disabled(cell.delaySec <= 0).Background(ui.RGBA(255, 255, 255, 0.10)).Label(tl("减少 1 秒"))
 			minus.Children(func() {
-				ui.Text(c, "-1s").FontSize(11.5).FontWeight(600).TextColor(onOff(cell.delaySec > 0, white, vid.faint))
+				ui.Text(c, "-1s").FontSize(11.5).FontWeight(boldWeight(600)).TextColor(onOff(cell.delaySec > 0, white, vid.faint))
 			})
 			if minus.Clicked() {
 				a.liveSetRoomDelayForCell(cell, cell.delaySec-1)
@@ -254,7 +254,7 @@ func (a *app) liveCellDelayMenu(c *ui.Context, l *liveApp, cell *liveCell, paneK
 			plus := ui.ButtonBase(c.Key(paneKey + "-delay-plus")).Height(26).Grow(1).Radius(6).Center().
 				FocusRing(false).Disabled(cell.delaySec >= liveMaxPlaybackDelaySec).Background(ui.RGBA(255, 255, 255, 0.10)).Label(tl("增加 1 秒"))
 			plus.Children(func() {
-				ui.Text(c, "+1s").FontSize(11.5).FontWeight(600).TextColor(onOff(cell.delaySec < liveMaxPlaybackDelaySec, white, vid.faint))
+				ui.Text(c, "+1s").FontSize(11.5).FontWeight(boldWeight(600)).TextColor(onOff(cell.delaySec < liveMaxPlaybackDelaySec, white, vid.faint))
 			})
 			if plus.Clicked() {
 				a.liveSetRoomDelayForCell(cell, cell.delaySec+1)
@@ -274,7 +274,7 @@ func (a *app) liveCellDelayMenu(c *ui.Context, l *liveApp, cell *liveCell, paneK
 					FocusRing(false).Label(tl(txt)).
 					Background(onOff(active, vid.accent, ui.RGBA(255, 255, 255, 0.08)))
 				pBtn.Children(func() {
-					ui.Text(c, tl(txt)).FontSize(11).FontWeight(onOff(active, 700, 500)).TextColor(white).SingleLine()
+					ui.Text(c, tl(txt)).FontSize(11).FontWeight(boldWeight(onOff(active, 700, 500))).TextColor(white).SingleLine()
 				})
 				if pBtn.Clicked() {
 					cell.menuOpen = ""
