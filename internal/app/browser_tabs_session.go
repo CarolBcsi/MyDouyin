@@ -289,7 +289,7 @@ func (a *app) browserCaptureStage(t *browserTab) {
 	}
 	var m modeMemory
 	switch {
-	case a.fullScreen():
+	case a.videoFull():
 		m.stage, m.theaterPrev = modeStageFullScreen, a.theaterPrev
 	case a.theater && !a.autoTheater:
 		m.stage = modeStageTheater

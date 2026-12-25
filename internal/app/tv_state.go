@@ -617,7 +617,7 @@ func (a *app) tvEscape() bool {
 	case t.siteMenuOpen:
 		t.siteMenuOpen = false
 		return true
-	case a.theater || a.fullScreen():
+	case a.enlarged():
 		a.setFullScreen(false)
 		return true
 	case len(t.stack) > 0:

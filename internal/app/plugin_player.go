@@ -939,7 +939,7 @@ func (a *app) pluginStopPlayerFor(p *pluginApp) {
 	}
 	if a.activePlugin() == p {
 		a.clearDanmakuCanvases()
-		if a.theater || a.fullScreen() {
+		if a.enlarged() {
 			a.setFullScreen(false)
 		}
 	}
@@ -3358,7 +3358,7 @@ func (a *app) pluginStage(c *ui.Context, p *pluginApp, pl *pluginPlayer, attachF
 			ui.Box(c.Key(prefix + "-theater-drag")).Absolute().Top(0).Left(0).Right(0).Height(theaterDragH).DragWindow()
 		}
 		overlayHovered := false
-		if !a.clear && (a.theater || a.fullScreen()) {
+		if !a.clear && a.enlarged() {
 			overlayHovered = a.pluginStageTopOverlay(c, p, pl, alpha, wantControls)
 		}
 		pl.hud.overlayHovered = overlayHovered
@@ -3756,7 +3756,7 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 			if iconButton(c.Key(prefix+"-theater"), onOff(a.theater && !a.fullScreen(), iconUnfill, iconFillWindow), 16, white, onOff(a.theater && !a.fullScreen(), "退出网页全屏", "网页全屏")).Clicked() {
 				a.toggleTheater()
 			}
-			full := a.fullScreen()
+			full := a.videoFull()
 			if show[pluginPlayerBarRotate] {
 				a.rotateVideoButton(c)
 			}

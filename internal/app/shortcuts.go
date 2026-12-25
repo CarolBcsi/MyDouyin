@@ -1079,7 +1079,7 @@ func (a *app) focusSearch(c *ui.Context, mode appMode) {
 		}
 		box = &p.searchBox
 	}
-	if a.theater || a.fullScreen() {
+	if a.enlarged() {
 		if mode == modeLive {
 			a.liveExitFullScreen()
 		} else {
@@ -1960,17 +1960,12 @@ func (in *indicator) elsewhere(c *ui.Context) {
 }
 
 // toggleTheater fills the window with the video (网页全屏), or not; out of
-// full screen either way. MyYouTube opens its next video as this left it
+// the full screen it took either way. MyYouTube opens its next video as this left it
 // (#130); Escape only leaves it.
 func (a *app) toggleTheater() {
-	if a.fullScreen() {
-		if a.win != nil {
-			a.win.SetFullScreen(false)
-		} else {
-			a.winFS = false
-		}
-	}
-	a.theater = !a.theater || a.fullScreen()
+	took := a.tookScreen
+	a.takeScreen(false)
+	a.theater = !a.theater || took && a.fullScreen()
 	if a.ytPlaying() {
 		a.ytTheater = a.theater
 	}

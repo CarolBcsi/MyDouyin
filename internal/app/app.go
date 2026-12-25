@@ -659,6 +659,7 @@ type app struct {
 	dockLabels     bool          // 侧栏显示文字: the dock's names stay under its icons (#151)
 	theater        bool          // 网页全屏: the video fills the window, the dock and bars away
 	theaterPrev    bool          // theater as it was when full screen came on, which leaving it by toggle restores (#24)
+	tookScreen     bool          // the player made the window full screen, and takes it out again; false for one the user made so (#1544)
 	winFS          bool          // window full-screen state when win is nil (tests)
 	topLeftEnd     float32       // the top bar's left group's right edge, as laid out last (searchField)
 	topRightX      float32       // the top-right buttons' left edge, as laid out last
@@ -4013,7 +4014,7 @@ func (a *app) escape() {
 		if a.hgCloseAuthDialogs() {
 			return
 		}
-		if a.theater || a.fullScreen() {
+		if a.enlarged() {
 			a.setFullScreen(false)
 			return
 		}
@@ -4046,7 +4047,7 @@ func (a *app) escape() {
 				return
 			}
 		}
-		if a.theater || a.fullScreen() {
+		if a.enlarged() {
 			a.setFullScreen(false)
 			return
 		}
@@ -4082,7 +4083,7 @@ func (a *app) escape() {
 				return
 			}
 		}
-		if a.theater || a.fullScreen() {
+		if a.enlarged() {
 			a.setFullScreen(false)
 			return
 		}
@@ -4111,7 +4112,7 @@ func (a *app) escape() {
 				return
 			}
 		}
-		if a.theater || a.fullScreen() {
+		if a.enlarged() {
 			a.setFullScreen(false)
 			return
 		}
@@ -7159,7 +7160,7 @@ func (a *app) shutdown(source string) {
 // Leave fullscreen before the first frame, keeping normal bounds and maximize.
 func (a *app) restoreLaunchWindow(goos string) {
 	if goos == "windows" && a.fullScreen() {
-		a.setFullScreen(false)
+		a.setWindowFull(false)
 	}
 }
 
@@ -7228,6 +7229,7 @@ func (a *app) watchWindow() {
 	a.win.OnFocus(a.windowFocused)
 	a.followWhileMinimized(a.win)
 	a.win.OnLeaveFullScreen(func() {
+		a.tookScreen = false
 		a.syncAlwaysOnTop()
 		a.healWindowBoundsLater()
 	})

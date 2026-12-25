@@ -1368,7 +1368,7 @@ func (a *app) pluginEscape() bool {
 			}
 		}
 	}
-	if a.theater || a.fullScreen() {
+	if a.enlarged() {
 		a.setFullScreen(false)
 		return true
 	}

@@ -1024,15 +1024,18 @@ func (a *app) pluginComicCloseReader(p *pluginApp, r *pluginComicReaderState) {
 		r.cancel = nil
 	}
 	r.loading = false
-	if a.activePlugin() == p && a.fullScreen() {
+	if a.activePlugin() == p && a.enlarged() {
 		a.setFullScreen(false)
 	}
 }
 
 // comicToggleFullScreen is 全屏 in the comic reader, which fills the window
 // anyway: it has no 网页全屏 for Escape to leave first or a video to take on.
+// So it is the window's own full screen, the user's too.
 func (a *app) comicToggleFullScreen() {
-	a.setFullScreen(!a.fullScreen())
+	on := !a.fullScreen()
+	a.tookScreen = on
+	a.setWindowFull(on)
 	a.theater = false
 }
 

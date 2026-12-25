@@ -505,7 +505,7 @@ func (a *app) tvStopPlayer() {
 		a.tv.player = nil
 	}
 	a.dropPicture(modeTVBox)
-	if a.theater || a.fullScreen() {
+	if a.enlarged() {
 		a.setFullScreen(false)
 	}
 }
@@ -2347,7 +2347,7 @@ func (a *app) tvStageTop(c *ui.Context, tp *tvPlayer, alpha float32, active bool
 			hint = "这条线路来自解析接口，内置播放器可能无法播放；推荐用外部播放器打开"
 		}
 	}
-	showTitle := !a.clear && (a.theater || a.fullScreen()) && (alpha > 0.01 || active)
+	showTitle := !a.clear && a.enlarged() && (alpha > 0.01 || active)
 	if hint == "" && !showTitle {
 		return false
 	}
@@ -2625,7 +2625,7 @@ func (a *app) tvControls(c *ui.Context, tp *tvPlayer, at, dur time.Duration, w, 
 			if iconButton(c.Key("tv-theater"), onOff(a.theater && !a.fullScreen(), iconUnfill, iconFillWindow), 16, white, onOff(a.theater && !a.fullScreen(), "退出网页全屏", "网页全屏")).Clicked() {
 				a.toggleTheater()
 			}
-			full := a.fullScreen()
+			full := a.videoFull()
 			if show[tvBarRotate] {
 				a.rotateVideoButton(c)
 			}

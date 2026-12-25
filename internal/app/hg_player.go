@@ -1896,7 +1896,7 @@ func (a *app) hgCheckpoint(force bool) {
 // and 全屏 too.
 func (a *app) hgStopPlayer() {
 	a.hgReleasePlayer()
-	if a.theater || a.fullScreen() {
+	if a.enlarged() {
 		a.setFullScreen(false)
 	}
 }
@@ -3096,7 +3096,7 @@ func (a *app) hgControls(c *ui.Context, hp *hgPlayer, at, dur time.Duration, w, 
 			if iconButton(c.Key("hg-theater"), onOff(a.theater && !a.fullScreen(), iconUnfill, iconFillWindow), 16, white, onOff(a.theater && !a.fullScreen(), "退出网页全屏", "网页全屏")).Clicked() {
 				a.toggleTheater()
 			}
-			full := a.fullScreen()
+			full := a.videoFull()
 			if show[hgBarRotate] {
 				a.rotateVideoButton(c)
 			}

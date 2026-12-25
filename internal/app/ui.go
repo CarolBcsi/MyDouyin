@@ -3361,7 +3361,7 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 					if single {
 						a.barMore(c, extra)
 					}
-					full := a.fullScreen()
+					full := a.videoFull()
 					fb := iconButton(c.Key("full"), onOff(full, iconShrink, iconExpand), 16, white, onOff(full, "退出全屏", "全屏"))
 					a.keyBadge(c, fb, actFullscreen)
 					if fb.Clicked() {
@@ -4643,18 +4643,44 @@ func (a *app) fullScreen() bool {
 // toggleFullScreen enters full screen, or leaves it for the layout it came
 // from: 网页全屏, its window fitted to the video, stays so (#24). Escape and
 // the back buttons leave both, through setFullScreen.
+//
+// Whether to enter is told by the video, not the window: a window the user
+// made full screen shows the page around it still (#1544). Left, such a
+// window has no 网页全屏 to go back to.
 func (a *app) toggleFullScreen() {
-	on := !a.fullScreen()
+	on, took := !a.videoFull(), a.tookScreen
 	if on {
 		a.theaterPrev = a.theater
 	}
+	a.takeScreen(on)
+	a.theater = on || took && a.theaterPrev
+}
+
+// videoFull tells whether the video fills the screen: 全屏.
+func (a *app) videoFull() bool { return a.theater && a.fullScreen() }
+
+// enlarged tells whether 网页全屏 or 全屏 is on, for Escape or closing the
+// player to leave. The user's own full-screen window is neither (#1544).
+func (a *app) enlarged() bool { return a.theater || a.tookScreen && a.fullScreen() }
+
+// takeScreen makes the window full screen for the player, or gives back
+// what that took: a window the user had full screen before stays so (#1544).
+func (a *app) takeScreen(on bool) {
+	if on == a.fullScreen() || !on && !a.tookScreen {
+		return
+	}
+	a.tookScreen = on
+	a.setWindowFull(on)
+}
+
+// setWindowFull makes the window full screen, or not, whoever had it so.
+func (a *app) setWindowFull(on bool) {
 	if a.win != nil {
 		a.win.SetFullScreenMaximized(a.fullScreenMaximized)
 		a.win.SetFullScreen(on)
 	} else {
 		a.winFS = on
 	}
-	a.theater = on || a.theaterPrev
 }
 
 func (a *app) volumeWheel(nudge func(float64)) func(ui.InputEvent) bool {
@@ -4867,12 +4893,7 @@ func (a *app) videoInput(toggle func()) func(ui.InputEvent) bool {
 // setFullScreen has the video fill the screen, or not: the window full
 // screen, and the video filling it.
 func (a *app) setFullScreen(on bool) {
-	if a.win != nil {
-		a.win.SetFullScreenMaximized(a.fullScreenMaximized)
-		a.win.SetFullScreen(on)
-	} else {
-		a.winFS = on
-	}
+	a.takeScreen(on)
 	a.theater = on
 }
 

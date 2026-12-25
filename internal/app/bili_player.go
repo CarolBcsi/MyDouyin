@@ -2602,7 +2602,7 @@ func (a *app) biliStage(c *ui.Context, b *biliApp, bp *biliPlayer, attachFooter 
 			ui.Box(c.Key("bili-theater-drag")).Absolute().Top(0).Left(0).Right(0).Height(theaterDragH).DragWindow()
 		}
 		overlayHovered := false
-		if !clear && (theater || full) {
+		if !clear && theater {
 			overlayHovered = a.biliStageTopOverlay(c, bp, alpha, wantControls)
 		}
 		bp.hud.overlayHovered = overlayHovered
@@ -2791,7 +2791,7 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 	}
 	bw := bp.owner
 	theater := a.biliTheater(bw)
-	full := a.biliFullScreen(bw)
+	full := theater && a.biliFullScreen(bw)
 	clear := a.biliClear(bw)
 	inMain := bw == nil
 
@@ -4240,7 +4240,7 @@ func (a *app) biliRightDo(bp *biliPlayer, act biliRightAction) {
 		case biliRightComments:
 			bp.toggleComments()
 		case biliRightBack, biliRightHome:
-			if bw.theater || bw.fullScreen() {
+			if bw.enlarged() {
 				bw.setFullScreen(false)
 				return
 			}
@@ -4255,7 +4255,7 @@ func (a *app) biliRightDo(bp *biliPlayer, act biliRightAction) {
 	case biliRightComments:
 		bp.toggleComments()
 	case biliRightBack, biliRightHome:
-		if a.theater || a.fullScreen() {
+		if a.enlarged() {
 			a.setFullScreen(false)
 		}
 		if act == biliRightBack {
@@ -4376,7 +4376,7 @@ func (a *app) biliNavigateBack() {
 	if a.mode != modeBili || a.bili == nil || a.bili.top() == nil {
 		return
 	}
-	if a.theater || a.fullScreen() {
+	if a.enlarged() {
 		a.setFullScreen(false)
 	}
 	a.biliPop()
